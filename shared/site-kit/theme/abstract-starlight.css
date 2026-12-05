@@ -12,6 +12,8 @@
   --abs-amber: #f5c61e;
   --abs-blue: #2e9bf0;
 
+  --sl-nav-height: 4rem;
+  --sl-nav-pad-y: 0.5rem;
   --sl-font: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sl-font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --abs-font-head: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
@@ -146,7 +148,71 @@ a.abs-tile:hover { border-color: var(--abs-pink); box-shadow: 0 8px 28px var(--a
 .abs-table .needs { display: block; margin-top: .4rem; font-size: .82rem; color: var(--sl-color-gray-3); }
 .abs-table td:first-child { min-width: 11rem; }
 .abs-table .abs-btn { white-space: nowrap; min-width: 15rem; justify-content: flex-start; }
-.abs-table td:last-child { white-space: nowrap; width: 1%; }
+.abs-table td:last-child:has(a.deploy, .abs-pill) { white-space: nowrap; width: 1%; }
 .abs-table a.deploy img { height: 28px; width: auto; max-width: none; }
-/* The light lockup's viewBox carries more padding than the dark one: scale it so both read the same size. */
-:root[data-theme='light'] .site-title img { height: calc(var(--sl-nav-height) - 0.5rem); margin-block: -0.5rem; }
+
+/* Header and logo: keep both light and dark logos unclipped inside the header at every desktop width. */
+header.header {
+  overflow: visible;
+}
+.header .title-wrapper {
+  overflow: visible !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-width: max-content !important;
+  flex-shrink: 0;
+}
+.site-title {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: max-content !important;
+  overflow: visible !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.abs-logo {
+  display: block;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.abs-logo-dark {
+  height: 24px !important;
+}
+.abs-logo-light {
+  display: none !important;
+  height: 42px !important;
+}
+:root[data-theme='light'] .abs-logo-dark {
+  display: none !important;
+}
+:root[data-theme='light'] .abs-logo-light {
+  display: block !important;
+}
+.abs-site-label {
+  font-family: var(--abs-font-head);
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-2);
+  border-inline-start: 1px solid var(--sl-color-hairline);
+  padding-inline-start: 0.75rem;
+  white-space: nowrap;
+  overflow: visible !important;
+}
+@media (min-width: 50rem) {
+  .header {
+    grid-template-columns:
+      minmax(
+        max-content,
+        calc(var(--__sidebar-width) + max(0rem, var(--__main-column-fr) - var(--sl-nav-gap)))
+      )
+      minmax(0, 1fr)
+      auto !important;
+  }
+}

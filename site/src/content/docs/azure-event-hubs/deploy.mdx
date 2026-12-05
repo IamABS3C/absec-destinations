@@ -1,0 +1,50 @@
+---
+title: Deploy methods
+description: How to deploy the Azure Event Hubs destination using the Azure portal form, Azure CLI, or Bicep.
+---
+
+import DeployButton from '../../../components/DeployButton.astro';
+import { template } from '../../../components/data';
+
+export const eh = template('azure-destination-event-hub');
+
+## Deploy to Azure form
+
+<p><DeployButton href={eh.links.deploy_to_azure} /></p>
+
+The portal form configures the namespace tier (Standard minimum), hub partition count (4 by default), retention days (1 to 7 on Standard), Safe Mode network settings, and either a Send SAS rule (`abstract-send`) or Azure RBAC (`Azure Event Hubs Data Sender`).
+
+## Azure CLI
+
+Clone the repository and run `deploy.sh`. Preview changes with what-if before deploying:
+
+```bash
+git clone https://github.com/IamABS3C/absec-destinations
+cd absec-destinations/destinations/azure-event-hubs/templates/azure-destination-event-hub
+az group create -n RESOURCE_GROUP -l LOCATION
+./deploy.sh RESOURCE_GROUP
+./deploy.sh RESOURCE_GROUP --yes
+```
+
+Pass parameter overrides after the resource group name:
+
+```bash
+./deploy.sh RESOURCE_GROUP --yes --parameters namespaceName=my-abstract-eh-ns
+```
+
+## Bicep
+
+Deploy `main.bicep` directly with `az deployment group`:
+
+```bash
+az deployment group what-if \
+  -g RESOURCE_GROUP \
+  --template-file destinations/azure-event-hubs/templates/azure-destination-event-hub/main.bicep \
+  --parameters namespaceName=my-abstract-eh-ns
+
+az deployment group create \
+  -g RESOURCE_GROUP \
+  --mode Incremental \
+  --template-file destinations/azure-event-hubs/templates/azure-destination-event-hub/main.bicep \
+  --parameters namespaceName=my-abstract-eh-ns
+```
