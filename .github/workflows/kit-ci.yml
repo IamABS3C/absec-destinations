@@ -88,13 +88,10 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: ${{ inputs.site-dir }}
       - name: Render per-method Sentinel guide PDFs
-        run: |
-          if [ -f "dist/microsoft-sentinel/build-guide/index.html" ]; then
-            node ../shared/site-kit/ci/build_guide_pdfs.mjs --dist dist --base "${{ inputs.site-base }}" --out ../artifacts/sentinel-guides-pdf
-          fi
+        run: node ../shared/site-kit/ci/build_guide_pdfs.mjs --dist dist --base "${{ inputs.site-base }}" --out ../artifacts/sentinel-guides-pdf
         working-directory: ${{ inputs.site-dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: sentinel-guides-pdf
           path: artifacts/sentinel-guides-pdf
-          if-no-files-found: ignore
+          if-no-files-found: error

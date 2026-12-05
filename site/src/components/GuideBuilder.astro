@@ -227,7 +227,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
         <ul>
           <li><strong>Fallback table (<code>AbstractEventLogs_CL</code>):</strong> holds every ACS field for events not diverted by store-once rules.</li>
           <li><strong>Microsoft ASIM tables (<code>enableAsim</code>):</strong> maps activity events into eight normalized ASIM tables (<code>ASimAuthenticationEventLogs</code>, <code>ASimAuditEventLogs</code>, <code>ASimNetworkSessionLogs</code>, <code>ASimDnsActivityLogs</code>, <code>ASimWebSessionLogs</code>, <code>ASimProcessEventLogs</code>, <code>ASimFileEventLogs</code>, <code>ASimRegistryEventLogs</code>).</li>
-          <li><strong>Vendor tables (<code>nativeVendors</code>):</strong> writes supported sources (such as Okta into <code>OktaV2_CL</code>, CEF into <code>CommonSecurityLog</code>, AWS CloudTrail into <code>AWSCloudTrail</code>) using Microsoft's connector schema. Past 20 dataflows, group vendors into family DCRs via <code>laneFamilies</code>.</li>
+          <li><strong>Vendor tables (<code>nativeVendors</code>):</strong> writes supported sources (such as Okta into <code>OktaV2_CL</code>, CEF into <code>CommonSecurityLog</code>, AWS CloudTrail into <code>AWSCloudTrail</code>) using Microsoft's connector schema. Past 20 dataflows, group vendor families into separate family DCRs with <code>laneFamilies</code>.</li>
           <li><strong>Store each event once:</strong> enable <code>excludeAsimFromAbstractTable</code> (and keep <code>excludeNativeVendorsFromAsim=true</code>) so events stored in ASIM or vendor tables are not duplicated in <code>AbstractEventLogs_CL</code>.</li>
         </ul>
       </section>
@@ -235,10 +235,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
       <section class="guide-section-block" data-section="workbooks" hidden>
         <h2>Workbooks</h2>
         <p>
-          Setting <code>deployWorkbooks=true</code> deploys the <strong>Abstract Security for Microsoft Sentinel</strong> workbook under <strong>Microsoft Sentinel &gt; Workbooks &gt; My workbooks</strong>.
-        </p>
-        <p>
-          In the next release, the solution expands to a four-workbook suite linked to each other: <strong>Operations</strong>, <strong>Detection &amp; Response</strong>, <strong>Cost &amp; Value</strong>, and <strong>Discovery &amp; Assessment</strong>.
+          Setting <code>deployWorkbooks=true</code> deploys the <strong>Abstract Security for Microsoft Sentinel</strong> workbook under <strong>Microsoft Sentinel &gt; Workbooks &gt; My workbooks</strong> (with eight tabs: overview, sources and coverage, data health, security activity, detections and response, cost and volume, compare workspaces, and how to use).
         </p>
       </section>
 
@@ -261,19 +258,12 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
       <section class="guide-section-block" data-section="api-connector" hidden>
         <h2>Abstract API connector</h2>
         <p>
-          The Abstract API connector uses Microsoft Sentinel's Codeless Connector Framework (<code>RestApiPoller</code>) to pull Abstract posture and metrics into custom Log Analytics tables (shipping in the next release):
+          The <strong>Abstract Security API connector</strong> is the Logic Apps custom connector (<code>Microsoft.Web/customApis</code>) that the three playbooks (<code>Abstract-Enrich-Incident</code>, <code>Abstract-Verdict</code>, and <code>Abstract-Tune-At-Source</code>) call the Abstract API through.
         </p>
-        <table>
-          <thead>
-            <tr><th>Poller</th><th>Abstract API endpoint</th><th>Target table</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Insights</td><td><code>GET /v1/insights/?sort=-created_at</code></td><td><code>AbstractInsights_CL</code>, <code>ASimAlertEventLogs</code></td></tr>
-            <tr><td>Rules</td><td><code>GET /v3/rules/</code></td><td><code>AbstractRules_CL</code></td></tr>
-            <tr><td>Volume</td><td><code>GET /v1/dashboard/metrics?timeframe=1D</code></td><td><code>AbstractVolume_CL</code></td></tr>
-            <tr><td>MTTX</td><td><code>GET /v1/insights/dashboard/mttx</code></td><td><code>AbstractMttx_CL</code></td></tr>
-          </tbody>
-        </table>
+        <ul>
+          <li><strong>Included with playbooks:</strong> deployed automatically when <code>deployPlaybooks=true</code>, or on its own from <code>_pieces/azure-destination-sentinel-solution/playbook-connector/azuredeploy.json</code> (inputs: <code>location</code> and <code>abstractBaseUrl</code>).</li>
+          <li><strong>Authentication:</strong> when <code>keyVaultMode</code> is <code>None</code> and <code>keyVaultSecretUri</code> is supplied, configure the Abstract API key on each playbook connection (<code>abstractsecurity-&lt;playbook&gt;</code>) and set <code>abstractVendorAccountId</code>.</li>
+        </ul>
       </section>
 
       <section class="guide-section-block" data-section="discovery" hidden>
@@ -283,7 +273,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
         </p>
         <ul>
           <li><strong>Portal or Azure CLI:</strong> deploy <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery</code> to write CSVs, an HTML report, and an optional inventory workbook to a storage account you own.</li>
-          <li><strong>Guided installer (after next release):</strong> run <code>abstract-sentinel discovery inventory</code> and <code>abstract-sentinel discovery assessment</code> locally from the same tool.</li>
+          <li><strong>Menu scripts:</strong> run <code>abstract-discovery-menu.sh</code> (Bash) or <code>abstract-discovery-menu.ps1</code> (PowerShell 7.2+) under <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/</code>.</li>
         </ul>
       </section>
 
@@ -291,7 +281,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
         <h2>Connect Abstract and verify arrival</h2>
         <ol>
           <li>In Abstract, add the <strong>Azure Sentinel Destination</strong> integration using the Entra app's Client ID, Client Secret, and Tenant ID plus the deployment outputs: <code>dataCollectionEndpointUrl</code>, <code>dataCollectionRuleImmutableId</code>, and stream <code>Custom-AbstractEventLogs_CL</code>.</li>
-          <li>Route a low-volume source and wait 2 to 6 minutes for a new custom table to surface rows.</li>
+          <li>Route a low-volume source and wait about 6 minutes for a new custom table to surface rows (about 1.5 minutes for an existing table).</li>
           <li>Verify rows stored in Log Analytics (an HTTP <code>204</code> from the ingestion endpoint means receipt, not storage):</li>
         </ol>
         <pre><code>AbstractEventLogs_CL

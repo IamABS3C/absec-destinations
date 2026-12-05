@@ -33,14 +33,16 @@ URL = re.compile(r"https://[^\s)\"'<>\\`]+")
 # Unreleased installer paths that arrive with the next publish; validated once the folder exists.
 PENDING_RELEASE_DIRS = ("destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/",)
 ATTR_PLACEHOLDER = re.compile(r"\{[^}]+\}")
-TEXT_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}|\{[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\}")
+TEXT_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}|\{[A-Za-z_][A-Za-z0-9_.-]*\}")
+DOUBLE_BRACE_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
 OLD_GUIDE_LINK = re.compile(r"abstract-cloud-templates/[^\s\"')>]*GUIDE\.md")
 SKIP_TEXT_TAGS = {"script", "style", "code", "pre", "textarea", "noscript"}
 
 
 class _HtmlPlaceholderScanner(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, strict: bool = True) -> None:
         super().__init__(convert_charrefs=True)
+        self._strict = strict
         self._stack: list[str] = []
         self.findings: list[str] = []
 
@@ -50,10 +52,24 @@ class _HtmlPlaceholderScanner(HTMLParser):
         for name, val in attrs:
             if val is None:
                 continue
-            if name.lower() in ("href", "src"):
-                decoded = unquote(html.unescape(val))
-                if m := ATTR_PLACEHOLDER.search(decoded):
-                    self.findings.append(f"unfilled placeholder {m.group(0)} in {name}={val!r}")
+            kl = name.lower()
+            if kl == "data-code":
+                continue
+            if kl.startswith("data-"):
+                try:
+                    json.loads(val)
+                    continue
+                except ValueError:
+                    pass
+            decoded = unquote(html.unescape(val))
+            if kl in ("href", "src"):
+                rx = ATTR_PLACEHOLDER
+            elif self._strict:
+                rx = TEXT_PLACEHOLDER
+            else:
+                rx = DOUBLE_BRACE_PLACEHOLDER
+            for m in rx.finditer(decoded):
+                self.findings.append(f"unfilled placeholder {m.group(0)} in {name}={val!r}")
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
@@ -65,7 +81,8 @@ class _HtmlPlaceholderScanner(HTMLParser):
     def handle_data(self, data: str) -> None:
         if any(t in SKIP_TEXT_TAGS for t in self._stack):
             return
-        if m := TEXT_PLACEHOLDER.search(data):
+        rx = TEXT_PLACEHOLDER if self._strict else DOUBLE_BRACE_PLACEHOLDER
+        for m in rx.finditer(data):
             self.findings.append(f"unfilled placeholder {m.group(0)} in HTML text")
 
 
@@ -160,7 +177,8 @@ def main() -> int:
             text = f.read_text(encoding="utf-8", errors="replace")
             if not rel_dist.startswith(("sentinel-walkthrough/", "sentinel-discovery/")) and OLD_GUIDE_LINK.search(text):
                 problems.append(f"site {rel_dist}: links back to old abstract-cloud-templates GUIDE.md")
-            scanner = _HtmlPlaceholderScanner()
+            strict = not rel_dist.startswith(("sentinel-walkthrough/", "sentinel-discovery/"))
+            scanner = _HtmlPlaceholderScanner(strict=strict)
             scanner.feed(text)
             scanner.close()
             count["placeholders"] += 1

@@ -142,122 +142,161 @@ async function main() {
   const failures = [];
   let checks = 0;
 
-  try {
-    for (const theme of THEMES) {
-      for (const width of WIDTHS) {
-        const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
-        await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, (route) => route.abort());
-        await context.addInitScript((t) => {
-          localStorage.setItem('starlight-theme', t);
+  const runCombo = async (theme, width) => {
+    const localFailures = [];
+    let localChecks = 0;
+    const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
+    try {
+      await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, (route) => route.abort());
+      await context.addInitScript((t) => {
+        localStorage.setItem('starlight-theme', t);
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      const page = await context.newPage();
+
+      for (const route of pages) {
+        const url = `http://127.0.0.1:${port}${args.base}${route}`;
+        await page.goto(url, { waitUntil: 'load' });
+        await page.evaluate(async (t) => {
           document.documentElement.dataset.theme = t;
+          await document.fonts.ready;
         }, theme);
-        const page = await context.newPage();
 
-        for (const route of pages) {
-          const url = `http://127.0.0.1:${port}${args.base}${route}`;
-          await page.goto(url, { waitUntil: 'networkidle' });
-          await page.evaluate(async (t) => {
-            document.documentElement.dataset.theme = t;
-            await document.fonts.ready;
-          }, theme);
+        const result = await page.evaluate(() => {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const tol = 0.5;
+          const header = document.querySelector('header.header');
+          if (!header) return { errors: ['missing header.header'] };
+          const hRect = header.getBoundingClientRect();
+          const errors = [];
 
-          const result = await page.evaluate(() => {
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const tol = 0.5;
-            const header = document.querySelector('header.header');
-            if (!header) return { errors: ['missing header.header'] };
-            const hRect = header.getBoundingClientRect();
-            const errors = [];
-
-            const checkBox = (name, el) => {
-              if (!el) return;
-              const style = getComputedStyle(el);
-              if (style.display === 'none' || style.visibility === 'hidden') return;
-              const r = el.getBoundingClientRect();
-              if (r.width <= 0 || r.height <= 0) {
-                errors.push(`${name}: zero size (${r.width.toFixed(1)}x${r.height.toFixed(1)})`);
-                return;
+          const checkBox = (name, el) => {
+            if (!el) return;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return;
+            const r = el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) {
+              errors.push(`${name}: zero size (${r.width.toFixed(1)}x${r.height.toFixed(1)})`);
+              return;
+            }
+            if (r.left < -tol || r.top < -tol || r.right > vw + tol || r.bottom > vh + tol) {
+              errors.push(`${name}: outside viewport (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs ${vw}x${vh})`);
+            }
+            if (r.left < hRect.left - tol || r.top < hRect.top - tol || r.right > hRect.right + tol || r.bottom > hRect.bottom + tol) {
+              errors.push(`${name}: clipped by header (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs header ${hRect.left.toFixed(1)},${hRect.top.toFixed(1)}..${hRect.right.toFixed(1)},${hRect.bottom.toFixed(1)})`);
+            }
+            let cur = el;
+            while (cur) {
+              const cs = getComputedStyle(cur);
+              if (cs.clipPath && cs.clipPath !== 'none') {
+                errors.push(`${name}: cropped by clip-path (${cs.clipPath}) on <${cur.tagName.toLowerCase()}>`);
               }
-              if (r.left < -tol || r.top < -tol || r.right > vw + tol || r.bottom > vh + tol) {
-                errors.push(`${name}: outside viewport (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs ${vw}x${vh})`);
+              if (cs.webkitClipPath && cs.webkitClipPath !== 'none') {
+                errors.push(`${name}: cropped by -webkit-clip-path (${cs.webkitClipPath}) on <${cur.tagName.toLowerCase()}>`);
               }
-              if (r.left < hRect.left - tol || r.top < hRect.top - tol || r.right > hRect.right + tol || r.bottom > hRect.bottom + tol) {
-                errors.push(`${name}: clipped by header (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs header ${hRect.left.toFixed(1)},${hRect.top.toFixed(1)}..${hRect.right.toFixed(1)},${hRect.bottom.toFixed(1)})`);
+              if (cs.clip && cs.clip !== 'auto') {
+                errors.push(`${name}: cropped by clip (${cs.clip}) on <${cur.tagName.toLowerCase()}>`);
               }
-              let p = el.parentElement;
-              while (p) {
-                const ps = getComputedStyle(p);
-                if (['hidden', 'clip', 'scroll', 'auto'].some((v) => ps.overflowX === v || ps.overflowY === v)) {
-                  const pr = p.getBoundingClientRect();
+              if (cs.maskImage && cs.maskImage !== 'none') {
+                errors.push(`${name}: cropped by mask-image (${cs.maskImage}) on <${cur.tagName.toLowerCase()}>`);
+              }
+              if (cs.webkitMaskImage && cs.webkitMaskImage !== 'none') {
+                errors.push(`${name}: cropped by -webkit-mask-image (${cs.webkitMaskImage}) on <${cur.tagName.toLowerCase()}>`);
+              }
+              if (cur !== el) {
+                const clipsOverflow = ['hidden', 'clip', 'scroll', 'auto'].some((v) => cs.overflowX === v || cs.overflowY === v);
+                const clipsContain = /\b(paint|strict|content)\b/.test(cs.contain || '');
+                if (clipsOverflow || clipsContain) {
+                  const pr = cur.getBoundingClientRect();
                   if (r.left < pr.left - tol || r.top < pr.top - tol || r.right > pr.right + tol || r.bottom > pr.bottom + tol) {
-                    errors.push(`${name}: clipped by ancestor <${p.tagName.toLowerCase()}.${p.className}> (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs ${pr.left.toFixed(1)},${pr.top.toFixed(1)}..${pr.right.toFixed(1)},${pr.bottom.toFixed(1)})`);
+                    errors.push(`${name}: clipped by ancestor <${cur.tagName.toLowerCase()}.${cur.className}> (${r.left.toFixed(1)},${r.top.toFixed(1)}..${r.right.toFixed(1)},${r.bottom.toFixed(1)} vs ${pr.left.toFixed(1)},${pr.top.toFixed(1)}..${pr.right.toFixed(1)},${pr.bottom.toFixed(1)})`);
                   }
                 }
-                p = p.parentElement;
               }
-              if (el.tagName === 'IMG' && (!el.complete || el.naturalWidth === 0)) {
+              cur = cur.parentElement;
+            }
+            if (el.tagName === 'IMG') {
+              if (!el.complete || el.naturalWidth === 0) {
                 errors.push(`${name}: image failed to load (${el.getAttribute('src')})`);
+              } else if (el.naturalHeight > 0) {
+                const natRatio = el.naturalWidth / el.naturalHeight;
+                const renRatio = r.width / r.height;
+                if (style.objectFit === 'cover' || Math.abs(renRatio - natRatio) / natRatio > 0.05) {
+                  errors.push(`${name}: aspect ratio cropped or distorted (${renRatio.toFixed(2)} vs natural ${natRatio.toFixed(2)}, object-fit ${style.objectFit})`);
+                }
               }
-            };
-
-            checkBox('header', header);
-            checkBox('.title-wrapper', header.querySelector('.title-wrapper'));
-            checkBox('.site-title', header.querySelector('.site-title'));
-            const imgs = [...header.querySelectorAll('.site-title img')];
-            const visibleImgs = imgs.filter((img) => getComputedStyle(img).display !== 'none');
-            if (visibleImgs.length !== 1) {
-              errors.push(`expected 1 visible logo img, got ${visibleImgs.length}`);
             }
-            for (const img of visibleImgs) checkBox('logo img', img);
+          };
 
-            const label = header.querySelector('.abs-site-label');
-            checkBox('.abs-site-label', label);
-            if (label && label.scrollWidth > label.clientWidth + 1) {
-              errors.push(`.abs-site-label truncated (scrollWidth ${label.scrollWidth} > clientWidth ${label.clientWidth})`);
-            }
-            const siteTitle = header.querySelector('.site-title');
-            if (siteTitle && siteTitle.scrollWidth > siteTitle.clientWidth + 1) {
-              errors.push(`.site-title truncated (scrollWidth ${siteTitle.scrollWidth} > clientWidth ${siteTitle.clientWidth})`);
-            }
+          checkBox('header', header);
+          checkBox('.title-wrapper', header.querySelector('.title-wrapper'));
+          checkBox('.site-title', header.querySelector('.site-title'));
+          const imgs = [...header.querySelectorAll('.site-title img')];
+          const visibleImgs = imgs.filter((img) => getComputedStyle(img).display !== 'none');
+          if (visibleImgs.length !== 1) {
+            errors.push(`expected 1 visible logo img, got ${visibleImgs.length}`);
+          }
+          for (const img of visibleImgs) checkBox('logo img', img);
 
-            const searchBtn = header.querySelector('site-search button');
-            checkBox('search button', searchBtn);
-            const rightGroup = header.querySelector('.right-group');
-            checkBox('.right-group', rightGroup);
-            for (const el of header.querySelectorAll('.social-icons a, starlight-theme-select select')) {
-              checkBox(el.tagName.toLowerCase(), el);
-            }
-
-            // Ensure title-wrapper, search button, and right-group do not overlap horizontally.
-            const tw = header.querySelector('.title-wrapper')?.getBoundingClientRect();
-            const sb = searchBtn?.getBoundingClientRect();
-            const rg = rightGroup?.getBoundingClientRect();
-            if (tw && sb && tw.right > sb.left + tol) {
-              errors.push(`.title-wrapper (${tw.right.toFixed(1)}) overlaps search (${sb.left.toFixed(1)})`);
-            }
-            if (sb && rg && sb.right > rg.left + tol) {
-              errors.push(`search (${sb.right.toFixed(1)}) overlaps .right-group (${rg.left.toFixed(1)})`);
-            }
-
-            return { errors };
-          });
-
-          checks += 1;
-          const slug = slugOf(route);
-          if (width === 1280 || result.errors.length > 0) {
-            await page.screenshot({ path: join(outDir, `${slug}-${width}-${theme}.png`), fullPage: false });
-          } else if (route === '/') {
-            await page.screenshot({ path: join(outDir, `${slug}-${width}-${theme}.png`), fullPage: false });
+          const label = header.querySelector('.abs-site-label');
+          checkBox('.abs-site-label', label);
+          if (label && label.scrollWidth > label.clientWidth + 1) {
+            errors.push(`.abs-site-label truncated (scrollWidth ${label.scrollWidth} > clientWidth ${label.clientWidth})`);
+          }
+          const siteTitle = header.querySelector('.site-title');
+          if (siteTitle && siteTitle.scrollWidth > siteTitle.clientWidth + 1) {
+            errors.push(`.site-title truncated (scrollWidth ${siteTitle.scrollWidth} > clientWidth ${siteTitle.clientWidth})`);
           }
 
-          if (result.errors.length > 0) {
-            for (const e of result.errors) failures.push(`${route} [${width}px ${theme}]: ${e}`);
+          const searchBtn = header.querySelector('site-search button');
+          checkBox('search button', searchBtn);
+          const rightGroup = header.querySelector('.right-group');
+          checkBox('.right-group', rightGroup);
+          for (const el of header.querySelectorAll('.social-icons a, starlight-theme-select select')) {
+            checkBox(el.tagName.toLowerCase(), el);
           }
+
+          // Ensure title-wrapper, search button, and right-group do not overlap horizontally.
+          const tw = header.querySelector('.title-wrapper')?.getBoundingClientRect();
+          const sb = searchBtn?.getBoundingClientRect();
+          const rg = rightGroup?.getBoundingClientRect();
+          if (tw && sb && tw.right > sb.left + tol) {
+            errors.push(`.title-wrapper (${tw.right.toFixed(1)}) overlaps search (${sb.left.toFixed(1)})`);
+          }
+          if (sb && rg && sb.right > rg.left + tol) {
+            errors.push(`search (${sb.right.toFixed(1)}) overlaps .right-group (${rg.left.toFixed(1)})`);
+          }
+
+          return { errors };
+        });
+
+        localChecks += 1;
+        const slug = slugOf(route);
+        if (width === 1280 || result.errors.length > 0) {
+          await page.screenshot({ path: join(outDir, `${slug}-${width}-${theme}.png`), fullPage: false });
+        } else if (route === '/') {
+          await page.screenshot({ path: join(outDir, `${slug}-${width}-${theme}.png`), fullPage: false });
         }
-        await context.close();
+
+        if (result.errors.length > 0) {
+          for (const e of result.errors) localFailures.push(`${route} [${width}px ${theme}]: ${e}`);
+        }
       }
+    } finally {
+      await context.close();
     }
+    return { localFailures, localChecks };
+  };
+
+  try {
+    const combos = THEMES.flatMap((theme) => WIDTHS.map((width) => [theme, width]));
+    const results = await Promise.all(combos.map(([theme, width]) => runCombo(theme, width)));
+    for (const r of results) {
+      checks += r.localChecks;
+      failures.push(...r.localFailures);
+    }
+    failures.sort();
   } finally {
     await browser.close();
     server.close();

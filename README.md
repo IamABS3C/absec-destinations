@@ -36,9 +36,33 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
 
 1. Open **[Build your guide](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/build-guide/)** and pick one deployment method (Deploy to Azure form, `abstract-sentinel` installer, Bicep, or by hand) plus the optional sections you need, then print or save as PDF.
 2. Deploy with **one Azure deployment** using the **Deploy to Azure** button above, Bicep (`main.bicep`), or the guided installer.
-3. For terminal deployments, **`abstract-sentinel`** is one PowerShell 7 tool with an interactive menu, full command-line flags, Azure CLI or Az PowerShell support, and Sentinel Discovery built in.
+3. For terminal deployments, use the current guided menu scripts (available now):
 
-   > **Available after the next release.** Until `destinations/microsoft-sentinel/installer/` and `destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/` receive the next release, use the current shell menus under `destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/`.
+   Sentinel solution in Azure Cloud Shell (Bash) or any shell with the Azure CLI signed in:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh && bash abstract-sentinel-menu.sh
+   ```
+
+   Sentinel solution in PowerShell 7.2 or later with the Azure CLI signed in:
+
+   ```powershell
+   Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1 -OutFile abstract-sentinel-menu.ps1; ./abstract-sentinel-menu.ps1
+   ```
+
+   Sentinel Discovery in Azure Cloud Shell (Bash) or PowerShell 7.2+:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.sh && bash abstract-discovery-menu.sh
+   ```
+
+   ```powershell
+   Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.ps1 -OutFile abstract-discovery-menu.ps1; ./abstract-discovery-menu.ps1
+   ```
+
+4. **`abstract-sentinel`** replaces both menus with one PowerShell 7 tool featuring an interactive menu, full command-line flags, Azure CLI or Az PowerShell support, and Sentinel Discovery built in.
+
+   > **Available after the next release.** Until `destinations/microsoft-sentinel/installer/` and `destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/` receive the next release, use the current menu scripts above.
 
    In Azure Cloud Shell (Bash) or Linux/macOS (installs PowerShell 7 for the current user if missing):
 
@@ -52,7 +76,7 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
    irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
    ```
 
-4. To inspect a workspace before deploying, run **[Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/)** (or `abstract-sentinel discovery inventory` after the next release).
+5. To inspect a workspace before deploying, run **[Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/)** (via the portal button above or the Discovery menu scripts).
 
 ## Documentation
 
