@@ -64,7 +64,7 @@
             "name": "secretUri",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault secret URI of the Abstract API key (optional)",
-            "toolTip": "For example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. Leave empty to set it later.",
+            "toolTip": "For example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group with Azure Resource Manager for template deployment on; the deployment sets the key on the playbook's Abstract connection from it. Leave empty to set it later.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -72,6 +72,13 @@
               "validationMessage": "Paste the secret's URI, or leave it empty."
             },
             "visible": true
+          },
+          {
+            "name": "grantRoles",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Grant the playbook's roles",
+            "toolTip": "Microsoft Sentinel Responder on the workspace and, with a secret URI, Key Vault Secrets User on that secret, for the playbook's managed identity. Needs Owner or User Access Administrator. Off when it already holds them.",
+            "defaultValue": true
           },
           {
             "name": "baseUrl",
@@ -95,6 +102,7 @@
       "location": "[location()]",
       "abstractVendorAccountId": "[steps('options').vendorAccount]",
       "keyVaultSecretUri": "[steps('options').secretUri]",
+      "grantPlaybookRoles": "[steps('options').grantRoles]",
       "abstractBaseUrl": "[steps('options').baseUrl]"
     }
   }

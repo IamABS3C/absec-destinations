@@ -1,0 +1,2300 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "type": "string",
+      "minLength": 1,
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Not used; workspace-location is."
+      }
+    },
+    "workspace-location": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Region of the Log Analytics workspace."
+      }
+    },
+    "workspace": {
+      "defaultValue": "",
+      "type": "string",
+      "metadata": {
+        "description": "Log Analytics workspace with Microsoft Sentinel."
+      }
+    },
+    "resourceGroupName": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().name]",
+      "metadata": {
+        "description": "Resource group of the workspace."
+      }
+    },
+    "subscription": {
+      "type": "string",
+      "defaultValue": "[last(split(subscription().id, '/'))]",
+      "metadata": {
+        "description": "Subscription of the workspace."
+      }
+    }
+  },
+  "variables": {
+    "email": "support@abstract.security",
+    "_email": "[variables('email')]",
+    "_solutionName": "Abstract Security CCF",
+    "_solutionVersion": "1.0.0",
+    "solutionId": "abstractsecurity.abstract-sentinel-ccf",
+    "_solutionId": "[variables('solutionId')]",
+    "workspaceResourceId": "[resourceId('microsoft.OperationalInsights/Workspaces', parameters('workspace'))]",
+    "dataConnectorCCPVersion": "1.0.0",
+    "_dataConnectorContentIdConnectorDefinition1": "AbstractSecurityPush",
+    "dataConnectorTemplateNameConnectorDefinition1": "[concat(parameters('workspace'),'-dc-',uniquestring(variables('_dataConnectorContentIdConnectorDefinition1')))]",
+    "_dataConnectorContentIdConnections1": "AbstractSecurityPushConnections",
+    "dataConnectorTemplateNameConnections1": "[concat(parameters('workspace'),'-dc-',uniquestring(variables('_dataConnectorContentIdConnections1')))]",
+    "dataCollectionEndpointId1": "[concat('/subscriptions/',parameters('subscription'),'/resourceGroups/',parameters('resourceGroupName'),'/providers/Microsoft.Insights/dataCollectionEndpoints/',parameters('workspace'))]",
+    "_solutioncontentProductId": "[concat(take(variables('_solutionId'),50),'-','sl','-', uniqueString(concat(variables('_solutionId'),'-','Solution','-',variables('_solutionId'),'-', variables('_solutionVersion'))))]"
+  },
+  "resources": [
+    {
+      "name": "[concat(parameters('workspace'),'/AbstractLake_CL')]",
+      "apiVersion": "2025-07-01",
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "properties": {
+        "plan": "Auxiliary",
+        "totalRetentionInDays": 365,
+        "schema": {
+          "name": "AbstractLake_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "dateTime"
+            },
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "agent",
+              "type": "dynamic"
+            },
+            {
+              "name": "aggregation_count",
+              "type": "real"
+            },
+            {
+              "name": "aggregation_end",
+              "type": "dateTime"
+            },
+            {
+              "name": "aggregation_start",
+              "type": "dateTime"
+            },
+            {
+              "name": "cloud",
+              "type": "dynamic"
+            },
+            {
+              "name": "container",
+              "type": "dynamic"
+            },
+            {
+              "name": "correlated_count",
+              "type": "real"
+            },
+            {
+              "name": "customer_id",
+              "type": "string"
+            },
+            {
+              "name": "customer_name",
+              "type": "string"
+            },
+            {
+              "name": "data_stream",
+              "type": "dynamic"
+            },
+            {
+              "name": "dest_address",
+              "type": "string"
+            },
+            {
+              "name": "dest_ipv4",
+              "type": "string"
+            },
+            {
+              "name": "dest_ipv6",
+              "type": "string"
+            },
+            {
+              "name": "dest_port",
+              "type": "real"
+            },
+            {
+              "name": "destination",
+              "type": "dynamic"
+            },
+            {
+              "name": "device",
+              "type": "dynamic"
+            },
+            {
+              "name": "dns",
+              "type": "dynamic"
+            },
+            {
+              "name": "email",
+              "type": "dynamic"
+            },
+            {
+              "name": "error",
+              "type": "dynamic"
+            },
+            {
+              "name": "event",
+              "type": "dynamic"
+            },
+            {
+              "name": "ext",
+              "type": "dynamic"
+            },
+            {
+              "name": "file",
+              "type": "dynamic"
+            },
+            {
+              "name": "group",
+              "type": "dynamic"
+            },
+            {
+              "name": "host",
+              "type": "dynamic"
+            },
+            {
+              "name": "host_address",
+              "type": "string"
+            },
+            {
+              "name": "host_ipv4",
+              "type": "string"
+            },
+            {
+              "name": "host_ipv6",
+              "type": "string"
+            },
+            {
+              "name": "host_name",
+              "type": "string"
+            },
+            {
+              "name": "http",
+              "type": "dynamic"
+            },
+            {
+              "name": "acs_id",
+              "type": "string"
+            },
+            {
+              "name": "identity",
+              "type": "string"
+            },
+            {
+              "name": "ingested_time",
+              "type": "dateTime"
+            },
+            {
+              "name": "insertion_time",
+              "type": "dateTime"
+            },
+            {
+              "name": "labels",
+              "type": "string"
+            },
+            {
+              "name": "log",
+              "type": "dynamic"
+            },
+            {
+              "name": "matched_rules",
+              "type": "dynamic"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            },
+            {
+              "name": "network",
+              "type": "dynamic"
+            },
+            {
+              "name": "organization",
+              "type": "dynamic"
+            },
+            {
+              "name": "process",
+              "type": "dynamic"
+            },
+            {
+              "name": "product",
+              "type": "string"
+            },
+            {
+              "name": "registry",
+              "type": "dynamic"
+            },
+            {
+              "name": "related",
+              "type": "dynamic"
+            },
+            {
+              "name": "related_events",
+              "type": "dynamic"
+            },
+            {
+              "name": "resource",
+              "type": "dynamic"
+            },
+            {
+              "name": "risk_score",
+              "type": "real"
+            },
+            {
+              "name": "rule",
+              "type": "dynamic"
+            },
+            {
+              "name": "service",
+              "type": "dynamic"
+            },
+            {
+              "name": "severity",
+              "type": "string"
+            },
+            {
+              "name": "source",
+              "type": "dynamic"
+            },
+            {
+              "name": "source_address",
+              "type": "string"
+            },
+            {
+              "name": "source_ipv4",
+              "type": "string"
+            },
+            {
+              "name": "source_ipv6",
+              "type": "string"
+            },
+            {
+              "name": "source_port",
+              "type": "real"
+            },
+            {
+              "name": "span_id",
+              "type": "string"
+            },
+            {
+              "name": "tags",
+              "type": "dynamic"
+            },
+            {
+              "name": "threat",
+              "type": "dynamic"
+            },
+            {
+              "name": "tls",
+              "type": "dynamic"
+            },
+            {
+              "name": "trace_id",
+              "type": "string"
+            },
+            {
+              "name": "transaction_id",
+              "type": "string"
+            },
+            {
+              "name": "acs_type",
+              "type": "string"
+            },
+            {
+              "name": "url",
+              "type": "dynamic"
+            },
+            {
+              "name": "user",
+              "type": "dynamic"
+            },
+            {
+              "name": "user_agent",
+              "type": "string"
+            },
+            {
+              "name": "user_id",
+              "type": "string"
+            },
+            {
+              "name": "user_name",
+              "type": "string"
+            },
+            {
+              "name": "vendor",
+              "type": "string"
+            },
+            {
+              "name": "vulnerability_id",
+              "type": "string"
+            },
+            {
+              "name": "timestamp",
+              "type": "dateTime"
+            },
+            {
+              "name": "acs_resource_id",
+              "type": "string"
+            },
+            {
+              "name": "acs_resource_name",
+              "type": "string"
+            },
+            {
+              "name": "acs_resource_type",
+              "type": "string"
+            },
+            {
+              "name": "resource_additional_data",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/contentTemplates",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('dataConnectorTemplateNameConnectorDefinition1'), variables('dataConnectorCCPVersion'))]",
+      "location": "[parameters('workspace-location')]",
+      "dependsOn": [
+        "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
+      ],
+      "properties": {
+        "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+        "displayName": "Abstract Security (Push, one click)",
+        "contentKind": "DataConnector",
+        "mainTemplate": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "[variables('dataConnectorCCPVersion')]",
+          "parameters": {},
+          "variables": {},
+          "resources": [
+            {
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',variables('_dataConnectorContentIdConnectorDefinition1'))]",
+              "apiVersion": "2022-09-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions",
+              "location": "[parameters('workspace-location')]",
+              "kind": "Customizable",
+              "properties": {
+                "connectorUiConfig": {
+                  "id": "AbstractSecurityPush",
+                  "title": "Abstract Security (Push, one click)",
+                  "publisher": "Abstract Security",
+                  "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg==",
+                  "descriptionMarkdown": "**Abstract Security** pushes normalized security events into Microsoft Sentinel. **Deploy** creates the Entra app and secret, the Data Collection Rule with every Abstract route, the tables and the Monitoring Metrics Publisher role, in one click. One input stream (`Custom-AbstractEventLogs_CL`) feeds: the Abstract table, eight ASIM tables (ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs), CommonSecurityLog for CEF-native vendors, OktaV2_CL for Okta, and a lake-only table on the Auxiliary plan.",
+                  "graphQueries": [
+                    {
+                      "metricName": "Abstract events",
+                      "legend": "AbstractEventLogs_CL",
+                      "baseQuery": "AbstractEventLogs_CL"
+                    },
+                    {
+                      "metricName": "Abstract CEF events",
+                      "legend": "CommonSecurityLog (Abstract)",
+                      "baseQuery": "CommonSecurityLog | where _ResourceId has 'Abstract-Push-DCR' or Type == 'CommonSecurityLog'"
+                    }
+                  ],
+                  "sampleQueries": [
+                    {
+                      "description": "Abstract events, last 24h",
+                      "query": "AbstractEventLogs_CL\n| where TimeGenerated > ago(24h)\n| sort by TimeGenerated desc"
+                    },
+                    {
+                      "description": "Where Abstract events landed (every table)",
+                      "query": "union withsource=Table AbstractEventLogs_CL, CommonSecurityLog, OktaV2_CL, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs\n| where TimeGenerated > ago(24h)\n| summarize Events = count() by Table"
+                    }
+                  ],
+                  "dataTypes": [
+                    {
+                      "name": "AbstractEventLogs_CL",
+                      "lastDataReceivedQuery": "AbstractEventLogs_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                    }
+                  ],
+                  "connectivityCriteria": [
+                    {
+                      "type": "IsConnectedQuery",
+                      "value": [
+                        "AbstractEventLogs_CL\n| summarize LastLogReceived = max(TimeGenerated)\n| project IsConnected = LastLogReceived > ago(7d)"
+                      ]
+                    }
+                  ],
+                  "availability": {
+                    "status": 1,
+                    "isPreview": true
+                  },
+                  "permissions": {
+                    "resourceProvider": [
+                      {
+                        "provider": "Microsoft.OperationalInsights/workspaces",
+                        "permissionsDisplayText": "read and write permissions are required.",
+                        "providerDisplayName": "Workspace",
+                        "scope": "Workspace",
+                        "requiredPermissions": {
+                          "write": true,
+                          "read": true,
+                          "delete": true
+                        }
+                      }
+                    ],
+                    "customs": [
+                      {
+                        "name": "Microsoft Entra",
+                        "description": "Permission to create an app registration in Microsoft Entra ID (Application Developer or higher)."
+                      },
+                      {
+                        "name": "Microsoft Azure",
+                        "description": "Permission to assign Monitoring Metrics Publisher on the data collection rule (Owner or User Access Administrator)."
+                      }
+                    ]
+                  },
+                  "instructionSteps": [
+                    {
+                      "title": "1. Create the Abstract routes and the Entra app",
+                      "description": "Deploy creates the tables, the Data Collection Rule with every Abstract route, an Entra application with a secret, and Monitoring Metrics Publisher for it on the rule.",
+                      "instructions": [
+                        {
+                          "type": "Markdown",
+                          "parameters": {
+                            "content": "#### One click\nSelect **Deploy**. Use the Microsoft Sentinel experience in the **Azure portal**: Microsoft documents that this step can fail from the Defender portal."
+                          }
+                        },
+                        {
+                          "type": "DeployPushConnectorButton",
+                          "parameters": {
+                            "label": "Deploy Abstract Security push connector resources",
+                            "applicationDisplayName": "Abstract Security Sentinel Push Connector"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "2. Paste these into the Abstract Azure Sentinel destination",
+                      "description": "Abstract > Integrations > Destinations > Azure Sentinel.",
+                      "instructions": [
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "Tenant ID (Directory ID)",
+                            "fillWith": [
+                              "TenantId"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "Client ID (Entra application ID)",
+                            "fillWith": [
+                              "ApplicationId"
+                            ],
+                            "placeholder": "Deploy to get the application ID"
+                          }
+                        },
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "Client secret",
+                            "fillWith": [
+                              "ApplicationSecret"
+                            ],
+                            "placeholder": "Deploy to get the secret"
+                          }
+                        },
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "Data Collection Endpoint URI",
+                            "fillWith": [
+                              "DataCollectionEndpoint"
+                            ],
+                            "placeholder": "Deploy to get the DCE URI"
+                          }
+                        },
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "DCR Immutable ID",
+                            "fillWith": [
+                              "DataCollectionRuleId"
+                            ],
+                            "placeholder": "Deploy to get the DCR immutable ID"
+                          }
+                        },
+                        {
+                          "type": "CopyableLabel",
+                          "parameters": {
+                            "label": "Log Stream Name",
+                            "value": "Custom-AbstractEventLogs_CL"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnectorDefinition1')))]",
+              "apiVersion": "2022-01-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+              "properties": {
+                "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectorDefinitions', variables('_dataConnectorContentIdConnectorDefinition1'))]",
+                "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+                "kind": "DataConnector",
+                "version": "[variables('dataConnectorCCPVersion')]",
+                "source": {
+                  "sourceId": "[variables('_solutionId')]",
+                  "name": "[variables('_solutionName')]",
+                  "kind": "Solution"
+                },
+                "author": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security"
+                },
+                "support": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security",
+                  "tier": "Partner",
+                  "link": "https://www.abstract.security/contact-us"
+                },
+                "dependencies": {
+                  "criteria": [
+                    {
+                      "version": "[variables('dataConnectorCCPVersion')]",
+                      "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                      "kind": "ResourcesDataConnector"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Abstract-Push-DCR",
+              "apiVersion": "2022-06-01",
+              "type": "Microsoft.Insights/dataCollectionRules",
+              "location": "[parameters('workspace-location')]",
+              "kind": null,
+              "properties": {
+                "dataCollectionEndpointId": "[variables('dataCollectionEndpointId1')]",
+                "streamDeclarations": {
+                  "Custom-AbstractEventLogs_CL": {
+                    "columns": [
+                      {
+                        "name": "action",
+                        "type": "string"
+                      },
+                      {
+                        "name": "agent",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "aggregation_count",
+                        "type": "real"
+                      },
+                      {
+                        "name": "aggregation_end",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "aggregation_start",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "cloud",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "container",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "correlated_count",
+                        "type": "real"
+                      },
+                      {
+                        "name": "customer_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "customer_name",
+                        "type": "string"
+                      },
+                      {
+                        "name": "data_stream",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "dest_address",
+                        "type": "string"
+                      },
+                      {
+                        "name": "dest_ipv4",
+                        "type": "string"
+                      },
+                      {
+                        "name": "dest_ipv6",
+                        "type": "string"
+                      },
+                      {
+                        "name": "dest_port",
+                        "type": "real"
+                      },
+                      {
+                        "name": "destination",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "device",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "dns",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "email",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "error",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "event",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "ext",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "file",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "group",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "host",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "host_address",
+                        "type": "string"
+                      },
+                      {
+                        "name": "host_ipv4",
+                        "type": "string"
+                      },
+                      {
+                        "name": "host_ipv6",
+                        "type": "string"
+                      },
+                      {
+                        "name": "host_name",
+                        "type": "string"
+                      },
+                      {
+                        "name": "http",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "identity",
+                        "type": "string"
+                      },
+                      {
+                        "name": "ingested_time",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "insertion_time",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "labels",
+                        "type": "string"
+                      },
+                      {
+                        "name": "log",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "matched_rules",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "message",
+                        "type": "string"
+                      },
+                      {
+                        "name": "network",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "organization",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "process",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "product",
+                        "type": "string"
+                      },
+                      {
+                        "name": "registry",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "related",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "related_events",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "resource",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "risk_score",
+                        "type": "real"
+                      },
+                      {
+                        "name": "rule",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "service",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "severity",
+                        "type": "string"
+                      },
+                      {
+                        "name": "source",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "source_address",
+                        "type": "string"
+                      },
+                      {
+                        "name": "source_ipv4",
+                        "type": "string"
+                      },
+                      {
+                        "name": "source_ipv6",
+                        "type": "string"
+                      },
+                      {
+                        "name": "source_port",
+                        "type": "real"
+                      },
+                      {
+                        "name": "span_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "tags",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "threat",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "tls",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "trace_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "transaction_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "type",
+                        "type": "string"
+                      },
+                      {
+                        "name": "url",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "user",
+                        "type": "dynamic"
+                      },
+                      {
+                        "name": "user_agent",
+                        "type": "string"
+                      },
+                      {
+                        "name": "user_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "user_name",
+                        "type": "string"
+                      },
+                      {
+                        "name": "vendor",
+                        "type": "string"
+                      },
+                      {
+                        "name": "vulnerability_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "timestamp",
+                        "type": "datetime"
+                      },
+                      {
+                        "name": "acs_type",
+                        "type": "string"
+                      },
+                      {
+                        "name": "acs_resource_id",
+                        "type": "string"
+                      },
+                      {
+                        "name": "acs_resource_name",
+                        "type": "string"
+                      },
+                      {
+                        "name": "acs_resource_type",
+                        "type": "string"
+                      },
+                      {
+                        "name": "resource_additional_data",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "destinations": {
+                  "logAnalytics": [
+                    {
+                      "workspaceResourceId": "[variables('workspaceResourceId')]",
+                      "name": "abstractSentinelWorkspace"
+                    }
+                  ]
+                },
+                "dataFlows": [
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| extend _sel_AuditEvent_category = tolower(tostring(event.category))\n| extend _sel_AuditEvent_action = tolower(tostring(action)), _sel_AuditEvent_outcome = tolower(tostring(event.outcome)), _sel_AuditEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_AuditEvent_result = case(_sel_AuditEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_AuditEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_AuditEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_AuditEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_AuditEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(action) and (_sel_AuditEvent_category has 'iam' or _sel_AuditEvent_category has 'configuration' or _sel_AuditEvent_category has 'audit' or (isempty(_sel_AuditEvent_category) and isnotempty(tostring(cloud.provider))))) and (_sel_AuditEvent_time > ago(2d))\n| extend _sel_Authentication_category = tolower(tostring(event.category))\n| extend _sel_Authentication_outcome = tolower(tostring(event.outcome)), _sel_Authentication_action = tolower(tostring(action)), _sel_Authentication_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_Authentication_result = case(_sel_Authentication_outcome in ('success', 'succeeded', 'allowed'), 'Success', _sel_Authentication_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked'), 'Failure', _sel_Authentication_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_Authentication_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_Authentication = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and ((_sel_Authentication_category has 'authentication' or _sel_Authentication_category has 'session') and (isnotempty(user_name) or isnotempty(user_id))) and (_sel_Authentication_time > ago(2d))\n| extend _sel_Dns_rcode = toupper(tostring(dns.response_code))\n| extend _sel_Dns_action = tolower(tostring(action)), _sel_Dns_outcome = tolower(tostring(event.outcome)), _sel_Dns_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_Dns_result = case(_sel_Dns_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_Dns_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_Dns_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_Dns_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_Dns = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(tostring(dns.question.name))) and (_sel_Dns_time > ago(2d))\n| extend _sel_FileEvent_category = tolower(tostring(event.category))\n| extend _sel_FileEvent_path = case(isnotempty(tostring(file.path)), tostring(file.path), tostring(file.name))\n| extend _sel_FileEvent_action = tolower(tostring(action)), _sel_FileEvent_outcome = tolower(tostring(event.outcome)), _sel_FileEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_FileEvent_result = case(_sel_FileEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_FileEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_FileEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_FileEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_FileEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_FileEvent_category has 'file' and (isnotempty(tostring(file.path)) or isnotempty(tostring(file.name)))) and (_sel_FileEvent_time > ago(2d))\n| extend _sel_NetworkSession_category = tolower(tostring(event.category))\n| extend _sel_NetworkSession_dir = tolower(tostring(network.direction))\n| extend _sel_NetworkSession_action = tolower(tostring(action)), _sel_NetworkSession_outcome = tolower(tostring(event.outcome)), _sel_NetworkSession_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_NetworkSession_result = case(_sel_NetworkSession_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_NetworkSession_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_NetworkSession_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_NetworkSession_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_NetworkSession = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_NetworkSession_category has 'network' and isempty(tostring(dns.question.name)) and (isnotempty(source_ipv4) or isnotempty(source_ipv6) or isnotempty(dest_ipv4) or isnotempty(dest_ipv6) or source_address matches regex '^[0-9a-fA-F:.]+$' or dest_address matches regex '^[0-9a-fA-F:.]+$')) and (_sel_NetworkSession_time > ago(2d))\n| extend _sel_ProcessEvent_category = tolower(tostring(event.category))\n| extend _sel_ProcessEvent_hasTarget = isnotempty(tostring(process.target.name)) or isnotempty(tostring(process.target.executable)) or isnotempty(tostring(process.target.pid))\n| extend _sel_ProcessEvent_proc = case(isnotempty(tostring(process.executable)), tostring(process.executable), tostring(process.name)), _sel_ProcessEvent_parent = case(isnotempty(tostring(process.parent.executable)), tostring(process.parent.executable), tostring(process.parent.name))\n| extend _sel_ProcessEvent_action = tolower(tostring(action)), _sel_ProcessEvent_outcome = tolower(tostring(event.outcome)), _sel_ProcessEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_ProcessEvent_result = case(_sel_ProcessEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_ProcessEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_ProcessEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_ProcessEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_ProcessEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_ProcessEvent_category has 'process' and (isnotempty(tostring(process.name)) or isnotempty(tostring(process.executable)) or isnotempty(tostring(process.command_line)))) and (_sel_ProcessEvent_time > ago(2d))\n| extend _sel_RegistryEvent_verb = tolower(tostring(action))\n| extend _sel_RegistryEvent_action = tolower(tostring(action)), _sel_RegistryEvent_outcome = tolower(tostring(event.outcome)), _sel_RegistryEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_RegistryEvent_result = case(_sel_RegistryEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_RegistryEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_RegistryEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_RegistryEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_RegistryEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(tostring(registry.path)) or isnotempty(tostring(registry.key))) and (isnotempty(_sel_RegistryEvent_verb) and not(_sel_RegistryEvent_verb contains 'read' or _sel_RegistryEvent_verb contains 'query' or _sel_RegistryEvent_verb startswith 'get' or _sel_RegistryEvent_verb contains 'open' or _sel_RegistryEvent_verb contains 'enum')) and (_sel_RegistryEvent_time > ago(2d))\n| extend _sel_WebSession_category = tolower(tostring(event.category))\n| extend _sel_WebSession_status = toint(http.response.status_code)\n| extend _sel_WebSession_action = tolower(tostring(action)), _sel_WebSession_outcome = tolower(tostring(event.outcome)), _sel_WebSession_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_WebSession_result = case(_sel_WebSession_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_WebSession_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_WebSession_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_WebSession_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_WebSession = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_WebSession_category has 'web' or (isnotempty(tostring(url.original)) and isnotempty(tostring(http.request.method)))) and (_sel_WebSession_time > ago(2d))\n| extend _cef = tostring(event.original) startswith 'CEF:'\n| extend _lake_category = tolower(tostring(event.category))\n| extend _lake = (_lake_category has 'network') and not((_sel_AuditEvent or _sel_Authentication or _sel_Dns or _sel_FileEvent or _sel_NetworkSession or _sel_ProcessEvent or _sel_RegistryEvent or _sel_WebSession)) and not(_cef)\n| where not(_lake)\n| project-away _sel_AuditEvent, _sel_AuditEvent_action, _sel_AuditEvent_category, _sel_AuditEvent_outcome, _sel_AuditEvent_result, _sel_AuditEvent_sev, _sel_AuditEvent_time, _sel_Authentication, _sel_Authentication_action, _sel_Authentication_category, _sel_Authentication_outcome, _sel_Authentication_result, _sel_Authentication_sev, _sel_Authentication_time, _sel_Dns, _sel_Dns_action, _sel_Dns_outcome, _sel_Dns_rcode, _sel_Dns_result, _sel_Dns_sev, _sel_Dns_time, _sel_FileEvent, _sel_FileEvent_action, _sel_FileEvent_category, _sel_FileEvent_outcome, _sel_FileEvent_path, _sel_FileEvent_result, _sel_FileEvent_sev, _sel_FileEvent_time, _sel_NetworkSession, _sel_NetworkSession_action, _sel_NetworkSession_category, _sel_NetworkSession_dir, _sel_NetworkSession_outcome, _sel_NetworkSession_result, _sel_NetworkSession_sev, _sel_NetworkSession_time, _sel_ProcessEvent, _sel_ProcessEvent_action, _sel_ProcessEvent_category, _sel_ProcessEvent_hasTarget, _sel_ProcessEvent_outcome, _sel_ProcessEvent_parent, _sel_ProcessEvent_proc, _sel_ProcessEvent_result, _sel_ProcessEvent_sev, _sel_ProcessEvent_time, _sel_RegistryEvent, _sel_RegistryEvent_action, _sel_RegistryEvent_outcome, _sel_RegistryEvent_result, _sel_RegistryEvent_sev, _sel_RegistryEvent_time, _sel_RegistryEvent_verb, _sel_WebSession, _sel_WebSession_action, _sel_WebSession_category, _sel_WebSession_outcome, _sel_WebSession_result, _sel_WebSession_sev, _sel_WebSession_status, _sel_WebSession_time, _cef, _lake, _lake_category\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+                    "outputStream": "Custom-AbstractEventLogs_CL"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where isnotempty(action) and (_category has 'iam' or _category has 'configuration' or _category has 'audit' or (isempty(_category) and isnotempty(tostring(cloud.provider))))\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = _result,\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.1.2',\n    DvcHostname = host_name,\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = case(\n        _action startswith 'delete' or _action startswith 'remove' or _action startswith 'drop', 'Delete',\n        _action startswith 'disable' or _action startswith 'stop' or _action startswith 'deactivate' or _action startswith 'suspend', 'Disable',\n        _action startswith 'enable' or _action startswith 'start' or _action startswith 'activate', 'Enable',\n        _action startswith 'create' or _action startswith 'add' or _action startswith 'put' or _action startswith 'insert' or _action startswith 'register', 'Create',\n        _action startswith 'get' or _action startswith 'list' or _action startswith 'describe' or _action startswith 'read' or _action startswith 'search' or _action startswith 'lookup', 'Read',\n        _action startswith 'update' or _action startswith 'modify' or _action startswith 'set' or _action startswith 'change' or _action startswith 'attach' or _action startswith 'detach' or _action startswith 'reset' or _action startswith 'replace', 'Set',\n        _action contains 'delet' or _action contains 'remov', 'Delete',\n        _action contains 'deactivat' or _action contains 'disabl' or _action contains 'suspend', 'Disable',\n        _action contains 'activat' or _action contains 'enabl', 'Enable',\n        _action contains 'creat' or _action has 'add', 'Create',\n        _action has 'read' or _action has 'list' or _action has 'get' or _action has 'view', 'Read',\n        _action contains 'updat' or _action contains 'modif' or _action contains 'chang' or _action has 'reset', 'Set',\n        'Other'),\n    Operation = tostring(action),\n    Object = case(isnotempty(tostring(user.target.name)), tostring(user.target.name), isnotempty(tostring(group.name)), tostring(group.name), gettype(resource) == 'array', tostring(resource[0].name), isnotempty(tostring(resource.name)), tostring(resource.name), isnotempty(tostring(service.target_name)), tostring(service.target_name), isnotempty(tostring(cloud.account_name)), tostring(cloud.account_name), isnotempty(tostring(cloud.account_id)), tostring(cloud.account_id), product),\n    ObjectId = case(isnotempty(tostring(user.target.id)), tostring(user.target.id), isnotempty(tostring(group.id)), tostring(group.id), gettype(resource) == 'array', tostring(resource[0].id), tostring(resource.id)),\n    ObjectType = case(isnotempty(tostring(user.target.name)) or isnotempty(tostring(group.name)), 'Directory Service Object', isnotempty(tostring(cloud.provider)), 'Cloud Resource', 'Other'),\n    OriginalObjectType = case(gettype(resource) == 'array', tostring(resource[0].type), tostring(resource.type)),\n    ActorUsername = case(isnotempty(user_name), user_name, user_id),\n    ActorUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    ActorUserId = user_id,\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    HttpUserAgent = user_agent,\n    TargetAppName = case(isnotempty(tostring(service.target_name)), tostring(service.target_name), isnotempty(tostring(service.name)), tostring(service.name), product),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimAuditEventLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where (_category has 'authentication' or _category has 'session') and (isnotempty(user_name) or isnotempty(user_id))\n| extend _outcome = tolower(tostring(event.outcome)), _action = tolower(tostring(action)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventType = iif(_action contains 'logout' or _action contains 'logoff' or _action contains 'signout' or _action contains 'sign_out' or _action contains 'session.end' or _action contains 'session_end', 'Logoff', 'Logon'),\n    EventResult = _result,\n    EventResultDetails = iif(_result == 'Failure', 'Other', ''),\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.1.4',\n    DvcHostname = host_name,\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    TargetUsername = case(isnotempty(user_name), user_name, user_id),\n    TargetUsernameType = case(isempty(user_name), 'Simple', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    TargetUserId = user_id,\n    TargetUserIdType = iif(isnotempty(user_id), 'Other', ''),\n    TargetAppName = case(isnotempty(tostring(service.target_name)), tostring(service.target_name), isnotempty(tostring(service.name)), tostring(service.name), product),\n    TargetAppId = tostring(service.target_id),\n    TargetAppType = 'Other',\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    SrcPortNumber = toint(source_port),\n    SrcGeoCountry = tostring(source.geo.country_name),\n    SrcGeoCity = tostring(source.geo.city_name),\n    SrcGeoRegion = tostring(source.geo.region_name),\n    HttpUserAgent = user_agent,\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimAuthenticationEventLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| where isnotempty(tostring(dns.question.name))\n| extend _rcode = toupper(tostring(dns.response_code))\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = case(isempty(_rcode), _result, _rcode == 'NOERROR', 'Success', 'Failure'),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', case(isempty(_rcode), _result, _rcode == 'NOERROR', 'Success', 'Failure') == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.1.7',\n    DvcHostname = host_name,\n    Dvc = case(isnotempty(host_name), host_name, isnotempty(host_ipv4), host_ipv4, isnotempty(product), product, vendor),\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = 'Query',\n    EventSubType = iif(isnotempty(_rcode) or tolower(tostring(dns.type)) in ('answer', 'response'), 'response', 'request'),\n    DnsQuery = tostring(dns.question.name),\n    DnsQueryTypeName = toupper(tostring(dns.question.type)),\n    DnsQueryClassName = toupper(tostring(dns.question.class)),\n    DnsResponseName = _rcode,\n    EventResultDetails = _rcode,\n    DnsResponseCode = toint(case(_rcode == 'NOERROR', 0, _rcode == 'FORMERR', 1, _rcode == 'SERVFAIL', 2, _rcode == 'NXDOMAIN', 3, _rcode == 'NOTIMP', 4, _rcode == 'REFUSED', 5, tolong(''))),\n    TransactionIdHex = tostring(dns.id),\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    DstIpAddr = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address matches regex '^[0-9a-fA-F:.]+$', dest_address, ''),\n    SrcPortNumber = toint(source_port),\n    Src = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, isnotempty(tostring(source.domain)), tostring(source.domain), host_name),\n    DstPortNumber = toint(dest_port),\n    NetworkProtocol = toupper(tostring(network.transport)),\n    SrcUsername = user_name,\n    DvcAction = case(_action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'pass') or _outcome in ('allow', 'allowed'), 'Allow', _action in ('deny', 'denied', 'block', 'blocked', 'reject', 'rejected') or _outcome in ('deny', 'denied', 'blocked'), 'Deny', _action in ('drop', 'dropped'), 'Drop', ''),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimDnsActivityLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where _category has 'file' and (isnotempty(tostring(file.path)) or isnotempty(tostring(file.name)))\n| extend _path = case(isnotempty(tostring(file.path)), tostring(file.path), tostring(file.name))\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = _result,\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.2.1',\n    EventSchema = 'FileEvent',\n    DvcHostname = host_name,\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = case(_action contains 'delet' or _action contains 'remov', 'FileDeleted', _action contains 'renam', 'FileRenamed', _action contains 'creat' or _action contains 'upload', 'FileCreated', _action contains 'modif' or _action contains 'writ' or _action contains 'updat' or _action contains 'chang', 'FileModified', _action contains 'copy' or _action contains 'copied', 'FileCopied', _action has 'move' or _action has 'moved', 'FileMoved', 'FileAccessed'),\n    TargetFilePath = _path,\n    TargetFilePathType = case(_path contains '://', 'URL', _path startswith '\\\\\\\\', 'Windows Share', _path contains ':\\\\', 'Windows Local', _path startswith '/', 'Unix', ''),\n    TargetFileName = tostring(file.name),\n    TargetFileDirectory = tostring(file.directory),\n    TargetFileExtension = tostring(file.extension),\n    TargetFileMimeType = tostring(file.mime_type),\n    TargetFileMD5 = tostring(file.hash.md5),\n    TargetFileSHA1 = tostring(file.hash.sha1),\n    TargetFileSHA256 = tostring(file.hash.sha256),\n    TargetFileSHA512 = tostring(file.hash.sha512),\n    TargetFileSize = tolong(file.size),\n    ActorUsername = user_name,\n    ActorUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    ActingProcessName = case(isnotempty(tostring(process.executable)), tostring(process.executable), tostring(process.name)),\n    ActingProcessCommandLine = tostring(process.command_line),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimFileEventLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where _category has 'network' and isempty(tostring(dns.question.name)) and (isnotempty(source_ipv4) or isnotempty(source_ipv6) or isnotempty(dest_ipv4) or isnotempty(dest_ipv6) or source_address matches regex '^[0-9a-fA-F:.]+$' or dest_address matches regex '^[0-9a-fA-F:.]+$')\n| extend _dir = tolower(tostring(network.direction))\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = _result,\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.2.6',\n    DvcHostname = host_name,\n    Dvc = case(isnotempty(host_name), host_name, isnotempty(host_ipv4), host_ipv4, isnotempty(product), product, vendor),\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = 'NetworkSession',\n    DvcAction = case(_action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'pass') or _outcome in ('allow', 'allowed'), 'Allow', _action in ('deny', 'denied', 'block', 'blocked', 'reject', 'rejected') or _outcome in ('deny', 'denied', 'blocked'), 'Deny', _action in ('drop', 'dropped'), 'Drop', ''),\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    DstIpAddr = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address matches regex '^[0-9a-fA-F:.]+$', dest_address, ''),\n    SrcPortNumber = toint(source_port),\n    DstPortNumber = toint(dest_port),\n    SrcHostname = tostring(source.domain),\n    DstHostname = tostring(destination.domain),\n    SrcMacAddr = tostring(source.mac),\n    DstMacAddr = tostring(destination.mac),\n    SrcGeoCountry = tostring(source.geo.country_name),\n    DstGeoCountry = tostring(destination.geo.country_name),\n    SrcNatIpAddr = tostring(source.nat.ipv4),\n    DstNatIpAddr = tostring(destination.nat.ipv4),\n    SrcUsername = user_name,\n    SrcUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    NetworkProtocol = toupper(tostring(network.transport)),\n    NetworkApplicationProtocol = tostring(network.protocol),\n    NetworkDirection = case(_dir in ('inbound', 'ingress', 'in'), 'Inbound', _dir in ('outbound', 'egress', 'out'), 'Outbound', _dir in ('internal', 'local'), 'Local', _dir == 'external', 'External', ''),\n    NetworkBytes = tolong(network.bytes),\n    NetworkPackets = tolong(network.packets),\n    NetworkRuleName = tostring(rule.name),\n    NetworkSessionId = tostring(network.community_id),\n    DstAppName = tostring(network.application),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimNetworkSessionLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where _category has 'process' and (isnotempty(tostring(process.name)) or isnotempty(tostring(process.executable)) or isnotempty(tostring(process.command_line)))\n| extend _hasTarget = isnotempty(tostring(process.target.name)) or isnotempty(tostring(process.target.executable)) or isnotempty(tostring(process.target.pid))\n| extend _proc = case(isnotempty(tostring(process.executable)), tostring(process.executable), tostring(process.name)), _parent = case(isnotempty(tostring(process.parent.executable)), tostring(process.parent.executable), tostring(process.parent.name))\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = _result,\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.1.4',\n    DvcHostname = host_name,\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = iif(_action contains 'terminat' or _action contains 'exited' or _action contains 'killed' or _action contains 'stopped' or _action has 'exit' or _action has 'stop' or _action has 'end' or _action has 'kill', 'ProcessTerminated', 'ProcessCreated'),\n    TargetProcessName = iif(_hasTarget, case(isnotempty(tostring(process.target.executable)), tostring(process.target.executable), tostring(process.target.name)), _proc),\n    TargetProcessCommandLine = iif(_hasTarget, tostring(process.target.command_line), tostring(process.command_line)),\n    TargetProcessId = iif(_hasTarget, tostring(tolong(process.target.pid)), tostring(tolong(process.pid))),\n    TargetProcessCurrentDirectory = iif(_hasTarget, '', tostring(process.working_directory)),\n    ActingProcessName = iif(_hasTarget, _proc, _parent),\n    ActingProcessCommandLine = iif(_hasTarget, tostring(process.command_line), tostring(process.parent.command_line)),\n    ActingProcessId = iif(_hasTarget, tostring(tolong(process.pid)), tostring(tolong(process.parent.pid))),\n    ParentProcessName = iif(_hasTarget, _parent, ''),\n    ParentProcessId = iif(_hasTarget, tostring(tolong(process.parent.pid)), ''),\n    ActorUsername = case(isnotempty(tostring(process.username)), tostring(process.username), user_name),\n    ActorUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    TargetUsername = case(_hasTarget and isnotempty(tostring(process.target.username)), tostring(process.target.username), isnotempty(tostring(process.username)), tostring(process.username), user_name),\n    TargetUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimProcessEventLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| where isnotempty(tostring(registry.path)) or isnotempty(tostring(registry.key))\n| extend _verb = tolower(tostring(action))\n| where isnotempty(_verb) and not(_verb contains 'read' or _verb contains 'query' or _verb startswith 'get' or _verb contains 'open' or _verb contains 'enum')\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = _result,\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', _result == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.1.2',\n    EventSchema = 'RegistryEvent',\n    DvcHostname = host_name,\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = case(_action contains 'delet' and isnotempty(tostring(registry.value)), 'RegistryValueDeleted', _action contains 'delet', 'RegistryKeyDeleted', _action contains 'renam', 'RegistryKeyRenamed', _action contains 'creat' and isempty(tostring(registry.value)), 'RegistryKeyCreated', 'RegistryValueSet'),\n    RegistryKey = case(isnotempty(tostring(registry.path)), tostring(registry.path), strcat(tostring(registry.hive), '\\\\', tostring(registry.key))),\n    RegistryValue = tostring(registry.value),\n    RegistryValueType = tostring(registry.data.type),\n    RegistryValueData = case(array_length(registry.data.strings) > 0, tostring(registry.data.strings[0]), tostring(registry.data.bytes)),\n    ActorUsername = user_name,\n    ActorUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    ActingProcessName = case(isnotempty(tostring(process.executable)), tostring(process.executable), tostring(process.name)),\n    ActingProcessId = tostring(tolong(process.pid)),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimRegistryEventLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where not(tostring(event.original) startswith 'CEF:')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| extend _category = tolower(tostring(event.category))\n| where _category has 'web' or (isnotempty(tostring(url.original)) and isnotempty(tostring(http.request.method)))\n| extend _status = toint(http.response.status_code)\n| extend _action = tolower(tostring(action)), _outcome = tolower(tostring(event.outcome)), _sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _result = case(_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _outcome == 'partial', 'Partial', 'NA')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = case(isnotnull(todatetime(event.start)), todatetime(event.start), isnotnull(aggregation_start), aggregation_start, _time),\n    EventEndTime = case(isnotnull(todatetime(event.end)), todatetime(event.end), isnotnull(aggregation_end), aggregation_end, _time),\n    EventResult = case(isnotnull(_status) and _status >= 400, 'Failure', isnotnull(_status), 'Success', _result),\n    EventOriginalResultDetails = tostring(event.reason),\n    EventOriginalType = tostring(action),\n    EventOriginalUid = case(isnotempty(tostring(event.id)), tostring(event.id), tostring(['id'])),\n    EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev in ('medium', 'warn', 'warning'), 'Medium', case(isnotnull(_status) and _status >= 400, 'Failure', isnotnull(_status), 'Success', _result) == 'Failure' or _sev in ('low', 'error'), 'Low', 'Informational'),\n    EventOriginalSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    EventMessage = message,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchemaVersion = '0.2.6',\n    DvcHostname = host_name,\n    Dvc = case(isnotempty(host_name), host_name, isnotempty(host_ipv4), host_ipv4, isnotempty(product), product, vendor),\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_ipv6),\n    EventType = 'HTTPsession',\n    EventResultDetails = tostring(_status),\n    Url = tostring(url.original),\n    HttpRequestMethod = toupper(tostring(http.request.method)),\n    HttpVersion = tostring(http.version),\n    HttpReferrer = tostring(http.request.referrer),\n    HttpContentType = tostring(http.response.mime_type),\n    HttpUserAgent = user_agent,\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address matches regex '^[0-9a-fA-F:.]+$', source_address, ''),\n    DstIpAddr = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address matches regex '^[0-9a-fA-F:.]+$', dest_address, ''),\n    SrcPortNumber = toint(source_port),\n    DstPortNumber = toint(dest_port),\n    DstHostname = tostring(destination.domain),\n    SrcUsername = user_name,\n    SrcUsernameType = case(isempty(user_name), '', user_name has '@', 'UPN', user_name contains '\\\\', 'Windows', 'Simple'),\n    SrcBytes = tolong(http.request.bytes),\n    DstBytes = tolong(http.response.bytes),\n    DvcAction = case(_action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'pass') or _outcome in ('allow', 'allowed'), 'Allow', _action in ('deny', 'denied', 'block', 'blocked', 'reject', 'rejected') or _outcome in ('deny', 'denied', 'blocked'), 'Deny', _action in ('drop', 'dropped'), 'Drop', ''),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractCategory', tostring(event.category), 'AbstractDataset', tostring(data_stream.dataset), 'AbstractMatchedRules', matched_rules)",
+                    "outputStream": "Microsoft-ASimWebSessionLogs"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| extend _sel_AuditEvent_category = tolower(tostring(event.category))\n| extend _sel_AuditEvent_action = tolower(tostring(action)), _sel_AuditEvent_outcome = tolower(tostring(event.outcome)), _sel_AuditEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_AuditEvent_result = case(_sel_AuditEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_AuditEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_AuditEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_AuditEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_AuditEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(action) and (_sel_AuditEvent_category has 'iam' or _sel_AuditEvent_category has 'configuration' or _sel_AuditEvent_category has 'audit' or (isempty(_sel_AuditEvent_category) and isnotempty(tostring(cloud.provider))))) and (_sel_AuditEvent_time > ago(2d))\n| extend _sel_Authentication_category = tolower(tostring(event.category))\n| extend _sel_Authentication_outcome = tolower(tostring(event.outcome)), _sel_Authentication_action = tolower(tostring(action)), _sel_Authentication_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_Authentication_result = case(_sel_Authentication_outcome in ('success', 'succeeded', 'allowed'), 'Success', _sel_Authentication_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked'), 'Failure', _sel_Authentication_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_Authentication_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_Authentication = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and ((_sel_Authentication_category has 'authentication' or _sel_Authentication_category has 'session') and (isnotempty(user_name) or isnotempty(user_id))) and (_sel_Authentication_time > ago(2d))\n| extend _sel_Dns_rcode = toupper(tostring(dns.response_code))\n| extend _sel_Dns_action = tolower(tostring(action)), _sel_Dns_outcome = tolower(tostring(event.outcome)), _sel_Dns_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_Dns_result = case(_sel_Dns_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_Dns_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_Dns_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_Dns_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_Dns = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(tostring(dns.question.name))) and (_sel_Dns_time > ago(2d))\n| extend _sel_FileEvent_category = tolower(tostring(event.category))\n| extend _sel_FileEvent_path = case(isnotempty(tostring(file.path)), tostring(file.path), tostring(file.name))\n| extend _sel_FileEvent_action = tolower(tostring(action)), _sel_FileEvent_outcome = tolower(tostring(event.outcome)), _sel_FileEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_FileEvent_result = case(_sel_FileEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_FileEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_FileEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_FileEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_FileEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_FileEvent_category has 'file' and (isnotempty(tostring(file.path)) or isnotempty(tostring(file.name)))) and (_sel_FileEvent_time > ago(2d))\n| extend _sel_NetworkSession_category = tolower(tostring(event.category))\n| extend _sel_NetworkSession_dir = tolower(tostring(network.direction))\n| extend _sel_NetworkSession_action = tolower(tostring(action)), _sel_NetworkSession_outcome = tolower(tostring(event.outcome)), _sel_NetworkSession_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_NetworkSession_result = case(_sel_NetworkSession_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_NetworkSession_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_NetworkSession_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_NetworkSession_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_NetworkSession = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_NetworkSession_category has 'network' and isempty(tostring(dns.question.name)) and (isnotempty(source_ipv4) or isnotempty(source_ipv6) or isnotempty(dest_ipv4) or isnotempty(dest_ipv6) or source_address matches regex '^[0-9a-fA-F:.]+$' or dest_address matches regex '^[0-9a-fA-F:.]+$')) and (_sel_NetworkSession_time > ago(2d))\n| extend _sel_ProcessEvent_category = tolower(tostring(event.category))\n| extend _sel_ProcessEvent_hasTarget = isnotempty(tostring(process.target.name)) or isnotempty(tostring(process.target.executable)) or isnotempty(tostring(process.target.pid))\n| extend _sel_ProcessEvent_proc = case(isnotempty(tostring(process.executable)), tostring(process.executable), tostring(process.name)), _sel_ProcessEvent_parent = case(isnotempty(tostring(process.parent.executable)), tostring(process.parent.executable), tostring(process.parent.name))\n| extend _sel_ProcessEvent_action = tolower(tostring(action)), _sel_ProcessEvent_outcome = tolower(tostring(event.outcome)), _sel_ProcessEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_ProcessEvent_result = case(_sel_ProcessEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_ProcessEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_ProcessEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_ProcessEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_ProcessEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_ProcessEvent_category has 'process' and (isnotempty(tostring(process.name)) or isnotempty(tostring(process.executable)) or isnotempty(tostring(process.command_line)))) and (_sel_ProcessEvent_time > ago(2d))\n| extend _sel_RegistryEvent_verb = tolower(tostring(action))\n| extend _sel_RegistryEvent_action = tolower(tostring(action)), _sel_RegistryEvent_outcome = tolower(tostring(event.outcome)), _sel_RegistryEvent_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_RegistryEvent_result = case(_sel_RegistryEvent_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_RegistryEvent_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_RegistryEvent_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_RegistryEvent_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_RegistryEvent = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (isnotempty(tostring(registry.path)) or isnotempty(tostring(registry.key))) and (isnotempty(_sel_RegistryEvent_verb) and not(_sel_RegistryEvent_verb contains 'read' or _sel_RegistryEvent_verb contains 'query' or _sel_RegistryEvent_verb startswith 'get' or _sel_RegistryEvent_verb contains 'open' or _sel_RegistryEvent_verb contains 'enum')) and (_sel_RegistryEvent_time > ago(2d))\n| extend _sel_WebSession_category = tolower(tostring(event.category))\n| extend _sel_WebSession_status = toint(http.response.status_code)\n| extend _sel_WebSession_action = tolower(tostring(action)), _sel_WebSession_outcome = tolower(tostring(event.outcome)), _sel_WebSession_sev = tolower(case(isnotempty(severity), severity, tostring(event.severity)))\n| extend _sel_WebSession_result = case(_sel_WebSession_outcome in ('success', 'succeeded', 'allowed', 'allow'), 'Success', _sel_WebSession_outcome in ('failure', 'failed', 'fail', 'denied', 'blocked', 'deny'), 'Failure', _sel_WebSession_outcome == 'partial', 'Partial', 'NA')\n| extend _sel_WebSession_time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _sel_WebSession = (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')) and (_sel_WebSession_category has 'web' or (isnotempty(tostring(url.original)) and isnotempty(tostring(http.request.method)))) and (_sel_WebSession_time > ago(2d))\n| extend _cef = tostring(event.original) startswith 'CEF:'\n| extend _lake_category = tolower(tostring(event.category))\n| extend _lake = (_lake_category has 'network') and not((_sel_AuditEvent or _sel_Authentication or _sel_Dns or _sel_FileEvent or _sel_NetworkSession or _sel_ProcessEvent or _sel_RegistryEvent or _sel_WebSession)) and not(_cef)\n| where _lake\n| project-away _sel_AuditEvent, _sel_AuditEvent_action, _sel_AuditEvent_category, _sel_AuditEvent_outcome, _sel_AuditEvent_result, _sel_AuditEvent_sev, _sel_AuditEvent_time, _sel_Authentication, _sel_Authentication_action, _sel_Authentication_category, _sel_Authentication_outcome, _sel_Authentication_result, _sel_Authentication_sev, _sel_Authentication_time, _sel_Dns, _sel_Dns_action, _sel_Dns_outcome, _sel_Dns_rcode, _sel_Dns_result, _sel_Dns_sev, _sel_Dns_time, _sel_FileEvent, _sel_FileEvent_action, _sel_FileEvent_category, _sel_FileEvent_outcome, _sel_FileEvent_path, _sel_FileEvent_result, _sel_FileEvent_sev, _sel_FileEvent_time, _sel_NetworkSession, _sel_NetworkSession_action, _sel_NetworkSession_category, _sel_NetworkSession_dir, _sel_NetworkSession_outcome, _sel_NetworkSession_result, _sel_NetworkSession_sev, _sel_NetworkSession_time, _sel_ProcessEvent, _sel_ProcessEvent_action, _sel_ProcessEvent_category, _sel_ProcessEvent_hasTarget, _sel_ProcessEvent_outcome, _sel_ProcessEvent_parent, _sel_ProcessEvent_proc, _sel_ProcessEvent_result, _sel_ProcessEvent_sev, _sel_ProcessEvent_time, _sel_RegistryEvent, _sel_RegistryEvent_action, _sel_RegistryEvent_outcome, _sel_RegistryEvent_result, _sel_RegistryEvent_sev, _sel_RegistryEvent_time, _sel_RegistryEvent_verb, _sel_WebSession, _sel_WebSession_action, _sel_WebSession_category, _sel_WebSession_outcome, _sel_WebSession_result, _sel_WebSession_sev, _sel_WebSession_status, _sel_WebSession_time, _cef, _lake, _lake_category\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+                    "outputStream": "Custom-AbstractLake_CL"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "let abstractSource = source\n| where tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))\n| extend r = parse_json(tostring(event.original))\n| project uuid = tostring(r['uuid']), DomainName = \"\", published = todatetime(r['published']), eventType = tostring(r['eventType']), version = tostring(r['version']), severity = tostring(r['severity']), legacyEventType = tostring(r['legacyEventType']), displayMessage = tostring(r['displayMessage']), actor = r['actor'], client = r['client'], outcome = r['outcome'], target = r['target'], transaction = r['transaction'], debugContext = r['debugContext'], authenticationContext = r['authenticationContext'], securityContext = r['securityContext'], request = r['request'];\nlet OktaASIMSev = parse_json('{\"DEBUG\": \"Informational\",\"INFO\": \"Informational\",\"WARN\": \"Medium\", \"ERROR\": \"High\"}');\nlet OktaASIMEventResult = parse_json('{\"SUCCESS\": \"Success\",\"ALLOW\": \"Success\",\"DENY\": \"Failure\", \"SKIPPED\": \"Failure\",\"FAILURE\": \"Failure\",\"CHALLENGE\": \"Partial\", \"UNKNOWN\": \"NA\"}');\nlet OktaDvcAction = parse_json('{\"SUCCESS\": \"\",\"ALLOW\": \"Allow\",\"DENY\": \"Deny\", \"SKIPPED\": \"Drop\",\"FAILURE\": \"\",\"CHALLENGE\": \"\", \"UNKNOWN\": \"\"}');\nlet OktaActorUserType = parse_json('{\"SystemPrincipal\": \"System Principal\",\"PublicClientApp\": \"Application\",\"User\": \"Regular\"}');\nabstractSource | extend userId = iff((tostring(actor.id) == \"unknown\"), \"\", tostring(actor.id)),username = iff((tostring(actor.alternateId) contains \"@\"),tostring(actor.alternateId),\"\") | project TimeGenerated = todatetime(published), DomainName, ActorDetailEntry = actor.detailEntry,ActorDisplayName = tostring(actor.displayName),OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\"\", \"OktaId\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \"\", \"UPN\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep = toint(authenticationContext.authenticationStep),AuthenticationContextCredentialProvider = tostring(authenticationContext.credentialProvider),LogonMethod = tostring(authenticationContext.credentialType),ActorSessionId = tostring(authenticationContext.externalSessionId),AuthenticationContextInterface = tostring(authenticationContext.interface),AuthenticationContextIssuerId = tostring(authenticationContext.issuer.id),AuthenticationContextIssuerType = tostring(authenticationContext.issuer.type),OriginalClientDevice = tostring(client.device),SrcDeviceType = iff(tostring(client.device) == \"Computer\", \"Computer\", \"\"),SrcGeoCity = tostring(client.geographicalContext.city),SrcGeoCountry = tostring(client.geographicalContext.country),SrcGeoLatitude = toreal(client.geographicalContext.geolocation.lat), SrcGeoLongtitude = toreal(client.geographicalContext.geolocation.lon),  SrcGeoPostalCode = tostring(client.geographicalContext.postalCode), SrcGeoRegion = tostring(client.geographicalContext.state),  SrcDvcIdType = iff(isempty(client.id),\"\", \"OktaId\"),SrcDvcId = tostring(client.id),SrcIpAddr = tostring(client.ipAddress), ActingAppName = tostring(client.userAgent.browser),ActingAppType = \"Browser\",SrcDvcOs = tostring(client.userAgent.os), HttpUserAgent = tostring(client.userAgent.rawUserAgent),  SrcZone = tostring(client.zone), DebugData = debugContext.debugData, EventMessage = displayMessage,EventOriginalType = eventType,LegacyEventType = legacyEventType,EventOriginalUid = uuid,EventOriginalResultDetails = tostring(outcome.reason), EventResult = tostring(OktaASIMEventResult[tostring(outcome.result)]),  OriginalOutcomeResult = tostring(outcome.result),Request = request,SecurityContextAsNumber = toint(securityContext.asNumber), SecurityContextAsOrg = tostring(securityContext.asOrg),SecurityContextDomain = tostring(securityContext.domain),SrcIsp = tostring(securityContext.isp),  SecurityContextIsProxy = tobool(securityContext.isProxy),EventSeverity = tostring(OktaASIMSev[severity]),OriginalSeverity = severity,OriginalTarget = target,Version = version,TransactionType = tostring(transaction.type), TransactionId = tostring(transaction.id), TransactionDetail = transaction.detail,DvcAction = tostring(OktaDvcAction[tostring(outcome.result)]) \n",
+                    "outputStream": "Custom-OktaV2_CL"
+                  },
+                  {
+                    "streams": [
+                      "Custom-AbstractEventLogs_CL"
+                    ],
+                    "destinations": [
+                      "abstractSentinelWorkspace"
+                    ],
+                    "transformKql": "source\n| where tostring(event.original) startswith 'CEF:'\n| extend _h = split(tostring(event.original), '|')\n| project TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n  DeviceVendor = tostring(_h[1]), DeviceProduct = tostring(_h[2]), DeviceVersion = tostring(_h[3]),\n  DeviceEventClassID = tostring(_h[4]), Activity = tostring(_h[5]), LogSeverity = tostring(_h[6]),\n  AdditionalExtensions = tostring(_h[7]),\n  SourceIP = tostring(source_ipv4), DestinationIP = tostring(dest_ipv4),\n  SourcePort = toint(source_port), DestinationPort = toint(dest_port),\n  Protocol = tostring(network.transport), DeviceAction = tostring(action),\n  SourceUserName = tostring(user_name), Message = tostring(message), EventOutcome = tostring(event.outcome),\n  Computer = tostring(host_name)",
+                    "outputStream": "Microsoft-CommonSecurityLog"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "AbstractEventLogs_CL",
+              "apiVersion": "2025-07-01",
+              "type": "Microsoft.OperationalInsights/workspaces/tables",
+              "location": "[parameters('workspace-location')]",
+              "kind": null,
+              "properties": {
+                "schema": {
+                  "name": "AbstractEventLogs_CL",
+                  "columns": [
+                    {
+                      "name": "TimeGenerated",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "action",
+                      "type": "string"
+                    },
+                    {
+                      "name": "agent",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "aggregation_count",
+                      "type": "real"
+                    },
+                    {
+                      "name": "aggregation_end",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "aggregation_start",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "cloud",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "container",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "correlated_count",
+                      "type": "real"
+                    },
+                    {
+                      "name": "customer_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "customer_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "data_stream",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "dest_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_port",
+                      "type": "real"
+                    },
+                    {
+                      "name": "destination",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "device",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "dns",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "email",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "error",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "event",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "ext",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "file",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "group",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "host",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "host_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "http",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "acs_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "identity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ingested_time",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "insertion_time",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "labels",
+                      "type": "string"
+                    },
+                    {
+                      "name": "log",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "matched_rules",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "message",
+                      "type": "string"
+                    },
+                    {
+                      "name": "network",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "organization",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "process",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "product",
+                      "type": "string"
+                    },
+                    {
+                      "name": "registry",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "related",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "related_events",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "resource",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "risk_score",
+                      "type": "real"
+                    },
+                    {
+                      "name": "rule",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "service",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "severity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "source_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_port",
+                      "type": "real"
+                    },
+                    {
+                      "name": "span_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "tags",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "threat",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "tls",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "trace_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "transaction_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_type",
+                      "type": "string"
+                    },
+                    {
+                      "name": "url",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "user",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "user_agent",
+                      "type": "string"
+                    },
+                    {
+                      "name": "user_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "user_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "vendor",
+                      "type": "string"
+                    },
+                    {
+                      "name": "vulnerability_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "timestamp",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "acs_resource_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_resource_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_resource_type",
+                      "type": "string"
+                    },
+                    {
+                      "name": "resource_additional_data",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "AbstractLake_CL",
+              "apiVersion": "2025-07-01",
+              "type": "Microsoft.OperationalInsights/workspaces/tables",
+              "location": "[parameters('workspace-location')]",
+              "kind": null,
+              "properties": {
+                "schema": {
+                  "name": "AbstractLake_CL",
+                  "columns": [
+                    {
+                      "name": "TimeGenerated",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "action",
+                      "type": "string"
+                    },
+                    {
+                      "name": "agent",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "aggregation_count",
+                      "type": "real"
+                    },
+                    {
+                      "name": "aggregation_end",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "aggregation_start",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "cloud",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "container",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "correlated_count",
+                      "type": "real"
+                    },
+                    {
+                      "name": "customer_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "customer_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "data_stream",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "dest_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "dest_port",
+                      "type": "real"
+                    },
+                    {
+                      "name": "destination",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "device",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "dns",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "email",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "error",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "event",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "ext",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "file",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "group",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "host",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "host_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "host_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "http",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "acs_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "identity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ingested_time",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "insertion_time",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "labels",
+                      "type": "string"
+                    },
+                    {
+                      "name": "log",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "matched_rules",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "message",
+                      "type": "string"
+                    },
+                    {
+                      "name": "network",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "organization",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "process",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "product",
+                      "type": "string"
+                    },
+                    {
+                      "name": "registry",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "related",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "related_events",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "resource",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "risk_score",
+                      "type": "real"
+                    },
+                    {
+                      "name": "rule",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "service",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "severity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "source_address",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_ipv4",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_ipv6",
+                      "type": "string"
+                    },
+                    {
+                      "name": "source_port",
+                      "type": "real"
+                    },
+                    {
+                      "name": "span_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "tags",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "threat",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "tls",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "trace_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "transaction_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_type",
+                      "type": "string"
+                    },
+                    {
+                      "name": "url",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "user",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "user_agent",
+                      "type": "string"
+                    },
+                    {
+                      "name": "user_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "user_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "vendor",
+                      "type": "string"
+                    },
+                    {
+                      "name": "vulnerability_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "timestamp",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "acs_resource_id",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_resource_name",
+                      "type": "string"
+                    },
+                    {
+                      "name": "acs_resource_type",
+                      "type": "string"
+                    },
+                    {
+                      "name": "resource_additional_data",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "plan": "Auxiliary",
+                "totalRetentionInDays": 365
+              }
+            },
+            {
+              "name": "OktaV2_CL",
+              "apiVersion": "2025-07-01",
+              "type": "Microsoft.OperationalInsights/workspaces/tables",
+              "location": "[parameters('workspace-location')]",
+              "kind": null,
+              "properties": {
+                "schema": {
+                  "name": "OktaV2_CL",
+                  "columns": [
+                    {
+                      "name": "ActingAppName",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActingAppType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorDetailEntry",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "ActorDisplayName",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorSessionId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorUserId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorUserIdType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorUsername",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorUsernameType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "ActorUserType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "AuthenticationContextAuthenticationProvider",
+                      "type": "string"
+                    },
+                    {
+                      "name": "AuthenticationContextAuthenticationStep",
+                      "type": "int"
+                    },
+                    {
+                      "name": "AuthenticationContextCredentialProvider",
+                      "type": "string"
+                    },
+                    {
+                      "name": "AuthenticationContextInterface",
+                      "type": "string"
+                    },
+                    {
+                      "name": "AuthenticationContextIssuerId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "AuthenticationContextIssuerType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "DebugData",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "DomainName",
+                      "type": "string"
+                    },
+                    {
+                      "name": "DvcAction",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventMessage",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventOriginalResultDetails",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventOriginalType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventOriginalUid",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventResult",
+                      "type": "string"
+                    },
+                    {
+                      "name": "EventSeverity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "HttpUserAgent",
+                      "type": "string"
+                    },
+                    {
+                      "name": "LegacyEventType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "LogonMethod",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalActorAlternateId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalClientDevice",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalOutcomeResult",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalSeverity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalTarget",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "OriginalUserId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "OriginalUserType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "Request",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "SecurityContextAsNumber",
+                      "type": "int"
+                    },
+                    {
+                      "name": "SecurityContextAsOrg",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SecurityContextDomain",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SecurityContextIsProxy",
+                      "type": "boolean"
+                    },
+                    {
+                      "name": "SrcDeviceType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcDvcId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcDvcOs",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcGeoCity",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcGeoCountry",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcGeoLatitude",
+                      "type": "real"
+                    },
+                    {
+                      "name": "SrcGeoLongtitude",
+                      "type": "real"
+                    },
+                    {
+                      "name": "SrcGeoPostalCode",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcGeoRegion",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcIpAddr",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcIsp",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcZone",
+                      "type": "string"
+                    },
+                    {
+                      "name": "TimeGenerated",
+                      "type": "dateTime"
+                    },
+                    {
+                      "name": "TransactionDetail",
+                      "type": "dynamic"
+                    },
+                    {
+                      "name": "TransactionId",
+                      "type": "string"
+                    },
+                    {
+                      "name": "TransactionType",
+                      "type": "string"
+                    },
+                    {
+                      "name": "Version",
+                      "type": "string"
+                    },
+                    {
+                      "name": "SrcDvcIdType",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "packageKind": "Solution",
+        "packageVersion": "[variables('_solutionVersion')]",
+        "packageName": "[variables('_solutionName')]",
+        "contentProductId": "[concat(take(variables('_solutionId'), 50),'-','dc','-', uniqueString(concat(variables('_solutionId'),'-','DataConnector','-',variables('_dataConnectorContentIdConnectorDefinition1'),'-', variables('dataConnectorCCPVersion'))))]",
+        "packageId": "[variables('_solutionId')]",
+        "contentSchemaVersion": "3.0.0",
+        "version": "[variables('dataConnectorCCPVersion')]",
+        "description": "Data connector page for events Abstract Security delivers to Microsoft Sentinel. Its status reads Abstract rows in the destination tables."
+      }
+    },
+    {
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',variables('_dataConnectorContentIdConnectorDefinition1'))]",
+      "apiVersion": "2022-09-01-preview",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions",
+      "location": "[parameters('workspace-location')]",
+      "kind": "Customizable",
+      "properties": {
+        "connectorUiConfig": {
+          "id": "AbstractSecurityPush",
+          "title": "Abstract Security (Push, one click)",
+          "publisher": "Abstract Security",
+          "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg==",
+          "descriptionMarkdown": "**Abstract Security** pushes normalized security events into Microsoft Sentinel. **Deploy** creates the Entra app and secret, the Data Collection Rule with every Abstract route, the tables and the Monitoring Metrics Publisher role, in one click. One input stream (`Custom-AbstractEventLogs_CL`) feeds: the Abstract table, eight ASIM tables (ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs), CommonSecurityLog for CEF-native vendors, OktaV2_CL for Okta, and a lake-only table on the Auxiliary plan.",
+          "graphQueries": [
+            {
+              "metricName": "Abstract events",
+              "legend": "AbstractEventLogs_CL",
+              "baseQuery": "AbstractEventLogs_CL"
+            },
+            {
+              "metricName": "Abstract CEF events",
+              "legend": "CommonSecurityLog (Abstract)",
+              "baseQuery": "CommonSecurityLog | where _ResourceId has 'Abstract-Push-DCR' or Type == 'CommonSecurityLog'"
+            }
+          ],
+          "sampleQueries": [
+            {
+              "description": "Abstract events, last 24h",
+              "query": "AbstractEventLogs_CL\n| where TimeGenerated > ago(24h)\n| sort by TimeGenerated desc"
+            },
+            {
+              "description": "Where Abstract events landed (every table)",
+              "query": "union withsource=Table AbstractEventLogs_CL, CommonSecurityLog, OktaV2_CL, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs\n| where TimeGenerated > ago(24h)\n| summarize Events = count() by Table"
+            }
+          ],
+          "dataTypes": [
+            {
+              "name": "AbstractEventLogs_CL",
+              "lastDataReceivedQuery": "AbstractEventLogs_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+            }
+          ],
+          "connectivityCriteria": [
+            {
+              "type": "IsConnectedQuery",
+              "value": [
+                "AbstractEventLogs_CL\n| summarize LastLogReceived = max(TimeGenerated)\n| project IsConnected = LastLogReceived > ago(7d)"
+              ]
+            }
+          ],
+          "availability": {
+            "status": 1,
+            "isPreview": true
+          },
+          "permissions": {
+            "resourceProvider": [
+              {
+                "provider": "Microsoft.OperationalInsights/workspaces",
+                "permissionsDisplayText": "read and write permissions are required.",
+                "providerDisplayName": "Workspace",
+                "scope": "Workspace",
+                "requiredPermissions": {
+                  "write": true,
+                  "read": true,
+                  "delete": true
+                }
+              }
+            ],
+            "customs": [
+              {
+                "name": "Microsoft Entra",
+                "description": "Permission to create an app registration in Microsoft Entra ID (Application Developer or higher)."
+              },
+              {
+                "name": "Microsoft Azure",
+                "description": "Permission to assign Monitoring Metrics Publisher on the data collection rule (Owner or User Access Administrator)."
+              }
+            ]
+          },
+          "instructionSteps": [
+            {
+              "title": "1. Create the Abstract routes and the Entra app",
+              "description": "Deploy creates the tables, the Data Collection Rule with every Abstract route, an Entra application with a secret, and Monitoring Metrics Publisher for it on the rule.",
+              "instructions": [
+                {
+                  "type": "Markdown",
+                  "parameters": {
+                    "content": "#### One click\nSelect **Deploy**. Use the Microsoft Sentinel experience in the **Azure portal**: Microsoft documents that this step can fail from the Defender portal."
+                  }
+                },
+                {
+                  "type": "DeployPushConnectorButton",
+                  "parameters": {
+                    "label": "Deploy Abstract Security push connector resources",
+                    "applicationDisplayName": "Abstract Security Sentinel Push Connector"
+                  }
+                }
+              ]
+            },
+            {
+              "title": "2. Paste these into the Abstract Azure Sentinel destination",
+              "description": "Abstract > Integrations > Destinations > Azure Sentinel.",
+              "instructions": [
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "Tenant ID (Directory ID)",
+                    "fillWith": [
+                      "TenantId"
+                    ]
+                  }
+                },
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "Client ID (Entra application ID)",
+                    "fillWith": [
+                      "ApplicationId"
+                    ],
+                    "placeholder": "Deploy to get the application ID"
+                  }
+                },
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "Client secret",
+                    "fillWith": [
+                      "ApplicationSecret"
+                    ],
+                    "placeholder": "Deploy to get the secret"
+                  }
+                },
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "Data Collection Endpoint URI",
+                    "fillWith": [
+                      "DataCollectionEndpoint"
+                    ],
+                    "placeholder": "Deploy to get the DCE URI"
+                  }
+                },
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "DCR Immutable ID",
+                    "fillWith": [
+                      "DataCollectionRuleId"
+                    ],
+                    "placeholder": "Deploy to get the DCR immutable ID"
+                  }
+                },
+                {
+                  "type": "CopyableLabel",
+                  "parameters": {
+                    "label": "Log Stream Name",
+                    "value": "Custom-AbstractEventLogs_CL"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnectorDefinition1')))]",
+      "apiVersion": "2022-01-01-preview",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "properties": {
+        "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectorDefinitions', variables('_dataConnectorContentIdConnectorDefinition1'))]",
+        "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+        "kind": "DataConnector",
+        "version": "[variables('dataConnectorCCPVersion')]",
+        "source": {
+          "sourceId": "[variables('_solutionId')]",
+          "name": "[variables('_solutionName')]",
+          "kind": "Solution"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        },
+        "dependencies": {
+          "criteria": [
+            {
+              "version": "[variables('dataConnectorCCPVersion')]",
+              "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+              "kind": "ResourcesDataConnector"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/contentTemplates",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('dataConnectorTemplateNameConnections1'), variables('dataConnectorCCPVersion'))]",
+      "location": "[parameters('workspace-location')]",
+      "dependsOn": [
+        "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
+      ],
+      "properties": {
+        "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+        "displayName": "Abstract Security (Push, one click)",
+        "contentKind": "ResourcesDataConnector",
+        "mainTemplate": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "[variables('dataConnectorCCPVersion')]",
+          "parameters": {
+            "guidValue": {
+              "defaultValue": "[[newGuid()]",
+              "type": "securestring"
+            },
+            "innerWorkspace": {
+              "defaultValue": "[parameters('workspace')]",
+              "type": "securestring"
+            },
+            "auth": {
+              "type": "object",
+              "defaultValue": {
+                "appId": "[[parameters('auth').appId]]",
+                "servicePrincipalId": "[[parameters('auth').servicePrincipalId]]"
+              }
+            },
+            "connectorDefinitionName": {
+              "defaultValue": "AbstractSecurityPush",
+              "type": "securestring",
+              "minLength": 1
+            },
+            "workspace": {
+              "defaultValue": "[parameters('workspace')]",
+              "type": "securestring"
+            },
+            "dcrConfig": {
+              "defaultValue": {
+                "dataCollectionEndpoint": "data collection Endpoint",
+                "dataCollectionRuleImmutableId": "data collection rule immutableId"
+              },
+              "type": "object"
+            }
+          },
+          "variables": {
+            "_dataConnectorContentIdConnections1": "[variables('_dataConnectorContentIdConnections1')]"
+          },
+          "resources": [
+            {
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnections1')))]",
+              "apiVersion": "2022-01-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+              "properties": {
+                "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectors', variables('_dataConnectorContentIdConnections1'))]",
+                "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                "kind": "ResourcesDataConnector",
+                "version": "[variables('dataConnectorCCPVersion')]",
+                "source": {
+                  "sourceId": "[variables('_solutionId')]",
+                  "name": "[variables('_solutionName')]",
+                  "kind": "Solution"
+                },
+                "author": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security"
+                },
+                "support": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security",
+                  "tier": "Partner",
+                  "link": "https://www.abstract.security/contact-us"
+                }
+              }
+            },
+            {
+              "name": "[[concat(parameters('innerWorkspace'),'/Microsoft.SecurityInsights/', 'AbstractSecurityPushConnector', parameters('guidValue'))]",
+              "apiVersion": "2023-02-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectors",
+              "location": "[parameters('workspace-location')]",
+              "kind": "Push",
+              "properties": {
+                "connectorDefinitionName": "AbstractSecurityPush",
+                "dcrConfig": {
+                  "streamName": "Custom-AbstractEventLogs_CL",
+                  "dataCollectionEndpoint": "[[parameters('dcrConfig').dataCollectionEndpoint]",
+                  "dataCollectionRuleImmutableId": "[[parameters('dcrConfig').dataCollectionRuleImmutableId]"
+                },
+                "auth": {
+                  "type": "Push",
+                  "appId": "[[parameters('auth').appId]",
+                  "servicePrincipalId": "[[parameters('auth').servicePrincipalId]"
+                },
+                "request": {
+                  "RetryCount": 1
+                },
+                "response": {
+                  "eventsJsonPaths": [
+                    "$"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "packageKind": "Solution",
+        "packageVersion": "[variables('_solutionVersion')]",
+        "packageName": "[variables('_solutionName')]",
+        "contentProductId": "[concat(take(variables('_solutionId'), 50),'-','rdc','-', uniqueString(concat(variables('_solutionId'),'-','ResourcesDataConnector','-',variables('_dataConnectorContentIdConnections1'),'-', variables('dataConnectorCCPVersion'))))]",
+        "packageId": "[variables('_solutionId')]",
+        "contentSchemaVersion": "3.0.0",
+        "version": "[variables('dataConnectorCCPVersion')]",
+        "description": "Connection settings for the Abstract Security data connector."
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/contentPackages",
+      "apiVersion": "2023-04-01-preview",
+      "location": "[parameters('workspace-location')]",
+      "properties": {
+        "version": "1.0.0",
+        "kind": "Solution",
+        "contentSchemaVersion": "3.0.0",
+        "displayName": "Abstract Security CCF",
+        "publisherDisplayName": "Abstract Security",
+        "descriptionHtml": "<p>Abstract Security push connector (CCF Push, preview). Deploy creates the Entra app, secret, DCR with every Abstract route, tables and role.</p>",
+        "contentKind": "Solution",
+        "contentProductId": "[variables('_solutioncontentProductId')]",
+        "id": "[variables('_solutioncontentProductId')]",
+        "contentId": "[variables('_solutionId')]",
+        "parentId": "[variables('_solutionId')]",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security CCF",
+          "sourceId": "[variables('_solutionId')]"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "[variables('_email')]"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us",
+          "email": "support@abstract.security"
+        },
+        "dependencies": {
+          "operator": "AND",
+          "criteria": [
+            {
+              "kind": "DataConnector",
+              "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+              "version": "[variables('dataConnectorCCPVersion')]"
+            }
+          ]
+        },
+        "firstPublishDate": "2026-11-08",
+        "lastPublishDate": "2026-11-08",
+        "providers": [
+          "Abstract Security"
+        ],
+        "categories": {
+          "domains": [
+            "Security - Others"
+          ]
+        }
+      },
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('_solutionId'))]"
+    }
+  ],
+  "outputs": {},
+  "metadata": {
+    "description": "One Azure deployment that creates the Data Collection Endpoint, Data Collection Rule and tables that Abstract Security sends events to through the Logs Ingestion API, and installs Microsoft Sentinel content for that data."
+  }
+}

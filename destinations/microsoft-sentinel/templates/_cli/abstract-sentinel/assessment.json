@@ -1,0 +1,1564 @@
+{
+ "version": 1,
+ "generated_by": "tools/sentinel-solution/content/workbooks/suite.py",
+ "placeholders": {
+  "{Workspace}": "workspace resource id",
+  "{Subscription}": "subscription resource id(s)",
+  "{TimeRange}": "a time filter: '> ago(7d)' style, or between(start .. end)",
+  "{TimeRange:start}": "range start (datetime)",
+  "{TimeRange:end}": "range end (datetime)",
+  "{PricePerGB}": "Analytics price per GB (USD)",
+  "{ReductionPct}": "modelled reduction (%)",
+  "{KeepPct}": "modelled keep share (%)",
+  "{Vendor}/{Table}/{Dataset}": "not used by catalog entries"
+ },
+ "defaults": {
+  "PricePerGB": "4.3",
+  "ReductionPct": "30",
+  "KeepPct": "20",
+  "TimeRange": "7d"
+ },
+ "workbooks": {
+  "operations": {
+   "title": "Abstract Security for Microsoft Sentinel: Operations",
+   "file": "abstract-operations.json",
+   "content_id": "8035733e-31c0-5561-b0b0-121fafff0c54"
+  },
+  "detection": {
+   "title": "Abstract Security for Microsoft Sentinel: Detection & Response",
+   "file": "abstract-detection.json",
+   "content_id": "92def374-f80c-5711-8a69-b6f73b6e486e"
+  },
+  "cost": {
+   "title": "Abstract Security for Microsoft Sentinel: Cost & Value",
+   "file": "abstract-cost.json",
+   "content_id": "e6ac7df5-deb4-5021-bcfa-4407638d801c"
+  },
+  "assessment": {
+   "title": "Abstract Security for Microsoft Sentinel: Discovery & Assessment",
+   "file": "abstract-assessment.json",
+   "content_id": "59e94ace-6acd-5732-a851-b59b4736b6f0"
+  }
+ },
+ "entries": [
+  {
+   "id": "o-tables",
+   "workbook": "operations",
+   "tab": "ingest",
+   "title": "Tables: volume, last record and trend (Measured)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet mid = {TimeRange:start} + ({TimeRange:end} - {TimeRange:start}) / 2;\nUsage\n| where TimeGenerated {TimeRange}\n| summarize GB = round(sum(Quantity) / 1000.0, 3), Billable = max(toint(IsBillable)), LastRecord = max(EndTime),\n            First = sumif(Quantity, StartTime < mid), Second = sumif(Quantity, StartTime >= mid) by Table = DataType\n| extend ['GB a day'] = round(GB / days, 3), ['Change %'] = iff(First > 0, round(100.0 * (Second - First) / First, 0), real(null)),\n         ['Hours since last record'] = round((now() - LastRecord) / 1h, 1)\n| extend ['Next step'] = case(['Hours since last record'] > 24, 'Silent for a day: check the connector or forwarder that feeds it',\n                              ['Change %'] < -50, 'Volume halved: confirm a source was not lost',\n                              ['Change %'] > 100, 'Volume doubled: find the new source before it reaches the bill',\n                              Billable == 0, 'Free table: no action',\n                              'Flowing')\n| project Table, ['GB a day'], GB, ['Change %'], ['Hours since last record'], Billable = Billable == 1, ['Next step']\n| order by GB desc",
+   "visualization": "table",
+   "next_step": "Fix tables marked silent first, then the largest change.",
+   "empty_means": "Usage has no rows in this time range: the workspace received no data, or Usage is not readable. Widen the time range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-delay",
+   "workbook": "operations",
+   "tab": "ingest",
+   "title": "Ingestion delay by table, last hour (Measured)",
+   "engine": "la",
+   "query": "union withsource = _Tbl *\n| where ingestion_time() > ago(1h)\n| extend Table = _Tbl\n| extend DelayMin = (ingestion_time() - TimeGenerated) / 1m\n| where DelayMin between (-60.0 .. 10080.0)\n| summarize Rows = count(), ['p50 min'] = round(percentile(DelayMin, 50), 1), ['p95 min'] = round(percentile(DelayMin, 95), 1),\n            ['Max min'] = round(max(DelayMin), 1) by Table\n| extend ['Next step'] = case(['p95 min'] > 60, 'Late by more than an hour: scheduled rules with a 5-minute lookback will miss these rows; add ingestion_time() to their filters or raise the lookback',\n                              ['p95 min'] > 15, 'Late by more than 15 minutes: check the collector or the source batching',\n                              'On time')\n| order by ['p95 min'] desc",
+   "visualization": "table",
+   "next_step": "Raise lookbacks or fix batching for tables late by more than an hour.",
+   "empty_means": "No rows arrived in the last hour. Check Data arriving above.",
+   "control": "union * | where ingestion_time() > ago(1d) | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-dcr-errors",
+   "workbook": "operations",
+   "tab": "ingest",
+   "title": "Data Collection Rule and transformation errors (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true DCRLogErrors, (datatable(TimeGenerated:datetime, OperationName:string, InputStreamId:string, Message:string, _ResourceId:string)[])\n| where TimeGenerated {TimeRange}\n| extend Rule = tostring(split(_ResourceId, '/')[-1])\n| summarize Records = count(), Last = max(TimeGenerated), Example = take_any(substring(Message, 0, 200)) by Rule, InputStreamId, OperationName\n| extend ['Next step'] = case(OperationName has 'Transform', 'Fix the transformation: rows that fail it are dropped',\n                              OperationName has 'Ingestion', 'Fix the schema or the sender: rows that do not match the stream are dropped',\n                              'Read the example and fix the rule')\n| order by Records desc",
+   "visualization": "table",
+   "next_step": "Fix each rule with errors; rows behind them never reached a table.",
+   "empty_means": "No Data Collection Rule error in this time range. That is the healthy result only if error logging is on for each rule: check that DCRLogErrors exists (the control below) and that each rule has a diagnostic setting.",
+   "control": "union isfuzzy=true DCRLogErrors, (datatable(TimeGenerated:datetime)[]) | count",
+   "expect_empty": "healthy when error logging is on",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-dcr-logging",
+   "workbook": "operations",
+   "tab": "ingest",
+   "title": "Data Collection Rules and where their errors go",
+   "engine": "arg",
+   "query": "where type =~ 'microsoft.insights/datacollectionrules'\n| extend Flows = array_length(properties.dataFlows), Kind = tostring(kind)\n| mv-expand d = properties.destinations.logAnalytics\n| summarize Workspaces = make_set(tostring(split(tostring(d.workspaceResourceId), '/')[-1])), Flows = max(Flows) by Rule = name, Kind, resourceGroup\n| extend ['Next step'] = iff(Flows >= 18, 'Near the 20-dataflow limit: split the rule before adding a route', 'Turn on error logging if this rule has none')\n| order by Flows desc",
+   "visualization": "table",
+   "next_step": "Split rules near the dataflow limit.",
+   "empty_means": "No Data Collection Rule in the picked subscriptions.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Reader on the subscription",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "o-conn-health",
+   "workbook": "operations",
+   "tab": "connectors",
+   "title": "Data connectors: last status (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[])\n| where TimeGenerated {TimeRange} and SentinelResourceType == 'Data connector'\n| summarize Failures = countif(Status != 'Success'), Checks = count(), arg_max(TimeGenerated, Status, Description) by Connector = SentinelResourceName, Kind = SentinelResourceKind\n| extend ['Next step'] = case(Status != 'Success', strcat('Failing now: ', Description), Failures > 0, 'Failed earlier in the range: watch it', 'Healthy')\n| project Connector, Kind, Status, Failures, Checks, Last = TimeGenerated, ['Next step']\n| order by Failures desc",
+   "visualization": "table",
+   "next_step": "Fix failing connectors; turn on health monitoring if this is empty.",
+   "empty_means": "No connector health records. Turn on Auditing and health monitoring in Sentinel settings; until then connector failures are invisible.",
+   "control": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-rule-health",
+   "workbook": "operations",
+   "tab": "connectors",
+   "title": "Analytics rule runs: failures and partial runs (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[])\n| where TimeGenerated {TimeRange} and SentinelResourceType == 'Analytics Rule'\n| summarize Runs = count(), Failed = countif(Status == 'Failure'), Partial = countif(Status == 'PartialSuccess'),\n            Last = max(TimeGenerated), Reason = take_anyif(Description, Status != 'Success') by Rule = SentinelResourceName\n| extend ['Next step'] = case(Failed > 0, 'Rule failed to run: open it and fix the query or its permissions',\n                              Partial > 0, 'Partial runs: some results were not processed; check its alert limit and entity mapping', 'Healthy')\n| order by Failed desc, Partial desc",
+   "visualization": "table",
+   "next_step": "Fix failing rules first: they detect nothing.",
+   "empty_means": "No analytics rule runs recorded. Health monitoring may be off, or no scheduled rule ran.",
+   "control": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-automation-runs",
+   "workbook": "operations",
+   "tab": "connectors",
+   "title": "Automation rules and the playbooks they started (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[])\n| where TimeGenerated {TimeRange} and SentinelResourceType in ('Automation rule', 'Playbook')\n| extend P = parse_json(tostring(ExtendedProperties))\n| extend Ok = toint(P.ActionsTriggeredSuccessfully), Total = toint(P.TotalActions)\n| summarize Runs = count(), Failed = countif(Status != 'Success'), ['Actions failed'] = sum(max_of(0, Total - Ok)),\n            Playbooks = make_set(tostring(split(tostring(P.TriggeredPlaybooks[0].WorkflowId), '/')[-1]), 5), Last = max(TimeGenerated)\n            by Type = SentinelResourceType, Name = SentinelResourceName\n| extend ['Next step'] = iff(Failed > 0 or ['Actions failed'] > 0, 'Open the failed run: a playbook or permission is broken', 'Healthy')\n| order by Failed desc, Runs desc",
+   "visualization": "table",
+   "next_step": "Fix rules whose actions fail; a playbook that never starts protects nothing.",
+   "empty_means": "No automation or playbook runs in this time range.",
+   "control": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-logic-runs",
+   "workbook": "operations",
+   "tab": "connectors",
+   "title": "Logic App runs and failures (Measured, needs Logic App diagnostics)",
+   "engine": "la",
+   "query": "union isfuzzy=true AzureDiagnostics, (datatable(TimeGenerated:datetime, ResourceProvider:string, Category:string, OperationName:string, status_s:string, resource_workflowName_s:string, Resource:string)[])\n| where TimeGenerated {TimeRange} and ResourceProvider =~ 'MICROSOFT.LOGIC' and Category == 'WorkflowRuntime' and OperationName endswith 'workflowRunCompleted'\n| summarize Runs = count(), Failed = countif(status_s == 'Failed') by Workflow = coalesce(resource_workflowName_s, Resource)\n| extend ['Failure %'] = round(100.0 * Failed / Runs, 1), ['Next step'] = iff(Failed > 0, 'Open the run history of this Logic App and fix the failing action', 'Healthy')\n| order by Failed desc",
+   "visualization": "table",
+   "next_step": "Add Logic App diagnostics, then fix failing playbooks.",
+   "empty_means": "No Logic App run records. Logic Apps do not send run history to a workspace unless a diagnostic setting sends WorkflowRuntime here; add one to each playbook to see failures.",
+   "control": "union isfuzzy=true (AzureDiagnostics | where ResourceProvider =~ 'MICROSOFT.LOGIC' | take 1), (datatable(x:int)[]) | count",
+   "expect_empty": "no Logic App sends WorkflowRuntime diagnostics to the lab workspace",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "o-logic-apps",
+   "workbook": "operations",
+   "tab": "connectors",
+   "title": "Logic Apps in the picked subscriptions",
+   "engine": "arg",
+   "query": "where type =~ 'microsoft.logic/workflows'\n| extend State = tostring(properties.state), Sentinel = tostring(properties.definition.triggers) has 'Microsoft_Sentinel' or tostring(properties.definition.triggers) has 'azuresentinel'\n| project Workflow = name, resourceGroup, State, ['Sentinel trigger'] = Sentinel, location\n| extend ['Next step'] = case(State != 'Enabled', 'Disabled: delete it or turn it on', not(['Sentinel trigger']), 'Not started by Sentinel: confirm what runs it', 'Send its run history to the workspace')",
+   "visualization": "table",
+   "next_step": "Send each Sentinel playbook's run history to the workspace.",
+   "empty_means": "No Logic App in the picked subscriptions.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Reader on the subscription",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-rules",
+   "workbook": "detection",
+   "tab": "rules",
+   "title": "Analytics rules (Microsoft Sentinel)",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/alertRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.name",
+         "columnid": "RuleId"
+        },
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.enabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.severity",
+         "columnid": "Severity"
+        },
+        {
+         "path": "$.properties.tactics",
+         "columnid": "Tactics"
+        },
+        {
+         "path": "$.properties.techniques",
+         "columnid": "Techniques"
+        },
+        {
+         "path": "$.properties.queryFrequency",
+         "columnid": "Every"
+        },
+        {
+         "path": "$.properties.queryPeriod",
+         "columnid": "Looks back"
+        },
+        {
+         "path": "$.properties.alertRuleTemplateName",
+         "columnid": "Template"
+        },
+        {
+         "path": "$.properties.lastModifiedUtc",
+         "columnid": "Modified"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Map every enabled rule to a MITRE tactic; turn on templates for sources with no rule.",
+   "empty_means": "No analytics rule in this workspace: nothing turns data into alerts. Enable rule templates for the sources you collect.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-mitre",
+   "workbook": "detection",
+   "tab": "rules",
+   "title": "Alerts by MITRE tactic (Measured)",
+   "engine": "la",
+   "query": "SecurityAlert\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| mv-expand Tactic = split(Tactics, ', ') to typeof(string)\n| extend Tactic = iff(isempty(Tactic), '(no tactic)', Tactic)\n| summarize Alerts = count(), Rules = dcount(AlertName) by Tactic\n| extend ['Next step'] = iff(Tactic == '(no tactic)', 'Add MITRE tactics to these rules so coverage can be measured', 'Covered by alerts in this range')\n| order by Alerts desc",
+   "visualization": "table",
+   "next_step": "Tag every rule with its tactic.",
+   "empty_means": "No alerts in this time range, so no tactic was observed.",
+   "control": "SecurityAlert | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-hunting",
+   "workbook": "detection",
+   "tab": "rules",
+   "title": "Hunting queries and saved searches",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/savedSearches",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2020-08-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Query"
+        },
+        {
+         "path": "$.properties.category",
+         "columnid": "Category"
+        },
+        {
+         "path": "$.properties.tags",
+         "columnid": "Tags"
+        },
+        {
+         "path": "$.properties.functionAlias",
+         "columnid": "Function"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Turn hunting queries that find things into scheduled rules.",
+   "empty_means": "No saved search or hunting query in this workspace.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-rules-data",
+   "workbook": "detection",
+   "tab": "firing",
+   "title": "d-rules-data",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/alertRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.name",
+         "columnid": "RuleId"
+        },
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.enabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.severity",
+         "columnid": "Severity"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "(data step for d-firing)",
+   "empty_means": "No analytics rule.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-alerts-data",
+   "workbook": "detection",
+   "tab": "firing",
+   "title": "d-alerts-data",
+   "engine": "la",
+   "query": "SecurityAlert\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend RuleId = tostring(split(AlertType, '_')[-1])\n| join kind=leftouter (SecurityIncident | where TimeGenerated {TimeRange} | summarize arg_max(TimeGenerated, *) by IncidentNumber\n    | mv-expand AlertId = AlertIds to typeof(string) | project AlertId, Classification, Status) on $left.SystemAlertId == $right.AlertId\n| summarize Alerts = dcount(SystemAlertId), Closed = countif(Status == 'Closed'), ['False or benign'] = countif(Classification in ('FalsePositive', 'BenignPositive')),\n            LastAlert = max(TimeGenerated) by RuleId\n| extend ['FP %'] = iff(Closed > 0, round(100.0 * ['False or benign'] / Closed, 0), real(null))",
+   "visualization": "table",
+   "next_step": "(data step for d-firing)",
+   "empty_means": "No alerts in this time range.",
+   "control": "SecurityAlert | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-firing",
+   "workbook": "detection",
+   "tab": "firing",
+   "title": "Every rule with its alerts and closures (Measured)",
+   "engine": "merge",
+   "query": {
+    "version": "Merge/1.0",
+    "merges": [
+     {
+      "id": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7",
+      "mergeType": "leftouter",
+      "leftTable": "d-rules-data",
+      "rightTable": "d-alerts-data",
+      "leftColumn": "RuleId",
+      "rightColumn": "RuleId"
+     }
+    ],
+    "projectRename": [
+     {
+      "originalName": "[d-rules-data].Rule",
+      "mergedName": "Rule",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-rules-data].Kind",
+      "mergedName": "Kind",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-rules-data].Enabled",
+      "mergedName": "Enabled",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-rules-data].Severity",
+      "mergedName": "Severity",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-alerts-data].Alerts",
+      "mergedName": "Alerts",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-alerts-data].Closed",
+      "mergedName": "Closed",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-alerts-data].False or benign",
+      "mergedName": "False or benign",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-alerts-data].FP %",
+      "mergedName": "FP %",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     },
+     {
+      "originalName": "[d-alerts-data].LastAlert",
+      "mergedName": "Last alert",
+      "fromId": "1d366b7f-4bf4-54d8-a260-e9ee46129cc7"
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Enabled rules with no alert: check their tables. Rules with FP % above 50: tune or retire.",
+   "empty_means": "No analytics rule.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader and Log Analytics Reader",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-noisy",
+   "workbook": "detection",
+   "tab": "firing",
+   "title": "Tuning candidates: most alerts closed as false or benign (Measured)",
+   "engine": "la",
+   "query": "SecurityAlert\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend RuleId = tostring(split(AlertType, '_')[-1])\n| join kind=leftouter (SecurityIncident | where TimeGenerated {TimeRange} | summarize arg_max(TimeGenerated, *) by IncidentNumber\n    | mv-expand AlertId = AlertIds to typeof(string) | project AlertId, Classification, Status) on $left.SystemAlertId == $right.AlertId\n| summarize Alerts = dcount(SystemAlertId), Closed = countif(Status == 'Closed'), ['False or benign'] = countif(Classification in ('FalsePositive', 'BenignPositive')),\n            LastAlert = max(TimeGenerated) by RuleId\n| extend ['FP %'] = iff(Closed > 0, round(100.0 * ['False or benign'] / Closed, 0), real(null))\n| join kind=leftouter (SecurityAlert | where TimeGenerated {TimeRange} | summarize Name = take_any(AlertName) by RuleId = tostring(split(AlertType, '_')[-1])) on RuleId\n| where Closed >= 3\n| extend ['Next step'] = case(['FP %'] >= 80, 'Retire or rewrite: almost every closure is false or benign',\n                              ['FP %'] >= 50, 'Tune: add exclusions for the entities behind the false positives',\n                              Alerts > 100 and ['FP %'] < 50, 'High volume: group alerts into fewer incidents', 'Keep')\n| project Rule = Name, Alerts, Closed, ['False or benign'], ['FP %'], ['Next step']\n| order by ['FP %'] desc, Alerts desc",
+   "visualization": "table",
+   "next_step": "Tune or retire rules above 50% false or benign.",
+   "empty_means": "No rule has three or more closed incidents in this range, so no tuning candidate can be measured yet. Widen the time range.",
+   "control": "SecurityIncident | where Status == 'Closed' | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-alerts-trend",
+   "workbook": "detection",
+   "tab": "firing",
+   "title": "Alerts per day by severity (Measured)",
+   "engine": "la",
+   "query": "SecurityAlert\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| summarize Alerts = count() by bin(TimeGenerated, 1d), AlertSeverity",
+   "visualization": "barchart",
+   "next_step": "A rising High line needs staffing or tuning.",
+   "empty_means": "No alerts in this time range.",
+   "control": "SecurityAlert | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-mttx-kpi",
+   "workbook": "detection",
+   "tab": "mttx",
+   "title": "d-mttx-kpi",
+   "engine": "la",
+   "query": "let inc = SecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=leftouter (SecurityAlert | where TimeGenerated > {TimeRange:start} - 30d | summarize FirstAlertActivity = min(StartTime) by SystemAlertId) on $left.AlertId == $right.SystemAlertId\n| summarize arg_max(TimeGenerated, *), FirstActivity = min(coalesce(FirstActivityTime, FirstAlertActivity)) by IncidentNumber\n| extend MttdMin = (CreatedTime - FirstActivity) / 1m, MttrHours = iff(Status == 'Closed', (ClosedTime - CreatedTime) / 1h, real(null)),\n         Provider = ProviderName;\nunion (inc | summarize Value = todouble(count()) | extend Order = 1, Metric = 'Incidents', Detail = 'in the range'),\n      (inc | summarize Value = round(percentile(MttdMin, 50), 1) | extend Order = 2, Metric = 'MTTD median', Detail = 'minutes, activity to incident'),\n      (inc | summarize Value = round(percentile(MttdMin, 90), 1) | extend Order = 3, Metric = 'MTTD p90', Detail = 'minutes'),\n      (inc | where isnotnull(MttrHours) | summarize Value = round(percentile(MttrHours, 50), 2) | extend Order = 4, Metric = 'MTTR median', Detail = 'hours, created to closed'),\n      (inc | where isnotnull(MttrHours) | summarize Value = round(percentile(MttrHours, 90), 2) | extend Order = 5, Metric = 'MTTR p90', Detail = 'hours'),\n      (inc | summarize Value = round(100.0 * countif(Status != 'Closed') / count(), 1) | extend Order = 6, Metric = 'Still open', Detail = '% of incidents')\n| order by Order asc\n| project Metric, Value, Detail",
+   "visualization": "tiles",
+   "next_step": "Bring MTTR down by closing or automating the open backlog.",
+   "empty_means": "No incidents in this time range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-mttx-trend",
+   "workbook": "detection",
+   "tab": "mttx",
+   "title": "MTTD and MTTR per week (Measured)",
+   "engine": "la",
+   "query": "let inc = SecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=leftouter (SecurityAlert | where TimeGenerated > {TimeRange:start} - 30d | summarize FirstAlertActivity = min(StartTime) by SystemAlertId) on $left.AlertId == $right.SystemAlertId\n| summarize arg_max(TimeGenerated, *), FirstActivity = min(coalesce(FirstActivityTime, FirstAlertActivity)) by IncidentNumber\n| extend MttdMin = (CreatedTime - FirstActivity) / 1m, MttrHours = iff(Status == 'Closed', (ClosedTime - CreatedTime) / 1h, real(null)),\n         Provider = ProviderName;\ninc\n| summarize ['MTTD median (min)'] = percentile(MttdMin, 50), ['MTTR median (h)'] = percentile(MttrHours, 50) by bin(CreatedTime, 7d)",
+   "visualization": "linechart",
+   "next_step": "Watch the trend after each tuning change.",
+   "empty_means": "No incidents in this time range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-mttx-sev",
+   "workbook": "detection",
+   "tab": "mttx",
+   "title": "By severity and provider (Measured)",
+   "engine": "la",
+   "query": "let inc = SecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=leftouter (SecurityAlert | where TimeGenerated > {TimeRange:start} - 30d | summarize FirstAlertActivity = min(StartTime) by SystemAlertId) on $left.AlertId == $right.SystemAlertId\n| summarize arg_max(TimeGenerated, *), FirstActivity = min(coalesce(FirstActivityTime, FirstAlertActivity)) by IncidentNumber\n| extend MttdMin = (CreatedTime - FirstActivity) / 1m, MttrHours = iff(Status == 'Closed', (ClosedTime - CreatedTime) / 1h, real(null)),\n         Provider = ProviderName;\ninc\n| summarize Incidents = count(), ['MTTD median (min)'] = round(percentile(MttdMin, 50), 1), Closed = countif(Status == 'Closed'),\n            ['MTTR median (h)'] = round(percentile(MttrHours, 50), 2) by Severity, Provider\n| extend ['Next step'] = case(Severity == 'High' and ['MTTR median (h)'] > 24, 'High incidents take over a day to close: automate triage for them',\n                              Closed == 0, 'None closed: work or auto-close the backlog', 'Within range')\n| order by Incidents desc",
+   "visualization": "table",
+   "next_step": "Automate triage where High MTTR exceeds a day.",
+   "empty_means": "No incidents in this time range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-dup-incidents",
+   "workbook": "detection",
+   "tab": "mttx",
+   "title": "Alerts in more than one incident (Measured)",
+   "engine": "la",
+   "query": "SecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand AlertId = AlertIds to typeof(string)\n| where isnotempty(AlertId)\n| summarize Incidents = dcount(IncidentNumber), Providers = make_set(ProviderName) by AlertId\n| summarize ['Alerts'] = count(), ['In two or more incidents'] = countif(Incidents > 1), ['Providers seen'] = make_set(Providers)\n| extend ['Next step'] = iff(['In two or more incidents'] > 0, 'The same alert is worked twice: merge those incidents and check the incident creation rules', 'No alert is in two incidents')",
+   "visualization": "table",
+   "next_step": "Merge incidents that share alerts.",
+   "empty_means": "No incident carries alert ids in this range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-auto-coverage",
+   "workbook": "detection",
+   "tab": "automation",
+   "title": "Incidents an automation rule acted on (Measured)",
+   "engine": "la",
+   "query": "let touched = union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[])\n| where TimeGenerated {TimeRange} and SentinelResourceType == 'Automation rule'\n| extend IncidentNumber = toint(parse_json(tostring(ExtendedProperties)).IncidentNumber)\n| summarize Rules = make_set(SentinelResourceName, 5) by IncidentNumber;\nSecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| join kind=leftouter touched on IncidentNumber\n| summarize Incidents = count(), Automated = countif(isnotnull(IncidentNumber1)) by Severity\n| extend ['Automated %'] = round(100.0 * Automated / Incidents, 1)\n| extend ['Next step'] = iff(['Automated %'] < 50, 'Most incidents get no automation: add an automation rule for this severity', 'Covered')",
+   "visualization": "table",
+   "next_step": "Add automation rules where coverage is under 50%.",
+   "empty_means": "No incidents in this time range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-auto-rules",
+   "workbook": "detection",
+   "tab": "automation",
+   "title": "Automation rules",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/automationRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.properties.order",
+         "columnid": "Order"
+        },
+        {
+         "path": "$.properties.triggeringLogic.isEnabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.triggeringLogic.triggersOn",
+         "columnid": "On"
+        },
+        {
+         "path": "$.properties.triggeringLogic.triggersWhen",
+         "columnid": "When"
+        },
+        {
+         "path": "$.properties.actions[*].actionType",
+         "columnid": "Actions"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Add automation rules for triage and closure.",
+   "empty_means": "No automation rule: every incident is handled by hand.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-asim-functions",
+   "workbook": "detection",
+   "tab": "automation",
+   "title": "ASIM and other parsers saved in this workspace",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/savedSearches",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2020-08-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value[?(@.properties.functionAlias)]",
+       "columns": [
+        {
+         "path": "$.properties.functionAlias",
+         "columnid": "Function"
+        },
+        {
+         "path": "$.properties.category",
+         "columnid": "Category"
+        },
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Name"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Write new rules against ASIM parsers so they survive a connector change.",
+   "empty_means": "No workspace function. Microsoft's built-in ASIM parsers (_Im_*, _ASim_*) are still available; workspace parsers are not.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "d-asim-tables",
+   "workbook": "detection",
+   "tab": "automation",
+   "title": "ASIM tables that hold data (Measured)",
+   "engine": "la",
+   "query": "Usage\n| where TimeGenerated {TimeRange} and DataType startswith 'ASim'\n| summarize GB = round(sum(Quantity) / 1000.0, 3), Last = max(EndTime) by Table = DataType\n| extend ['Next step'] = 'ASIM rules and hunting queries over this schema read it without a vendor parser'\n| order by GB desc",
+   "visualization": "table",
+   "next_step": "Route normalized data to ASIM tables to let one rule cover many vendors.",
+   "empty_means": "No ASIM table holds data: every rule reads a vendor table, or uses parsers over vendor tables.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-abs-mttx",
+   "workbook": "detection",
+   "tab": "abstract",
+   "title": "Abstract mean times, latest poll (Measured by Abstract, 30-day window)",
+   "engine": "la",
+   "query": "union isfuzzy=true AbstractMttx_CL, (datatable(TimeGenerated:datetime, Timeframe_s:string, MttdSeconds_d:real, MttdCount_d:real, MttaSeconds_d:real, MttaCount_d:real, MttiSeconds_d:real, MttiCount_d:real, MttrSeconds_d:real, MttrCount_d:real, Investigations_d:real)[])\n| top 1 by TimeGenerated desc\n| project Polled = TimeGenerated, ['MTTD (min)'] = round(MttdSeconds_d / 60, 2), ['MTTA (h)'] = round(MttaSeconds_d / 3600, 2),\n          ['MTTI (min)'] = round(MttiSeconds_d / 60, 2), ['MTTR (h)'] = round(MttrSeconds_d / 3600, 2), ['Insights measured'] = MttdCount_d,\n          ['Resolved measured'] = MttrCount_d, Investigations = Investigations_d",
+   "visualization": "table",
+   "next_step": "Compare with Sentinel's MTTD and MTTR on the MTTD & MTTR tab.",
+   "empty_means": "No row from the Abstract API connector. Connect it on the Data connectors page (Abstract Security (API connector)).",
+   "control": "union isfuzzy=true (AbstractMttx_CL | take 1 | extend T = 'AbstractMttx_CL'), (datatable(T:string)[]) | summarize Present = dcount(T)",
+   "expect_empty": "empty until the Abstract API connector is connected; the control shows whether its table exists",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-abs-rules",
+   "workbook": "detection",
+   "tab": "abstract",
+   "title": "Abstract rules and their insights (Measured)",
+   "engine": "la",
+   "query": "let hits = union isfuzzy=true AbstractInsights_CL, (datatable(TimeGenerated:datetime, InsightId_s:string, InsightNumericId_d:real, Title_s:string, Status_s:string, Severity_s:string, PriorityScore_s:string, Summary_s:string, Categories_s:string, MitreTechniques_s:string, CountEvents_d:real, Resolution_s:string, CreatedBy_s:string, CreatedByEntityType_s:string, CreatedByEntityId_s:string, AbstractCreatedAt_t:datetime, AbstractUpdatedAt_t:datetime, DetectedAt_t:datetime, InvestigationStartedAt_t:datetime, VerdictAt_t:datetime, ClosedAt_t:datetime, ReopenedAt_t:datetime, Tags_s:string, Raw:dynamic)[]) | where isnotempty(InsightId_s) | summarize arg_max(TimeGenerated, *) by InsightId_s\n| where CreatedByEntityType_s == 'rule' | summarize Insights = count(), Open = countif(Status_s != 'closed') by RuleId_s = CreatedByEntityId_s;\nunion isfuzzy=true AbstractRules_CL, (datatable(TimeGenerated:datetime, RuleId_s:string, EngineRuleId_s:string, Name_s:string, Description_s:string, Severity_s:string, State_s:string, Type_s:string, RuleType_s:string, Enabled_b:bool, Applied_b:bool, ExecutionMode_s:string, RunOn_s:string, Managed_b:bool, Tags_s:string, EventCategories_s:string, MitreTechniques:dynamic, TuningFilterCount_d:real, RuleVersion_d:real, AbstractCreatedAt_t:datetime, AbstractUpdatedAt_t:datetime)[])\n| where isnotempty(RuleId_s)\n| summarize arg_max(TimeGenerated, *) by RuleId_s\n| join kind=leftouter hits on RuleId_s\n| extend Insights = coalesce(Insights, 0), Tactics = array_length(MitreTechniques)\n| summarize Rules = count(), Enabled = countif(Enabled_b), ['With MITRE'] = countif(Tactics > 0), Firing = countif(Insights > 0),\n            ['Insights raised'] = sum(Insights) by Severity = Severity_s\n| extend ['Next step'] = 'Rules that fire in Abstract need no copy in Sentinel: send their insights instead of the raw events'\n| order by Rules desc",
+   "visualization": "table",
+   "next_step": "Count which detections already run in Abstract.",
+   "empty_means": "No row from the Abstract API connector.",
+   "control": "union isfuzzy=true (AbstractRules_CL | take 1 | extend T = 'AbstractRules_CL'), (datatable(T:string)[]) | summarize Present = dcount(T)",
+   "expect_empty": "empty until the Abstract API connector is connected; the control shows whether its table exists",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "d-abs-insights",
+   "workbook": "detection",
+   "tab": "abstract",
+   "title": "Abstract insights by status and severity (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true AbstractInsights_CL, (datatable(TimeGenerated:datetime, InsightId_s:string, InsightNumericId_d:real, Title_s:string, Status_s:string, Severity_s:string, PriorityScore_s:string, Summary_s:string, Categories_s:string, MitreTechniques_s:string, CountEvents_d:real, Resolution_s:string, CreatedBy_s:string, CreatedByEntityType_s:string, CreatedByEntityId_s:string, AbstractCreatedAt_t:datetime, AbstractUpdatedAt_t:datetime, DetectedAt_t:datetime, InvestigationStartedAt_t:datetime, VerdictAt_t:datetime, ClosedAt_t:datetime, ReopenedAt_t:datetime, Tags_s:string, Raw:dynamic)[]) | where isnotempty(InsightId_s) | summarize arg_max(TimeGenerated, *) by InsightId_s\n| summarize Insights = count(), Closed = countif(Status_s == 'closed'),\n            ['Median hours to close'] = round(percentile((ClosedAt_t - AbstractCreatedAt_t) / 1h, 50), 2)\n            by Severity_s, Source = CreatedByEntityType_s\n| order by Insights desc",
+   "visualization": "table",
+   "next_step": "Close or automate the open insights.",
+   "empty_means": "No row from the Abstract API connector.",
+   "control": "union isfuzzy=true (AbstractInsights_CL | take 1 | extend T = 'AbstractInsights_CL'), (datatable(T:string)[]) | summarize Present = dcount(T)",
+   "expect_empty": "empty until the Abstract API connector is connected; the control shows whether its table exists",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-vol-kpi",
+   "workbook": "cost",
+   "tab": "volume",
+   "title": "c-vol-kpi",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet u = Usage | where TimeGenerated {TimeRange};\nunion (u | summarize Value = round(sumif(Quantity, IsBillable) / 1000.0 / days, 2) | extend Order = 1, Metric = 'Billable GB a day', Detail = 'Measured'),\n      (u | summarize Value = round(sumif(Quantity, not(IsBillable)) / 1000.0 / days, 2) | extend Order = 2, Metric = 'Free GB a day', Detail = 'Measured, not billed'),\n      (u | summarize Value = round(sumif(Quantity, IsBillable) / 1000.0 / days * todouble('{PricePerGB}') * 30.4, 0) | extend Order = 3, Metric = 'USD a month', Detail = 'Modelled at the price above'),\n      (u | where IsBillable | summarize Value = todouble(dcount(DataType)) | extend Order = 4, Metric = 'Billable tables', Detail = 'Measured')\n| order by Order asc | project Metric, Value, Detail",
+   "visualization": "tiles",
+   "next_step": "Start with the largest table below.",
+   "empty_means": "Usage has no rows in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-vol-tables",
+   "workbook": "cost",
+   "tab": "volume",
+   "title": "Billable GB per table and source family",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nUsage\n| where TimeGenerated {TimeRange}\n| summarize Billable = sumif(Quantity, IsBillable) / 1000.0, Free = sumif(Quantity, not(IsBillable)) / 1000.0 by Table = DataType\n| extend Family = case(Table in ('SecurityEvent', 'WindowsEvent', 'Event', 'WindowsFirewall', 'SysmonEvent') or Table startswith 'ASimProcess' or Table startswith 'ASimRegistry' or Table startswith 'ASimFile', 'Windows and endpoint',\n     Table startswith 'Device' or Table startswith 'Email' or Table startswith 'Identity' or Table in ('CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents', 'OfficeActivity'), 'Defender and Microsoft 365',\n     Table in ('AzureActivity', 'AzureDiagnostics', 'SigninLogs', 'AADNonInteractiveUserSignInLogs', 'AuditLogs', 'AADServicePrincipalSignInLogs', 'AADManagedIdentitySignInLogs', 'MicrosoftGraphActivityLogs') or Table startswith 'AZ' or Table startswith 'Storage' or Table startswith 'AKS', 'Azure and Entra ID',\n     Table in ('CommonSecurityLog', 'Syslog') or Table startswith 'ASimNetwork' or Table startswith 'ASimDns' or Table startswith 'ASimWeb' or Table startswith 'AWSVPC', 'Network, CEF and Syslog',\n     Table endswith '_CL', 'Custom and SaaS (_CL)',\n     Table in ('SecurityAlert', 'SecurityIncident', 'SentinelHealth', 'SentinelAudit', 'Usage', 'Operation', 'Heartbeat'), 'Sentinel and workspace',\n     Table startswith 'ASim', 'Normalized (ASIM)',\n     'Other')\n| extend ['Billable GB a day'] = round(Billable / days, 3), ['Free GB a day'] = round(Free / days, 3),\n         ['USD a month (Modelled)'] = round(Billable / days * todouble('{PricePerGB}') * 30.4, 0)\n| extend ['Next step'] = case(Billable == 0, 'Free: keep',\n                              ['Billable GB a day'] > 10 and Family in ('Network, CEF and Syslog', 'Windows and endpoint'), 'Large and verbose: reduce or route to a lower tier (see Routing options)',\n                              ['Billable GB a day'] > 10, 'Large: check which rules read it before moving it',\n                              'Small: no action')\n| project Table, Family, ['Billable GB a day'], ['Free GB a day'], ['USD a month (Modelled)'], ['Next step']\n| order by ['Billable GB a day'] desc",
+   "visualization": "table",
+   "next_step": "Reduce or re-tier the largest verbose tables.",
+   "empty_means": "Usage has no rows in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-vol-trend",
+   "workbook": "cost",
+   "tab": "volume",
+   "title": "Billable GB per day by family",
+   "engine": "la",
+   "query": "Usage\n| where TimeGenerated {TimeRange} and IsBillable\n| extend Table = DataType\n| extend Family = case(Table in ('SecurityEvent', 'WindowsEvent', 'Event', 'WindowsFirewall', 'SysmonEvent') or Table startswith 'ASimProcess' or Table startswith 'ASimRegistry' or Table startswith 'ASimFile', 'Windows and endpoint',\n     Table startswith 'Device' or Table startswith 'Email' or Table startswith 'Identity' or Table in ('CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents', 'OfficeActivity'), 'Defender and Microsoft 365',\n     Table in ('AzureActivity', 'AzureDiagnostics', 'SigninLogs', 'AADNonInteractiveUserSignInLogs', 'AuditLogs', 'AADServicePrincipalSignInLogs', 'AADManagedIdentitySignInLogs', 'MicrosoftGraphActivityLogs') or Table startswith 'AZ' or Table startswith 'Storage' or Table startswith 'AKS', 'Azure and Entra ID',\n     Table in ('CommonSecurityLog', 'Syslog') or Table startswith 'ASimNetwork' or Table startswith 'ASimDns' or Table startswith 'ASimWeb' or Table startswith 'AWSVPC', 'Network, CEF and Syslog',\n     Table endswith '_CL', 'Custom and SaaS (_CL)',\n     Table in ('SecurityAlert', 'SecurityIncident', 'SentinelHealth', 'SentinelAudit', 'Usage', 'Operation', 'Heartbeat'), 'Sentinel and workspace',\n     Table startswith 'ASim', 'Normalized (ASIM)',\n     'Other')\n| summarize GB = round(sum(Quantity) / 1000.0, 3) by bin(StartTime, 1d), Family",
+   "visualization": "barchart",
+   "next_step": "Watch for families that grow without a new source.",
+   "empty_means": "No billable data in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-plans",
+   "workbook": "cost",
+   "tab": "plans",
+   "title": "Every table: plan, retention and total retention",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/tables",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2022-10-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.name",
+         "columnid": "Table"
+        },
+        {
+         "path": "$.properties.plan",
+         "columnid": "Plan"
+        },
+        {
+         "path": "$.properties.retentionInDays",
+         "columnid": "Analytics retention (days)"
+        },
+        {
+         "path": "$.properties.totalRetentionInDays",
+         "columnid": "Total retention (days)"
+        },
+        {
+         "path": "$.properties.archiveRetentionInDays",
+         "columnid": "Long-term (days)"
+        },
+        {
+         "path": "$.properties.schema.tableType",
+         "columnid": "Type"
+        },
+        {
+         "path": "$.properties.schema.tableSubType",
+         "columnid": "Sub type"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Move verbose tables no rule reads to Basic or Auxiliary.",
+   "empty_means": "No tables readable. You need Log Analytics Reader on the workspace.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "c-workspace",
+   "workbook": "cost",
+   "tab": "plans",
+   "title": "Workspace pricing, cap and data lake marker",
+   "engine": "arg",
+   "query": "where type =~ 'microsoft.operationalinsights/workspaces'\n| project Workspace = name, resourceGroup, Sku = tostring(properties.sku.name), ['Commitment GB a day'] = toint(properties.sku.capacityReservationLevel),\n          ['Daily cap GB'] = todouble(properties.workspaceCapping.dailyQuotaGb), ['Retention (days)'] = toint(properties.retentionInDays),\n          ['Simplified Sentinel billing'] = tobool(properties.features.unifiedSentinelBillingOnly)\n| extend ['Next step'] = case(['Daily cap GB'] > 0, 'A daily cap drops data after it is reached: confirm it is intended',\n                              Sku =~ 'CapacityReservation', 'On a commitment tier: compare it with the volume on the Commitment tier tab',\n                              'Pay-as-you-go: compare with the Commitment tier tab')",
+   "visualization": "table",
+   "next_step": "Check the cap and the tier against measured volume.",
+   "empty_means": "No workspace in the picked subscriptions.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Reader on the subscription",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "c-plan-split",
+   "workbook": "cost",
+   "tab": "plans",
+   "title": "Billable GB by plan (Measured)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nUsage\n| where TimeGenerated {TimeRange} and IsBillable\n| extend Plan = case(DataType endswith '_SPLT', 'Data lake split', Solution has 'Auxiliary' or DataType == 'AbstractLake_CL', 'Auxiliary', 'Analytics or Basic')\n| summarize ['GB a day'] = round(sum(Quantity) / 1000.0 / days, 3) by Plan",
+   "visualization": "piechart",
+   "next_step": "Read with the table list above.",
+   "empty_means": "No billable data.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-dup-within",
+   "workbook": "cost",
+   "tab": "dup",
+   "title": "Exact copies inside one table, in the last hour that holds data (Measured)",
+   "engine": "la",
+   "query": "let lastData = toscalar(union withsource = _T * | where TimeGenerated > ago(1d) and _T !in ('Usage', 'Heartbeat', 'Operation', 'SentinelHealth', 'AzureMetrics', 'SecurityIncident', 'SecurityAlert', 'SentinelAudit') | summarize max(TimeGenerated));\nunion withsource = _Tbl *\n| where TimeGenerated between ((lastData - 1h) .. lastData)\n| extend Table = _Tbl\n| where Table !in ('Usage', 'Heartbeat', 'Operation', 'SentinelHealth', 'AzureMetrics', 'SecurityIncident', 'SecurityAlert', 'SentinelAudit')\n| extend Row = bag_remove_keys(pack_all(true), dynamic(['TenantId', 'SourceSystem', '_ResourceId', 'MG', 'ManagementGroupName', 'TimeCollected', 'Type', '_ItemId', '_BilledSize', '_IsBillable', '_Tbl', 'Table']))\n| summarize Copies = count(), Bytes = sum(estimate_data_size(Row)) by Table, H = hash_sha256(tostring(Row))\n| summarize Rows = sum(Copies), ['Extra copies'] = sumif(Copies - 1, Copies > 1), ['Extra bytes'] = sumif(Bytes * (Copies - 1) / Copies, Copies > 1) by Table\n| extend ['Copy %'] = round(100.0 * ['Extra copies'] / Rows, 2), ['Extra MB an hour'] = round(['Extra bytes'] / 1e6, 3)\n| extend ['USD a month if it holds (Modelled)'] = round(['Extra bytes'] / 1e9 * 24 * 30.4 * todouble('{PricePerGB}'), 2)\n| extend ['Next step'] = iff(['Extra copies'] > 0, 'The same row arrives more than once: find the second collector or the retrying sender and remove it', 'No copies')\n| order by ['Extra copies'] desc",
+   "visualization": "table",
+   "next_step": "Remove the second path for any table with copies.",
+   "empty_means": "No rows in the last day.",
+   "control": "let lastData = toscalar(union withsource = _T * | where TimeGenerated > ago(1d) and _T !in ('Usage', 'Heartbeat', 'Operation', 'SentinelHealth', 'AzureMetrics', 'SecurityIncident', 'SecurityAlert', 'SentinelAudit') | summarize max(TimeGenerated)); union withsource = _Tbl * | where TimeGenerated between ((lastData - 1h) .. lastData) and _Tbl !in ('Usage', 'Heartbeat', 'Operation', 'SentinelHealth', 'AzureMetrics', 'SecurityIncident', 'SecurityAlert', 'SentinelAudit') | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-dup-pairs",
+   "workbook": "cost",
+   "tab": "dup",
+   "title": "Overlapping pairs, last day (Measured)",
+   "engine": "la",
+   "query": "let window = 1d;\nlet se = union isfuzzy=true (SecurityEvent | where TimeGenerated > ago(window) | project Host = tolower(tostring(split(Computer, '.')[0])), Id = tostring(EventID), T = bin(TimeGenerated, 1s)), (datatable(Host:string, Id:string, T:datetime)[]);\nlet we = union isfuzzy=true (WindowsEvent | where TimeGenerated > ago(window) | project Host = tolower(tostring(split(Computer, '.')[0])), Id = tostring(EventID), T = bin(TimeGenerated, 1s)), (datatable(Host:string, Id:string, T:datetime)[]);\nlet asimauth = union isfuzzy=true (ASimAuthenticationEventLogs | where TimeGenerated > ago(window) | project Host = tolower(tostring(split(DvcHostname, '.')[0])), Id = tostring(EventOriginalType), T = bin(TimeGenerated, 1s)), (datatable(Host:string, Id:string, T:datetime)[]);\nlet csl = union isfuzzy=true (CommonSecurityLog | where TimeGenerated > ago(window) | project K = strcat(DeviceVendor, '|', DeviceProduct, '|', Activity, '|', SourceIP, '|', DestinationIP), T = bin(TimeGenerated, 1s)), (datatable(K:string, T:datetime)[]);\nlet sys_cef = union isfuzzy=true (Syslog | where TimeGenerated > ago(window) and SyslogMessage has 'CEF:' | project T = bin(TimeGenerated, 1s), Host = tolower(Computer)), (datatable(T:datetime, Host:string)[]);\nlet dev = union isfuzzy=true (DeviceProcessEvents | where TimeGenerated > ago(window) | distinct Host = tolower(tostring(split(DeviceName, '.')[0]))), (datatable(Host:string)[]);\nlet off = union isfuzzy=true (OfficeActivity | where TimeGenerated > ago(window) | project Op = Operation, T = bin(TimeGenerated, 1m), U = tolower(UserId)), (datatable(Op:string, T:datetime, U:string)[]);\nlet cae = union isfuzzy=true (CloudAppEvents | where TimeGenerated > ago(window) | project Op = ActionType, T = bin(TimeGenerated, 1m), U = tolower(tostring(RawEventData.UserId))), (datatable(Op:string, T:datetime, U:string)[]);\nunion\n (se | join kind=inner we on Host, Id, T | summarize Matched = count() | extend Pair = 'SecurityEvent and WindowsEvent', A = 'SecurityEvent', B = 'WindowsEvent', Key = 'computer, event id, second'),\n (se | join kind=inner asimauth on Host, Id, T | summarize Matched = count() | extend Pair = 'SecurityEvent and ASimAuthenticationEventLogs', A = 'SecurityEvent', B = 'ASimAuthenticationEventLogs', Key = 'computer, event id, second'),\n (csl | summarize Copies = count() by K, T | summarize Matched = sumif(Copies - 1, Copies > 1) | extend Pair = 'CommonSecurityLog twice', A = 'CommonSecurityLog', B = 'CommonSecurityLog', Key = 'vendor, product, activity, addresses, second'),\n (sys_cef | summarize Matched = count() | extend Pair = 'CEF in Syslog as well as CommonSecurityLog', A = 'Syslog', B = 'CommonSecurityLog', Key = 'CEF lines stored in Syslog'),\n (se | distinct Host | join kind=inner dev on Host | summarize Matched = count() | extend Pair = 'Hosts in SecurityEvent and Defender DeviceProcessEvents', A = 'SecurityEvent', B = 'DeviceProcessEvents', Key = 'host name (hosts, not rows)'),\n (off | join kind=inner cae on Op, T, U | summarize Matched = count() | extend Pair = 'OfficeActivity and CloudAppEvents', A = 'OfficeActivity', B = 'CloudAppEvents', Key = 'operation, user, minute')\n| join kind=leftouter (Usage | where TimeGenerated > ago(1d) | summarize GB = sum(Quantity) / 1000.0, Billable = max(toint(IsBillable)) by DataType) on $left.B == $right.DataType\n| join kind=leftouter (union withsource = Tab * | where TimeGenerated > ago(1d) | summarize by Tab) on $left.A == $right.Tab\n| join kind=leftouter (union withsource = Tab2 * | where TimeGenerated > ago(1d) | summarize by Tab2) on $left.B == $right.Tab2\n| extend ['Tables present'] = case(isnotempty(Tab) and isnotempty(Tab2), 'both', isnotempty(Tab), strcat('only ', A), isnotempty(Tab2), strcat('only ', B), 'neither')\n| extend ['GB a day of the second table'] = round(GB, 3), ['Second table billed'] = Billable == 1\n| extend ['Next step'] = case(['Tables present'] != 'both', 'Cannot overlap here: one table is empty',\n                              Matched == 0, 'Both hold data and nothing matches: no duplicate',\n                              ['Second table billed'], 'Same activity stored twice and billed: keep one path (see Routing options)',\n                              'Overlap is in a free table: no cost, but analysts see it twice')\n| project Pair, Matched, Key, ['Tables present'], ['GB a day of the second table'], ['Second table billed'], ['Next step']",
+   "visualization": "table",
+   "next_step": "Keep one path for every billed pair with matches.",
+   "empty_means": "The pair query returned nothing.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-dup-azure",
+   "workbook": "cost",
+   "tab": "dup",
+   "title": "AzureDiagnostics categories next to resource-specific tables (Measured)",
+   "engine": "la",
+   "query": "let rs = Usage | where TimeGenerated {TimeRange} and (DataType startswith 'AZ' or DataType startswith 'AzureFirewall' or DataType in ('AZKVAuditLogs', 'AGWAccessLogs', 'AGWFirewallLogs', 'StorageBlobLogs'))\n| summarize ResourceSpecificGB = sum(Quantity) / 1000.0 by DataType;\nunion isfuzzy=true AzureDiagnostics, (datatable(TimeGenerated:datetime, ResourceProvider:string, Category:string, _BilledSize:real)[])\n| where TimeGenerated {TimeRange}\n| summarize DiagnosticsGB = round(sum(_BilledSize) / 1e9, 3) by ResourceProvider, Category\n| extend ['Resource-specific tables with data'] = toscalar(rs | summarize make_set(DataType))\n| extend ['Next step'] = 'Move this category to its resource-specific table in the diagnostic setting, then stop sending it to AzureDiagnostics'",
+   "visualization": "table",
+   "next_step": "Use resource-specific tables, never both.",
+   "empty_means": "No AzureDiagnostics rows in this range: no resource sends the legacy format here, so there is nothing to double.",
+   "control": "union isfuzzy=true (AzureDiagnostics | take 1), (datatable(x:int)[]) | count",
+   "expect_empty": "no resource sends AzureDiagnostics to the lab workspace",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-dup-alerts",
+   "workbook": "cost",
+   "tab": "dup",
+   "title": "Alerts from more than one provider for the same activity (Measured)",
+   "engine": "la",
+   "query": "SecurityAlert\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| summarize Providers = dcount(ProviderName), Alerts = count(), ProviderList = make_set(ProviderName) by AlertName, CompromisedEntity, W = bin(StartTime, 10m)\n| summarize ['Activity windows'] = count(), ['With alerts from 2+ providers'] = countif(Providers > 1), ['Alerts in those'] = sumif(Alerts, Providers > 1),\n            Providers = make_set(ProviderList)\n| extend ['Next step'] = iff(['With alerts from 2+ providers'] > 0, 'Two products alert on the same activity: let the unified portal correlate them, or turn one rule off', 'No double alerting')",
+   "visualization": "table",
+   "next_step": "Turn off rules that repeat a Defender product's alert.",
+   "empty_means": "No alerts in this range.",
+   "control": "SecurityAlert | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-dup-portal",
+   "workbook": "cost",
+   "tab": "dup",
+   "title": "Incidents by provider: is the workspace in the Defender portal? (Measured)",
+   "engine": "la",
+   "query": "SecurityIncident\n| where TimeGenerated {TimeRange}\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| summarize Incidents = count(), Alerts = sum(array_length(AlertIds)) by ProviderName\n| extend ['Reading'] = iff(ProviderName == 'Microsoft XDR', 'Incidents are created by the Defender portal: alerts from Sentinel rules and Defender products are correlated there', 'Incidents are created in Sentinel: Defender incidents arrive through the Defender XDR connector')",
+   "visualization": "table",
+   "next_step": "In the Defender portal, correlation already merges alerts; count what still lands twice above.",
+   "empty_means": "No incidents in this range.",
+   "control": "SecurityIncident | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-playbook-runs",
+   "workbook": "cost",
+   "tab": "automation-cost",
+   "title": "Playbook starts per day (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[])\n| where TimeGenerated {TimeRange} and SentinelResourceType == 'Automation rule'\n| mv-expand Pb = parse_json(tostring(ExtendedProperties)).TriggeredPlaybooks\n| extend Playbook = tostring(split(tostring(Pb.WorkflowId), '/')[-1])\n| where isnotempty(Playbook)\n| summarize Starts = count() by bin(TimeGenerated, 1d), Playbook",
+   "visualization": "barchart",
+   "next_step": "Playbooks that start on every incident are the ones to price first.",
+   "empty_means": "No playbook started by an automation rule in this range.",
+   "control": "union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-functions",
+   "workbook": "cost",
+   "tab": "automation-cost",
+   "title": "Function apps and Logic Apps that may poll for Sentinel",
+   "engine": "arg",
+   "query": "where type in~ ('microsoft.web/sites', 'microsoft.logic/workflows')\n| extend Kind = iff(type =~ 'microsoft.web/sites', tostring(kind), 'logic app'), Plan = tostring(properties.sku)\n| where Kind has 'functionapp' or Kind == 'logic app'\n| project Name = name, Kind, resourceGroup, State = tostring(properties.state), Plan\n| extend ['Next step'] = iff(Kind has 'functionapp', 'A function connector bills compute and storage: check whether a codeless connector replaces it', 'Price its runs in Cost Management')",
+   "visualization": "table",
+   "next_step": "Replace function-app pollers with codeless connectors where one exists.",
+   "empty_means": "No function app or Logic App in the picked subscriptions.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Reader on the subscription",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "c-tier",
+   "workbook": "cost",
+   "tab": "tier",
+   "title": "Daily cost on each tier, at measured volume (Modelled)",
+   "engine": "la",
+   "query": "let tiers = datatable(Tier:int, UsdPerDay:real)[0, 0.0, 50, 161.25, 100, 296.0, 200, 548.0, 300, 800.0, 400, 1037.33, 500, 1265.0, 1000, 2480.0, 2000, 4800.0, 5000, 11550.0, 10000, 22240.0, 25000, 53450.0, 50000, 102600.0];\nlet payg = todouble('{PricePerGB}');\nlet daily = Usage | where TimeGenerated {TimeRange} and IsBillable | summarize GB = sum(Quantity) / 1000.0 by Day = bin(StartTime, 1d);\nlet avg = toscalar(daily | summarize avg(GB));\nlet p90 = toscalar(daily | summarize percentile(GB, 90));\ntiers\n| extend Option = iff(Tier == 0, 'Pay-as-you-go', strcat(Tier, ' GB a day'))\n| extend ['USD a day at average'] = round(iff(Tier == 0, avg * payg, max_of(UsdPerDay, avg * UsdPerDay / Tier)), 2),\n         ['USD a day at p90'] = round(iff(Tier == 0, p90 * payg, max_of(UsdPerDay, p90 * UsdPerDay / Tier)), 2),\n         ['Average GB a day'] = round(avg, 2)\n| extend Best = ['USD a day at average'] == toscalar(tiers | extend c = iff(Tier == 0, avg * payg, max_of(UsdPerDay, avg * UsdPerDay / Tier)) | summarize min(round(c, 2)))\n| extend ['Next step'] = iff(Best, 'Cheapest at your average volume', '')\n| project Option, ['Average GB a day'], ['USD a day at average'], ['USD a day at p90'], ['Next step']\n| order by ['USD a day at average'] asc",
+   "visualization": "table",
+   "next_step": "Move to the cheapest option only when the p90 day also favours it; lowering a tier waits 31 days.",
+   "empty_means": "No billable data in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-routing",
+   "workbook": "cost",
+   "tab": "routing",
+   "title": "Where each family's data could land, and what it costs (Modelled)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet price = datatable(Tier:string, IngestUsdPerGb:real, RetentionUsdPerGbMonth:real)['analytics', 4.3, 0.1, 'basic', 1.5, 0.02, 'auxiliary', 0.1, 0.02, 'lake', 0.15, 0.0043];\nlet analytics = todouble('{PricePerGB}');\nlet basic = toscalar(price | where Tier == 'basic' | project IngestUsdPerGb);\nlet aux = toscalar(price | where Tier == 'auxiliary' | project IngestUsdPerGb);\nlet lake = toscalar(price | where Tier == 'lake' | project IngestUsdPerGb);\nUsage\n| where TimeGenerated {TimeRange} and IsBillable\n| extend Table = DataType\n| extend Family = case(Table in ('SecurityEvent', 'WindowsEvent', 'Event', 'WindowsFirewall', 'SysmonEvent') or Table startswith 'ASimProcess' or Table startswith 'ASimRegistry' or Table startswith 'ASimFile', 'Windows and endpoint',\n     Table startswith 'Device' or Table startswith 'Email' or Table startswith 'Identity' or Table in ('CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents', 'OfficeActivity'), 'Defender and Microsoft 365',\n     Table in ('AzureActivity', 'AzureDiagnostics', 'SigninLogs', 'AADNonInteractiveUserSignInLogs', 'AuditLogs', 'AADServicePrincipalSignInLogs', 'AADManagedIdentitySignInLogs', 'MicrosoftGraphActivityLogs') or Table startswith 'AZ' or Table startswith 'Storage' or Table startswith 'AKS', 'Azure and Entra ID',\n     Table in ('CommonSecurityLog', 'Syslog') or Table startswith 'ASimNetwork' or Table startswith 'ASimDns' or Table startswith 'ASimWeb' or Table startswith 'AWSVPC', 'Network, CEF and Syslog',\n     Table endswith '_CL', 'Custom and SaaS (_CL)',\n     Table in ('SecurityAlert', 'SecurityIncident', 'SentinelHealth', 'SentinelAudit', 'Usage', 'Operation', 'Heartbeat'), 'Sentinel and workspace',\n     Table startswith 'ASim', 'Normalized (ASIM)',\n     'Other')\n| summarize ['GB a day'] = round(sum(Quantity) / 1000.0 / days, 3), Tables = make_set(Table, 8) by Family\n| extend ['Vendor or ASIM table, Analytics'] = round(['GB a day'] * analytics * 30.4, 0),\n         ['Abstract custom table, Analytics'] = round(['GB a day'] * analytics * 30.4, 0),\n         ['Basic plan'] = round(['GB a day'] * basic * 30.4, 0),\n         ['Auxiliary plan'] = round(['GB a day'] * aux * 30.4, 0),\n         ['Data lake tier only'] = round(['GB a day'] * lake * 30.4, 0)\n| extend ['Gives up when moved off Analytics'] = case(Family == 'Defender and Microsoft 365', 'Defender correlation and advanced hunting read these in Defender; keep them where Defender writes them',\n                                                      Family == 'Windows and endpoint', 'Windows Security Events rules and UEBA read SecurityEvent; Auxiliary stops their alerts',\n                                                      Family == 'Azure and Entra ID', 'Entra ID rules and UEBA read sign-in logs; keep sign-ins in Analytics',\n                                                      Family == 'Network, CEF and Syslog', 'Vendor solution rules read CommonSecurityLog; Basic keeps simple alerts only',\n                                                      'Custom rules on these tables stop alerting on Auxiliary')\n| project Family, ['GB a day'], ['Vendor or ASIM table, Analytics'], ['Abstract custom table, Analytics'], ['Basic plan'], ['Auxiliary plan'], ['Data lake tier only'], ['Gives up when moved off Analytics'], Tables\n| order by ['GB a day'] desc",
+   "visualization": "table",
+   "next_step": "Move the families whose rules you can rewrite or retire; keep Defender and identity data in Analytics.",
+   "empty_means": "No billable data in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-abs-reduction",
+   "workbook": "cost",
+   "tab": "scenarios",
+   "title": "Reduction Abstract measured on its own pipelines (Measured by Abstract, from the API connector)",
+   "engine": "la",
+   "query": "union isfuzzy=true AbstractVolume_CL, (datatable(TimeGenerated:datetime, Metric_s:string, Hour_t:datetime, Value_d:real)[])\n| where isnotempty(Metric_s)\n| summarize arg_max(TimeGenerated, Value_d) by Metric_s, Hour_t\n| summarize Total = sum(Value_d) by Metric_s\n| evaluate pivot(Metric_s, sum(Total))\n| extend ['Data volume GB'] = round(todouble(column_ifexists('Data Volume', real(null))) / 1e9, 2),\n         ['Data reduction GB'] = round(todouble(column_ifexists('Data Reduction', real(null))) / 1e9, 2),\n         Findings = round(todouble(column_ifexists('Total Findings', real(null))), 0)\n| project ['Data volume GB'], ['Data reduction GB'], Findings",
+   "visualization": "table",
+   "next_step": "Use the measured figures from your Abstract tenant in place of the placeholder rate.",
+   "empty_means": "No row from the Abstract API connector, so the reduction rate is the Modelled one you set above.",
+   "control": "union isfuzzy=true (AbstractVolume_CL | take 1 | extend T = 'AbstractVolume_CL'), (datatable(T:string)[]) | summarize Present = dcount(T)",
+   "expect_empty": "empty until the Abstract API connector is connected; the control shows whether its table exists",
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-scenarios",
+   "workbook": "cost",
+   "tab": "scenarios",
+   "title": "Four scenarios at this workspace's volume (Modelled)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet price = datatable(Tier:string, IngestUsdPerGb:real, RetentionUsdPerGbMonth:real)['analytics', 4.3, 0.1, 'basic', 1.5, 0.02, 'auxiliary', 0.1, 0.02, 'lake', 0.15, 0.0043];\nlet analytics = todouble('{PricePerGB}');\nlet aux = toscalar(price | where Tier == 'auxiliary' | project IngestUsdPerGb);\nlet red = todouble('{ReductionPct}') / 100.0;\nlet keep = todouble('{KeepPct}') / 100.0;\nlet u = Usage | where TimeGenerated {TimeRange} and IsBillable | extend Table = DataType | extend Family = case(Table in ('SecurityEvent', 'WindowsEvent', 'Event', 'WindowsFirewall', 'SysmonEvent') or Table startswith 'ASimProcess' or Table startswith 'ASimRegistry' or Table startswith 'ASimFile', 'Windows and endpoint',\n     Table startswith 'Device' or Table startswith 'Email' or Table startswith 'Identity' or Table in ('CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents', 'OfficeActivity'), 'Defender and Microsoft 365',\n     Table in ('AzureActivity', 'AzureDiagnostics', 'SigninLogs', 'AADNonInteractiveUserSignInLogs', 'AuditLogs', 'AADServicePrincipalSignInLogs', 'AADManagedIdentitySignInLogs', 'MicrosoftGraphActivityLogs') or Table startswith 'AZ' or Table startswith 'Storage' or Table startswith 'AKS', 'Azure and Entra ID',\n     Table in ('CommonSecurityLog', 'Syslog') or Table startswith 'ASimNetwork' or Table startswith 'ASimDns' or Table startswith 'ASimWeb' or Table startswith 'AWSVPC', 'Network, CEF and Syslog',\n     Table endswith '_CL', 'Custom and SaaS (_CL)',\n     Table in ('SecurityAlert', 'SecurityIncident', 'SentinelHealth', 'SentinelAudit', 'Usage', 'Operation', 'Heartbeat'), 'Sentinel and workspace',\n     Table startswith 'ASim', 'Normalized (ASIM)',\n     'Other');\nlet gb = toscalar(u | summarize sum(Quantity) / 1000.0 / days);\nlet keepFamilies = toscalar(u | where Family in ('Defender and Microsoft 365', 'Azure and Entra ID') | summarize sum(Quantity) / 1000.0 / days);\nlet alerts = toscalar(SecurityAlert | where TimeGenerated {TimeRange} | summarize sum(_BilledSize) / 1e9 / days);\ndatatable(Order:int, Scenario:string, Changes:string)[\n 0, 'Today', 'Measured volume at the Analytics price',\n 1, '1. Reduce and shape before ingest', 'Everything still reaches Sentinel, after the reduction rate you set',\n 2, '2. Abstract as first tier', 'Sentinel receives findings plus the raw share you keep for rules, hunting and compliance',\n 3, '3. Keep Sentinel, re-tier', 'Defender, Microsoft 365, Azure and Entra ID stay in Analytics; everything else moves to Auxiliary',\n 4, '4. Phased', 'Step 1 is scenario 1; step 2 moves detections (Portability tab) and lowers to scenario 2; step 3 optionally retires Sentinel ingestion']\n| extend ['GB a day into Analytics'] = case(Order == 0, gb, Order == 1, gb * (1 - red), Order == 2, gb * keep + alerts, Order == 3, keepFamilies, Order == 4, gb * (1 - red), real(null)),\n         ['GB a day into Auxiliary'] = case(Order == 3, gb - keepFamilies, 0.0)\n| extend ['USD a month (Modelled)'] = round((['GB a day into Analytics'] * analytics + ['GB a day into Auxiliary'] * aux) * 30.4, 0)\n| extend ['Change vs today'] = round(['USD a month (Modelled)'] - toscalar(print round(gb * analytics * 30.4, 0)), 0)\n| project Scenario, ['GB a day into Analytics'] = round(['GB a day into Analytics'], 2), ['GB a day into Auxiliary'] = round(['GB a day into Auxiliary'], 2), ['USD a month (Modelled)'], ['Change vs today'], Changes\n| order by Scenario asc",
+   "visualization": "table",
+   "next_step": "Set the two rates to your own measurements, then pick a scenario and check its rules on the Portability tab.",
+   "empty_means": "No billable data in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "c-compare",
+   "workbook": "cost",
+   "tab": "compare",
+   "title": "Four roles (Measured where a source exists, Modelled for cost)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet gb = toscalar(Usage | where TimeGenerated {TimeRange} and IsBillable | summarize sum(Quantity) / 1000.0 / days);\nlet sentinelAlerts = toscalar(SecurityAlert | where TimeGenerated {TimeRange} | summarize dcount(SystemAlertId));\nlet sentinelRules = toscalar(SecurityAlert | where TimeGenerated {TimeRange} and ProviderName == 'ASI Scheduled Alerts' | summarize dcount(tostring(split(AlertType, '_')[-1])));\nlet inc = SecurityIncident | where TimeGenerated {TimeRange} | summarize arg_max(TimeGenerated, *) by IncidentNumber;\nlet mttr = toscalar(inc | where Status == 'Closed' | summarize percentile((ClosedTime - CreatedTime) / 1h, 50));\nlet mttd = toscalar(inc | where isnotnull(FirstActivityTime) | summarize percentile((CreatedTime - FirstActivityTime) / 1m, 50));\nlet absRules = toscalar(union isfuzzy=true AbstractRules_CL, (datatable(TimeGenerated:datetime, RuleId_s:string, EngineRuleId_s:string, Name_s:string, Description_s:string, Severity_s:string, State_s:string, Type_s:string, RuleType_s:string, Enabled_b:bool, Applied_b:bool, ExecutionMode_s:string, RunOn_s:string, Managed_b:bool, Tags_s:string, EventCategories_s:string, MitreTechniques:dynamic, TuningFilterCount_d:real, RuleVersion_d:real, AbstractCreatedAt_t:datetime, AbstractUpdatedAt_t:datetime)[]) | summarize arg_max(TimeGenerated, *) by RuleId_s | summarize iff(count() > 0, countif(Enabled_b), long(null)));\nlet absM = union isfuzzy=true AbstractMttx_CL, (datatable(TimeGenerated:datetime, Timeframe_s:string, MttdSeconds_d:real, MttdCount_d:real, MttaSeconds_d:real, MttaCount_d:real, MttiSeconds_d:real, MttiCount_d:real, MttrSeconds_d:real, MttrCount_d:real, Investigations_d:real)[]) | summarize arg_max(TimeGenerated, *);\nlet absMttd = toscalar(absM | project MttdSeconds_d / 60);\nlet absMttr = toscalar(absM | project MttrSeconds_d / 3600);\nlet absVol = toscalar(union isfuzzy=true AbstractVolume_CL, (datatable(TimeGenerated:datetime, Metric_s:string, Hour_t:datetime, Value_d:real)[]) | where Metric_s == 'Data Volume' | summarize arg_max(TimeGenerated, Value_d) by Hour_t | summarize iff(count() > 0, sum(Value_d) / 1e9, real(null)));\ndatatable(Order:int, Role:string, Measure:string)[\n 1, 'Data pipeline', 'GB a day reaching Sentinel',\n 2, 'Data pipeline', 'GB in Abstract pipelines, last day',\n 3, 'SIEM storage', 'USD a month at the Analytics price',\n 4, 'Detections', 'Analytics rules that raised an alert',\n 5, 'Detections', 'Alerts in the range',\n 6, 'Detections', 'Enabled Abstract rules',\n 7, 'SOC automation', 'MTTD median, Sentinel (minutes)',\n 8, 'SOC automation', 'MTTD, Abstract (minutes)',\n 9, 'SOC automation', 'MTTR median, Sentinel (hours)',\n 10, 'SOC automation', 'MTTR, Abstract (hours)']\n| extend Value = case(Order == 1, round(gb, 2), Order == 2, round(absVol, 2), Order == 3, round(gb * todouble('{PricePerGB}') * 30.4, 0),\n                      Order == 4, todouble(sentinelRules), Order == 5, todouble(sentinelAlerts), Order == 6, todouble(absRules),\n                      Order == 7, round(mttd, 1), Order == 8, round(absMttd, 2), Order == 9, round(mttr, 2), Order == 10, round(absMttr, 2), real(null))\n| extend Label = case(Order == 3, 'Modelled', isnull(Value) and Order == 7, 'No data: no Sentinel incidents with activity time', isnull(Value) and Order == 9, 'No data: no closed Sentinel incidents', isnull(Value), 'No source: connect the Abstract API connector', 'Measured')\n| project Role, Measure, Value, Label\n| order by Role asc",
+   "visualization": "table",
+   "next_step": "Connect the Abstract API connector to fill the Abstract rows.",
+   "empty_means": "Nothing to compare in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "a-inv-kpi",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "a-inv-kpi",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet u = Usage | where TimeGenerated {TimeRange};\nunion (u | summarize Value = todouble(dcount(DataType)) | extend Order = 1, Metric = 'Tables with data', Detail = 'Measured'),\n      (u | where IsBillable | summarize Value = round(sum(Quantity) / 1000.0 / days, 2) | extend Order = 2, Metric = 'Billable GB a day', Detail = 'Measured'),\n      (u | where DataType endswith '_CL' | summarize Value = todouble(dcount(DataType)) | extend Order = 3, Metric = 'Custom tables', Detail = 'with data'),\n      (u | where DataType startswith 'ASim' | summarize Value = todouble(dcount(DataType)) | extend Order = 4, Metric = 'ASIM tables', Detail = 'with data'),\n      (u | where DataType in ('DeviceEvents', 'DeviceProcessEvents', 'DeviceNetworkEvents', 'DeviceFileEvents', 'DeviceRegistryEvents', 'DeviceLogonEvents', 'DeviceImageLoadEvents', 'DeviceInfo', 'DeviceNetworkInfo', 'DeviceFileCertificateInfo', 'EmailEvents', 'EmailAttachmentInfo', 'EmailUrlInfo', 'EmailPostDeliveryEvents', 'IdentityLogonEvents', 'IdentityQueryEvents', 'IdentityDirectoryEvents', 'IdentityInfo', 'CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents') | summarize Value = todouble(dcount(DataType)) | extend Order = 5, Metric = 'Defender XDR tables', Detail = 'with data'),\n      (SecurityAlert | where TimeGenerated {TimeRange} | summarize Value = todouble(dcount(tostring(split(AlertType, '_')[-1]))) | extend Order = 6, Metric = 'Alerting rules', Detail = 'raised an alert'),\n      (SecurityIncident | where TimeGenerated {TimeRange} | summarize Value = todouble(dcount(IncidentNumber)) | extend Order = 7, Metric = 'Incidents', Detail = 'Measured')\n| order by Order asc | project Metric, Value, Detail",
+   "visualization": "tiles",
+   "next_step": "Read each list below.",
+   "empty_means": "Usage has no rows in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "a-solutions",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Content hub solutions installed",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/contentPackages",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Solution"
+        },
+        {
+         "path": "$.properties.version",
+         "columnid": "Version"
+        },
+        {
+         "path": "$.properties.contentKind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.isPreview",
+         "columnid": "Preview"
+        },
+        {
+         "path": "$.properties.publisherDisplayName",
+         "columnid": "Publisher"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Update solutions with a newer version; remove ones whose tables are empty.",
+   "empty_means": "No Content hub solution installed.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-connectors",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Data connectors",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/dataConnectors",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2025-07-01-preview"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.name",
+         "columnid": "Connector"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Remove connectors whose tables hold no data.",
+   "empty_means": "No data connector record.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-rules",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Analytics rules",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/alertRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.enabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.severity",
+         "columnid": "Severity"
+        },
+        {
+         "path": "$.properties.tactics",
+         "columnid": "Tactics"
+        },
+        {
+         "path": "$.properties.techniques",
+         "columnid": "Techniques"
+        },
+        {
+         "path": "$.properties.queryFrequency",
+         "columnid": "Every"
+        },
+        {
+         "path": "$.properties.queryPeriod",
+         "columnid": "Looks back"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Count these on the Portability tab before moving any data.",
+   "empty_means": "No analytics rule.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-automation",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Automation rules",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/automationRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.properties.triggeringLogic.isEnabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.actions[*].actionType",
+         "columnid": "Actions"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Each one that runs a playbook must move with the incidents it acts on.",
+   "empty_means": "No automation rule.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-watchlists",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Watchlists (definitions only)",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/watchlists",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Watchlist"
+        },
+        {
+         "path": "$.properties.provider",
+         "columnid": "Provider"
+        },
+        {
+         "path": "$.properties.itemsSearchKey",
+         "columnid": "Key"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Watchlists that rules join to must move with those rules.",
+   "empty_means": "No watchlist.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-settings",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Sentinel settings (UEBA, anomalies, entity analytics)",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/settings",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-10-01-preview"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.name",
+         "columnid": "Setting"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.isEnabled",
+         "columnid": "Enabled"
+        },
+        {
+         "path": "$.properties.dataSources",
+         "columnid": "Data sources"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "UEBA reads specific tables: keep them in Analytics while it is on.",
+   "empty_means": "No settings readable.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-licensing",
+   "workbook": "assessment",
+   "tab": "inventory",
+   "title": "Licensing signals in the data (Measured)",
+   "engine": "la",
+   "query": "union isfuzzy=true\n (Usage | where TimeGenerated {TimeRange} and DataType in ('SecurityEvent', 'WindowsEvent') | summarize GB = sum(Quantity) / 1000.0 | extend Signal = 'Windows events (Defender for Servers Plan 2 allowance applies to these when the Security solution is on the workspace)'),\n (Usage | where TimeGenerated {TimeRange} and not(IsBillable) | summarize GB = sum(Quantity) / 1000.0 | extend Signal = 'Free data (excluded tables and benefits)'),\n (SecurityIncident | where TimeGenerated {TimeRange} and ProviderName == 'Microsoft XDR' | summarize GB = todouble(count()) | extend Signal = 'Incidents created by the Defender portal (count, not GB)'),\n (Operation | where TimeGenerated {TimeRange} and Detail has 'Benefit' | summarize GB = todouble(count()) | extend Signal = 'Benefit records in Operation (count)')\n| project Signal, Value = round(GB, 3)",
+   "visualization": "table",
+   "next_step": "Price with the benefits that apply; Usage alone overstates billable volume when a benefit covers it.",
+   "empty_means": "No licensing signal in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "a-score",
+   "workbook": "assessment",
+   "tab": "scorecard",
+   "title": "Scorecard (Measured)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet u = Usage | where TimeGenerated {TimeRange};\nlet uN = toscalar(u | count);\nlet health = toscalar(union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | where TimeGenerated {TimeRange} | count);\nlet connFail = iff(health > 0, toscalar(union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | where TimeGenerated {TimeRange} and SentinelResourceType == 'Data connector' | summarize arg_max(TimeGenerated, Status) by SentinelResourceName | summarize countif(Status != 'Success')), long(null));\nlet ruleFail = iff(health > 0, toscalar(union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | where TimeGenerated {TimeRange} and SentinelResourceType == 'Analytics Rule' | summarize dcountif(SentinelResourceName, Status == 'Failure')), long(null));\nlet silent = toscalar(u | summarize Last = max(EndTime) by DataType | summarize iff(count() > 0, countif(Last < ago(24h)), long(null)));\nlet inc = SecurityIncident | where TimeGenerated {TimeRange} | summarize arg_max(TimeGenerated, *) by IncidentNumber;\nlet incN = toscalar(inc | count);\nlet open = toscalar(inc | summarize countif(Status != 'Closed'));\nlet fp = toscalar(inc | where Status == 'Closed' | summarize iff(count() > 0, 100.0 * countif(Classification in ('FalsePositive', 'BenignPositive')) / count(), real(null)));\nlet notactic = toscalar(SecurityAlert | where TimeGenerated {TimeRange} | summarize arg_max(TimeGenerated, *) by SystemAlertId | summarize iff(count() > 0, 100.0 * countif(isempty(Tactics)) / count(), real(null)));\nlet dcrN = toscalar(union isfuzzy=true DCRLogErrors, (datatable(TimeGenerated:datetime)[]) | where TimeGenerated {TimeRange} | count);\nlet dcrHas = toscalar(union isfuzzy=true (DCRLogErrors | take 1), (datatable(TimeGenerated:datetime)[]) | count);\nlet dcrErr = iff(dcrN > 0 or (uN > 0 and dcrHas > 0), dcrN, long(null));\nlet asim = toscalar(u | where DataType startswith 'ASim' | summarize dcount(DataType));\nlet auto = toscalar(union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | where TimeGenerated {TimeRange} and SentinelResourceType == 'Automation rule' | summarize dcount(tostring(parse_json(tostring(ExtendedProperties)).IncidentNumber)));\ndatatable(Order:int, Check:string)[1, 'Health monitoring on', 2, 'Data connectors healthy', 3, 'Analytics rules run without failure', 4, 'No silent table', 5, 'No ingestion errors',\n  6, 'Incidents worked', 7, 'False or benign closures', 8, 'Alerts mapped to MITRE', 9, 'Normalized (ASIM) data', 10, 'Incidents with automation']\n| extend Value = case(Order == 1, todouble(health), Order == 2, todouble(connFail), Order == 3, todouble(ruleFail), Order == 4, todouble(silent), Order == 5, todouble(dcrErr),\n                      Order == 6, iff(incN > 0, round(100.0 * open / incN, 1), real(null)), Order == 7, round(fp, 1), Order == 8, round(100 - notactic, 1), Order == 9, todouble(asim),\n                      Order == 10, iff(incN > 0, round(100.0 * auto / incN, 1), real(null)), real(null))\n| extend Unit = case(Order == 1, 'health records', Order in (2, 3, 4), 'failing or silent', Order == 5, 'error records', Order == 6, '% still open', Order == 7, '% of closures', Order == 8, '% of alerts', Order == 9, 'ASIM tables with data', '% of incidents')\n| extend Score = case(isnull(Value), 'No data', Order == 1, iff(Value > 0, 'Pass', 'Fail'), Order in (2, 3, 4, 5), iff(Value == 0, 'Pass', iff(Value < 3, 'Watch', 'Fail')),\n                      Order == 6, iff(Value < 25, 'Pass', iff(Value < 60, 'Watch', 'Fail')), Order == 7, iff(Value < 30, 'Pass', iff(Value < 60, 'Watch', 'Fail')),\n                      Order == 8, iff(Value >= 90, 'Pass', iff(Value >= 60, 'Watch', 'Fail')), Order == 9, iff(Value > 0, 'Pass', 'Watch'), iff(Value >= 50, 'Pass', iff(Value >= 20, 'Watch', 'Fail')))\n| extend ['Next step'] = case(Score == 'Pass', 'Keep',\n                              Order == 1, 'Turn on Auditing and health monitoring in Sentinel settings', Order == 2, 'Fix the failing connectors (Operations, Connectors & automation)',\n                              Order == 3, 'Fix the failing rules (Operations)', Order == 4, 'Find why tables went silent (Operations, Data arriving)', Order == 5, 'Fix the rules with errors (Operations)',\n                              Order == 6, 'Work or auto-close the backlog', Order == 7, 'Tune the noisy rules (Detection & Response, Firing)', Order == 8, 'Add MITRE tactics to rules',\n                              Order == 9, 'Normalize data into ASIM tables so rules cover many sources', 'Add automation rules for the most common incidents')\n| project Check, Value, Unit, Score, ['Next step']\n| order by Score asc",
+   "visualization": "table",
+   "next_step": "Fix every Fail, then every Watch.",
+   "empty_means": "Nothing to score.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "a-port-data",
+   "workbook": "assessment",
+   "tab": "portability",
+   "title": "Data that depends on Microsoft features (Measured)",
+   "engine": "la",
+   "query": "let days = max_of(1.0, ({TimeRange:end} - {TimeRange:start}) / 1d);\nlet u = Usage | where TimeGenerated {TimeRange} | summarize GB = sum(Quantity) / 1000.0 / days, Billable = max(toint(IsBillable)) by DataType;\nunion (u | where DataType in ('DeviceEvents', 'DeviceProcessEvents', 'DeviceNetworkEvents', 'DeviceFileEvents', 'DeviceRegistryEvents', 'DeviceLogonEvents', 'DeviceImageLoadEvents', 'DeviceInfo', 'DeviceNetworkInfo', 'DeviceFileCertificateInfo', 'EmailEvents', 'EmailAttachmentInfo', 'EmailUrlInfo', 'EmailPostDeliveryEvents', 'IdentityLogonEvents', 'IdentityQueryEvents', 'IdentityDirectoryEvents', 'IdentityInfo', 'CloudAppEvents', 'AlertInfo', 'AlertEvidence', 'UrlClickEvents') | summarize Count = dcount(DataType), GB = sum(GB) | extend Item = 'Defender XDR tables with data', Why = 'Written by Defender; Defender correlation and advanced hunting read them'),\n      (u | where DataType startswith 'ASim' | summarize Count = dcount(DataType), GB = sum(GB) | extend Item = 'ASIM tables with data', Why = 'Read through Microsoft ASIM parsers'),\n      (u | where DataType endswith '_SPLT' or DataType == 'AbstractLake_CL' | summarize Count = dcount(DataType), GB = sum(GB) | extend Item = 'Data lake split and Auxiliary tables', Why = 'Read with data lake KQL or search jobs'),\n      (u | where DataType endswith '_CL' and DataType != 'AbstractLake_CL' | summarize Count = dcount(DataType), GB = sum(GB) | extend Item = 'Custom tables', Why = 'Schemas defined in this workspace'),\n      (u | where Billable == 0 | summarize Count = dcount(DataType), GB = sum(GB) | extend Item = 'Free tables', Why = 'Free only inside Sentinel (Microsoft Learn, billing)'),\n      (SecurityAlert | where TimeGenerated {TimeRange} and ProviderName == 'ASI Scheduled Alerts' | summarize Count = dcount(tostring(split(AlertType, '_')[-1])), GB = real(null) | extend Item = 'Custom scheduled rules that raised alerts', Why = 'KQL over Microsoft tables'),\n      (union isfuzzy=true SentinelHealth, (datatable(TimeGenerated:datetime, SentinelResourceType:string, SentinelResourceName:string, Status:string, Description:string, OperationName:string, ExtendedProperties:dynamic, SentinelResourceKind:string)[]) | where TimeGenerated {TimeRange} and SentinelResourceType == 'Automation rule' | summarize Count = dcount(SentinelResourceName), GB = real(null) | extend Item = 'Automation rules that ran', Why = 'Sentinel automation; their playbooks are Logic Apps')\n| extend ['GB a day'] = round(GB, 3)\n| extend ['Next step'] = case(Count == 0, 'Nothing to move', Item startswith 'Defender', 'Keep in Defender; send Abstract findings alongside',\n                              Item startswith 'Custom scheduled', 'Rewrite or replace each before its tables move',\n                              Item startswith 'Automation', 'Rebuild each playbook where incidents will be worked',\n                              Item startswith 'Free', 'Leave in Sentinel: moving free data adds cost', 'Re-map before moving')\n| project Item, Count, ['GB a day'], Why, ['Next step']",
+   "visualization": "table",
+   "next_step": "Plan each move against its count.",
+   "empty_means": "Nothing measured in this range.",
+   "control": "Usage | take 1 | count",
+   "expect_empty": null,
+   "role": "Log Analytics Reader on the workspace",
+   "cost": "Not charged: Analytics-plan tables only."
+  },
+  {
+   "id": "a-port-hunting",
+   "workbook": "assessment",
+   "tab": "portability",
+   "title": "Hunting queries and functions (Azure Resource Manager)",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/savedSearches",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2020-08-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Query"
+        },
+        {
+         "path": "$.properties.category",
+         "columnid": "Category"
+        },
+        {
+         "path": "$.properties.functionAlias",
+         "columnid": "Function"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Each hunting query is KQL against Microsoft tables: rewrite or retire it before its tables move.",
+   "empty_means": "No saved search.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  },
+  {
+   "id": "a-port-rules",
+   "workbook": "assessment",
+   "tab": "portability",
+   "title": "Analytics rules by kind (Azure Resource Manager)",
+   "engine": "arm",
+   "query": {
+    "version": "ARMEndpoint/1.0",
+    "data": null,
+    "headers": [],
+    "method": "GET",
+    "path": "{Workspace}/providers/Microsoft.SecurityInsights/alertRules",
+    "urlParams": [
+     {
+      "key": "api-version",
+      "value": "2024-03-01"
+     }
+    ],
+    "batchDisabled": false,
+    "transformers": [
+     {
+      "type": "jsonpath",
+      "settings": {
+       "tablePath": "$.value",
+       "columns": [
+        {
+         "path": "$.properties.displayName",
+         "columnid": "Rule"
+        },
+        {
+         "path": "$.kind",
+         "columnid": "Kind"
+        },
+        {
+         "path": "$.properties.enabled",
+         "columnid": "Enabled"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "visualization": "table",
+   "next_step": "Fusion, ML and Microsoft security rules stay with Microsoft; scheduled and NRT rules can be rewritten.",
+   "empty_means": "No analytics rule.",
+   "control": null,
+   "expect_empty": null,
+   "role": "Microsoft Sentinel Reader on the workspace",
+   "cost": "Not charged: a management read."
+  }
+ ]
+}

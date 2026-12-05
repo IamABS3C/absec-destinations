@@ -27,7 +27,9 @@ Each template folder has its own README with every parameter, permission and out
 - **Destination assurance**: [source](guides/sentinel-destination-assurance.md)
 - **Sentinel Discovery**: [read it on the site](https://iamabs3c.github.io/absec-destinations/sentinel-discovery/) · [source](guides/sentinel-discovery)
 - **Setup walkthrough**: [read it on the site](https://iamabs3c.github.io/absec-destinations/sentinel-walkthrough/) · [source](guides/sentinel-walkthrough)
+- **abstract-sentinel-push-connector.form.json**: [source](templates/sentinel-ccf-push/abstract-sentinel-push-connector.form.json)
+- **abstract-sentinel-push-connector.json**: [source](templates/sentinel-ccf-push/abstract-sentinel-push-connector.json)
 
 ## Guided installer
 
-The menu scripts walk through the same choices as the portal forms and run the deployment for you. See [installer/README.md](installer/README.md).
+abstract-sentinel, the guided installer, walks through the same choices as the portal forms and runs the deployment for you. See [installer/README.md](installer/README.md).

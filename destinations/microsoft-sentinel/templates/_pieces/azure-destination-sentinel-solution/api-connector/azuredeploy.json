@@ -1,0 +1,1514 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "The Abstract API connector"
+  },
+  "parameters": {
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "abstract-api-connector",
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "parameters": {
+          "workspace": {
+            "value": "[parameters('workspace')]"
+          },
+          "workspace-location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "workspace-location": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Region of the Log Analytics workspace."
+              }
+            },
+            "workspace": {
+              "defaultValue": "",
+              "type": "string",
+              "metadata": {
+                "description": "Log Analytics workspace with Microsoft Sentinel."
+              }
+            },
+            "resourceGroupName": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().name]",
+              "metadata": {
+                "description": "Resource group of the workspace."
+              }
+            },
+            "subscription": {
+              "type": "string",
+              "defaultValue": "[last(split(subscription().id, '/'))]",
+              "metadata": {
+                "description": "Subscription of the workspace."
+              }
+            }
+          },
+          "variables": {
+            "email": "support@abstract.security",
+            "_email": "[variables('email')]",
+            "_solutionName": "Abstract Security API connector",
+            "_solutionVersion": "1.0.0",
+            "solutionId": "abstractsecurity.abstract-sentinel-ccf-api",
+            "_solutionId": "[variables('solutionId')]",
+            "workspaceResourceId": "[resourceId('microsoft.OperationalInsights/Workspaces', parameters('workspace'))]",
+            "dataConnectorCCPVersion": "1.0.0",
+            "_dataConnectorContentIdConnectorDefinition1": "AbstractSecurityApi",
+            "dataConnectorTemplateNameConnectorDefinition1": "[concat(parameters('workspace'),'-dc-',uniquestring(variables('_dataConnectorContentIdConnectorDefinition1')))]",
+            "_dataConnectorContentIdConnections1": "AbstractSecurityApiConnections",
+            "dataConnectorTemplateNameConnections1": "[concat(parameters('workspace'),'-dc-',uniquestring(variables('_dataConnectorContentIdConnections1')))]",
+            "dataCollectionEndpointId1": "[concat('/subscriptions/',parameters('subscription'),'/resourceGroups/',parameters('resourceGroupName'),'/providers/Microsoft.Insights/dataCollectionEndpoints/',parameters('workspace'))]",
+            "_solutioncontentProductId": "[concat(take(variables('_solutionId'),50),'-','sl','-', uniqueString(concat(variables('_solutionId'),'-','Solution','-',variables('_solutionId'),'-', variables('_solutionVersion'))))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/providers/contentTemplates",
+              "apiVersion": "2023-04-01-preview",
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('dataConnectorTemplateNameConnectorDefinition1'), variables('dataConnectorCCPVersion'))]",
+              "location": "[parameters('workspace-location')]",
+              "dependsOn": [
+                "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
+              ],
+              "properties": {
+                "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+                "displayName": "Abstract Security (API connector)",
+                "contentKind": "DataConnector",
+                "mainTemplate": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "[variables('dataConnectorCCPVersion')]",
+                  "parameters": {},
+                  "variables": {},
+                  "resources": [
+                    {
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',variables('_dataConnectorContentIdConnectorDefinition1'))]",
+                      "apiVersion": "2022-09-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": "Customizable",
+                      "properties": {
+                        "connectorUiConfig": {
+                          "id": "AbstractSecurityApi",
+                          "title": "Abstract Security (API connector)",
+                          "publisher": "Abstract Security",
+                          "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg==",
+                          "descriptionMarkdown": "Brings Abstract Security's own records into Microsoft Sentinel so the Abstract workbooks can compare both sides: insights with their detected, investigated and closed times (`AbstractInsights_CL`, and `ASimAlertEventLogs`), the rule list with MITRE ATT&CK techniques (`AbstractRules_CL`), the hourly series of Abstract's dashboard metrics (`AbstractVolume_CL`), and Abstract's mean times to detect, acknowledge, investigate and resolve (`AbstractMttx_CL`). Microsoft runs the poller: nothing to host. Each row is a snapshot at poll time; read the latest row per id.",
+                          "graphQueries": [
+                            {
+                              "metricName": "Abstract API rows",
+                              "legend": "AbstractInsights_CL",
+                              "baseQuery": "AbstractInsights_CL"
+                            },
+                            {
+                              "metricName": "Abstract API rows",
+                              "legend": "AbstractRules_CL",
+                              "baseQuery": "AbstractRules_CL"
+                            },
+                            {
+                              "metricName": "Abstract API rows",
+                              "legend": "AbstractVolume_CL",
+                              "baseQuery": "AbstractVolume_CL"
+                            },
+                            {
+                              "metricName": "Abstract API rows",
+                              "legend": "AbstractMttx_CL",
+                              "baseQuery": "AbstractMttx_CL"
+                            }
+                          ],
+                          "sampleQueries": [
+                            {
+                              "description": "Latest state of each insight",
+                              "query": "AbstractInsights_CL\n| summarize arg_max(TimeGenerated, *) by InsightId_s"
+                            },
+                            {
+                              "description": "Latest rule list",
+                              "query": "AbstractRules_CL\n| summarize arg_max(TimeGenerated, *) by RuleId_s"
+                            },
+                            {
+                              "description": "Insights per rule (hits)",
+                              "query": "AbstractInsights_CL\n| summarize arg_max(TimeGenerated, *) by InsightId_s\n| where CreatedByEntityType_s == 'rule'\n| summarize Insights = count() by CreatedByEntityId_s"
+                            }
+                          ],
+                          "dataTypes": [
+                            {
+                              "name": "AbstractInsights_CL",
+                              "lastDataReceivedQuery": "AbstractInsights_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                            },
+                            {
+                              "name": "AbstractRules_CL",
+                              "lastDataReceivedQuery": "AbstractRules_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                            },
+                            {
+                              "name": "AbstractVolume_CL",
+                              "lastDataReceivedQuery": "AbstractVolume_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                            },
+                            {
+                              "name": "AbstractMttx_CL",
+                              "lastDataReceivedQuery": "AbstractMttx_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                            }
+                          ],
+                          "connectivityCriteria": [
+                            {
+                              "type": "HasDataConnectors"
+                            }
+                          ],
+                          "availability": {
+                            "status": 1,
+                            "isPreview": true
+                          },
+                          "permissions": {
+                            "resourceProvider": [
+                              {
+                                "provider": "Microsoft.OperationalInsights/workspaces",
+                                "permissionsDisplayText": "read and write permissions are required.",
+                                "providerDisplayName": "Workspace",
+                                "scope": "Workspace",
+                                "requiredPermissions": {
+                                  "write": true,
+                                  "read": true,
+                                  "delete": true
+                                }
+                              }
+                            ],
+                            "customs": [
+                              {
+                                "name": "Abstract API key",
+                                "description": "An Abstract API key and the vendor account id it belongs to. The key only reads: insights, rules and metrics."
+                              }
+                            ]
+                          },
+                          "instructionSteps": [
+                            {
+                              "title": "Connect Abstract Security",
+                              "description": "Add one connection per Abstract vendor account. Each connection starts four pollers: insights every 15 minutes, the rule list, hourly volume and mean times every 60 minutes.",
+                              "instructions": [
+                                {
+                                  "type": "DataConnectorsGrid",
+                                  "parameters": {
+                                    "mapping": [
+                                      {
+                                        "columnName": "Endpoint",
+                                        "columnValue": "properties.request.apiEndpoint"
+                                      }
+                                    ],
+                                    "menuItems": [
+                                      "DeleteConnector"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "ContextPane",
+                                  "parameters": {
+                                    "isPrimary": true,
+                                    "label": "Add Abstract account",
+                                    "title": "Add Abstract account",
+                                    "subtitle": "Abstract API key",
+                                    "contextPaneType": "DataConnectorsContextPane",
+                                    "instructionSteps": [
+                                      {
+                                        "instructions": [
+                                          {
+                                            "type": "Textbox",
+                                            "parameters": {
+                                              "label": "Abstract API base URL",
+                                              "placeholder": "https://api.abstractsecurity.app",
+                                              "type": "text",
+                                              "name": "baseUrl"
+                                            }
+                                          },
+                                          {
+                                            "type": "Textbox",
+                                            "parameters": {
+                                              "label": "Vendor account id (X-AS-Vendor-Account-ID)",
+                                              "placeholder": "vendor account id",
+                                              "type": "text",
+                                              "name": "vendorAccountId"
+                                            }
+                                          },
+                                          {
+                                            "type": "Textbox",
+                                            "parameters": {
+                                              "label": "API key",
+                                              "placeholder": "API key",
+                                              "type": "password",
+                                              "name": "apiKey"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnectorDefinition1')))]",
+                      "apiVersion": "2022-01-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+                      "properties": {
+                        "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectorDefinitions', variables('_dataConnectorContentIdConnectorDefinition1'))]",
+                        "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+                        "kind": "DataConnector",
+                        "version": "[variables('dataConnectorCCPVersion')]",
+                        "source": {
+                          "sourceId": "[variables('_solutionId')]",
+                          "name": "[variables('_solutionName')]",
+                          "kind": "Solution"
+                        },
+                        "author": {
+                          "name": "Abstract Security",
+                          "email": "support@abstract.security"
+                        },
+                        "support": {
+                          "name": "Abstract Security",
+                          "email": "support@abstract.security",
+                          "tier": "Partner",
+                          "link": "https://www.abstract.security/contact-us"
+                        },
+                        "dependencies": {
+                          "criteria": [
+                            {
+                              "version": "[variables('dataConnectorCCPVersion')]",
+                              "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                              "kind": "ResourcesDataConnector"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "name": "Abstract-Api-DCR",
+                      "apiVersion": "2022-06-01",
+                      "type": "Microsoft.Insights/dataCollectionRules",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": null,
+                      "properties": {
+                        "dataCollectionEndpointId": "[variables('dataCollectionEndpointId1')]",
+                        "streamDeclarations": {
+                          "Custom-AbstractApiInsights": {
+                            "columns": [
+                              {
+                                "name": "id",
+                                "type": "long"
+                              },
+                              {
+                                "name": "nanoid",
+                                "type": "string"
+                              },
+                              {
+                                "name": "title",
+                                "type": "string"
+                              },
+                              {
+                                "name": "status",
+                                "type": "string"
+                              },
+                              {
+                                "name": "severity",
+                                "type": "string"
+                              },
+                              {
+                                "name": "summary",
+                                "type": "string"
+                              },
+                              {
+                                "name": "created_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "updated_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "detected_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "investigation_started_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "verdict_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "closed_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "reopened_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "created_by_entity_type",
+                                "type": "string"
+                              },
+                              {
+                                "name": "created_by_entity_id",
+                                "type": "string"
+                              },
+                              {
+                                "name": "created_by_user",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "assignees",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "categories",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "mitre_attack_techniques",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "count_events",
+                                "type": "int"
+                              },
+                              {
+                                "name": "priority_score",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "resolution",
+                                "type": "string"
+                              },
+                              {
+                                "name": "verdict",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "tags",
+                                "type": "dynamic"
+                              }
+                            ]
+                          },
+                          "Custom-AbstractApiRules": {
+                            "columns": [
+                              {
+                                "name": "nanoid",
+                                "type": "string"
+                              },
+                              {
+                                "name": "engine_rule_id",
+                                "type": "string"
+                              },
+                              {
+                                "name": "name",
+                                "type": "string"
+                              },
+                              {
+                                "name": "description",
+                                "type": "string"
+                              },
+                              {
+                                "name": "tags",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "state",
+                                "type": "string"
+                              },
+                              {
+                                "name": "severity",
+                                "type": "string"
+                              },
+                              {
+                                "name": "type",
+                                "type": "string"
+                              },
+                              {
+                                "name": "rule_type",
+                                "type": "string"
+                              },
+                              {
+                                "name": "event_categories",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "mitre_attack_techniques",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "is_enabled",
+                                "type": "boolean"
+                              },
+                              {
+                                "name": "is_applied",
+                                "type": "boolean"
+                              },
+                              {
+                                "name": "execution_mode",
+                                "type": "string"
+                              },
+                              {
+                                "name": "run_on",
+                                "type": "string"
+                              },
+                              {
+                                "name": "created_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "updated_at",
+                                "type": "datetime"
+                              },
+                              {
+                                "name": "rule_version",
+                                "type": "int"
+                              },
+                              {
+                                "name": "tuning_filters",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "base_shared_content_id",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "Custom-AbstractApiVolume": {
+                            "columns": [
+                              {
+                                "name": "id",
+                                "type": "string"
+                              },
+                              {
+                                "name": "type",
+                                "type": "string"
+                              },
+                              {
+                                "name": "key",
+                                "type": "string"
+                              },
+                              {
+                                "name": "data",
+                                "type": "real"
+                              }
+                            ]
+                          },
+                          "Custom-AbstractApiMttx": {
+                            "columns": [
+                              {
+                                "name": "mttd",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "mtta",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "mtti",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "mttr",
+                                "type": "dynamic"
+                              },
+                              {
+                                "name": "investigations",
+                                "type": "int"
+                              }
+                            ]
+                          }
+                        },
+                        "destinations": {
+                          "logAnalytics": [
+                            {
+                              "workspaceResourceId": "[variables('workspaceResourceId')]",
+                              "name": "abstractSentinelWorkspace"
+                            }
+                          ]
+                        },
+                        "dataFlows": [
+                          {
+                            "streams": [
+                              "Custom-AbstractApiInsights"
+                            ],
+                            "destinations": [
+                              "abstractSentinelWorkspace"
+                            ],
+                            "transformKql": "source\n| project TimeGenerated = now(), InsightId_s = tostring(nanoid), InsightNumericId_d = todouble(['id']), Title_s = tostring(['title']),\n  Status_s = tostring(status), Severity_s = tostring(severity), PriorityScore_s = tostring(priority_score.score),\n  Summary_s = tostring(summary), Categories_s = strcat_array(categories, ','), MitreTechniques_s = tostring(mitre_attack_techniques),\n  CountEvents_d = todouble(count_events), Resolution_s = tostring(resolution), CreatedBy_s = tostring(created_by_user.username),\n  CreatedByEntityType_s = tostring(created_by_entity_type), CreatedByEntityId_s = tostring(created_by_entity_id),\n  AbstractCreatedAt_t = todatetime(created_at), AbstractUpdatedAt_t = todatetime(updated_at),\n  DetectedAt_t = todatetime(detected_at), InvestigationStartedAt_t = todatetime(investigation_started_at),\n  VerdictAt_t = todatetime(verdict_at), ClosedAt_t = todatetime(closed_at), ReopenedAt_t = todatetime(reopened_at),\n  Tags_s = strcat_array(tags, ','),\n  Raw = bag_pack('id', ['id'], 'nanoid', nanoid, 'status', status, 'severity', severity, 'resolution', resolution, 'verdict', verdict, 'tags', tags)",
+                            "outputStream": "Custom-AbstractInsights_CL"
+                          },
+                          {
+                            "streams": [
+                              "Custom-AbstractApiInsights"
+                            ],
+                            "destinations": [
+                              "abstractSentinelWorkspace"
+                            ],
+                            "transformKql": "source\n| where todatetime(updated_at) > now() - 20m\n| extend _sev = tolower(tostring(severity))\n| project TimeGenerated = todatetime(updated_at), EventStartTime = todatetime(created_at), EventEndTime = todatetime(updated_at),\n  EventCount = toint(1), EventType = 'Alert', EventSubType = 'Threat', EventResult = 'NA', EventSchemaVersion = '0.1',\n  EventProduct = 'Abstract Security', EventVendor = 'Abstract Security', EventOriginalUid = tostring(nanoid),\n  EventOriginalType = tostring(created_by_entity_type), EventOriginalSeverity = tostring(severity),\n  EventSeverity = case(_sev in ('critical', 'high'), 'High', _sev == 'medium', 'Medium', _sev == 'low', 'Low', 'Informational'),\n  EventMessage = tostring(summary), AlertId = tostring(nanoid), AlertName = tostring(['title']), AlertDescription = tostring(summary),\n  AlertOriginalStatus = tostring(status),\n  AlertStatus = case(tolower(tostring(status)) == 'open', 'New', tolower(tostring(status)) in ('closed', 'resolved'), 'Closed', 'In Progress'),\n  AlertVerdict = tostring(verdict), AttackTechniques = tostring(mitre_attack_techniques),\n  DetectionMethod = tostring(created_by_entity_type), RuleName = tostring(created_by_entity_id),\n  AdditionalFields = bag_pack('categories', categories, 'count_events', count_events, 'resolution', resolution, 'priority_score', priority_score, 'tags', tags)",
+                            "outputStream": "Microsoft-ASimAlertEventLogs"
+                          },
+                          {
+                            "streams": [
+                              "Custom-AbstractApiRules"
+                            ],
+                            "destinations": [
+                              "abstractSentinelWorkspace"
+                            ],
+                            "transformKql": "source\n| project TimeGenerated = now(), RuleId_s = tostring(nanoid), EngineRuleId_s = tostring(engine_rule_id), Name_s = tostring(['name']),\n  Description_s = tostring(description), Severity_s = tostring(severity), State_s = tostring(state), Type_s = tostring(['type']),\n  RuleType_s = tostring(rule_type), Enabled_b = tobool(is_enabled), Applied_b = tobool(is_applied),\n  ExecutionMode_s = tostring(execution_mode), RunOn_s = tostring(run_on), Managed_b = isnotempty(tostring(base_shared_content_id)),\n  Tags_s = strcat_array(tags, ','), EventCategories_s = strcat_array(event_categories, ','), MitreTechniques = mitre_attack_techniques,\n  TuningFilterCount_d = todouble(array_length(tuning_filters)), RuleVersion_d = todouble(rule_version),\n  AbstractCreatedAt_t = todatetime(created_at), AbstractUpdatedAt_t = todatetime(updated_at)",
+                            "outputStream": "Custom-AbstractRules_CL"
+                          },
+                          {
+                            "streams": [
+                              "Custom-AbstractApiVolume"
+                            ],
+                            "destinations": [
+                              "abstractSentinelWorkspace"
+                            ],
+                            "transformKql": "source\n| project TimeGenerated = now(), Metric_s = tostring(['type']), Hour_t = todatetime(['key']), Value_d = todouble(data)",
+                            "outputStream": "Custom-AbstractVolume_CL"
+                          },
+                          {
+                            "streams": [
+                              "Custom-AbstractApiMttx"
+                            ],
+                            "destinations": [
+                              "abstractSentinelWorkspace"
+                            ],
+                            "transformKql": "source\n| project TimeGenerated = now(), Timeframe_s = '30d',\n  MttdSeconds_d = todouble(mttd.seconds), MttdCount_d = todouble(mttd['count']),\n  MttaSeconds_d = todouble(mtta.seconds), MttaCount_d = todouble(mtta['count']),\n  MttiSeconds_d = todouble(mtti.seconds), MttiCount_d = todouble(mtti['count']),\n  MttrSeconds_d = todouble(mttr.seconds), MttrCount_d = todouble(mttr['count']),\n  Investigations_d = todouble(investigations)",
+                            "outputStream": "Custom-AbstractMttx_CL"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "name": "AbstractInsights_CL",
+                      "apiVersion": "2025-07-01",
+                      "type": "Microsoft.OperationalInsights/workspaces/tables",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": null,
+                      "properties": {
+                        "schema": {
+                          "name": "AbstractInsights_CL",
+                          "columns": [
+                            {
+                              "name": "TimeGenerated",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "InsightId_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "InsightNumericId_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "Title_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Status_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Severity_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "PriorityScore_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Summary_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Categories_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "MitreTechniques_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "CountEvents_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "Resolution_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "CreatedBy_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "CreatedByEntityType_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "CreatedByEntityId_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "AbstractCreatedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "AbstractUpdatedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "DetectedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "InvestigationStartedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "VerdictAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "ClosedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "ReopenedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "Tags_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Raw",
+                              "type": "dynamic"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "name": "AbstractRules_CL",
+                      "apiVersion": "2025-07-01",
+                      "type": "Microsoft.OperationalInsights/workspaces/tables",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": null,
+                      "properties": {
+                        "schema": {
+                          "name": "AbstractRules_CL",
+                          "columns": [
+                            {
+                              "name": "TimeGenerated",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "RuleId_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "EngineRuleId_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Name_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Description_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Severity_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "State_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Type_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "RuleType_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Enabled_b",
+                              "type": "boolean"
+                            },
+                            {
+                              "name": "Applied_b",
+                              "type": "boolean"
+                            },
+                            {
+                              "name": "ExecutionMode_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "RunOn_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Managed_b",
+                              "type": "boolean"
+                            },
+                            {
+                              "name": "Tags_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "EventCategories_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "MitreTechniques",
+                              "type": "dynamic"
+                            },
+                            {
+                              "name": "TuningFilterCount_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "RuleVersion_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "AbstractCreatedAt_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "AbstractUpdatedAt_t",
+                              "type": "dateTime"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "name": "AbstractVolume_CL",
+                      "apiVersion": "2025-07-01",
+                      "type": "Microsoft.OperationalInsights/workspaces/tables",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": null,
+                      "properties": {
+                        "schema": {
+                          "name": "AbstractVolume_CL",
+                          "columns": [
+                            {
+                              "name": "TimeGenerated",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "Metric_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "Hour_t",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "Value_d",
+                              "type": "real"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "name": "AbstractMttx_CL",
+                      "apiVersion": "2025-07-01",
+                      "type": "Microsoft.OperationalInsights/workspaces/tables",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": null,
+                      "properties": {
+                        "schema": {
+                          "name": "AbstractMttx_CL",
+                          "columns": [
+                            {
+                              "name": "TimeGenerated",
+                              "type": "dateTime"
+                            },
+                            {
+                              "name": "Timeframe_s",
+                              "type": "string"
+                            },
+                            {
+                              "name": "MttdSeconds_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttdCount_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttaSeconds_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttaCount_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttiSeconds_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttiCount_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttrSeconds_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "MttrCount_d",
+                              "type": "real"
+                            },
+                            {
+                              "name": "Investigations_d",
+                              "type": "real"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "packageKind": "Solution",
+                "packageVersion": "[variables('_solutionVersion')]",
+                "packageName": "[variables('_solutionName')]",
+                "contentProductId": "[concat(take(variables('_solutionId'), 50),'-','dc','-', uniqueString(concat(variables('_solutionId'),'-','DataConnector','-',variables('_dataConnectorContentIdConnectorDefinition1'),'-', variables('dataConnectorCCPVersion'))))]",
+                "packageId": "[variables('_solutionId')]",
+                "contentSchemaVersion": "3.0.0",
+                "version": "[variables('dataConnectorCCPVersion')]",
+                "description": "Data connector page for events Abstract Security delivers to Microsoft Sentinel. Its status reads Abstract rows in the destination tables."
+              }
+            },
+            {
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',variables('_dataConnectorContentIdConnectorDefinition1'))]",
+              "apiVersion": "2022-09-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions",
+              "location": "[parameters('workspace-location')]",
+              "kind": "Customizable",
+              "properties": {
+                "connectorUiConfig": {
+                  "id": "AbstractSecurityApi",
+                  "title": "Abstract Security (API connector)",
+                  "publisher": "Abstract Security",
+                  "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg==",
+                  "descriptionMarkdown": "Brings Abstract Security's own records into Microsoft Sentinel so the Abstract workbooks can compare both sides: insights with their detected, investigated and closed times (`AbstractInsights_CL`, and `ASimAlertEventLogs`), the rule list with MITRE ATT&CK techniques (`AbstractRules_CL`), the hourly series of Abstract's dashboard metrics (`AbstractVolume_CL`), and Abstract's mean times to detect, acknowledge, investigate and resolve (`AbstractMttx_CL`). Microsoft runs the poller: nothing to host. Each row is a snapshot at poll time; read the latest row per id.",
+                  "graphQueries": [
+                    {
+                      "metricName": "Abstract API rows",
+                      "legend": "AbstractInsights_CL",
+                      "baseQuery": "AbstractInsights_CL"
+                    },
+                    {
+                      "metricName": "Abstract API rows",
+                      "legend": "AbstractRules_CL",
+                      "baseQuery": "AbstractRules_CL"
+                    },
+                    {
+                      "metricName": "Abstract API rows",
+                      "legend": "AbstractVolume_CL",
+                      "baseQuery": "AbstractVolume_CL"
+                    },
+                    {
+                      "metricName": "Abstract API rows",
+                      "legend": "AbstractMttx_CL",
+                      "baseQuery": "AbstractMttx_CL"
+                    }
+                  ],
+                  "sampleQueries": [
+                    {
+                      "description": "Latest state of each insight",
+                      "query": "AbstractInsights_CL\n| summarize arg_max(TimeGenerated, *) by InsightId_s"
+                    },
+                    {
+                      "description": "Latest rule list",
+                      "query": "AbstractRules_CL\n| summarize arg_max(TimeGenerated, *) by RuleId_s"
+                    },
+                    {
+                      "description": "Insights per rule (hits)",
+                      "query": "AbstractInsights_CL\n| summarize arg_max(TimeGenerated, *) by InsightId_s\n| where CreatedByEntityType_s == 'rule'\n| summarize Insights = count() by CreatedByEntityId_s"
+                    }
+                  ],
+                  "dataTypes": [
+                    {
+                      "name": "AbstractInsights_CL",
+                      "lastDataReceivedQuery": "AbstractInsights_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                    },
+                    {
+                      "name": "AbstractRules_CL",
+                      "lastDataReceivedQuery": "AbstractRules_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                    },
+                    {
+                      "name": "AbstractVolume_CL",
+                      "lastDataReceivedQuery": "AbstractVolume_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                    },
+                    {
+                      "name": "AbstractMttx_CL",
+                      "lastDataReceivedQuery": "AbstractMttx_CL\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)"
+                    }
+                  ],
+                  "connectivityCriteria": [
+                    {
+                      "type": "HasDataConnectors"
+                    }
+                  ],
+                  "availability": {
+                    "status": 1,
+                    "isPreview": true
+                  },
+                  "permissions": {
+                    "resourceProvider": [
+                      {
+                        "provider": "Microsoft.OperationalInsights/workspaces",
+                        "permissionsDisplayText": "read and write permissions are required.",
+                        "providerDisplayName": "Workspace",
+                        "scope": "Workspace",
+                        "requiredPermissions": {
+                          "write": true,
+                          "read": true,
+                          "delete": true
+                        }
+                      }
+                    ],
+                    "customs": [
+                      {
+                        "name": "Abstract API key",
+                        "description": "An Abstract API key and the vendor account id it belongs to. The key only reads: insights, rules and metrics."
+                      }
+                    ]
+                  },
+                  "instructionSteps": [
+                    {
+                      "title": "Connect Abstract Security",
+                      "description": "Add one connection per Abstract vendor account. Each connection starts four pollers: insights every 15 minutes, the rule list, hourly volume and mean times every 60 minutes.",
+                      "instructions": [
+                        {
+                          "type": "DataConnectorsGrid",
+                          "parameters": {
+                            "mapping": [
+                              {
+                                "columnName": "Endpoint",
+                                "columnValue": "properties.request.apiEndpoint"
+                              }
+                            ],
+                            "menuItems": [
+                              "DeleteConnector"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "ContextPane",
+                          "parameters": {
+                            "isPrimary": true,
+                            "label": "Add Abstract account",
+                            "title": "Add Abstract account",
+                            "subtitle": "Abstract API key",
+                            "contextPaneType": "DataConnectorsContextPane",
+                            "instructionSteps": [
+                              {
+                                "instructions": [
+                                  {
+                                    "type": "Textbox",
+                                    "parameters": {
+                                      "label": "Abstract API base URL",
+                                      "placeholder": "https://api.abstractsecurity.app",
+                                      "type": "text",
+                                      "name": "baseUrl"
+                                    }
+                                  },
+                                  {
+                                    "type": "Textbox",
+                                    "parameters": {
+                                      "label": "Vendor account id (X-AS-Vendor-Account-ID)",
+                                      "placeholder": "vendor account id",
+                                      "type": "text",
+                                      "name": "vendorAccountId"
+                                    }
+                                  },
+                                  {
+                                    "type": "Textbox",
+                                    "parameters": {
+                                      "label": "API key",
+                                      "placeholder": "API key",
+                                      "type": "password",
+                                      "name": "apiKey"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnectorDefinition1')))]",
+              "apiVersion": "2022-01-01-preview",
+              "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+              "properties": {
+                "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectorDefinitions', variables('_dataConnectorContentIdConnectorDefinition1'))]",
+                "contentId": "[variables('_dataConnectorContentIdConnectorDefinition1')]",
+                "kind": "DataConnector",
+                "version": "[variables('dataConnectorCCPVersion')]",
+                "source": {
+                  "sourceId": "[variables('_solutionId')]",
+                  "name": "[variables('_solutionName')]",
+                  "kind": "Solution"
+                },
+                "author": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security"
+                },
+                "support": {
+                  "name": "Abstract Security",
+                  "email": "support@abstract.security",
+                  "tier": "Partner",
+                  "link": "https://www.abstract.security/contact-us"
+                },
+                "dependencies": {
+                  "criteria": [
+                    {
+                      "version": "[variables('dataConnectorCCPVersion')]",
+                      "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                      "kind": "ResourcesDataConnector"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/providers/contentTemplates",
+              "apiVersion": "2023-04-01-preview",
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('dataConnectorTemplateNameConnections1'), variables('dataConnectorCCPVersion'))]",
+              "location": "[parameters('workspace-location')]",
+              "dependsOn": [
+                "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
+              ],
+              "properties": {
+                "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                "displayName": "Abstract Security (API connector)",
+                "contentKind": "ResourcesDataConnector",
+                "mainTemplate": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "[variables('dataConnectorCCPVersion')]",
+                  "parameters": {
+                    "guidValue": {
+                      "defaultValue": "[[newGuid()]",
+                      "type": "securestring"
+                    },
+                    "innerWorkspace": {
+                      "defaultValue": "[parameters('workspace')]",
+                      "type": "securestring"
+                    },
+                    "connectorDefinitionName": {
+                      "defaultValue": "AbstractSecurityApi",
+                      "type": "securestring",
+                      "minLength": 1
+                    },
+                    "workspace": {
+                      "defaultValue": "[parameters('workspace')]",
+                      "type": "securestring"
+                    },
+                    "dcrConfig": {
+                      "defaultValue": {
+                        "dataCollectionEndpoint": "data collection Endpoint",
+                        "dataCollectionRuleImmutableId": "data collection rule immutableId"
+                      },
+                      "type": "object"
+                    },
+                    "baseUrl": {
+                      "defaultValue": "https://api.abstractsecurity.app",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "vendorAccountId": {
+                      "defaultValue": "vendorAccountId",
+                      "type": "securestring",
+                      "minLength": 1
+                    },
+                    "apiKey": {
+                      "defaultValue": "apiKey",
+                      "type": "securestring",
+                      "minLength": 1
+                    }
+                  },
+                  "variables": {
+                    "_dataConnectorContentIdConnections1": "[variables('_dataConnectorContentIdConnections1')]"
+                  },
+                  "resources": [
+                    {
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat('DataConnector-', variables('_dataConnectorContentIdConnections1')))]",
+                      "apiVersion": "2022-01-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+                      "properties": {
+                        "parentId": "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/dataConnectors', variables('_dataConnectorContentIdConnections1'))]",
+                        "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                        "kind": "ResourcesDataConnector",
+                        "version": "[variables('dataConnectorCCPVersion')]",
+                        "source": {
+                          "sourceId": "[variables('_solutionId')]",
+                          "name": "[variables('_solutionName')]",
+                          "kind": "Solution"
+                        },
+                        "author": {
+                          "name": "Abstract Security",
+                          "email": "support@abstract.security"
+                        },
+                        "support": {
+                          "name": "Abstract Security",
+                          "email": "support@abstract.security",
+                          "tier": "Partner",
+                          "link": "https://www.abstract.security/contact-us"
+                        }
+                      }
+                    },
+                    {
+                      "name": "[[concat(parameters('innerWorkspace'),'/Microsoft.SecurityInsights/', 'AbstractApiInsights', parameters('guidValue'))]",
+                      "apiVersion": "2023-02-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectors",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": "RestApiPoller",
+                      "properties": {
+                        "connectorDefinitionName": "AbstractSecurityApi",
+                        "isActive": true,
+                        "dataType": "AbstractInsights_CL",
+                        "dcrConfig": {
+                          "streamName": "Custom-AbstractApiInsights",
+                          "dataCollectionEndpoint": "[[parameters('dcrConfig').dataCollectionEndpoint]",
+                          "dataCollectionRuleImmutableId": "[[parameters('dcrConfig').dataCollectionRuleImmutableId]"
+                        },
+                        "auth": {
+                          "type": "APIKey",
+                          "ApiKey": "[[parameters('apiKey')]",
+                          "ApiKeyName": "Authorization",
+                          "ApiKeyIdentifier": "Bearer"
+                        },
+                        "request": {
+                          "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/insights/')]",
+                          "httpMethod": "GET",
+                          "headers": {
+                            "Accept": "application/json",
+                            "X-AS-Vendor-Account-ID": "[[parameters('vendorAccountId')]",
+                            "User-Agent": "Abstract-Sentinel-CCF"
+                          },
+                          "queryWindowInMin": 15,
+                          "queryParameters": {
+                            "sort": "-created_at",
+                            "page_size": "1000"
+                          },
+                          "rateLimitQPS": 1,
+                          "rateLimitConfig": {
+                            "evaluation": {
+                              "checkMode": "OnlyWhen429"
+                            },
+                            "extraction": {
+                              "source": "DefaultHeaders"
+                            },
+                            "retryStrategy": {
+                              "useResetOrRetryAfterHeaders": true
+                            }
+                          },
+                          "retryCount": 3,
+                          "timeoutInSeconds": 120
+                        },
+                        "response": {
+                          "eventsJsonPaths": [
+                            "$.insights"
+                          ],
+                          "format": "json"
+                        }
+                      }
+                    },
+                    {
+                      "name": "[[concat(parameters('innerWorkspace'),'/Microsoft.SecurityInsights/', 'AbstractApiRules', parameters('guidValue'))]",
+                      "apiVersion": "2023-02-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectors",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": "RestApiPoller",
+                      "properties": {
+                        "connectorDefinitionName": "AbstractSecurityApi",
+                        "isActive": true,
+                        "dataType": "AbstractRules_CL",
+                        "dcrConfig": {
+                          "streamName": "Custom-AbstractApiRules",
+                          "dataCollectionEndpoint": "[[parameters('dcrConfig').dataCollectionEndpoint]",
+                          "dataCollectionRuleImmutableId": "[[parameters('dcrConfig').dataCollectionRuleImmutableId]"
+                        },
+                        "auth": {
+                          "type": "APIKey",
+                          "ApiKey": "[[parameters('apiKey')]",
+                          "ApiKeyName": "Authorization",
+                          "ApiKeyIdentifier": "Bearer"
+                        },
+                        "request": {
+                          "apiEndpoint": "[[concat(parameters('baseUrl'), '/v3/rules/')]",
+                          "httpMethod": "GET",
+                          "headers": {
+                            "Accept": "application/json",
+                            "X-AS-Vendor-Account-ID": "[[parameters('vendorAccountId')]",
+                            "User-Agent": "Abstract-Sentinel-CCF"
+                          },
+                          "queryWindowInMin": 60,
+                          "queryParameters": {
+                            "page_number": "1",
+                            "page_size": "500",
+                            "sort_by": "created_at",
+                            "sort_order": "ASC"
+                          },
+                          "rateLimitQPS": 1,
+                          "rateLimitConfig": {
+                            "evaluation": {
+                              "checkMode": "OnlyWhen429"
+                            },
+                            "extraction": {
+                              "source": "DefaultHeaders"
+                            },
+                            "retryStrategy": {
+                              "useResetOrRetryAfterHeaders": true
+                            }
+                          },
+                          "retryCount": 3,
+                          "timeoutInSeconds": 120
+                        },
+                        "response": {
+                          "eventsJsonPaths": [
+                            "$.items"
+                          ],
+                          "format": "json"
+                        },
+                        "paging": {
+                          "pagingType": "CountBasedPaging",
+                          "pageNumberParaName": "page_number",
+                          "pageSize": 500,
+                          "pageSizeParameterName": "page_size",
+                          "zeroBasedIndexing": false
+                        }
+                      }
+                    },
+                    {
+                      "name": "[[concat(parameters('innerWorkspace'),'/Microsoft.SecurityInsights/', 'AbstractApiVolume', parameters('guidValue'))]",
+                      "apiVersion": "2023-02-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectors",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": "RestApiPoller",
+                      "properties": {
+                        "connectorDefinitionName": "AbstractSecurityApi",
+                        "isActive": true,
+                        "dataType": "AbstractVolume_CL",
+                        "dcrConfig": {
+                          "streamName": "Custom-AbstractApiVolume",
+                          "dataCollectionEndpoint": "[[parameters('dcrConfig').dataCollectionEndpoint]",
+                          "dataCollectionRuleImmutableId": "[[parameters('dcrConfig').dataCollectionRuleImmutableId]"
+                        },
+                        "auth": {
+                          "type": "APIKey",
+                          "ApiKey": "[[parameters('apiKey')]",
+                          "ApiKeyName": "Authorization",
+                          "ApiKeyIdentifier": "Bearer"
+                        },
+                        "request": {
+                          "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/dashboard/metrics')]",
+                          "httpMethod": "GET",
+                          "headers": {
+                            "Accept": "application/json",
+                            "X-AS-Vendor-Account-ID": "[[parameters('vendorAccountId')]",
+                            "User-Agent": "Abstract-Sentinel-CCF"
+                          },
+                          "queryWindowInMin": 60,
+                          "queryParameters": {
+                            "timeframe": "1D"
+                          },
+                          "rateLimitQPS": 1,
+                          "rateLimitConfig": {
+                            "evaluation": {
+                              "checkMode": "OnlyWhen429"
+                            },
+                            "extraction": {
+                              "source": "DefaultHeaders"
+                            },
+                            "retryStrategy": {
+                              "useResetOrRetryAfterHeaders": true
+                            }
+                          },
+                          "retryCount": 3,
+                          "timeoutInSeconds": 120
+                        },
+                        "response": {
+                          "eventsJsonPaths": [
+                            "$.dashboard_metrics.data_volume.value",
+                            "$.dashboard_metrics.data_reduction.value",
+                            "$.dashboard_metrics.total_findings.value"
+                          ],
+                          "format": "json"
+                        }
+                      }
+                    },
+                    {
+                      "name": "[[concat(parameters('innerWorkspace'),'/Microsoft.SecurityInsights/', 'AbstractApiMttx', parameters('guidValue'))]",
+                      "apiVersion": "2023-02-01-preview",
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectors",
+                      "location": "[parameters('workspace-location')]",
+                      "kind": "RestApiPoller",
+                      "properties": {
+                        "connectorDefinitionName": "AbstractSecurityApi",
+                        "isActive": true,
+                        "dataType": "AbstractMttx_CL",
+                        "dcrConfig": {
+                          "streamName": "Custom-AbstractApiMttx",
+                          "dataCollectionEndpoint": "[[parameters('dcrConfig').dataCollectionEndpoint]",
+                          "dataCollectionRuleImmutableId": "[[parameters('dcrConfig').dataCollectionRuleImmutableId]"
+                        },
+                        "auth": {
+                          "type": "APIKey",
+                          "ApiKey": "[[parameters('apiKey')]",
+                          "ApiKeyName": "Authorization",
+                          "ApiKeyIdentifier": "Bearer"
+                        },
+                        "request": {
+                          "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/insights/dashboard/mttx')]",
+                          "httpMethod": "GET",
+                          "headers": {
+                            "Accept": "application/json",
+                            "X-AS-Vendor-Account-ID": "[[parameters('vendorAccountId')]",
+                            "User-Agent": "Abstract-Sentinel-CCF"
+                          },
+                          "queryWindowInMin": 60,
+                          "queryParameters": {
+                            "timeframe": "30d"
+                          },
+                          "rateLimitQPS": 1,
+                          "rateLimitConfig": {
+                            "evaluation": {
+                              "checkMode": "OnlyWhen429"
+                            },
+                            "extraction": {
+                              "source": "DefaultHeaders"
+                            },
+                            "retryStrategy": {
+                              "useResetOrRetryAfterHeaders": true
+                            }
+                          },
+                          "retryCount": 3,
+                          "timeoutInSeconds": 120
+                        },
+                        "response": {
+                          "eventsJsonPaths": [
+                            "$"
+                          ],
+                          "format": "json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "packageKind": "Solution",
+                "packageVersion": "[variables('_solutionVersion')]",
+                "packageName": "[variables('_solutionName')]",
+                "contentProductId": "[concat(take(variables('_solutionId'), 50),'-','rdc','-', uniqueString(concat(variables('_solutionId'),'-','ResourcesDataConnector','-',variables('_dataConnectorContentIdConnections1'),'-', variables('dataConnectorCCPVersion'))))]",
+                "packageId": "[variables('_solutionId')]",
+                "contentSchemaVersion": "3.0.0",
+                "version": "[variables('dataConnectorCCPVersion')]",
+                "description": "Connection settings for the Abstract Security data connector."
+              }
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces/providers/contentPackages",
+              "apiVersion": "2023-04-01-preview",
+              "location": "[parameters('workspace-location')]",
+              "properties": {
+                "version": "1.0.0",
+                "kind": "Solution",
+                "contentSchemaVersion": "3.0.0",
+                "displayName": "Abstract Security API connector",
+                "publisherDisplayName": "Abstract Security",
+                "descriptionHtml": "<p>Abstract Security API connector (Codeless Connector Framework, RestApiPoller). Polls Abstract insights, the rule list, the hourly dashboard metric series and Abstract's mean times into four tables, for the Abstract workbooks.</p>",
+                "contentKind": "Solution",
+                "contentProductId": "[variables('_solutioncontentProductId')]",
+                "id": "[variables('_solutioncontentProductId')]",
+                "contentId": "[variables('_solutionId')]",
+                "parentId": "[variables('_solutionId')]",
+                "source": {
+                  "kind": "Solution",
+                  "name": "Abstract Security API connector",
+                  "sourceId": "[variables('_solutionId')]"
+                },
+                "author": {
+                  "name": "Abstract Security",
+                  "email": "[variables('_email')]"
+                },
+                "support": {
+                  "name": "Abstract Security",
+                  "tier": "Partner",
+                  "link": "https://www.abstract.security/contact-us",
+                  "email": "support@abstract.security"
+                },
+                "dependencies": {
+                  "operator": "AND",
+                  "criteria": [
+                    {
+                      "kind": "DataConnector",
+                      "contentId": "[variables('_dataConnectorContentIdConnections1')]",
+                      "version": "[variables('dataConnectorCCPVersion')]"
+                    }
+                  ]
+                },
+                "firstPublishDate": "2026-11-08",
+                "lastPublishDate": "2026-11-08",
+                "providers": [
+                  "Abstract Security"
+                ],
+                "categories": {
+                  "domains": [
+                    "Security - Others"
+                  ]
+                }
+              },
+              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/', variables('_solutionId'))]"
+            }
+          ],
+          "outputs": {},
+          "metadata": {
+            "description": "One Azure deployment that creates the Data Collection Endpoint, Data Collection Rule and tables that Abstract Security sends events to through the Logs Ingestion API, and installs Microsoft Sentinel content for that data."
+          }
+        }
+      }
+    }
+  ]
+}

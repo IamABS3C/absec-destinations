@@ -7,7 +7,7 @@
 //   - the ASim tables, only with the store-once option on (otherwise the same
 //     events are already in AbstractEventLogs_CL): Abstract rows only, recognised
 //     by AdditionalFields.AbstractEventId;
-//   - each lane table whose events are stored only there (the store-once option
+//   - each vendor table whose events are stored only there (the store-once option
 //     and excludeNativeVendorsFromAsim both on, with or without the ASIM routes):
 //     OktaV2_CL (okta), CommonSecurityLog
 //     and Syslog rows with CollectorHostName 'Abstract' (csl-cef, csl-acs, syslog),
@@ -16,8 +16,8 @@
 //     ASimUserManagementActivityLogs. OktaV2_CL, AWSCloudTrail and
 //     CrowdStrikeHostsV2_CL carry no Abstract marker, so rows Microsoft's own
 //     connector writes into them are read too;
-//   - each lane table a lane family's own Data Collection Rule writes (laneFamilies),
-//     always, because a family rule has no catch-all and its events are stored
+//   - each vendor table a vendor family's own Data Collection Rule writes,
+//     always, because a family rule sends nothing to AbstractEventLogs_CL and its events are stored
 //     nowhere else: SecurityEvent rows with SourceSystem 'Abstract'
 //     (windows-securityevent), CommonSecurityLog and Syslog rows with
 //     CollectorHostName 'Abstract' (zscaler-nss-web, syslog-appliances), the
@@ -71,8 +71,8 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             (ASimUserManagementActivityLogs | where set_has_element(nativeVendors, 'asim-user-management') or fdrOn),
             (datatable(TimeGenerated: datetime)[])
         | extend _row = pack_all(), _af = column_ifexists('AdditionalFields', dynamic(null))
-        // Abstract rows the ASIM routes and asim-* lanes wrote (AbstractEventId), and the crowdstrike-fdr lanes' rows. An
-        // asim-* lane's rows are read whenever that lane is listed, so also with no ASIM route (readAsim false).
+        // Abstract rows the ASIM routes and asim-* routes wrote (AbstractEventId), and the crowdstrike-fdr routes' rows. An
+        // asim-* route's rows are read whenever that route is listed, so also with no ASIM route (readAsim false).
         | where ((readAsim
                 or (tostring(column_ifexists('Type', '')) == 'ASimAlertEventLogs' and set_has_element(nativeVendors, 'asim-alert'))
                 or (tostring(column_ifexists('Type', '')) == 'ASimDhcpEventLogs' and set_has_element(nativeVendors, 'asim-dhcp'))
@@ -135,7 +135,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             AbstractSourceTable = 'OktaV2_CL'
         | extend AbstractEvent = bag_merge(pack('vendor', EventVendor, 'product', EventProduct, 'severity', tolower(EventSeverity),
             'aggregation_count', EventCount), _row);
-    // The lanes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
+    // The routes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
     let laneRows = union isfuzzy=true
             (CommonSecurityLog | where (set_has_element(nativeVendors, 'csl-cef') or set_has_element(nativeVendors, 'csl-acs') or set_has_element(nativeVendors, 'zscaler-nss-web')) and CollectorHostName == 'Abstract'
                 | extend _v = DeviceVendor, _p = DeviceProduct, _t = Activity, _r = DeviceAction, _s = LogSeverity, _m = Message,
