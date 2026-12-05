@@ -1,0 +1,143 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Installs the Microsoft Content hub solutions for Zscaler NSS web logs: Zscaler Internet Access, Web Session Essentials, Threat Intelligence (NEW)."
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {}
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "workspaceLocation": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "rbacWaitMinutes": {
+      "type": "int",
+      "defaultValue": 15,
+      "metadata": {
+        "description": "How long the script retries while its role assignment propagates; it must leave time for the work inside the 30-minute timeout."
+      }
+    },
+    "azCliVersion": {
+      "type": "string",
+      "defaultValue": "2.75.0"
+    }
+  },
+  "variables": {
+    "$fxv#0": "#!/usr/bin/env bash\n# =============================================================================\n#  Abstract Security - install Microsoft Sentinel Content hub solutions, the way the portal does\n#\n#  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as a user-assigned identity that holds Microsoft\n#  Sentinel Contributor on the resource group. For each Content hub solution id it does what the portal's Install\n#  button does (measured: the lab's hub-* deployments, evidence content-hub-install.json):\n#\n#    1. finds the solution in the workspace's Content hub catalog (contentProductPackages, filtered by contentId);\n#    2. reads that package's packagedContent, the solution's own ARM template;\n#    3. deploys it into this resource group as hub-<first 50 characters of the package id, dots as hyphens>, with\n#       the workspace, its region, and every Deploy* switch the package declares set as the portal sets them:\n#       true, except DeployCustomDetection and DeployDefenderWorkbook (Defender portal content), which the portal\n#       left false.\n#\n#  Why a script and not a pure ARM resource: the catalog addresses a package by contentProductId, which is the\n#  contentId plus -sl- plus uniqueString(contentId, 'Solution', contentId, version). The version is part of the name,\n#  so a template could reach a package only by pinning a version, and would break the day Microsoft publishes the\n#  next one (GET by contentId: 404, measured 2026-12-02).\n#\n#  What an install creates: connector PAGES (StaticUI, GenericUI tiles and Customizable definitions), rule, hunting,\n#  workbook, parser and playbook TEMPLATES, parsers (saved searches), and the contentPackages record. It deploys no\n#  Data Collection Rule, no table and no polling connector (RestApiPoller): those exist only inside connector templates\n#  that someone must open and connect. So installing a solution never starts Microsoft's own collection for the vendor.\n#\n#  A solution already installed at the catalog's version is left alone, so re-running the deployment is safe.\n#\n#  Environment (set by the template):\n#    WORKSPACE         Log Analytics workspace name (Microsoft Sentinel on), in RESOURCE_GROUP\n#    RESOURCE_GROUP    resource group of the workspace; the solution deployments go here\n#    SUBSCRIPTION_ID   its subscription\n#    WORKSPACE_REGION  the workspace's region\n#    CONTENT_IDS       space-separated Content hub solution ids (contentId)\n#    RBAC_WAIT_MINUTES how long to retry while the identity's role assignment propagates\n# =============================================================================\nset -euo pipefail\n\nlog()  { printf '==> %s\\n' \"$*\"; }\nok()   { printf '    + %s\\n' \"$*\"; }\nwarn() { printf '    ! %s\\n' \"$*\"; }\ndie()  { printf '    X %s\\n' \"$*\" >&2; exit 1; }\n\n: \"${WORKSPACE:?WORKSPACE not set}\"\n: \"${RESOURCE_GROUP:?RESOURCE_GROUP not set}\"\n: \"${SUBSCRIPTION_ID:?SUBSCRIPTION_ID not set}\"\n: \"${WORKSPACE_REGION:?WORKSPACE_REGION not set}\"\n: \"${CONTENT_IDS:=}\"\n: \"${RBAC_WAIT_MINUTES:=20}\"\nAPI=\"2024-09-01\"\nSI=\"https://management.azure.com/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.OperationalInsights/workspaces/${WORKSPACE}/providers/Microsoft.SecurityInsights\"\nWORK=\"$(mktemp -d)\"\nRESULTS=\"$WORK/results.jsonl\"; : > \"$RESULTS\"\n\n# GET with retries: a role assignment made in the same deployment reaches the identity's token after minutes, so 401,\n# 403 and AuthorizationFailed are retried for up to RBAC_WAIT_MINUTES; throttling, server errors and dropped\n# connections are retried with exponential backoff (10, 20, 40, 60 s; 5 tries); anything else fails at once.\nTRANSIENT='TooManyRequests|429|InternalServerError|ServiceUnavailable|GatewayTimeout|BadGateway|50[0234]|timed out|Connection (reset|aborted|refused)|RetryableError'\nget() {\n  local url=\"$1\" out=\"$2\" deadline=$(( $(date +%s) + RBAC_WAIT_MINUTES * 60 )) tries=0 delay=10\n  while true; do\n    if az rest --method get --url \"$url\" -o json > \"$out\" 2> \"$WORK/err\"; then return 0; fi\n    if grep -qiE 'AuthorizationFailed|Forbidden|401|403|InvalidAuthenticationToken' \"$WORK/err\" && [ \"$(date +%s)\" -lt \"$deadline\" ]; then\n      warn \"not authorised yet (role assignment propagating), retrying in 30s\"; sleep 30; continue\n    fi\n    tries=$((tries + 1))\n    if grep -qiE \"$TRANSIENT\" \"$WORK/err\" && [ \"$tries\" -lt 5 ]; then\n      warn \"transient error (try $tries/5), retrying in ${delay}s\"; sleep \"$delay\"; delay=$(( delay * 2 )); [ \"$delay\" -gt 60 ] && delay=60; continue\n    fi\n    cat \"$WORK/err\" >&2; return 1\n  done\n}\n\nrecord() {  # contentId status [contentProductId version deployment]\n  python3 - \"$@\" >> \"$RESULTS\" <<'PY'\nimport json, sys\na = sys.argv[1:] + [\"\"] * 5\nprint(json.dumps({\"contentId\": a[0], \"status\": a[1], \"contentProductId\": a[2], \"version\": a[3], \"deployment\": a[4]}))\nPY\n}\n\n[ -n \"$CONTENT_IDS\" ] || warn \"no Content hub solution ids given\"\nfor CID in $CONTENT_IDS; do\n  log \"Content hub solution $CID\"\n  get \"${SI}/contentProductPackages?api-version=${API}&\\$filter=properties/contentId%20eq%20'${CID}'\" \"$WORK/list.json\" \\\n    || die \"cannot read the Content hub catalog of ${WORKSPACE}: does the identity hold Microsoft Sentinel Contributor on ${RESOURCE_GROUP}?\"\n  read -r PID VERSION <<<\"$(python3 - \"$WORK/list.json\" <<'PY'\nimport json, sys\nv = [p for p in (json.load(open(sys.argv[1])).get(\"value\") or []) if (p.get(\"properties\") or {}).get(\"contentKind\", \"Solution\") == \"Solution\"]\ndef key(p):\n    return [int(x) if x.isdigit() else 0 for x in str((p.get(\"properties\") or {}).get(\"version\", \"0\")).split(\".\")]\nv.sort(key=key, reverse=True)\nprint((v[0][\"name\"] + \" \" + v[0][\"properties\"].get(\"version\", \"\")) if v else \"- -\")\nPY\n)\"\n  if [ \"$PID\" = \"-\" ]; then\n    warn \"not in this workspace's Content hub catalog - skipped\"\n    record \"$CID\" \"not-in-catalog\"; continue\n  fi\n  INSTALLED=\"\"\n  if get \"${SI}/contentPackages?api-version=${API}&\\$filter=properties/contentId%20eq%20'${CID}'\" \"$WORK/installed.json\"; then\n    INSTALLED=\"$(python3 -c \"import json,sys; v=json.load(open(sys.argv[1])).get('value') or []; print(v[0]['properties'].get('version','') if v else '')\" \"$WORK/installed.json\")\"\n  fi\n  DEPLOYMENT=\"hub-$(printf '%s' \"$PID\" | tr '.' '-' | cut -c1-50)\"\n  if [ \"$INSTALLED\" = \"$VERSION\" ]; then\n    ok \"already installed at $VERSION - left alone\"\n    record \"$CID\" \"already-installed\" \"$PID\" \"$VERSION\" \"$DEPLOYMENT\"; continue\n  fi\n  get \"${SI}/contentProductPackages/${PID}?api-version=${API}\" \"$WORK/pkg.json\" || die \"cannot read package $PID\"\n  python3 - \"$WORK/pkg.json\" \"$WORK/template.json\" \"$WORK/params.json\" \"$WORKSPACE\" \"$WORKSPACE_REGION\" \"$RESOURCE_GROUP\" \"$SUBSCRIPTION_ID\" <<'PY'\nimport json, sys\npkg, tpl_out, prm_out, ws, region, rg, sub = sys.argv[1:8]\ntpl = json.load(open(pkg))[\"properties\"][\"packagedContent\"]\njson.dump(tpl, open(tpl_out, \"w\"))\ndeclared = {k.lower(): k for k in tpl.get(\"parameters\") or {}}\nwant = {\"workspace\": ws, \"workspace-location\": region, \"location\": region, \"resourcegroupname\": rg, \"subscription\": sub}\nparams = {declared[k]: {\"value\": v} for k, v in want.items() if k in declared}\nfor low, name in declared.items():\n    if low.startswith(\"deploy\"):\n        params[name] = {\"value\": low not in (\"deploycustomdetection\", \"deploydefenderworkbook\")}\njson.dump(params, open(prm_out, \"w\"))\nPY\n  log \"Installing $PID $VERSION (installed: ${INSTALLED:-none}) as deployment $DEPLOYMENT\"\n  deadline=$(( $(date +%s) + RBAC_WAIT_MINUTES * 60 )); tries=0; delay=10\n  until az deployment group create -g \"$RESOURCE_GROUP\" -n \"$DEPLOYMENT\" --template-file \"$WORK/template.json\" \\\n          --parameters \"@$WORK/params.json\" --query properties.provisioningState -o tsv > \"$WORK/state\" 2> \"$WORK/err\"; do\n    if grep -qiE 'AuthorizationFailed|Forbidden|LinkedAuthorizationFailed' \"$WORK/err\" && [ \"$(date +%s)\" -lt \"$deadline\" ]; then\n      warn \"deployment not authorised yet, retrying in 30s\"; sleep 30; continue\n    fi\n    # A deployment of the same name still running (DeploymentActive) or a transient error: back off and retry; the\n    # install is a redeploy of the same package, so a retry is safe.\n    tries=$((tries + 1))\n    if grep -qiE \"DeploymentActive|Conflict|$TRANSIENT\" \"$WORK/err\" && [ \"$tries\" -lt 5 ]; then\n      warn \"deployment busy or transient error (try $tries/5), retrying in ${delay}s\"; sleep \"$delay\"; delay=$(( delay * 2 )); [ \"$delay\" -gt 60 ] && delay=60; continue\n    fi\n    head -c 2000 \"$WORK/err\" >&2\n    die \"installing $PID failed (deployment $DEPLOYMENT in $RESOURCE_GROUP has the details)\"\n  done\n  ok \"installed: $(cat \"$WORK/state\")\"\n  record \"$CID\" \"installed\" \"$PID\" \"$VERSION\" \"$DEPLOYMENT\"\ndone\n\npython3 - \"$RESULTS\" > \"$AZ_SCRIPTS_OUTPUT_PATH\" <<'PY'\nimport json, sys\nrows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]\nprint(json.dumps({\"solutions\": rows,\n                  \"installed\": [r[\"contentId\"] for r in rows if r[\"status\"] == \"installed\"],\n                  \"alreadyInstalled\": [r[\"contentId\"] for r in rows if r[\"status\"] == \"already-installed\"],\n                  \"notInCatalog\": [r[\"contentId\"] for r in rows if r[\"status\"] == \"not-in-catalog\"]}))\nPY\nok \"done\"\n",
+    "sentinelContributorRoleId": "ab8e14d6-4a74-4a29-9ba8-549422addade",
+    "contentIds": [
+      "zscaler.zscaler_zia",
+      "azuresentinel.azure-sentinel-solution-websession-domain",
+      "azuresentinel.azure-sentinel-solution-threatintelligence-updated"
+    ]
+  },
+  "resources": [
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]"
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), variables('sentinelContributorRoleId'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('sentinelContributorRoleId'))]",
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "description": "Abstract Sentinel solution: install Content hub solutions for the enabled vendor lanes"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName'))))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deploymentScripts",
+      "apiVersion": "2023-08-01",
+      "name": "[format('abstract-content-hub-install-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "kind": "AzureCLI",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))))]": {}
+        }
+      },
+      "properties": {
+        "azCliVersion": "[parameters('azCliVersion')]",
+        "retentionInterval": "PT1H",
+        "cleanupPreference": "OnSuccess",
+        "timeout": "PT30M",
+        "environmentVariables": [
+          {
+            "name": "WORKSPACE",
+            "value": "[parameters('workspaceName')]"
+          },
+          {
+            "name": "RESOURCE_GROUP",
+            "value": "[resourceGroup().name]"
+          },
+          {
+            "name": "SUBSCRIPTION_ID",
+            "value": "[subscription().subscriptionId]"
+          },
+          {
+            "name": "WORKSPACE_REGION",
+            "value": "[parameters('workspaceLocation')]"
+          },
+          {
+            "name": "CONTENT_IDS",
+            "value": "[join(variables('contentIds'), ' ')]"
+          },
+          {
+            "name": "RBAC_WAIT_MINUTES",
+            "value": "[string(parameters('rbacWaitMinutes'))]"
+          }
+        ],
+        "scriptContent": "[variables('$fxv#0')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName'))))]",
+        "[resourceId('Microsoft.Authorization/roleAssignments', guid(resourceGroup().id, resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), variables('sentinelContributorRoleId')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "identityPrincipalId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-content-hub-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-01-31').principalId]"
+    },
+    "solutions": {
+      "type": "array",
+      "value": "[reference(resourceId('Microsoft.Resources/deploymentScripts', format('abstract-content-hub-install-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-08-01').outputs.solutions]"
+    },
+    "installed": {
+      "type": "array",
+      "value": "[reference(resourceId('Microsoft.Resources/deploymentScripts', format('abstract-content-hub-install-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-08-01').outputs.installed]"
+    },
+    "alreadyInstalled": {
+      "type": "array",
+      "value": "[reference(resourceId('Microsoft.Resources/deploymentScripts', format('abstract-content-hub-install-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-08-01').outputs.alreadyInstalled]"
+    },
+    "notInCatalog": {
+      "type": "array",
+      "value": "[reference(resourceId('Microsoft.Resources/deploymentScripts', format('abstract-content-hub-install-{0}', uniqueString(resourceGroup().id, parameters('workspaceName')))), '2023-08-01').outputs.notInCatalog]"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+// Abstract Security - Repeated auth failures followed by success.
+// Reads the tables directly and calls no workspace function (Defender custom detections cannot call them).
+// Authentication events are in ASimAuthenticationEventLogs when the ASIM dataflows are on, and in the
+// Abstract table otherwise (or in both, when the one-copy option is off); one row per Abstract event id.
+// When the deployment stores a vendor's events only in that vendor's table (excludeNativeVendorsFromAsim), that table is read too,
+// and so are the sign-ins a lane family's own rule writes: the FDR lane's ASim rows (no AbstractEventId) and SecurityEvent
+// logons (4624 success, 4625 failure) with SourceSystem 'Abstract'.
+let lookback = 1h;
+let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
+let auth = union isfuzzy=true
+    (AbstractEventLogs_CL
+        | where TimeGenerated > ago(lookback)
+        | extend _category = tolower(tostring(event.category)), _outcome = tolower(tostring(event.outcome))
+        | where _category has "authentication" or _category has "session" or tolower(action) has_any ("login", "logon", "auth")
+        | project TimeGenerated, AbstractEventId = acs_id, SrcIpAddr = coalesce(source_ipv4, source_ipv6, source_address),
+            ActorUsername = coalesce(user_name, user_id), EventProduct = product,
+            EventResult = case(_outcome in ("success", "succeeded", "allowed", "allow"), "Success",
+                               _outcome in ("failure", "failed", "fail", "denied", "blocked", "deny"), "Failure", "NA"),
+            SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (ASimAuthenticationEventLogs
+        | where TimeGenerated > ago(lookback)
+        | where isnotnull(AdditionalFields.AbstractEventId) or (set_has_element(_nv, 'crowdstrike-fdr-auth') and EventProduct == "Falcon Data Replicator")
+        | project TimeGenerated, AbstractEventId = coalesce(tostring(AdditionalFields.AbstractEventId), tostring(column_ifexists("EventOriginalUid", ""))), SrcIpAddr,
+            ActorUsername = TargetUsername, EventProduct, EventResult, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (OktaV2_CL
+        | where set_has_element(_nv, 'okta')
+        | where TimeGenerated > ago(lookback)
+        | where EventOriginalType has_any ("user.session.start", "user.authentication")
+        | project TimeGenerated, AbstractEventId = EventOriginalUid, SrcIpAddr, ActorUsername, EventProduct = "Okta", EventResult, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (SecurityEvent
+        | where set_has_element(_nv, 'windows-securityevent')
+        | where TimeGenerated > ago(lookback)
+        | where SourceSystem == "Abstract" and EventID in (4624, 4625)
+        | project TimeGenerated, AbstractEventId = EventOriginId, SrcIpAddr = IpAddress, ActorUsername = TargetUserName, EventProduct = "Windows",
+            EventResult = iff(EventID == 4625, "Failure", "Success"), SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
+    | extend _key = iff(isempty(AbstractEventId), strcat(tostring(TimeGenerated), SrcIpAddr, ActorUsername, EventResult), AbstractEventId)
+    | summarize arg_max(TimeGenerated, *) by _key;
+let failures = auth
+    | where EventResult == "Failure"
+    | summarize Failures = count(), FailUsers = make_set(ActorUsername, 25) by SrcIpAddr, bin(TimeGenerated, 10m)
+    | where Failures >= 10;
+let successes = auth
+    | where EventResult == "Success"
+    | project SuccessTime = TimeGenerated, SrcIpAddr, ActorUsername, AbstractInsightId = AbstractEventId, EventProduct, SentinelScope_CF;
+failures
+| join kind=inner successes on SrcIpAddr
+| where SuccessTime between (TimeGenerated .. (TimeGenerated + 10m))
+| where set_has_element(FailUsers, ActorUsername)
+| project SuccessTime, SrcIpAddr, ActorUsername, Failures, EventProduct, AbstractInsightId, SentinelScope_CF
+| sort by Failures desc

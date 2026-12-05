@@ -1,0 +1,34 @@
+---
+title: Deploy to Azure
+description: The solution's four starting points, and every piece of the solution as its own Deploy to Azure template.
+---
+
+import DeployButton from '../../../components/DeployButton.astro';
+import PiecesTable from '../../../components/PiecesTable.astro';
+import { template, pieces } from '../../../components/data';
+
+export const sol = template('azure-destination-sentinel-solution');
+
+## The whole solution
+
+Each button opens the same template with a form preset for one starting point.
+
+<table class="abs-table">
+  <tbody>
+    {sol.presets.map((p) => (
+      <tr><td><DeployButton href={p.deploy_to_azure} label={p.label} /></td><td class="what">{p.text}</td></tr>
+    ))}
+    <tr><td><DeployButton href={sol.links.deploy_to_azure} label="Custom" ghost /></td><td class="what">The full form: tick the parts to deploy.</td></tr>
+  </tbody>
+</table>
+
+## One piece at a time
+
+Every piece of Abstract Security for Microsoft Sentinel is also its own Deploy to Azure template, for adding one route, rule or workbook to a workspace that already has the Abstract Azure resources. The list below is generated from the pieces catalog (`destinations/microsoft-sentinel/templates/_pieces/azure-destination-sentinel-solution/catalog.json`).
+
+{pieces('azure-destination-sentinel-solution').groups.map((g) => (
+  <>
+    <h3 id={`pieces-${g.id}`}>{g.label}</h3>
+    <PiecesTable template="azure-destination-sentinel-solution" groups={[g.id]} />
+  </>
+))}

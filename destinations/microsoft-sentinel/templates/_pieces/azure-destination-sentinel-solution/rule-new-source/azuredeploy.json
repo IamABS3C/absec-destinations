@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - New source seen"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "The vendor tables Abstract fills, by option name, as for parserNativeVendors."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turn the rule on now. Default false: installed off, to review first."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "ruleNewSource": "// Shared by the health rules (build_content.py puts it in front of each one). Every Abstract row in a time range, from\n// wherever the deployment stored it, with its source (vendor and product) and table: the main rule's tables and every\n// lane table, including those a lane family's own rule writes. Reads the tables directly and calls no workspace function\n// (Defender custom detections cannot call them). Ingested is when the row reached the workspace: the health rules judge\n// arrival by it, so late or backfilled events neither hide a new source nor look like a silence. Category is the ACS\n// event.category of rows kept in AbstractEventLogs_CL (empty elsewhere). _nv is the deployment's lane list, bound once.\nlet _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nlet _fdr = tostring(_nv) contains \"crowdstrike-fdr-\";\nlet AbstractRows = (start: datetime, end: datetime) {\n    union isfuzzy=true\n        (AbstractEventLogs_CL\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Vendor = tostring(vendor), Product = tostring(product),\n                SourceTable = \"AbstractEventLogs_CL\", Category = tolower(tostring(column_ifexists(\"event\", dynamic(null)).category)),\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        // FDR rows (crowdstrike-fdr, Microsoft's transformations) carry no AbstractEventId.\n        (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,\n            ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,\n            ASimDhcpEventLogs, ASimUserManagementActivityLogs\n            | where TimeGenerated between (start .. end)\n            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == \"Falcon Data Replicator\")\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = tostring(EventVendor), Product = tostring(EventProduct), SourceTable = Type,\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (OktaV2_CL\n            | where set_has_element(_nv, \"okta\")\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Okta\", Product = \"Okta\", SourceTable = \"OktaV2_CL\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (CommonSecurityLog\n            | where set_has_element(_nv, \"csl-cef\") or set_has_element(_nv, \"csl-acs\") or set_has_element(_nv, \"zscaler-nss-web\")\n            | where TimeGenerated between (start .. end)\n            | where CollectorHostName == \"Abstract\"\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = DeviceVendor, Product = DeviceProduct, SourceTable = \"CommonSecurityLog\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (Syslog\n            | where set_has_element(_nv, \"syslog\") or set_has_element(_nv, \"syslog-appliances\")\n            | where TimeGenerated between (start .. end)\n            | where CollectorHostName == \"Abstract\"\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Syslog\", Product = ProcessName, SourceTable = \"Syslog\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (SecurityEvent\n            | where set_has_element(_nv, \"windows-securityevent\")\n            | where TimeGenerated between (start .. end)\n            | where SourceSystem == \"Abstract\"\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Microsoft\", Product = \"Windows\", SourceTable = \"SecurityEvent\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (AWSCloudTrail\n            | where set_has_element(_nv, \"aws-cloudtrail\")\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"AWS\", Product = \"CloudTrail\", SourceTable = \"AWSCloudTrail\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (AWSVPCFlow\n            | where set_has_element(_nv, \"aws-vpcflow\")\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"AWS\", Product = \"VPC Flow Logs\", SourceTable = \"AWSVPCFlow\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (CrowdStrikeHostsV2_CL\n            | where set_has_element(_nv, \"crowdstrike-hosts\")\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"CrowdStrike\", Product = \"Hosts\", SourceTable = \"CrowdStrikeHostsV2_CL\",\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n        (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL\n            | where tostring(_nv) contains \"cisco-umbrella-\"\n            | where TimeGenerated between (start .. end)\n            | project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Cisco\", Product = \"Umbrella\", SourceTable = Type,\n                SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")))\n    | extend Vendor = iff(isempty(Vendor), \"Unknown\", Vendor), Product = iff(isempty(Product), \"Unknown\", Product)\n};\n\n// Abstract Security - New source seen.\n// One alert per source (vendor and product) whose first row in 14 days reached the workspace in the last hour: a new\n// integration, a route that changed, or a product someone turned on. Arrival is judged by ingestion time, so a source whose\n// first events are old (late delivery or a backfill) is still reported when they land. The hunting query \"Rare or\n// newly-seen product activity\" shows the same over three days; this rule raises it as it happens. On a brand-new\n// workspace every source is new once. Vendor and product are compared without case, because a lane table names a\n// source its own way (CrowdStrike in the FDR lane's ASim rows, Crowdstrike in AbstractEventLogs_CL), so a source that\n// moves to a lane table or a lane family's rule is not reported as new.\nlet _now = now();\nlet recent = 1h;\nAbstractRows(_now - 14d, _now)\n| summarize FirstArrived = min(Ingested), Events = countif(Ingested > _now - recent), Tables = make_set(SourceTable, 10),\n    SentinelScope_CF = take_any(SentinelScope_CF), Vendor = take_any(Vendor), Product = take_any(Product) by V = tolower(Vendor), P = tolower(Product)\n| where FirstArrived > _now - recent\n| extend Source = strcat(Vendor, \" / \", Product), Tables = strcat_array(Tables, \", \")\n| project FirstArrived, Source, Vendor, Product, Events, Tables, SentinelScope_CF\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/6126efee-c110-5e32-9653-e66192fc6c77')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - New source seen",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Informational",
+        "description": "Identifies sources (vendor and product) whose first Abstract event in 14 days arrived in the last hour: a new integration, a changed route or a newly enabled product. One alert per source; on a new workspace every source is new once.",
+        "query": "[replace(variables('ruleNewSource'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": false,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "Source": "Source",
+          "Tables": "Tables",
+          "Events": "Events"
+        },
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "New Abstract source: {{Source}}",
+          "alertDescriptionFormat": "First events from {{Source}} in 14 days ({{Events}} in the last hour), stored in {{Tables}}."
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-6126efee-c110-5e32-9653-e66192fc6c77')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6126efee-c110-5e32-9653-e66192fc6c77')]",
+        "contentId": "6126efee-c110-5e32-9653-e66192fc6c77",
+        "kind": "AnalyticsRule",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6126efee-c110-5e32-9653-e66192fc6c77')]"
+      ]
+    }
+  ]
+}

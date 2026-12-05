@@ -1,0 +1,86 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "title": "Abstract Security - High/Critical event analytics rule",
+    "description": "Scheduled Microsoft Sentinel analytics rule over AbstractEventLogs_CL. Raises an incident for high/critical Abstract events and surfaces the Abstract insight id as the 'AbstractInsightId' custom detail so the Abstract-Verdict playbook can run the agentic verdict. Maps IP and Account entities.",
+    "author": "Abstract Security - support@abstract.security"
+  },
+  "parameters": {
+    "workspaceName": {
+      "type": "string"
+    },
+    "customTableName": {
+      "type": "string",
+      "defaultValue": "AbstractEventLogs_CL"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspaceName'), '/Microsoft.SecurityInsights/', guid(parameters('workspaceName'), 'abstract-high-severity'))]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - High or Critical event",
+        "description": "An Abstract-delivered event with high or critical severity was observed. Enriched/normalized upstream by the Abstract pipeline; the AbstractInsightId custom detail enables the agentic Verdict playbook.",
+        "severity": "High",
+        "enabled": false,
+        "query": "AbstractEventLogs_CL\n| extend AbstractEvent = iff(isnotnull(column_ifexists('AbstractEvent', dynamic(null))), column_ifexists('AbstractEvent', dynamic(null)), pack_all()), Message = tostring(column_ifexists('Message', ''))\n| where TimeGenerated > ago(1h)\n| extend e = AbstractEvent\n| extend AbstractSeverity = tolower(tostring(e.severity)),\n         SrcIpAddr = coalesce(tostring(e.source_ipv4), tostring(e.source_address)),\n         ActorUsername = coalesce(tostring(e.user_name), tostring(e.user_id)),\n         AbstractInsightId = coalesce(tostring(e.id), tostring(e.acs_id)),\n         EventProduct = tostring(e.product),\n         EventMessage = coalesce(tostring(e.message), Message)\n| where AbstractSeverity in (\"high\", \"critical\")\n| project TimeGenerated, AbstractSeverity, EventProduct, EventMessage, SrcIpAddr, ActorUsername, AbstractInsightId",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "InitialAccess",
+          "Execution"
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "Selected",
+            "groupByEntities": [
+              "IP",
+              "Account"
+            ],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "AbstractInsightId": "AbstractInsightId",
+          "AbstractSeverity": "AbstractSeverity",
+          "EventProduct": "EventProduct"
+        },
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "SrcIpAddr"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "ActorUsername"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

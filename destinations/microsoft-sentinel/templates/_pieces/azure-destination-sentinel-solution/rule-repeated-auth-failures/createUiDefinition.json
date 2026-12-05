@@ -1,0 +1,141 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Abstract Security - Repeated auth failures followed by success"
+      }
+    },
+    "basics": [
+      {
+        "name": "wsNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+        }
+      },
+      {
+        "name": "regionNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+        }
+      },
+      {
+        "name": "workspace",
+        "type": "Microsoft.Solutions.ResourceSelector",
+        "label": "Microsoft Sentinel workspace",
+        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "resourceType": "Microsoft.OperationalInsights/workspaces",
+        "options": {
+          "filter": {
+            "subscription": "onBasics",
+            "location": "all"
+          }
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "options",
+        "label": "Options",
+        "elements": [
+          {
+            "name": "enableRule",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Turn the rule on now",
+            "toolTip": "Off installs it disabled, to review first: Microsoft Sentinel, Analytics, the rule, Enable.",
+            "defaultValue": false
+          },
+          {
+            "name": "vendors",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Vendor tables Abstract fills here",
+            "toolTip": "So the query also reads the vendor tables Abstract writes in this workspace. None reads AbstractEventLogs_CL and the ASim tables only.",
+            "multiselect": true,
+            "selectAll": true,
+            "defaultValue": [],
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "Okta",
+                  "value": "okta"
+                },
+                {
+                  "label": "CEF sources",
+                  "value": "csl-cef"
+                },
+                {
+                  "label": "Cisco ASA, FortiGate and F5 ASM",
+                  "value": "csl-acs"
+                },
+                {
+                  "label": "Syslog (Linux, Nutanix, Infoblox)",
+                  "value": "syslog"
+                },
+                {
+                  "label": "AWS CloudTrail",
+                  "value": "aws-cloudtrail"
+                },
+                {
+                  "label": "CrowdStrike Falcon hosts",
+                  "value": "crowdstrike-hosts"
+                },
+                {
+                  "label": "ASIM Alert (Abstract findings)",
+                  "value": "asim-alert"
+                },
+                {
+                  "label": "ASIM DHCP",
+                  "value": "asim-dhcp"
+                },
+                {
+                  "label": "ASIM User Management",
+                  "value": "asim-user-management"
+                },
+                {
+                  "label": "Windows Security events",
+                  "value": "windows-securityevent"
+                },
+                {
+                  "label": "CrowdStrike FDR (8 ASim tables)",
+                  "value": "crowdstrike-fdr"
+                },
+                {
+                  "label": "AWS VPC Flow Logs",
+                  "value": "aws-vpcflow"
+                },
+                {
+                  "label": "Zscaler NSS web logs",
+                  "value": "zscaler-nss-web"
+                },
+                {
+                  "label": "Syslog (ISC BIND, Sophos XG, Veeam)",
+                  "value": "syslog-appliances"
+                },
+                {
+                  "label": "Cisco Umbrella (web, DNS, firewall)",
+                  "value": "cisco-umbrella"
+                }
+              ],
+              "required": false
+            }
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "workspace": "[basics('workspace').name]",
+      "location": "[location()]",
+      "enableRule": "[steps('options').enableRule]",
+      "parserNativeVendors": "[coalesce(steps('options').vendors, parse('[]'))]"
+    }
+  }
+}

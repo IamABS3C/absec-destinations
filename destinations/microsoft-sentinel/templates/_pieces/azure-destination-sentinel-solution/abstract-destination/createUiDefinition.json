@@ -1,0 +1,199 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "The Abstract destination"
+      }
+    },
+    "basics": [
+      {
+        "name": "destNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Creates one Azure Sentinel Destination in Abstract for one Data Collection Rule. A deployment script reads the Abstract API key from Key Vault and calls the Abstract API. No routes are created."
+        }
+      },
+      {
+        "name": "ruleName",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Data Collection Rule",
+        "toolTip": "The rule Abstract sends to, in this resource group.",
+        "defaultValue": "abstract-dcr",
+        "constraints": {
+          "required": true,
+          "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+          "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+        },
+        "visible": true
+      },
+      {
+        "name": "dce",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Data Collection Endpoint",
+        "toolTip": "The endpoint, in this resource group.",
+        "defaultValue": "abstract-dce",
+        "constraints": {
+          "required": true,
+          "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+          "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+        },
+        "visible": true
+      },
+      {
+        "name": "destName",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Destination name in Abstract",
+        "toolTip": "A destination of this name is updated in place, so keep it for reruns.",
+        "defaultValue": "",
+        "constraints": {
+          "required": true,
+          "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+          "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+        },
+        "visible": true
+      }
+    ],
+    "steps": [
+      {
+        "name": "abstract",
+        "label": "Abstract",
+        "elements": [
+          {
+            "name": "vendorAccount",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Abstract vendor account ID",
+            "toolTip": "Selects your tenant in Abstract.",
+            "defaultValue": "",
+            "constraints": {
+              "required": true,
+              "regex": "^[A-Za-z0-9_-]{1,64}$",
+              "validationMessage": "Letters, digits, hyphens or underscores."
+            },
+            "visible": true
+          },
+          {
+            "name": "baseUrl",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Abstract API address",
+            "toolTip": "Keep the default unless Abstract gives you another.",
+            "defaultValue": "https://api.abstractsecurity.app",
+            "constraints": {
+              "required": true,
+              "regex": "^https://[^\\s]+$",
+              "validationMessage": "Use an https:// address."
+            },
+            "visible": true
+          },
+          {
+            "name": "vault",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Key Vault with the Abstract API key",
+            "toolTip": "A vault in this resource group, with Azure RBAC permissions.",
+            "defaultValue": "",
+            "constraints": {
+              "required": true,
+              "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+              "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+            },
+            "visible": true
+          },
+          {
+            "name": "secret",
+            "type": "Microsoft.Common.TextBox",
+            "label": "API key secret name",
+            "toolTip": "The secret that holds the Abstract API key.",
+            "defaultValue": "abstract-api-key",
+            "constraints": {
+              "required": true,
+              "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+              "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+            },
+            "visible": true
+          }
+        ]
+      },
+      {
+        "name": "app",
+        "label": "Abstract app",
+        "elements": [
+          {
+            "name": "clientId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Application (client) ID",
+            "toolTip": "Of the app Abstract signs in as.",
+            "defaultValue": "",
+            "constraints": {
+              "required": true,
+              "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "validationMessage": "Paste a client ID (a GUID)."
+            },
+            "visible": true
+          },
+          {
+            "name": "secretVault",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Key Vault with the client secret (optional)",
+            "toolTip": "Empty: type the secret below instead.",
+            "defaultValue": "",
+            "constraints": {
+              "required": false,
+              "regex": "^$|[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+              "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+            },
+            "visible": true
+          },
+          {
+            "name": "secretName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Client secret name in that vault",
+            "toolTip": "The secret in that vault that holds the app's client secret.",
+            "defaultValue": "",
+            "constraints": {
+              "required": false,
+              "regex": "^$|[A-Za-z0-9][A-Za-z0-9._-]{0,126}$",
+              "validationMessage": "Use letters, digits, dots, hyphens or underscores."
+            },
+            "visible": true
+          },
+          {
+            "name": "clientSecret",
+            "type": "Microsoft.Common.PasswordBox",
+            "label": {
+              "password": "Client secret",
+              "confirmPassword": "Confirm the client secret"
+            },
+            "toolTip": "Only when the secret is not in Key Vault. It never appears in the deployment's history.",
+            "constraints": {
+              "required": false,
+              "regex": "^.{0,256}$",
+              "validationMessage": "Up to 256 characters."
+            },
+            "options": {
+              "hideConfirmation": false
+            }
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "dataCollectionRuleName": "[basics('ruleName')]",
+      "dataCollectionEndpointName": "[basics('dce')]",
+      "destinationName": "[basics('destName')]",
+      "abstractVendorAccountId": "[steps('abstract').vendorAccount]",
+      "abstractBaseUrl": "[steps('abstract').baseUrl]",
+      "apiKeyVaultName": "[steps('abstract').vault]",
+      "apiKeySecretName": "[steps('abstract').secret]",
+      "abstractClientId": "[steps('app').clientId]",
+      "clientSecretVaultName": "[steps('app').secretVault]",
+      "clientSecretName": "[steps('app').secretName]",
+      "abstractClientSecret": "[steps('app').clientSecret]"
+    }
+  }
+}

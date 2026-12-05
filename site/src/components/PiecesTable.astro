@@ -1,0 +1,19 @@
+---
+import { pieces } from './data';
+interface Props { template: string; groups?: string[]; ids?: string[] }
+const { template, groups, ids } = Astro.props;
+const all = pieces(template).pieces.filter((p) => (!groups || groups.includes(p.group)) && (!ids || ids.includes(p.id)));
+if (!all.length) throw new Error(`PiecesTable: no piece matches in ${template}`);
+---
+<table class="abs-table">
+  <thead><tr><th>Piece</th><th>What it deploys, and what it needs first</th><th>Deploy</th></tr></thead>
+  <tbody>
+    {all.map((p) => (
+      <tr>
+        <td><strong>{p.label}</strong><br /><code>{p.id}</code></td>
+        <td class="what">{p.what}<span class="needs"><b>Needs first:</b> {p.needs}</span></td>
+        <td><a class="deploy" href={p.button} target="_blank" rel="noopener"><img src="https://aka.ms/deploytoazurebutton" alt={`Deploy ${p.label} to Azure`} /></a></td>
+      </tr>
+    ))}
+  </tbody>
+</table>

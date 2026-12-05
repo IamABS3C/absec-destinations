@@ -1,0 +1,64 @@
+# Reusable checks for a kit repository (destinations here; the onboarding repository can call the same file):
+#   uses: IamABS3C/absec-destinations/.github/workflows/kit-ci.yml@main
+# Jobs: tree (JSON, relative links, Deploy to Azure targets, raw links), arm-ttk (every template folder with an ARM
+# template, pinned ARM-TTK, the source repository's skips), site (Astro Starlight build, then every internal link of the
+# built site). Read-only: contents: read, no secrets.
+name: kit-ci
+on:
+  workflow_call:
+    inputs:
+      repo:
+        description: owner/name the raw and Deploy to Azure links must point into
+        type: string
+        required: true
+      templates-root:
+        description: folder searched for template.yml (ARM-TTK)
+        type: string
+        default: destinations
+      site-dir:
+        type: string
+        default: site
+      site-base:
+        type: string
+        required: true
+      armttk-ref:
+        description: ARM-TTK commit (the source repository's .devcontainer/tools.lock)
+        type: string
+        default: 0ec9a41a4503e970a0ec8efb0cd08415cc172175
+permissions:
+  contents: read
+jobs:
+  tree:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python3 shared/site-kit/ci/check_tree.py --repo "${{ inputs.repo }}"
+  arm-ttk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pyyaml==6.0.2
+      - name: ARM-TTK at a pinned commit
+        run: |
+          git init -q /tmp/arm-ttk
+          git -C /tmp/arm-ttk remote add origin https://github.com/Azure/arm-ttk
+          git -C /tmp/arm-ttk fetch -q --depth 1 origin "${{ inputs.armttk-ref }}"
+          git -C /tmp/arm-ttk checkout -q FETCH_HEAD
+      - run: python3 shared/site-kit/ci/arm_ttk.py --module /tmp/arm-ttk/arm-ttk/arm-ttk.psd1 --root "${{ inputs.templates-root }}"
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: '${{ inputs.site-dir }}/package-lock.json' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci --ignore-scripts
+        working-directory: ${{ inputs.site-dir }}
+      - run: npm run build
+        working-directory: ${{ inputs.site-dir }}
+      - run: python3 shared/site-kit/ci/check_tree.py --repo "${{ inputs.repo }}" --site-dist "${{ inputs.site-dir }}/dist" --site-base "${{ inputs.site-base }}"

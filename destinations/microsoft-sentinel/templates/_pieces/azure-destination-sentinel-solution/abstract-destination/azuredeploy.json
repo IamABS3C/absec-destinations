@@ -1,0 +1,378 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Creates the Azure Sentinel Destination in Abstract for one Data Collection Rule, through the Abstract API. No routes."
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region for the deployment script. Default: the resource group's region."
+      }
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "defaultValue": "abstract-dcr",
+      "metadata": {
+        "description": "The Data Collection Rule Abstract sends to, in this resource group. Default abstract-dcr."
+      }
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "defaultValue": "abstract-dce",
+      "metadata": {
+        "description": "The Data Collection Endpoint, in this resource group. Default abstract-dce."
+      }
+    },
+    "destinationName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the destination in Abstract, for example sentinel-prod. A destination of that name is updated in place."
+      }
+    },
+    "abstractVendorAccountId": {
+      "type": "string",
+      "metadata": {
+        "description": "Your Abstract vendor account ID."
+      }
+    },
+    "abstractBaseUrl": {
+      "type": "string",
+      "defaultValue": "https://api.abstractsecurity.app",
+      "metadata": {
+        "description": "The Abstract API address."
+      }
+    },
+    "abstractIntegrationId": {
+      "type": "string",
+      "defaultValue": "default.azure_sentinel_destination.0_1_1",
+      "metadata": {
+        "description": "The Azure Sentinel Destination integration in Abstract. Keep the default."
+      }
+    },
+    "abstractDestinationActive": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Create the destination switched on."
+      }
+    },
+    "abstractClientId": {
+      "type": "string",
+      "metadata": {
+        "description": "Application (client) ID of the app Abstract signs in as."
+      }
+    },
+    "apiKeyVaultName": {
+      "type": "string",
+      "metadata": {
+        "description": "Key Vault in this resource group that holds the Abstract API key."
+      }
+    },
+    "apiKeySecretName": {
+      "type": "string",
+      "defaultValue": "abstract-api-key",
+      "metadata": {
+        "description": "Name of that secret. Default abstract-api-key."
+      }
+    },
+    "clientSecretVaultName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault in this resource group that holds the app's client secret. Empty: give abstractClientSecret instead."
+      }
+    },
+    "clientSecretName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Name of the client secret in that vault."
+      }
+    },
+    "abstractClientSecret": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "The app's client secret, when it is not in Key Vault. Never written to the deployment's history."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "abstract-sentinel-destination",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "seed": {
+            "value": "[uniqueString(resourceGroup().id, parameters('destinationName'))]"
+          },
+          "apiUrl": {
+            "value": "[parameters('abstractBaseUrl')]"
+          },
+          "vendorAccountId": {
+            "value": "[parameters('abstractVendorAccountId')]"
+          },
+          "integrationId": {
+            "value": "[parameters('abstractIntegrationId')]"
+          },
+          "active": {
+            "value": "[parameters('abstractDestinationActive')]"
+          },
+          "destinations": {
+            "value": [
+              {
+                "name": "[parameters('destinationName')]",
+                "tenant_id": "[subscription().tenantId]",
+                "client_id": "[parameters('abstractClientId')]",
+                "data_collection_endpoint": "[reference(resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName')), '2024-03-11').logsIngestion.endpoint]",
+                "data_collection_rule_id": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), '2024-03-11').immutableId]",
+                "log_stream_name": "Custom-AbstractEventLogs_CL"
+              }
+            ]
+          },
+          "apiKeyVaultName": {
+            "value": "[parameters('apiKeyVaultName')]"
+          },
+          "apiKeySecretName": {
+            "value": "[parameters('apiKeySecretName')]"
+          },
+          "clientSecretVaultName": {
+            "value": "[parameters('clientSecretVaultName')]"
+          },
+          "clientSecretName": {
+            "value": "[parameters('clientSecretName')]"
+          },
+          "clientSecret": {
+            "value": "[parameters('abstractClientSecret')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.47.16.16243",
+              "templateHash": "5751897664460146101"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {}
+            },
+            "seed": {
+              "type": "string",
+              "metadata": {
+                "description": "Name seed for the identity and the script, so two workspaces in one resource group do not collide."
+              }
+            },
+            "apiUrl": {
+              "type": "string"
+            },
+            "vendorAccountId": {
+              "type": "string"
+            },
+            "integrationId": {
+              "type": "string"
+            },
+            "active": {
+              "type": "bool"
+            },
+            "destinations": {
+              "type": "array",
+              "metadata": {
+                "description": "One entry per destination: name, tenant_id, client_id, data_collection_endpoint, data_collection_rule_id, log_stream_name."
+              }
+            },
+            "familyDestinations": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "The lane family rules' destinations, the same shape."
+              }
+            },
+            "apiKeyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Key Vault (in this resource group) and secret that hold the Abstract API key."
+              }
+            },
+            "apiKeySecretName": {
+              "type": "string"
+            },
+            "clientSecretVaultName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Key Vault (in this resource group) and secret that hold the app client secret; empty vault name: clientSecret is used."
+              }
+            },
+            "clientSecretName": {
+              "type": "string",
+              "defaultValue": ""
+            },
+            "clientSecret": {
+              "type": "securestring",
+              "defaultValue": ""
+            },
+            "rbacWaitMinutes": {
+              "type": "int",
+              "defaultValue": 15,
+              "metadata": {
+                "description": "How long the script retries while its role assignment propagates; it must leave time for the work inside the 30-minute timeout."
+              }
+            },
+            "azCliVersion": {
+              "type": "string",
+              "defaultValue": "2.75.0"
+            },
+            "forceUpdateTag": {
+              "type": "string",
+              "defaultValue": "[utcNow()]",
+              "metadata": {
+                "description": "Runs the script on every deployment. Without it Azure treats a rerun of a deploymentScripts resource with the same name and properties as done, and an existing destination is never updated (measured 2026-12-03, lab evidence 210)."
+              }
+            }
+          },
+          "variables": {
+            "$fxv#0": "#!/usr/bin/env bash\n# =============================================================================\n#  Abstract Security - create or update the Abstract \"Azure Sentinel Destination\" configurations from a deployment\n#\n#  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as a user-assigned identity that holds Key Vault\n#  Secrets User on the Abstract API key secret (and on the app's client secret when that is in Key Vault). The same\n#  logic and checks as azure-destination-sentinel-solution/scripts/connect-abstract.sh, for every destination at once\n#  (the main rule and each lane family rule):\n#    - an existing configuration with the exact name is updated in place (PATCH, its active state kept); otherwise one\n#      is created (active as ABSTRACT_ACTIVE says);\n#    - every page of results is read, and a name that matches more than one configuration stops the script;\n#    - a configuration with the name that is not an Azure Sentinel Destination is never touched;\n#    - the integration id is pinned unless ABSTRACT_INTEGRATION_ID is \"latest\";\n#    - after the write, the five non-secret parameters are read back and compared.\n#  It creates no route. Secrets live in process memory only: they are never printed, never on a command line, and are\n#  removed (raw, JSON-escaped and URL-encoded) from any API error text before it is shown.\n#\n#  Environment (set by the template):\n#    ABSTRACT_API          https base URL of the Abstract API\n#    ABSTRACT_VENDOR       vendor account id (X-AS-Vendor-Account-ID)\n#    ABSTRACT_INTEGRATION_ID  default.azure_sentinel_destination.<version>, or latest\n#    ABSTRACT_ACTIVE       true or false, for a NEW configuration\n#    DESTINATIONS          JSON list of {name, tenant_id, client_id, data_collection_endpoint, data_collection_rule_id,\n#                          log_stream_name}\n#    API_KEY_SECRET_URI    Key Vault secret holding the Abstract API key (the playbooks' secret)\n#    CLIENT_SECRET_URI     Key Vault secret holding the app's client secret, or empty\n#    CLIENT_SECRET         (secureValue) the client secret itself, when CLIENT_SECRET_URI is empty\n#    RBAC_WAIT_MINUTES     how long to retry Key Vault reads while role assignments propagate\n# =============================================================================\nset -euo pipefail\nexec python3 - <<'PY'\nimport json, os, sys, time, subprocess, urllib.request, urllib.parse, urllib.error\n\nE = os.environ\nKIND_PREFIX = \"default.azure_sentinel_destination\"\napi = E[\"ABSTRACT_API\"].rstrip(\"/\")\nvendor = E[\"ABSTRACT_VENDOR\"]\nintegration = E.get(\"ABSTRACT_INTEGRATION_ID\") or \"default.azure_sentinel_destination.0_1_1\"\nnew_active = (E.get(\"ABSTRACT_ACTIVE\") or \"true\").lower() == \"true\"\ndests = json.loads(E[\"DESTINATIONS\"])\nwait = int(E.get(\"RBAC_WAIT_MINUTES\") or \"20\") * 60\nSECRETS = []\n\n\ndef say(msg):\n    print(msg, flush=True)\n\n\ndef scrub(text):\n    for v in SECRETS:\n        if not v:\n            continue\n        j = json.dumps(v)[1:-1]\n        for f in sorted({v, j, json.dumps(j)[1:-1], urllib.parse.quote(v, safe=\"\"), urllib.parse.quote_plus(v)}, key=len, reverse=True):\n            text = text.replace(f, \"***\")\n    return text\n\n\ndef die(msg):\n    print(\"X \" + scrub(msg), file=sys.stderr, flush=True)\n    sys.exit(1)\n\n\nif not api.startswith(\"https://\") or len(api) <= len(\"https://\"):\n    die(f\"abstractBaseUrl must be an https:// address (got '{api}'); the API key is sent with every call\")\nif not vendor:\n    die(\"abstractVendorAccountId is required to create the Abstract destination\")\n\n\ndef kv(uri, what):\n    \"\"\"A secret's value, by az with the script identity. Retried while the role assignment propagates.\"\"\"\n    uri = uri.split(\"?\", 1)[0]\n    deadline = time.time() + wait\n    while True:\n        p = subprocess.run([\"az\", \"keyvault\", \"secret\", \"show\", \"--id\", uri, \"--query\", \"value\", \"-o\", \"tsv\"],\n                           capture_output=True, text=True)\n        if p.returncode == 0 and p.stdout.strip():\n            return p.stdout.rstrip(\"\\n\")\n        if time.time() > deadline:\n            die(f\"cannot read the {what} from Key Vault ({uri}): {p.stderr.strip()[:300]}\")\n        say(f\"! cannot read the {what} yet (role assignment propagating), retrying in 30s\")\n        time.sleep(30)\n\n\napi_key = kv(E[\"API_KEY_SECRET_URI\"], \"Abstract API key\")\nSECRETS.append(api_key)\nclient_secret = kv(E[\"CLIENT_SECRET_URI\"], \"app client secret\") if E.get(\"CLIENT_SECRET_URI\") else E.get(\"CLIENT_SECRET\", \"\")\nSECRETS.append(client_secret)\nif not client_secret:\n    die(\"no client secret for the Abstract app: give abstractClientSecret or abstractClientSecretUri, or use appMode \"\n        \"CreateWithScript with an app Key Vault\")\n\n\ndef call(method, path, fields=None):\n    \"\"\"(status, parsed body). Form fields go as multipart, as connect-abstract.sh sends them with curl --form-string.\"\"\"\n    data, headers = None, {\"Authorization\": \"Bearer \" + api_key, \"X-AS-Vendor-Account-ID\": vendor, \"Accept\": \"application/json\"}\n    if fields is not None:\n        boundary = \"abstractarmboundary7f3c\"\n        parts = []\n        for k, v in fields.items():\n            parts.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name=\"{k}\"\\r\\n\\r\\n{v}\\r\\n')\n        parts.append(f\"--{boundary}--\\r\\n\")\n        data = \"\".join(parts).encode()\n        headers[\"Content-Type\"] = f\"multipart/form-data; boundary={boundary}\"\n    # Retried with exponential backoff (5, 10, 20, 40 s; 5 tries): 429 always; server errors and dropped connections\n    # only for reads and in-place updates, never for a POST that may already have created a destination (the next run\n    # finds that one by name instead).\n    delay = 5\n    for attempt in range(1, 6):\n        req = urllib.request.Request(api + path, data=data, method=method, headers=headers)\n        try:\n            with urllib.request.urlopen(req, timeout=60) as r:\n                status, raw = r.status, r.read().decode(errors=\"replace\")\n        except urllib.error.HTTPError as e:\n            status, raw = e.code, e.read().decode(errors=\"replace\")\n        except (urllib.error.URLError, TimeoutError) as e:\n            if method != \"POST\" and attempt < 5:\n                say(f\"! {method} {path}: could not reach {api} (try {attempt}/5), retrying in {delay}s\")\n                time.sleep(delay); delay *= 2\n                continue\n            die(f\"{method} {path}: could not reach {api}: {getattr(e, 'reason', e)}\")\n        retry = status == 429 or (status >= 500 and method != \"POST\")\n        if retry and attempt < 5:\n            say(f\"! {method} {path}: HTTP {status} (try {attempt}/5), retrying in {delay}s\")\n            time.sleep(delay); delay *= 2\n            continue\n        break\n    try:\n        body = json.loads(raw) if raw else {}\n    except ValueError:\n        body = {\"_text\": raw}\n    return status, body, raw\n\n\ndef fail(what, status, raw):\n    die(f\"{what} failed: HTTP {status} {raw[:600]}\")\n\n\nif integration == \"latest\":\n    st, body, raw = call(\"GET\", f\"/v2/integrations/versions/?prefixes={KIND_PREFIX}\")\n    if st // 100 != 2:\n        fail(\"looking up the latest integration version\", st, raw)\n    found = [v[\"integration_id\"] for p in body for v in p.get(\"versions\", []) if v.get(\"is_latest\")]\n    if not found:\n        die(f\"the API reported no latest version for {KIND_PREFIX}\")\n    integration = found[0]\nif not integration.startswith(KIND_PREFIX + \".\"):\n    die(f\"abstractIntegrationId must be {KIND_PREFIX}.<version> or latest (got '{integration}')\")\n\nresults = []\nfor d in dests:\n    name = d[\"name\"]\n    params = {k: d[k] for k in (\"tenant_id\", \"client_id\", \"data_collection_endpoint\", \"data_collection_rule_id\", \"log_stream_name\")}\n    missing = [k for k, v in params.items() if not v]\n    if missing:\n        die(f\"destination '{name}' has no value for {missing}\")\n    enc = urllib.parse.quote(name, safe=\"\")\n    matches, page = [], 1\n    while True:\n        st, body, raw = call(\"GET\", f\"/v2/configurations/?name={enc}&page_number={page}&page_size=100\")\n        if st // 100 != 2:\n            fail(\"listing configurations\", st, raw)\n        items = body.get(\"items\") or []\n        matches += [i for i in items if i.get(\"name\") == name]\n        if len(matches) > 1:\n            die(f\"{len(matches)} configurations are already named '{name}'; refusing to guess which to update\")\n        if not items or body.get(\"page_number\", 1) * body.get(\"page_size\", 0) >= body.get(\"total_count\", 0):\n            break\n        page += 1\n    cid = matches[0][\"nanoid\"] if matches else \"\"\n    if cid:\n        cur_integration = matches[0].get(\"integration_id\") or \"\"\n        if not cur_integration.startswith(KIND_PREFIX + \".\"):\n            die(f\"configuration {cid} is named '{name}' but is not an Azure Sentinel Destination \"\n                f\"(integration '{cur_integration or 'none'}'); choose another abstractDestinationName\")\n        cur_active = bool(matches[0].get(\"active\", True))\n    payload = json.dumps({**params, \"client_secret\": client_secret})\n    say(f\"plan: {'update' if cid else 'create'} destination '{name}' (integration {integration if not cid else cur_integration})\")\n    if not cid:\n        st, body, raw = call(\"POST\", \"/v2/configurations/\", {\"name\": name, \"integration_id\": integration, \"parameters\": payload,\n                                                             \"active\": \"true\" if new_active else \"false\",\n                                                             \"store_raw_event\": \"false\"})\n        if st // 100 != 2:\n            fail(f\"creating destination '{name}'\", st, raw)\n        cid = body.get(\"nanoid\") or \"\"\n        if not cid:\n            die(\"created, but the response carried no configuration id\")\n        action = \"created\"\n    else:\n        # PATCH always needs active; the current value is sent back. parameters carries the real secret, never the mask.\n        st, body, raw = call(\"PATCH\", f\"/v2/configurations/{cid}\", {\"parameters\": payload, \"active\": \"true\" if cur_active else \"false\"})\n        if st // 100 != 2:\n            fail(f\"updating destination '{name}'\", st, raw)\n        action = \"updated\"\n    st, body, raw = call(\"GET\", f\"/v2/configurations/{cid}\")\n    if st // 100 != 2:\n        fail(f\"reading destination '{name}' back\", st, raw)\n    held = body.get(\"parameters\") or {}\n    if isinstance(held, str):\n        held = json.loads(held)\n    for k, v in params.items():\n        if str(held.get(k, \"\")) != str(v):\n            die(f\"read-back mismatch on {k} for '{name}': the platform holds '{held.get(k)}', expected '{v}'\")\n    say(f\"+ {action} {cid}; read back the five non-secret parameters (the API masks client_secret)\")\n    results.append({\"name\": name, \"configurationId\": cid, \"action\": action, \"active\": body.get(\"active\"),\n                    \"integrationId\": body.get(\"integration_id\"), \"verified\": True})\n\nwith open(E[\"AZ_SCRIPTS_OUTPUT_PATH\"], \"w\") as f:\n    json.dump({\"destinations\": results}, f)\nsay(\"done\")\nPY\n",
+            "secretsUserRoleId": "4633458b-17de-408a-b874-0445c86b69e6",
+            "kvDns": "[environment().suffixes.keyvaultDns]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[format('abstract-destination-{0}', parameters('seed'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]"
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('apiKeyVaultName'), parameters('apiKeySecretName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('apiKeyVaultName'), parameters('apiKeySecretName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), variables('secretsUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('secretsUserRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "description": "Abstract Sentinel solution: read the Abstract API key to create the Abstract destination"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed')))]"
+              ]
+            },
+            {
+              "condition": "[not(empty(parameters('clientSecretVaultName')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', if(empty(parameters('clientSecretVaultName')), 'unused-key-vault', parameters('clientSecretVaultName')), if(empty(parameters('clientSecretName')), 'unused', parameters('clientSecretName')))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults/secrets', if(empty(parameters('clientSecretVaultName')), 'unused-key-vault', parameters('clientSecretVaultName')), if(empty(parameters('clientSecretName')), 'unused', parameters('clientSecretName'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), variables('secretsUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('secretsUserRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "description": "Abstract Sentinel solution: read the app client secret to create the Abstract destination"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed')))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Resources/deploymentScripts",
+              "apiVersion": "2023-08-01",
+              "name": "[format('abstract-destination-{0}', parameters('seed'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "AzureCLI",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))))]": {}
+                }
+              },
+              "properties": {
+                "azCliVersion": "[parameters('azCliVersion')]",
+                "retentionInterval": "PT1H",
+                "cleanupPreference": "OnSuccess",
+                "forceUpdateTag": "[parameters('forceUpdateTag')]",
+                "timeout": "PT30M",
+                "environmentVariables": [
+                  {
+                    "name": "ABSTRACT_API",
+                    "value": "[parameters('apiUrl')]"
+                  },
+                  {
+                    "name": "ABSTRACT_VENDOR",
+                    "value": "[parameters('vendorAccountId')]"
+                  },
+                  {
+                    "name": "ABSTRACT_INTEGRATION_ID",
+                    "value": "[parameters('integrationId')]"
+                  },
+                  {
+                    "name": "ABSTRACT_ACTIVE",
+                    "value": "[string(parameters('active'))]"
+                  },
+                  {
+                    "name": "DESTINATIONS",
+                    "value": "[string(concat(parameters('destinations'), parameters('familyDestinations')))]"
+                  },
+                  {
+                    "name": "API_KEY_SECRET_URI",
+                    "value": "[format('https://{0}{1}/secrets/{2}', parameters('apiKeyVaultName'), variables('kvDns'), parameters('apiKeySecretName'))]"
+                  },
+                  {
+                    "name": "CLIENT_SECRET_URI",
+                    "value": "[if(empty(parameters('clientSecretVaultName')), '', format('https://{0}{1}/secrets/{2}', parameters('clientSecretVaultName'), variables('kvDns'), parameters('clientSecretName')))]"
+                  },
+                  {
+                    "name": "CLIENT_SECRET",
+                    "secureValue": "[parameters('clientSecret')]"
+                  },
+                  {
+                    "name": "RBAC_WAIT_MINUTES",
+                    "value": "[string(parameters('rbacWaitMinutes'))]"
+                  }
+                ],
+                "scriptContent": "[variables('$fxv#0')]"
+              },
+              "dependsOn": [
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('apiKeyVaultName'), parameters('apiKeySecretName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('apiKeyVaultName'), parameters('apiKeySecretName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), variables('secretsUserRoleId')))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults/secrets', if(empty(parameters('clientSecretVaultName')), 'unused-key-vault', parameters('clientSecretVaultName')), if(empty(parameters('clientSecretName')), 'unused', parameters('clientSecretName'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults/secrets', if(empty(parameters('clientSecretVaultName')), 'unused-key-vault', parameters('clientSecretVaultName')), if(empty(parameters('clientSecretName')), 'unused', parameters('clientSecretName'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed'))), variables('secretsUserRoleId')))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('abstract-destination-{0}', parameters('seed')))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "destinations": {
+              "type": "array",
+              "value": "[reference(resourceId('Microsoft.Resources/deploymentScripts', format('abstract-destination-{0}', parameters('seed'))), '2023-08-01').outputs.destinations]"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "destinations": {
+      "type": "array",
+      "value": "[reference('abstract-sentinel-destination').outputs.destinations.value]"
+    }
+  }
+}

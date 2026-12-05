@@ -1,0 +1,973 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": true,
+      "basics": {
+        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract to Microsoft Sentinel: with your app registration**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Prepares Azure for the Abstract Azure Sentinel Destination: a Data Collection Endpoint, a Data Collection Rule and the custom Abstract table, in a new or existing workspace, with Monitoring Metrics Publisher on the DCR for the app you created. Recommended for production; no privileged identity is involved.\n\nThe workspace, endpoint, rule and table, with the role for an app registration you already created.",
+        "location": {
+          "label": "Region",
+          "toolTip": "The Azure region of a new workspace and of the Data Collection Endpoint and Rule. Change it only when the resource group's region is not where the data should live. Every Abstract resource must sit in the workspace's region, and moving it later means a new workspace. Find it: Azure portal > Resource groups > your group > Overview > Location. Example: eastus. Default: the resource group's region."
+        }
+      }
+    },
+    "basics": [
+      {
+        "name": "pitch",
+        "type": "Microsoft.Common.TextBlock",
+        "visible": true,
+        "options": {
+          "text": "The workspace, endpoint, rule and table, with the role for an app registration you already created."
+        }
+      },
+      {
+        "name": "depth",
+        "type": "Microsoft.Common.OptionsGroup",
+        "label": "Setup depth",
+        "toolTip": "Recommended settings shows only what most deployments set and keeps every other setting at its default. Show every setting adds a More settings section to each tab. Hidden settings are sent with their defaults, so either choice deploys.",
+        "defaultValue": "Recommended settings",
+        "visible": true,
+        "constraints": {
+          "required": true,
+          "allowedValues": [
+            {
+              "label": "Recommended settings",
+              "value": "recommended"
+            },
+            {
+              "label": "Show every setting",
+              "value": "all"
+            }
+          ]
+        }
+      },
+      {
+        "name": "abstractSupport",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "None",
+          "text": "Questions or help with this deployment: email support@abstract.security or use the contact page at https://www.abstract.security/contact-us.",
+          "uri": "https://www.abstract.security/contact-us"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "workspace",
+        "label": "Workspace",
+        "elements": [
+          {
+            "name": "wsApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "POST",
+              "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01",
+              "body": {
+                "subscriptions": [
+                  "[subscription().subscriptionId]"
+                ],
+                "query": "[concat('resources | where subscriptionId =~ \"', subscription().subscriptionId, '\" and type =~ \"microsoft.operationalinsights/workspaces\" and resourceGroup =~ \"', resourceGroup().name, '\" | project name, location, resourceGroup, subscriptionId, id = tolower(id) | join kind=leftouter (resources | where type =~ \"microsoft.operationsmanagement/solutions\" and name startswith \"SecurityInsights(\" | project id = tolower(tostring(properties.workspaceResourceId)), hasSentinel = 1) on id | extend sentinel = iff(isnotnull(hasSentinel), \"yes\", \"no\") | project name, location, resourceGroup, subscriptionId, id, sentinel | order by name asc')]",
+                "options": {
+                  "resultFormat": "objectArray"
+                }
+              }
+            }
+          },
+          {
+            "name": "workspaceMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Create a new workspace",
+            "toolTip": "On creates a Log Analytics workspace and switches Microsoft Sentinel on. Off uses a workspace that already runs Microsoft Sentinel in this resource group, and nothing about that workspace (pricing tier, retention, daily cap, network) is changed. A new workspace is a new billable resource, and pointing Abstract at a second workspace splits your data. Find it: Azure portal > Microsoft Sentinel, which lists every workspace that runs it with its resource group. Default: on.",
+            "defaultValue": "Create new",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Create new",
+                  "value": "new"
+                },
+                {
+                  "label": "Use existing",
+                  "value": "existing"
+                }
+              ]
+            }
+          },
+          {
+            "name": "workspaceNameNew",
+            "type": "Microsoft.Common.TextBox",
+            "label": "New workspace name",
+            "toolTip": "The Log Analytics workspace Abstract writes to. For a new workspace, leave it empty to generate abstract-sentinel-<suffix>, or give 4 to 63 letters, digits and hyphens; the name cannot be changed later. For an existing workspace, its exact name: it must be in this resource group, or the deployment fails. Find it: Azure portal > Log Analytics workspaces > Name. Example: sentinel-prod.",
+            "placeholder": "Leave empty to generate abstract-sentinel-<suffix>",
+            "visible": "[equals(steps('workspace').workspaceMode, 'new')]",
+            "constraints": {
+              "required": false,
+              "validations": [
+                {
+                  "regex": "^$|^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$",
+                  "message": "4 to 63 letters, digits and hyphens, starting and ending with a letter or digit."
+                },
+                {
+                  "isValid": "[or(empty(steps('workspace').workspaceNameNew), empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(toLower(w.name), toLower(steps('workspace').workspaceNameNew)))))]",
+                  "message": "A workspace with this name is already in this resource group. Choose Use existing instead, or pick another name."
+                }
+              ]
+            }
+          },
+          {
+            "name": "workspaceExisting",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Existing Microsoft Sentinel workspace",
+            "toolTip": "The Log Analytics workspace Abstract writes to. For a new workspace, leave it empty to generate abstract-sentinel-<suffix>, or give 4 to 63 letters, digits and hyphens; the name cannot be changed later. For an existing workspace, its exact name: it must be in this resource group, or the deployment fails. Find it: Azure portal > Log Analytics workspaces > Name. Example: sentinel-prod. The list shows the workspaces in this resource group that run Microsoft Sentinel, read live from Azure Resource Graph.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": "[not(equals(steps('workspace').workspaceMode, 'new'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes'))), parse('[{\"label\":\"No workspace in this resource group runs Microsoft Sentinel\",\"value\":\"\"}]'), map(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => parse(concat('{\"label\":\"', w.name, '\",\"description\":\"', w.location, ', Microsoft Sentinel on\",\"value\":\"', w.name, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noSentinel",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(equals(steps('workspace').workspaceMode, 'new')), empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes'))))]",
+            "options": {
+              "icon": "Warning",
+              "text": "No workspace in this resource group runs Microsoft Sentinel. Choose Create new, or start again with the resource group that holds your Microsoft Sentinel workspace."
+            }
+          },
+          {
+            "name": "noWorkspaceBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Workspace required",
+            "toolTip": "No workspace in this resource group runs Microsoft Sentinel. Choose Create new, or start again with the resource group that holds it.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "No workspace in this resource group runs Microsoft Sentinel. Choose Create new, or start again with the resource group that holds it."
+                }
+              ]
+            },
+            "visible": "[and(not(equals(steps('workspace').workspaceMode, 'new')), empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes'))))]"
+          },
+          {
+            "name": "newRegion",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('workspace').workspaceMode, 'new')]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('The new workspace and the Data Collection Endpoint and Rule are created in ', location(), ', the region chosen on Basics.')]"
+            }
+          },
+          {
+            "name": "existingRegion",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(equals(steps('workspace').workspaceMode, 'new')), not(empty(coalesce(steps('workspace').workspaceExisting, ''))))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('Region of ', coalesce(steps('workspace').workspaceExisting, ''), ': ', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, 'unknown'), '. The Data Collection Endpoint and Rule are created in this region, whatever region is selected on Basics.')]"
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "workspaceRetentionDays",
+                "label": "Retention of a new workspace",
+                "toolTip": "How many days a new workspace keeps data searchable, 7 to 730. Used only when the deployment creates the workspace; an existing workspace is never changed. The Abstract table's own retention is a separate setting. Find it: Azure portal > Log Analytics workspaces > the workspace > Usage and estimated costs > Data retention. Example: 180. Default: 90.",
+                "visible": "[equals(steps('workspace').workspaceMode, 'new')]",
+                "type": "Microsoft.Common.Slider",
+                "min": 7,
+                "max": 730,
+                "defaultValue": 90,
+                "showStepMarkers": false
+              },
+              {
+                "name": "workspaceSku",
+                "label": "Pricing tier of a new workspace",
+                "toolTip": "The pricing tier the deployment gives a new workspace. PerGB2018 is the standard pay-as-you-go tier, and the only one offered here, as in the earlier form: the template sets no capacity reservation level. An existing workspace keeps its tier. Find it: Azure portal > Log Analytics workspaces > the workspace > Usage and estimated costs. Example: PerGB2018. Default: Pay-as-you-go (PerGB2018).",
+                "visible": "[equals(steps('workspace').workspaceMode, 'new')]",
+                "type": "Microsoft.Common.OptionsGroup",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "Pay-as-you-go (PerGB2018)",
+                      "value": "PerGB2018"
+                    }
+                  ]
+                },
+                "defaultValue": "Pay-as-you-go (PerGB2018)"
+              },
+              {
+                "name": "enableSentinel",
+                "label": "Switch Microsoft Sentinel on",
+                "toolTip": "Switches Microsoft Sentinel on for a new workspace. Used only when the deployment creates the workspace; an existing workspace is assumed to run Microsoft Sentinel already. Turned off, the ASIM tables and every Microsoft Sentinel feature are missing from the new workspace. Find it: Azure portal > Microsoft Sentinel > the workspace. Default: on.",
+                "visible": "[equals(steps('workspace').workspaceMode, 'new')]",
+                "type": "Microsoft.Common.CheckBox",
+                "defaultValue": true
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      },
+      {
+        "name": "ingestion",
+        "label": "Data collection",
+        "elements": [
+          {
+            "name": "dcApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "POST",
+              "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01",
+              "body": {
+                "subscriptions": [
+                  "[subscription().subscriptionId]"
+                ],
+                "query": "[concat('resources | where subscriptionId =~ \"', subscription().subscriptionId, '\" and resourceGroup =~ \"', resourceGroup().name, '\" and type in~ (\"microsoft.insights/datacollectionendpoints\", \"microsoft.insights/datacollectionrules\") | project name, location, dcKind = iff(type =~ \"microsoft.insights/datacollectionendpoints\", \"dce\", \"dcr\"), isAbstract = iff(isnotnull(properties.streamDeclarations[\"Custom-', if(equals(basics('depth'), 'all'), coalesce(steps('ingestion').advanced.customTableName, ''), 'AbstractEventLogs_CL'), '\"]), \"yes\", \"no\"), flows = coalesce(array_length(properties.dataFlows), 0) | order by name asc')]",
+                "options": {
+                  "resultFormat": "objectArray"
+                }
+              }
+            }
+          },
+          {
+            "name": "ingestionInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "Abstract sends every event to one Data Collection Rule through one Data Collection Endpoint, into the Abstract table. The table has one column per top-level key of the Abstract Common Schema event, which is how the Abstract Azure Sentinel Destination sends it. The log stream name you enter in Abstract is Custom-<table name>."
+            }
+          },
+          {
+            "name": "dceMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Data Collection Endpoint",
+            "toolTip": "Create new for a first install. Use existing to run again over the endpoint an earlier run created: the deployment re-applies this template's settings to it (public network access on, these tags), and other rules that use it keep working. The endpoint must be in the workspace's region. Find it: Azure portal > Monitor > Settings > Data Collection Endpoints. Default: Create new.",
+            "defaultValue": "Create new",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Create new",
+                  "value": "new"
+                },
+                {
+                  "label": "Use existing",
+                  "value": "existing"
+                }
+              ]
+            }
+          },
+          {
+            "name": "dceNameNew",
+            "type": "Microsoft.Common.TextBox",
+            "label": "New endpoint name",
+            "toolTip": "The name of the new Data Collection Endpoint. Its URL, a deployment output you enter in Abstract, is derived from it. The form refuses a name already used by an endpoint in this resource group. Find it: Azure portal > Monitor > Settings > Data Collection Endpoints. Example: abstract-dce-prod. Default: abstract-dce.",
+            "defaultValue": "abstract-dce",
+            "visible": "[equals(steps('ingestion').dceMode, 'new')]",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[A-Za-z0-9][A-Za-z0-9-]{1,42}[A-Za-z0-9]$",
+                  "message": "3 to 44 letters, digits and hyphens."
+                },
+                {
+                  "isValid": "[empty(filter(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dce')), (r) => equals(toLower(r.name), toLower(coalesce(steps('ingestion').dceNameNew, '')))))]",
+                  "message": "A Data Collection Endpoint with this name is already in this resource group, and deploying would overwrite its settings. Choose Use existing to do that on purpose, or pick another name."
+                }
+              ]
+            }
+          },
+          {
+            "name": "dceExisting",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Existing endpoint",
+            "toolTip": "The Data Collection Endpoints in this resource group, read live from Azure Resource Graph, each with its region. The deployment re-applies its settings and keeps its URL. One in another region than the workspace cannot be used. Find it: Azure portal > Monitor > Settings > Data Collection Endpoints. Example: abstract-dce.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": "[not(equals(steps('ingestion').dceMode, 'new'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dce'))), parse('[{\"label\":\"No Data Collection Endpoint in this resource group\",\"value\":\"\"}]'), map(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dce')), (r) => parse(concat('{\"label\":\"', r.name, '\",\"description\":\"', r.location, ', ', if(equals(r.location, if(equals(steps('workspace').workspaceMode, 'new'), location(), if(empty(if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))), location(), if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))))), 'same region as the workspace', 'another region than the workspace: cannot be used'), '\",\"value\":\"', r.name, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noDceBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Endpoint required",
+            "toolTip": "There is no Data Collection Endpoint in this resource group. Choose Create new.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "There is no Data Collection Endpoint in this resource group. Choose Create new."
+                }
+              ]
+            },
+            "visible": "[and(not(equals(steps('ingestion').dceMode, 'new')), empty(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dce'))))]"
+          },
+          {
+            "name": "dceRegionBad",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(equals(steps('ingestion').dceMode, 'new')), not(empty(coalesce(steps('ingestion').dceExisting, ''))), not(equals(coalesce(coalesce(first(filter(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dce')), (r) => equals(toLower(r.name), toLower(coalesce(steps('ingestion').dceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"flows\":0}')).location, ''), if(equals(steps('workspace').workspaceMode, 'new'), location(), if(empty(if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))), location(), if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, '')))))))]",
+            "options": {
+              "icon": "Error",
+              "text": "This endpoint is not in the workspace region. Azure refuses a Data Collection Rule whose endpoint is in another region. Pick another endpoint or create a new one."
+            }
+          },
+          {
+            "name": "dcrMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Data Collection Rule",
+            "toolTip": "Create new for a first install. Use existing only for a rule an earlier run of this template or the solution created: the deployment replaces the rule's stream declarations, destinations and dataflows, and keeps its immutable ID, so Abstract keeps sending without a change. Find it: Azure portal > Monitor > Settings > Data Collection Rules. Default: Create new.",
+            "defaultValue": "Create new",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Create new",
+                  "value": "new"
+                },
+                {
+                  "label": "Use existing",
+                  "value": "existing"
+                }
+              ]
+            }
+          },
+          {
+            "name": "dcrNameNew",
+            "type": "Microsoft.Common.TextBox",
+            "label": "New rule name",
+            "toolTip": "The name of the new Data Collection Rule. Its immutable ID, a deployment output, is what you enter in Abstract. The form refuses a name already used by a rule in this resource group. Find it: Azure portal > Monitor > Settings > Data Collection Rules. Example: abstract-dcr-prod. Default: abstract-dcr.",
+            "defaultValue": "abstract-dcr",
+            "visible": "[equals(steps('ingestion').dcrMode, 'new')]",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[A-Za-z0-9][A-Za-z0-9._-]{1,62}[A-Za-z0-9_]$",
+                  "message": "3 to 64 letters, digits, periods, underscores and hyphens."
+                },
+                {
+                  "isValid": "[empty(filter(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr')), (r) => equals(toLower(r.name), toLower(coalesce(steps('ingestion').dcrNameNew, '')))))]",
+                  "message": "A Data Collection Rule with this name is already in this resource group, and deploying would replace its streams, destinations and dataflows. Choose Use existing to do that on purpose, or pick another name."
+                }
+              ]
+            }
+          },
+          {
+            "name": "dcrExisting",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Existing rule",
+            "toolTip": "The Data Collection Rules in this resource group, read live from Azure Resource Graph, each marked as an Abstract rule (it declares the Abstract table's stream) or not. Deploying replaces the rule's definition and keeps its immutable ID; whatever a rule that is not an Abstract rule collects today stops. Find it: Azure portal > Monitor > Settings > Data Collection Rules. Example: abstract-dcr.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": "[not(equals(steps('ingestion').dcrMode, 'new'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr'))), parse('[{\"label\":\"No Data Collection Rule in this resource group\",\"value\":\"\"}]'), map(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr')), (r) => parse(concat('{\"label\":\"', r.name, '\",\"description\":\"', r.location, ', ', if(equals(r.location, if(equals(steps('workspace').workspaceMode, 'new'), location(), if(empty(if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))), location(), if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))))), 'same region as the workspace', 'another region than the workspace: cannot be used'), ', ', string(r.flows), ' dataflows, ', if(equals(r.isAbstract, 'yes'), 'an Abstract rule from an earlier run', 'not an Abstract rule: its streams, destinations and dataflows would be replaced'), '\",\"value\":\"', r.name, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noDcrBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Rule required",
+            "toolTip": "There is no Data Collection Rule in this resource group. Choose Create new.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "There is no Data Collection Rule in this resource group. Choose Create new."
+                }
+              ]
+            },
+            "visible": "[and(not(equals(steps('ingestion').dcrMode, 'new')), empty(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr'))))]"
+          },
+          {
+            "name": "dcrRegionBad",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(equals(steps('ingestion').dcrMode, 'new')), not(empty(coalesce(steps('ingestion').dcrExisting, ''))), not(equals(coalesce(coalesce(first(filter(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr')), (r) => equals(toLower(r.name), toLower(coalesce(steps('ingestion').dcrExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"flows\":0}')).location, ''), if(equals(steps('workspace').workspaceMode, 'new'), location(), if(empty(if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))), location(), if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, '')))))))]",
+            "options": {
+              "icon": "Error",
+              "text": "This rule is not in the workspace region. A Data Collection Rule must be in its workspace region; deploying would fail. Pick another rule or create a new one."
+            }
+          },
+          {
+            "name": "dcrForeign",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(equals(steps('ingestion').dcrMode, 'new')), not(empty(coalesce(steps('ingestion').dcrExisting, ''))), not(equals(coalesce(coalesce(first(filter(filter(coalesce(steps('ingestion').dcApi.data, parse('[]')), (r) => equals(r.dcKind, 'dcr')), (r) => equals(toLower(r.name), toLower(coalesce(steps('ingestion').dcrExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"flows\":0}')).isAbstract, 'no'), 'yes')))]",
+            "options": {
+              "icon": "Error",
+              "text": "This rule was not created by this template or the solution. Deploying replaces all of its streams, destinations and dataflows, and whatever it collects today stops. Choose Create new unless you mean to take it over."
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "customTableName",
+                "label": "Abstract table name",
+                "toolTip": "The custom table that receives every Abstract event. It must end in _CL. The log stream name you enter in Abstract is Custom-<this name>, so changing it means changing the destination in Abstract too. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables. Example: AbstractEventLogs_CL. Default: AbstractEventLogs_CL.",
+                "visible": true,
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "AbstractEventLogs_CL",
+                "constraints": {
+                  "required": true,
+                  "validations": [
+                    {
+                      "regex": "^[A-Za-z][A-Za-z0-9_]{0,43}_CL$",
+                      "message": "Letters, digits and underscores, starting with a letter and ending in _CL."
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "tableColumns",
+                "label": "Table columns (JSON)",
+                "toolTip": "Leave it empty to use the generated Abstract Common Schema: one column per top-level key of the event Abstract sends, with a rule transformation that sets TimeGenerated. Supply columns only for a custom payload shape; the rule then uses these columns and the transformation below, and the ASIM routes need the generated schema. Example: [{\"name\": \"TimeGenerated\", \"type\": \"datetime\"}, {\"name\": \"Message\", \"type\": \"string\"}].",
+                "visible": true,
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "[]",
+                "constraints": {
+                  "required": false,
+                  "validations": [
+                    {
+                      "regex": "^\\s*\\[[\\s\\S]*\\]\\s*$",
+                      "message": "A JSON array of columns, or [] for the generated schema."
+                    }
+                  ]
+                },
+                "multiLine": true
+              },
+              {
+                "name": "customTablePlan",
+                "label": "Plan of the Abstract table",
+                "toolTip": "The table plan of the Abstract table. Keep leaves an existing table's plan alone and creates a new table as Analytics, so a redeploy never changes it by accident. Analytics runs analytics rules and the Abstract content; Basic has limited queries; Auxiliary is the data lake tier, with no analytics rules or alerts. A plan set here applies to the whole table. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables > the Abstract table > Plan. Example: Analytics. Default: Keep (a new table starts on Analytics).",
+                "visible": true,
+                "type": "Microsoft.Common.DropDown",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "Keep (a new table starts on Analytics)",
+                      "value": "Keep"
+                    },
+                    {
+                      "label": "Analytics",
+                      "value": "Analytics"
+                    },
+                    {
+                      "label": "Basic",
+                      "value": "Basic"
+                    },
+                    {
+                      "label": "Auxiliary (data lake)",
+                      "value": "Auxiliary"
+                    }
+                  ]
+                },
+                "defaultValue": "Keep (a new table starts on Analytics)"
+              },
+              {
+                "name": "customTableRetentionDays",
+                "label": "Total retention of the Abstract table",
+                "toolTip": "Total retention of the Abstract table in days. 0 sends no retention: an existing table keeps its own and a new one takes the workspace's. Shortening it deletes data older than the new value. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables > the Abstract table > Total retention. Example: 365. Default: 0.",
+                "visible": true,
+                "type": "Microsoft.Common.DropDown",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "Keep the table's current retention",
+                      "value": 0
+                    },
+                    {
+                      "label": "30 days",
+                      "value": 30
+                    },
+                    {
+                      "label": "90 days",
+                      "value": 90
+                    },
+                    {
+                      "label": "180 days",
+                      "value": 180
+                    },
+                    {
+                      "label": "1 year",
+                      "value": 365
+                    },
+                    {
+                      "label": "2 years",
+                      "value": 730
+                    },
+                    {
+                      "label": "7 years",
+                      "value": 2556
+                    },
+                    {
+                      "label": "12 years",
+                      "value": 4383
+                    }
+                  ]
+                },
+                "defaultValue": "Keep the table's current retention"
+              },
+              {
+                "name": "enableDcrErrorLogs",
+                "label": "Record ingestion errors in DCRLogErrors",
+                "toolTip": "Sends the rule's ingestion errors (refused requests, malformed rows, transformation and limit errors) to the DCRLogErrors table. Leave it on: the ingestion API answers before it validates, so without it data Azure drops is invisible to you and to Abstract. Turn it off only if another diagnostic setting already collects these errors. Find it: Azure portal > Log Analytics workspaces > the workspace > Logs > DCRLogErrors. Default: on.",
+                "visible": true,
+                "type": "Microsoft.Common.CheckBox",
+                "defaultValue": true
+              },
+              {
+                "name": "tagsByResource",
+                "toolTip": "Tags for one kind of resource only, keyed by the full Azure resource type, added to the tags every created resource gets. Use it when the workspace, the endpoint and the rule need different tags. Find it: Azure portal > each created resource > Tags. Example: {\"Microsoft.Insights/dataCollectionRules\": {\"owner\": \"secops\"}}.",
+                "visible": true,
+                "type": "Microsoft.Common.TagsByResource",
+                "resources": [
+                  "Microsoft.OperationalInsights/workspaces",
+                  "Microsoft.Insights/dataCollectionEndpoints",
+                  "Microsoft.Insights/dataCollectionRules"
+                ]
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      },
+      {
+        "name": "asim",
+        "label": "ASIM",
+        "elements": [
+          {
+            "name": "asimImpact",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Warning",
+              "text": "ASIM tables are off by default. When on, every ASIM analytics rule, hunting query and workbook already running in this workspace also reads Abstract data: expect new alerts, duplicate events where Microsoft's own connector collects the same vendor, and a second billed copy of each mapped event unless you store ASIM events once. Turn it on in a staging workspace first, or one schema at a time."
+            }
+          },
+          {
+            "name": "enableAsim",
+            "label": "Also write Microsoft's ASIM tables",
+            "toolTip": "Also writes each event into the Microsoft ASim table for its schema (ASimAuthenticationEventLogs, ASimNetworkSessionLogs and the others), mapped from the Abstract Common Schema, so Microsoft's ASIM analytics rules, hunting queries and workbooks see Abstract data. Expect new alerts, and duplicates where a Microsoft connector already collects the same vendor. Needs Microsoft Sentinel on the workspace. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables, the ASim tables. Default: off.",
+            "visible": true,
+            "type": "Microsoft.Common.CheckBox",
+            "defaultValue": false
+          },
+          {
+            "name": "asimSchemas",
+            "label": "ASIM schemas",
+            "toolTip": "The ASIM schemas to write when ASIM is on, one ASim table each: AuditEvent, Authentication, Dns, FileEvent, NetworkSession, ProcessEvent, RegistryEvent and WebSession. Narrow the list to bring ASIM in one schema at a time. Each schema is one dataflow of the 20 a rule allows. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables, the ASim tables. Example: [\"Authentication\", \"NetworkSession\"]. Default: every schema.",
+            "visible": "[steps('asim').enableAsim]",
+            "type": "Microsoft.Common.DropDown",
+            "multiselect": true,
+            "selectAll": true,
+            "defaultValue": [
+              "AuditEvent",
+              "Authentication",
+              "Dns",
+              "FileEvent",
+              "NetworkSession",
+              "ProcessEvent",
+              "RegistryEvent",
+              "WebSession"
+            ],
+            "constraints": {
+              "required": false,
+              "allowedValues": [
+                {
+                  "label": "AuditEvent",
+                  "value": "AuditEvent"
+                },
+                {
+                  "label": "Authentication",
+                  "value": "Authentication"
+                },
+                {
+                  "label": "Dns",
+                  "value": "Dns"
+                },
+                {
+                  "label": "FileEvent",
+                  "value": "FileEvent"
+                },
+                {
+                  "label": "NetworkSession",
+                  "value": "NetworkSession"
+                },
+                {
+                  "label": "ProcessEvent",
+                  "value": "ProcessEvent"
+                },
+                {
+                  "label": "RegistryEvent",
+                  "value": "RegistryEvent"
+                },
+                {
+                  "label": "WebSession",
+                  "value": "WebSession"
+                }
+              ]
+            }
+          },
+          {
+            "name": "excludeAsimFromAbstractTable",
+            "label": "Store ASIM events once",
+            "toolTip": "With ASIM on, an event an ASIM route takes is not also written to the Abstract table, so it is stored once, in its ASim table, instead of twice. Turn it on once your content reads the ASim tables. Queries of your own that read only the Abstract table stop seeing those events. Find it: Azure portal > Log Analytics workspaces > the workspace > Logs, query the Abstract table. Default: off.",
+            "visible": "[steps('asim').enableAsim]",
+            "type": "Microsoft.Common.CheckBox",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "name": "lake",
+        "label": "Data lake",
+        "elements": [
+          {
+            "name": "defaultsNote",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": "[not(equals(basics('depth'), 'all'))]",
+            "options": {
+              "text": "Every setting on this tab keeps its default. Choose Show every setting on Basics to change them."
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "lakeTableName",
+                "label": "Lake table name",
+                "toolTip": "A second custom table on the Auxiliary (data lake) plan, for events nothing in Microsoft Sentinel needs to alert on. Set it together with the lake categories; empty turns the lake route off. Analytics rules, ASIM parsers and the Abstract content do not run on lake rows. It must end in _CL, and an existing table must already be on the Auxiliary plan. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables. Example: AbstractLake_CL.",
+                "visible": true,
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "",
+                "constraints": {
+                  "required": false,
+                  "validations": [
+                    {
+                      "regex": "^$|^[A-Za-z][A-Za-z0-9_]{0,40}_CL$",
+                      "message": "A table name ending in _CL, such as AbstractLake_CL, or empty."
+                    }
+                  ]
+                },
+                "placeholder": "AbstractLake_CL"
+              },
+              {
+                "name": "lakeCategories",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Event categories for the lake",
+                "toolTip": "The Abstract event categories sent to the lake table instead of the Abstract table. An event matches when its event.category contains one of them, so network also takes network_traffic. Events an ASIM route takes never go to the lake. Empty turns the lake route off. Find it: Abstract > your pipeline, the event.category field of the events you route. Example: [\"network\", \"dns\"].",
+                "multiselect": true,
+                "selectAll": true,
+                "multiLine": true,
+                "defaultValue": [],
+                "visible": "[not(empty(if(equals(basics('depth'), 'all'), coalesce(steps('lake').advanced.lakeTableName, ''), '')))]",
+                "constraints": {
+                  "required": false,
+                  "allowedValues": [
+                    {
+                      "label": "network",
+                      "description": "Firewall, flow and connection events. The usual lake candidate: high volume, rarely alerted on.",
+                      "value": "network"
+                    },
+                    {
+                      "label": "web",
+                      "description": "Proxy and web-gateway traffic.",
+                      "value": "web"
+                    },
+                    {
+                      "label": "file",
+                      "description": "File activity.",
+                      "value": "file"
+                    },
+                    {
+                      "label": "process",
+                      "description": "Process activity.",
+                      "value": "process"
+                    },
+                    {
+                      "label": "authentication",
+                      "description": "Sign-ins and logons. Usually kept in Analytics for detections, not sent to the lake.",
+                      "value": "authentication"
+                    },
+                    {
+                      "label": "configuration",
+                      "description": "Configuration and change events.",
+                      "value": "configuration"
+                    },
+                    {
+                      "label": "iam",
+                      "description": "Identity and access management changes.",
+                      "value": "iam"
+                    },
+                    {
+                      "label": "session",
+                      "description": "Session start and end events.",
+                      "value": "session"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "lakeCategoriesOther",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Other lake categories",
+                "toolTip": "Further event categories, separated by commas, for values the list does not have. Leave it empty unless your Abstract pipelines set their own event.category values. A category nothing sets matches no events. Find it: Abstract > your pipeline, the event.category field of the events you route. Example: dns, endpoint.",
+                "placeholder": "dns, endpoint",
+                "visible": "[not(empty(if(equals(basics('depth'), 'all'), coalesce(steps('lake').advanced.lakeTableName, ''), '')))]",
+                "constraints": {
+                  "required": false,
+                  "validations": [
+                    {
+                      "regex": "^$|^[A-Za-z_]+( *, *[A-Za-z_]+)*$",
+                      "message": "Category names separated by commas, or empty."
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "lakeRetentionDays",
+                "label": "Total retention of the lake table",
+                "toolTip": "Total retention of the lake table in days, 30 to 4383. Used only when the lake route is on. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables > the lake table > Manage table. Example: 730. Default: 365.",
+                "visible": true,
+                "type": "Microsoft.Common.DropDown",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "30 days",
+                      "value": 30
+                    },
+                    {
+                      "label": "90 days",
+                      "value": 90
+                    },
+                    {
+                      "label": "180 days",
+                      "value": 180
+                    },
+                    {
+                      "label": "365 days (1 year)",
+                      "value": 365
+                    },
+                    {
+                      "label": "730 days (2 years)",
+                      "value": 730
+                    },
+                    {
+                      "label": "1095 days (3 years)",
+                      "value": 1095
+                    },
+                    {
+                      "label": "1825 days (5 years)",
+                      "value": 1825
+                    },
+                    {
+                      "label": "2555 days (7 years)",
+                      "value": 2555
+                    },
+                    {
+                      "label": "3650 days (10 years)",
+                      "value": 3650
+                    },
+                    {
+                      "label": "4383 days",
+                      "value": 4383
+                    }
+                  ]
+                },
+                "defaultValue": "365 days (1 year)"
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      },
+      {
+        "name": "access",
+        "label": "Abstract app",
+        "elements": [
+          {
+            "name": "authInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "Abstract authenticates to Azure Monitor with an Entra app registration. ARM cannot create app registrations, so create the app and its client secret first. Pick the app below, or enter its service principal Object ID, and the deployment grants it Monitoring Metrics Publisher on the Data Collection Rule. The client ID, client secret and tenant ID go into the Abstract destination, not here."
+            }
+          },
+          {
+            "name": "principalIdMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "How to identify the Abstract app",
+            "toolTip": "Pick the app searches your app registrations (or registers a new one) and sends its service principal Object ID. Enter the Object ID is for an app you cannot search for, such as a multitenant app Abstract provides. Skip deploys everything except the role grant, and Abstract gets HTTP 403 until someone grants Monitoring Metrics Publisher on the Data Collection Rule. Find it: Microsoft Entra ID > Enterprise applications. Default: Pick the app.",
+            "defaultValue": "Pick the app",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Pick the app",
+                  "value": "picker"
+                },
+                {
+                  "label": "Enter the Object ID",
+                  "value": "manual"
+                },
+                {
+                  "label": "Skip: grant the role later",
+                  "value": "none"
+                }
+              ]
+            }
+          },
+          {
+            "name": "principalIdApp",
+            "type": "Microsoft.Common.ServicePrincipalSelector",
+            "label": {
+              "password": "Client secret (not used by this deployment)",
+              "certificateThumbprint": "Certificate thumbprint (not used)",
+              "authenticationType": "Authentication type",
+              "sectionHeader": "Abstract app registration"
+            },
+            "toolTip": {
+              "password": "The selector always asks for a credential. This template does not read it and does not store it. Create the app's client secret in Microsoft Entra ID > App registrations > the app > Certificates & secrets, and enter it in Abstract, not here. Find it: Microsoft Entra ID > App registrations.",
+              "certificateThumbprint": "Not used by this template.",
+              "authenticationType": "Not used by this template; leave Password."
+            },
+            "defaultValue": {
+              "principalId": "<default guid>",
+              "name": "(no app selected)"
+            },
+            "constraints": {
+              "required": false
+            },
+            "options": {
+              "hideCertificate": true
+            },
+            "visible": "[equals(steps('access').principalIdMode, 'picker')]"
+          },
+          {
+            "name": "principalIdAppNone",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(equals(steps('access').principalIdMode, 'picker'), not(equals(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).newOrExisting, 'existing')))]",
+            "options": {
+              "icon": "Warning",
+              "text": "No app is selected yet. Select Change selection to search your app registrations or register a new one. If you continue without one, the deployment skips the role grant."
+            }
+          },
+          {
+            "name": "principalIdAppChosen",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(equals(steps('access').principalIdMode, 'picker'), equals(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).newOrExisting, 'existing'))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('Selected app: Application (client) ID ', coalesce(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).appId, ''), ', service principal Object ID ', coalesce(first(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).objectId), ''), '. The deployment grants Monitoring Metrics Publisher on the Data Collection Rule to this Object ID. Enter the Application (client) ID in Abstract.')]"
+            }
+          },
+          {
+            "name": "principalIdManual",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Abstract app's service principal Object ID",
+            "toolTip": "The Object ID of the service principal Abstract signs in as. It gets Monitoring Metrics Publisher on the Data Collection Rule, which is all the Logs Ingestion API needs. Not the Application (client) ID, which fails with PrincipalNotFound or grants nothing. Empty skips the role assignments, and Abstract gets HTTP 403 until someone grants the role. Find it: Microsoft Entra ID > Enterprise applications > the Abstract app > Overview > Object ID. Example: 00000000-0000-0000-0000-000000000000.",
+            "placeholder": "00000000-0000-0000-0000-000000000000",
+            "visible": "[equals(steps('access').principalIdMode, 'manual')]",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+                  "message": "A GUID such as 00000000-0000-0000-0000-000000000000."
+                }
+              ]
+            }
+          },
+          {
+            "name": "principalIdModeSkipped",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('access').principalIdMode, 'none')]",
+            "options": {
+              "icon": "Warning",
+              "text": "No role is granted. Abstract gets HTTP 403 until someone grants Monitoring Metrics Publisher on the Data Collection Rule to the app."
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "grantMonitoringContributor",
+                "label": "Also grant Monitoring Contributor on the rule",
+                "toolTip": "Off by default: sending data needs only Monitoring Metrics Publisher, which is always granted. Monitoring Contributor would let a leaked Abstract credential rewrite or delete the rule and its error-log setting. Turn it on only if your Abstract setup asks for it. Find it: Azure portal > Monitor > Data Collection Rules > the rule > Access control (IAM). Default: off.",
+                "visible": true,
+                "type": "Microsoft.Common.CheckBox",
+                "defaultValue": false
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "createWorkspace": "[equals(steps('workspace').workspaceMode, 'new')]",
+      "workspaceName": "[if(equals(steps('workspace').workspaceMode, 'new'), coalesce(steps('workspace').workspaceNameNew, ''), coalesce(steps('workspace').workspaceExisting, ''))]",
+      "existingWorkspaceLocation": "[if(equals(steps('workspace').workspaceMode, 'new'), '', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspaceExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, ''))]",
+      "workspaceRetentionDays": "[if(and(equals(basics('depth'), 'all'), equals(steps('workspace').workspaceMode, 'new')), coalesce(steps('workspace').advanced.workspaceRetentionDays, 90), 90)]",
+      "workspaceSku": "[if(and(equals(basics('depth'), 'all'), equals(steps('workspace').workspaceMode, 'new')), steps('workspace').advanced.workspaceSku, 'PerGB2018')]",
+      "enableSentinel": "[if(and(equals(basics('depth'), 'all'), equals(steps('workspace').workspaceMode, 'new')), steps('workspace').advanced.enableSentinel, equals(steps('workspace').workspaceMode, 'new'))]",
+      "customTableName": "[if(equals(basics('depth'), 'all'), coalesce(steps('ingestion').advanced.customTableName, ''), 'AbstractEventLogs_CL')]",
+      "dataCollectionEndpointName": "[if(equals(steps('ingestion').dceMode, 'new'), coalesce(steps('ingestion').dceNameNew, ''), coalesce(steps('ingestion').dceExisting, ''))]",
+      "dataCollectionRuleName": "[if(equals(steps('ingestion').dcrMode, 'new'), coalesce(steps('ingestion').dcrNameNew, ''), coalesce(steps('ingestion').dcrExisting, ''))]",
+      "tableColumns": "[parse(if(equals(basics('depth'), 'all'), if(empty(coalesce(steps('ingestion').advanced.tableColumns, '')), '[]', steps('ingestion').advanced.tableColumns), '[]'))]",
+      "customTablePlan": "[if(equals(basics('depth'), 'all'), steps('ingestion').advanced.customTablePlan, 'Keep')]",
+      "customTableRetentionDays": "[if(equals(basics('depth'), 'all'), coalesce(steps('ingestion').advanced.customTableRetentionDays, 0), 0)]",
+      "enableDcrErrorLogs": "[if(equals(basics('depth'), 'all'), steps('ingestion').advanced.enableDcrErrorLogs, bool('true'))]",
+      "tagsByResource": "[if(equals(basics('depth'), 'all'), steps('ingestion').advanced.tagsByResource, parse('{}'))]",
+      "enableAsim": "[steps('asim').enableAsim]",
+      "asimSchemas": "[if(steps('asim').enableAsim, coalesce(steps('asim').asimSchemas, parse('[]')), parse('[\"*\"]'))]",
+      "excludeAsimFromAbstractTable": "[if(steps('asim').enableAsim, steps('asim').excludeAsimFromAbstractTable, bool('false'))]",
+      "lakeTableName": "[if(equals(basics('depth'), 'all'), coalesce(steps('lake').advanced.lakeTableName, ''), '')]",
+      "lakeCategories": "[if(equals(basics('depth'), 'all'), if(not(empty(if(equals(basics('depth'), 'all'), coalesce(steps('lake').advanced.lakeTableName, ''), ''))), parse(if(empty(filter(split(replace(coalesce(steps('lake').advanced.lakeCategoriesOther, ''), ' ', ''), ','), (c) => not(empty(c)))), string(coalesce(steps('lake').advanced.lakeCategories, parse('[]'))), if(empty(coalesce(steps('lake').advanced.lakeCategories, parse('[]'))), string(filter(split(replace(coalesce(steps('lake').advanced.lakeCategoriesOther, ''), ' ', ''), ','), (c) => not(empty(c)))), replace(concat(string(coalesce(steps('lake').advanced.lakeCategories, parse('[]'))), string(filter(split(replace(coalesce(steps('lake').advanced.lakeCategoriesOther, ''), ' ', ''), ','), (c) => not(empty(c))))), '][', ',')))), parse('[]')), parse('[]'))]",
+      "lakeRetentionDays": "[if(equals(basics('depth'), 'all'), coalesce(steps('lake').advanced.lakeRetentionDays, 365), 365)]",
+      "principalId": "[if(equals(steps('access').principalIdMode, 'manual'), coalesce(steps('access').principalIdManual, ''), if(and(equals(steps('access').principalIdMode, 'picker'), equals(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).newOrExisting, 'existing')), coalesce(first(coalesce(steps('access').principalIdApp, parse('{\"newOrExisting\":\"new\",\"appId\":\"\",\"objectId\":[]}')).objectId), ''), ''))]",
+      "grantMonitoringContributor": "[if(equals(basics('depth'), 'all'), steps('access').advanced.grantMonitoringContributor, bool('false'))]",
+      "principalType": "ServicePrincipal"
+    }
+  }
+}

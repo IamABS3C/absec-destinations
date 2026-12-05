@@ -1,0 +1,101 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for AWS VPC Flow Logs"
+      }
+    },
+    "basics": [
+      {
+        "name": "wsNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+        }
+      },
+      {
+        "name": "regionNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+        }
+      },
+      {
+        "name": "workspace",
+        "type": "Microsoft.Solutions.ResourceSelector",
+        "label": "Microsoft Sentinel workspace",
+        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "resourceType": "Microsoft.OperationalInsights/workspaces",
+        "options": {
+          "filter": {
+            "subscription": "onBasics",
+            "location": "all"
+          }
+        }
+      },
+      {
+        "name": "dce",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Data Collection Endpoint",
+        "toolTip": "The endpoint the Abstract deployment created in this resource group.",
+        "defaultValue": "abstract-dce",
+        "constraints": {
+          "required": true,
+          "regex": "^[A-Za-z0-9][A-Za-z0-9-]{1,62}[A-Za-z0-9]$",
+          "validationMessage": "Use 3 to 64 letters, digits or hyphens."
+        },
+        "visible": true
+      },
+      {
+        "name": "ruleName",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Name of the new rule",
+        "toolTip": "Abstract sends to this rule through its own Azure Sentinel Destination.",
+        "defaultValue": "abstract-dcr-aws-vpcflow",
+        "constraints": {
+          "required": true,
+          "regex": "^[A-Za-z0-9][A-Za-z0-9-_]{1,62}[A-Za-z0-9]$",
+          "validationMessage": "Use 3 to 64 letters, digits, hyphens or underscores."
+        },
+        "visible": true
+      },
+      {
+        "name": "principalId",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Abstract app Object ID (optional)",
+        "toolTip": "The service principal Object ID of the app Abstract signs in as (Entra ID, Enterprise applications, the app, Object ID). It gets Monitoring Metrics Publisher on this rule only. Empty skips the grant.",
+        "defaultValue": "",
+        "constraints": {
+          "required": false,
+          "regex": "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "validationMessage": "Paste an Object ID (a GUID), or leave it empty."
+        },
+        "visible": true
+      },
+      {
+        "name": "errors",
+        "type": "Microsoft.Common.CheckBox",
+        "label": "Send this rule's ingestion errors to DCRLogErrors",
+        "toolTip": "Recommended: the health rule Ingestion errors reads them.",
+        "defaultValue": true
+      }
+    ],
+    "steps": [],
+    "outputs": {
+      "workspaceName": "[basics('workspace').name]",
+      "location": "[location()]",
+      "dataCollectionEndpointName": "[basics('dce')]",
+      "name": "[basics('ruleName')]",
+      "principalId": "[basics('principalId')]",
+      "enableDcrErrorLogs": "[basics('errors')]"
+    }
+  }
+}

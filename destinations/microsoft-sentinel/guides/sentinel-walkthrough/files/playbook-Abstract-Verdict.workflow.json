@@ -1,0 +1,741 @@
+{
+  "location": "__LOCATION__",
+  "identity": {
+    "type": "SystemAssigned"
+  },
+  "properties": {
+    "state": "Enabled",
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "type": "Object"
+        },
+        "abstractVendorAccountId": {
+          "type": "string"
+        },
+        "keyVaultSecretUri": {
+          "type": "string"
+        },
+        "verdictConfidenceThreshold": {
+          "type": "Int"
+        },
+        "verdictCloseBenign": {
+          "type": "Bool"
+        }
+      },
+      "triggers": {
+        "Microsoft_Sentinel_incident": {
+          "type": "ApiConnectionWebhook",
+          "inputs": {
+            "body": {
+              "callback_url": "@{listCallbackUrl()}"
+            },
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+              }
+            },
+            "path": "/incident-creation"
+          }
+        }
+      },
+      "actions": {
+        "Get_Abstract_insight_id": {
+          "type": "Compose",
+          "runAfter": {},
+          "inputs": "@first(coalesce(json(string(coalesce(first(coalesce(triggerBody()?['object']?['properties']?['Alerts'], createArray()))?['properties']?['additionalData']?['Custom Details'], '{}')))?['AbstractInsightId'], createArray('')))"
+        },
+        "Abstract_key_configured": {
+          "type": "If",
+          "runAfter": {
+            "Get_Abstract_insight_id": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@coalesce(parameters('keyVaultSecretUri'), '')",
+                ""
+              ]
+            }
+          },
+          "actions": {
+            "Has_insight_id": {
+              "type": "If",
+              "runAfter": {},
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@outputs('Get_Abstract_insight_id')",
+                    ""
+                  ]
+                }
+              },
+              "actions": {
+                "Try": {
+                  "type": "Scope",
+                  "actions": {
+                    "Start_verdict_workflow": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/v1/ase/workflows/verdict",
+                        "headers": {
+                          "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        },
+                        "body": {
+                          "insight_id": "@{outputs('Get_Abstract_insight_id')}"
+                        }
+                      },
+                      "runAfter": {},
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      },
+                      "operationOptions": "DisableAsyncPattern"
+                    },
+                    "Poll_until_complete": {
+                      "type": "Until",
+                      "runAfter": {
+                        "Start_verdict_workflow": [
+                          "Succeeded"
+                        ]
+                      },
+                      "expression": "@equals(outputs('Get_verdict')?['statusCode'], 200)",
+                      "limit": {
+                        "count": 60,
+                        "timeout": "PT15M"
+                      },
+                      "actions": {
+                        "Delay_15s": {
+                          "type": "Wait",
+                          "runAfter": {},
+                          "inputs": {
+                            "interval": {
+                              "count": 15,
+                              "unit": "Second"
+                            }
+                          }
+                        },
+                        "Get_verdict": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                              }
+                            },
+                            "method": "get",
+                            "path": "/v1/ase/workflows/verdict/@{encodeURIComponent(body('Start_verdict_workflow')?['task_id'])}",
+                            "headers": {
+                              "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          },
+                          "runAfter": {
+                            "Delay_15s": [
+                              "Succeeded"
+                            ]
+                          },
+                          "runtimeConfiguration": {
+                            "secureData": {
+                              "properties": [
+                                "inputs"
+                              ]
+                            }
+                          },
+                          "operationOptions": "DisableAsyncPattern"
+                        }
+                      }
+                    },
+                    "Verdict_ready": {
+                      "type": "If",
+                      "runAfter": {
+                        "Poll_until_complete": [
+                          "Succeeded"
+                        ]
+                      },
+                      "expression": {
+                        "equals": [
+                          "@outputs('Get_verdict')?['statusCode']",
+                          200
+                        ]
+                      },
+                      "actions": {
+                        "Confidence_guard": {
+                          "type": "If",
+                          "runAfter": {},
+                          "expression": {
+                            "and": [
+                              {
+                                "greater": [
+                                  "@int(coalesce(body('Get_verdict')?['confidence'], 0))",
+                                  0
+                                ]
+                              },
+                              {
+                                "greaterOrEquals": [
+                                  "@int(coalesce(body('Get_verdict')?['confidence'], 0))",
+                                  "@parameters('verdictConfidenceThreshold')"
+                                ]
+                              },
+                              {
+                                "or": [
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "True-Positive Malicious"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "MALICIOUS"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "False-Positive"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "FALSE_POSITIVE"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "True-Positive Benign"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "BENIGN"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "Non-Actionable"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "Resolved"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "Suspicious"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "SUSPICIOUS"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Comment_verdict": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "path": "/Incidents/Comment",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "message": "<h3>Abstract Security - ASTRO Verdict</h3><p><b>Verdict:</b> @{body('Get_verdict')?['verdict']} &nbsp; <b>Confidence:</b> @{body('Get_verdict')?['confidence']}% (threshold @{parameters('verdictConfidenceThreshold')}%)</p><p>@{coalesce(body('Get_verdict')?['summary'], '')}</p><p><b>Recommended actions:</b></p><pre>@{string(coalesce(body('Get_verdict')?['recommended_actions'], json('[]')))}</pre><p><i>Events analyzed: @{coalesce(body('Get_verdict')?['total_events_analyzed'], 0)} \u00b7 IOCs enriched: @{coalesce(body('Get_verdict')?['iocs_enriched'], 0)} \u00b7 Abstract insight @{outputs('Get_Abstract_insight_id')}</i></p>"
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT2M"
+                                }
+                              },
+                              "runAfter": {}
+                            },
+                            "Label_verdict": {
+                              "type": "ApiConnection",
+                              "runAfter": {
+                                "Comment_verdict": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "put",
+                                "path": "/Incidents",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "tagsToAdd": {
+                                    "TagsToAdd": [
+                                      {
+                                        "Tag": "@{concat('Abstract verdict: ', coalesce(body('Get_verdict')?['verdict'], ''))}"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT2M"
+                                }
+                              }
+                            },
+                            "Malicious_raise_severity": {
+                              "type": "If",
+                              "runAfter": {
+                                "Label_verdict": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "expression": {
+                                "or": [
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "True-Positive Malicious"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                      "MALICIOUS"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "Update_incident_severity": {
+                                  "type": "ApiConnection",
+                                  "runAfter": {},
+                                  "inputs": {
+                                    "host": {
+                                      "connection": {
+                                        "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                      }
+                                    },
+                                    "method": "put",
+                                    "path": "/Incidents",
+                                    "body": {
+                                      "incidentArmId": "@triggerBody()?['object']?['id']",
+                                      "severity": "High"
+                                    },
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 3,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT2M"
+                                    }
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {
+                                  "Benign_close": {
+                                    "type": "If",
+                                    "runAfter": {},
+                                    "expression": {
+                                      "and": [
+                                        {
+                                          "equals": [
+                                            "@parameters('verdictCloseBenign')",
+                                            true
+                                          ]
+                                        },
+                                        {
+                                          "or": [
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "False-Positive"
+                                              ]
+                                            },
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "FALSE_POSITIVE"
+                                              ]
+                                            },
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "True-Positive Benign"
+                                              ]
+                                            },
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "BENIGN"
+                                              ]
+                                            },
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "Non-Actionable"
+                                              ]
+                                            },
+                                            {
+                                              "equals": [
+                                                "@coalesce(body('Get_verdict')?['verdict'], '')",
+                                                "Resolved"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "actions": {
+                                      "Close_incident": {
+                                        "type": "ApiConnection",
+                                        "runAfter": {},
+                                        "inputs": {
+                                          "host": {
+                                            "connection": {
+                                              "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                            }
+                                          },
+                                          "method": "put",
+                                          "path": "/Incidents",
+                                          "body": {
+                                            "incidentArmId": "@triggerBody()?['object']?['id']",
+                                            "status": "Closed",
+                                            "classification": {
+                                              "ClassificationAndReason": "@{if(or(equals(coalesce(body('Get_verdict')?['verdict'], ''), 'False-Positive'), equals(coalesce(body('Get_verdict')?['verdict'], ''), 'FALSE_POSITIVE')), 'FalsePositive - IncorrectAlertLogic', 'BenignPositive - SuspiciousButExpected')}",
+                                              "ClassificationReasonText": "@{concat('Closed by Abstract Security - ASTRO Verdict: ', coalesce(body('Get_verdict')?['verdict'], ''), ' at ', string(int(coalesce(body('Get_verdict')?['confidence'], 0))), '% confidence (threshold ', string(parameters('verdictConfidenceThreshold')), '%).')}"
+                                            }
+                                          },
+                                          "retryPolicy": {
+                                            "type": "exponential",
+                                            "count": 3,
+                                            "interval": "PT10S",
+                                            "minimumInterval": "PT5S",
+                                            "maximumInterval": "PT2M"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "else": {
+                                      "actions": {}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Label_below_threshold": {
+                                "type": "ApiConnection",
+                                "runAfter": {
+                                  "Comment_below_threshold": [
+                                    "Succeeded"
+                                  ]
+                                },
+                                "inputs": {
+                                  "host": {
+                                    "connection": {
+                                      "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                    }
+                                  },
+                                  "method": "put",
+                                  "path": "/Incidents",
+                                  "body": {
+                                    "incidentArmId": "@triggerBody()?['object']?['id']",
+                                    "tagsToAdd": {
+                                      "TagsToAdd": [
+                                        {
+                                          "Tag": "Abstract verdict: below threshold"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 3,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT2M"
+                                  }
+                                }
+                              },
+                              "Comment_below_threshold": {
+                                "type": "ApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connection": {
+                                      "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                    }
+                                  },
+                                  "method": "post",
+                                  "path": "/Incidents/Comment",
+                                  "body": {
+                                    "incidentArmId": "@triggerBody()?['object']?['id']",
+                                    "message": "<p><b>Abstract Security - ASTRO Verdict</b>: ASTRO answered <b>@{coalesce(body('Get_verdict')?['verdict'], 'no verdict')}</b> at <b>@{coalesce(body('Get_verdict')?['confidence'], 0)}%</b> confidence, below the @{parameters('verdictConfidenceThreshold')}% threshold (a confidence of 0 is never acted on). No verdict was recorded and the incident was not changed. Abstract insight @{outputs('Get_Abstract_insight_id')}.</p>"
+                                  },
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 3,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT2M"
+                                  }
+                                },
+                                "runAfter": {}
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Comment_still_running": {
+                            "type": "ApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connection": {
+                                  "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                }
+                              },
+                              "method": "post",
+                              "path": "/Incidents/Comment",
+                              "body": {
+                                "incidentArmId": "@triggerBody()?['object']?['id']",
+                                "message": "<p><b>Abstract Security - ASTRO Verdict</b>: the verdict for Abstract insight @{outputs('Get_Abstract_insight_id')} was still running after 15 minutes. No verdict was recorded; see the insight in Abstract.</p>"
+                              },
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 3,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT2M"
+                              }
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Catch": {
+                  "type": "Scope",
+                  "actions": {
+                    "Failed_steps": {
+                      "type": "Query",
+                      "runAfter": {},
+                      "inputs": {
+                        "from": "@result('Try')",
+                        "where": "@and(not(equals(item()?['status'], 'Succeeded')), not(equals(item()?['status'], 'Skipped')))"
+                      }
+                    },
+                    "Failure_lines": {
+                      "type": "Select",
+                      "runAfter": {
+                        "Failed_steps": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "from": "@body('Failed_steps')",
+                        "select": "@concat(item()?['name'], ': ', item()?['status'], if(empty(string(coalesce(item()?['outputs']?['statusCode'], ''))), '', concat(' (HTTP ', string(item()?['outputs']?['statusCode']), ')')), if(empty(coalesce(item()?['code'], '')), '', concat(', ', item()?['code'])))"
+                      }
+                    },
+                    "Comment_failure": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/Incidents/Comment",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "message": "<p><b>Abstract Security - ASTRO Verdict</b> failed, so this incident was not updated by it.</p><p>@{join(body('Failure_lines'), '<br>')}</p><p>Calls that timed out or got HTTP 408, 429 or a server error were retried with exponential backoff, four tries in all; other errors are not retried. Open the Logic App's run history for the details; the API key is never shown there. Common causes: no key on the playbook's Abstract connection, or a wrong or expired one (HTTP 401: redeploy the solution with the key in Key Vault, or edit the API connection abstractsecurity-&lt;playbook&gt;), a wrong vendor account ID (HTTP 403 or 404), or the Abstract API busy (HTTP 429).</p>"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        }
+                      },
+                      "runAfter": {
+                        "Failure_lines": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Fail_the_run": {
+                      "type": "Terminate",
+                      "runAfter": {
+                        "Comment_failure": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      },
+                      "inputs": {
+                        "runStatus": "Failed",
+                        "runError": {
+                          "code": "AbstractCallFailed",
+                          "message": "Abstract Security - ASTRO Verdict: an Abstract call failed; see the incident comment."
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Try": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Comment_no_mapping": {
+                    "type": "ApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connection": {
+                          "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                        }
+                      },
+                      "method": "post",
+                      "path": "/Incidents/Comment",
+                      "body": {
+                        "incidentArmId": "@triggerBody()?['object']?['id']",
+                        "message": "<p><b>Abstract Security - ASTRO Verdict</b> ran, but no <code>AbstractInsightId</code> custom detail was found on this incident's alerts, so no verdict was requested. The Abstract Security - Finding rule maps it; map it on other rules to use this playbook with them.</p>"
+                      },
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 3,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT2M"
+                      }
+                    },
+                    "runAfter": {}
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Comment_key_not_configured": {
+                "type": "ApiConnection",
+                "inputs": {
+                  "host": {
+                    "connection": {
+                      "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                    }
+                  },
+                  "method": "post",
+                  "path": "/Incidents/Comment",
+                  "body": {
+                    "incidentArmId": "@triggerBody()?['object']?['id']",
+                    "message": "<p><b>Abstract Security</b>: ASTRO Verdict ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no ASTRO verdict was requested for this incident.</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key, or set keyVaultSecretUri to the Key Vault secret that holds the key (with keyVaultMode None, or in this playbook: Logic app &gt; Parameters); the playbook's managed identity needs Key Vault Secrets User on that secret.</p>"
+                  },
+                  "retryPolicy": {
+                    "type": "exponential",
+                    "count": 3,
+                    "interval": "PT10S",
+                    "minimumInterval": "PT5S",
+                    "maximumInterval": "PT2M"
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "parameters": {
+      "$connections": {
+        "value": {
+          "azuresentinel": {
+            "connectionId": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/connections/azuresentinel-Abstract-Verdict",
+            "connectionName": "azuresentinel-Abstract-Verdict",
+            "id": "/subscriptions/__SUBSCRIPTION_ID__/providers/Microsoft.Web/locations/__LOCATION__/managedApis/azuresentinel",
+            "connectionProperties": {
+              "authentication": {
+                "type": "ManagedServiceIdentity"
+              }
+            }
+          },
+          "abstractsecurity": {
+            "connectionId": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/connections/abstractsecurity-Abstract-Verdict",
+            "connectionName": "abstractsecurity-Abstract-Verdict",
+            "id": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/customApis/Abstract-Security-API"
+          }
+        }
+      },
+      "abstractVendorAccountId": {
+        "value": "__ABSTRACT_VENDOR_ACCOUNT_ID__"
+      },
+      "keyVaultSecretUri": {
+        "value": "__KEY_VAULT_SECRET_URI__"
+      },
+      "verdictConfidenceThreshold": {
+        "value": 80
+      },
+      "verdictCloseBenign": {
+        "value": false
+      }
+    }
+  }
+}

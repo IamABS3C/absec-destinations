@@ -1,0 +1,157 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "The Abstract Security data connector page"
+  },
+  "parameters": {
+    "parserNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "connectorBase": "union isfuzzy=true (AbstractEventLogs_CL | project TimeGenerated), (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs, ASimDhcpEventLogs, ASimUserManagementActivityLogs | where isnotnull(AdditionalFields.AbstractEventId) or (tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'crowdstrike-fdr-' and EventProduct == 'Falcon Data Replicator') | project TimeGenerated), (OktaV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'okta') | project TimeGenerated), (union isfuzzy=true CommonSecurityLog, Syslog | where CollectorHostName == 'Abstract' | project TimeGenerated), (SecurityEvent | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'windows-securityevent') and SourceSystem == 'Abstract' | project TimeGenerated), (AWSCloudTrail | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-cloudtrail') | project TimeGenerated), (AWSVPCFlow | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-vpcflow') | project TimeGenerated), (CrowdStrikeHostsV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'crowdstrike-hosts') | project TimeGenerated), (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL | where tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'cisco-umbrella-' | project TimeGenerated)",
+    "connectorConnected": "union isfuzzy=true (AbstractEventLogs_CL | project TimeGenerated), (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs, ASimDhcpEventLogs, ASimUserManagementActivityLogs | where isnotnull(AdditionalFields.AbstractEventId) or (tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'crowdstrike-fdr-' and EventProduct == 'Falcon Data Replicator') | project TimeGenerated), (OktaV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'okta') | project TimeGenerated), (union isfuzzy=true CommonSecurityLog, Syslog | where CollectorHostName == 'Abstract' | project TimeGenerated), (SecurityEvent | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'windows-securityevent') and SourceSystem == 'Abstract' | project TimeGenerated), (AWSCloudTrail | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-cloudtrail') | project TimeGenerated), (AWSVPCFlow | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-vpcflow') | project TimeGenerated), (CrowdStrikeHostsV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'crowdstrike-hosts') | project TimeGenerated), (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL | where tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'cisco-umbrella-' | project TimeGenerated)\n| where TimeGenerated > ago(7d)\n| summarize LastLogReceived = max(TimeGenerated)\n| project IsConnected = LastLogReceived > ago(3d)",
+    "connectorLast": "union isfuzzy=true (AbstractEventLogs_CL | project TimeGenerated), (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs, ASimDhcpEventLogs, ASimUserManagementActivityLogs | where isnotnull(AdditionalFields.AbstractEventId) or (tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'crowdstrike-fdr-' and EventProduct == 'Falcon Data Replicator') | project TimeGenerated), (OktaV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'okta') | project TimeGenerated), (union isfuzzy=true CommonSecurityLog, Syslog | where CollectorHostName == 'Abstract' | project TimeGenerated), (SecurityEvent | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'windows-securityevent') and SourceSystem == 'Abstract' | project TimeGenerated), (AWSCloudTrail | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-cloudtrail') | project TimeGenerated), (AWSVPCFlow | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'aws-vpcflow') | project TimeGenerated), (CrowdStrikeHostsV2_CL | where set_has_element(dynamic(__ABSTRACT_NATIVE_VENDORS__), 'crowdstrike-hosts') | project TimeGenerated), (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL | where tostring(dynamic(__ABSTRACT_NATIVE_VENDORS__)) contains 'cisco-umbrella-' | project TimeGenerated)\n| summarize Time = max(TimeGenerated)\n| where isnotempty(Time)",
+    "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg=="
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions",
+      "apiVersion": "2022-09-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AbstractSecurityConnector')]",
+      "location": "[parameters('location')]",
+      "kind": "Customizable",
+      "properties": {
+        "connectorUiConfig": {
+          "id": "AbstractSecurityConnector",
+          "title": "Abstract Security",
+          "publisher": "Abstract Security",
+          "logo": "[variables('logo')]",
+          "descriptionMarkdown": "**Abstract Security** delivers normalized security events into Microsoft Sentinel through the Azure Monitor Logs Ingestion API. This solution deployed the Data Collection Endpoint, the Data Collection Rule and the tables. Events land in AbstractEventLogs_CL and, when the routes are on, in Microsoft's ASIM tables and the vendor tables you chose. The status below counts Abstract rows in all of them.",
+          "graphQueriesTableName": "AbstractEventLogs_CL",
+          "graphQueries": [
+            {
+              "metricName": "Abstract events received",
+              "legend": "Abstract events (Abstract, ASIM and vendor tables)",
+              "baseQuery": "[replace(variables('connectorBase'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]"
+            }
+          ],
+          "sampleQueries": [
+            {
+              "description": "All Abstract events (last 24h)",
+              "query": "AbstractEventLogs_CL\n| where TimeGenerated > ago(24h)\n| sort by TimeGenerated desc"
+            },
+            {
+              "description": "Abstract events by product",
+              "query": "AbstractEventLogs_CL\n| extend AbstractEvent = iff(isnotnull(column_ifexists('AbstractEvent', dynamic(null))), column_ifexists('AbstractEvent', dynamic(null)), pack_all()), Message = tostring(column_ifexists('Message', ''))\n| where TimeGenerated > ago(7d)\n| summarize count() by tostring(AbstractEvent.product)"
+            }
+          ],
+          "dataTypes": [
+            {
+              "name": "AbstractEventLogs_CL",
+              "lastDataReceivedQuery": "[replace(variables('connectorLast'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]"
+            }
+          ],
+          "connectivityCriteria": [
+            {
+              "type": "IsConnectedQuery",
+              "value": [
+                "[replace(variables('connectorConnected'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]"
+              ]
+            }
+          ],
+          "availability": {
+            "isPreview": true
+          },
+          "permissions": {
+            "resourceProvider": [
+              {
+                "provider": "Microsoft.OperationalInsights/workspaces",
+                "permissionsDisplayText": "read and write permissions are required.",
+                "providerDisplayName": "Workspace",
+                "scope": "Workspace",
+                "requiredPermissions": {
+                  "read": true,
+                  "write": true,
+                  "delete": true
+                }
+              }
+            ],
+            "customs": [
+              {
+                "name": "Abstract Security tenant",
+                "description": "An Abstract Security account with a configured Azure Sentinel destination integration."
+              },
+              {
+                "name": "Entra app registration",
+                "description": "An app registration whose service principal holds Monitoring Metrics Publisher on the Data Collection Rule (deployed by the Sentinel Destination template)."
+              }
+            ]
+          },
+          "instructionSteps": [
+            {
+              "title": "1. Azure side: done by this solution",
+              "description": "The deployment created the Data Collection Endpoint, the Data Collection Rule, AbstractEventLogs_CL and the routes you chose, and granted the Abstract app Monitoring Metrics Publisher on the Data Collection Rule. Its outputs list the three values Abstract needs."
+            },
+            {
+              "title": "2. Configure the destination in Abstract",
+              "description": "In Abstract, add the **Azure Sentinel Destination** integration. Enter the app's Client ID, Client Secret and Tenant ID, then the deployment outputs: **Data Collection Rule ID** (dataCollectionRuleImmutableId), **Data Collection Endpoint** (dataCollectionEndpointUrl) and **Log Stream Name** (Custom-AbstractEventLogs_CL)."
+            },
+            {
+              "title": "3. Route data and confirm",
+              "description": "Route a pipeline to the destination. The graph above starts within minutes; ASim tables take 10 to 20 minutes after the Data Collection Rule is created or changed."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/DataConnector-a05f654e-4beb-537f-bc76-a086be9a1df8')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions', parameters('workspace'),'Microsoft.SecurityInsights','AbstractSecurityConnector')]",
+        "contentId": "a05f654e-4beb-537f-bc76-a086be9a1df8",
+        "kind": "DataConnector",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions', parameters('workspace'),'Microsoft.SecurityInsights','AbstractSecurityConnector')]"
+      ]
+    }
+  ]
+}

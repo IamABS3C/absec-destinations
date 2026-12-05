@@ -1,0 +1,52 @@
+{
+  "kind": "Scheduled",
+  "properties": {
+    "displayName": "Abstract Security - Ingestion errors",
+    "enabled": false,
+    "severity": "Medium",
+    "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation (DCRLogErrors). One alert per data collection rule, stream and operation.",
+    "query": "// Abstract Security - Ingestion errors.\n// One alert per data collection rule, stream and operation that logged errors on the Abstract stream in the last hour:\n// events Azure refused (schema, size or transformation errors). The data plane turns on DCR error logging, which writes\n// DCRLogErrors; the empty datatable keeps the rule valid in a workspace where that table does not exist yet.\nlet _now = now();\nlet lookback = 1h;\nunion isfuzzy=true DCRLogErrors,\n    (datatable(TimeGenerated: datetime, InputStreamId: string, OperationName: string, Message: string, _ResourceId: string)[])\n| where TimeGenerated between ((_now - lookback) .. _now)\n// contains, not has: as a filter, has matches whole terms only, and \"Abstract\" is not a whole term of\n// \"Custom-AbstractEventLogs_CL\" (measured 2026-11-27: `where DataType has 'Abstract'` 0 rows, contains 212).\n| where InputStreamId contains \"Abstract\"\n| summarize Errors = count(), FirstError = min(TimeGenerated), LastError = max(TimeGenerated), SampleMessage = take_any(Message)\n    by DcrResourceId = _ResourceId, InputStreamId, OperationName\n| extend DcrName = tostring(split(DcrResourceId, \"/\")[-1]), SentinelScope_CF = \"\"\n| project LastError, DcrName, InputStreamId, OperationName, Errors, FirstError, SampleMessage, DcrResourceId, SentinelScope_CF\n",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT1H",
+    "suppressionEnabled": false,
+    "tactics": [],
+    "incidentConfiguration": {
+      "createIncident": true,
+      "groupingConfiguration": {
+        "enabled": false,
+        "reopenClosedIncident": false,
+        "lookbackDuration": "PT5H",
+        "matchingMethod": "AllEntities",
+        "groupByEntities": [],
+        "groupByAlertDetails": [],
+        "groupByCustomDetails": []
+      }
+    },
+    "eventGroupingSettings": {
+      "aggregationKind": "AlertPerResult"
+    },
+    "customDetails": {
+      "DcrName": "DcrName",
+      "InputStreamId": "InputStreamId",
+      "Errors": "Errors"
+    },
+    "entityMappings": [
+      {
+        "entityType": "AzureResource",
+        "fieldMappings": [
+          {
+            "identifier": "ResourceId",
+            "columnName": "DcrResourceId"
+          }
+        ]
+      }
+    ],
+    "alertDetailsOverride": {
+      "alertDisplayNameFormat": "Azure refused Abstract events: {{OperationName}} on {{DcrName}}",
+      "alertDescriptionFormat": "{{Errors}} errors on {{InputStreamId}}. Example: {{SampleMessage}}"
+    }
+  }
+}

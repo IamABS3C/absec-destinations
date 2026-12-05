@@ -1,0 +1,1091 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract-Enrich-Incident"
+  },
+  "parameters": {
+    "abstractBaseUrl": {
+      "type": "string",
+      "defaultValue": "https://api.abstractsecurity.app",
+      "metadata": {
+        "description": "Abstract API base URL (used by the playbooks)."
+      }
+    },
+    "abstractVendorAccountId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Abstract vendor account id for the playbooks (x-as-vendor-account-id). Leave blank to configure later."
+      }
+    },
+    "keyVaultSecretUri": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault secret URI for the Abstract API key, with ?api-version, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. Used only when keyVaultMode is None, the default: playbooks fetch it at runtime through their managed identity (grant each 'Key Vault Secrets User'). With keyVaultMode Create or Existing the template points the playbooks at the secret it stored. The key is never stored in the template. Leave empty to install the playbooks without it; they fail until it is set."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    },
+    "lookbackHours": {
+      "type": "int",
+      "defaultValue": 24,
+      "metadata": {
+        "description": "Enrich-incident playbook lookback window (hours)."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "workspaceLocation": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2021-04-01",
+      "name": "abstract-playbook-connector",
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "connectorName": {
+              "type": "string",
+              "defaultValue": "Abstract-Security-API"
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Region of the connector; the playbooks that use it are in the same region."
+              }
+            },
+            "abstractBaseUrl": {
+              "type": "string",
+              "defaultValue": "https://api.abstractsecurity.app"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/customApis",
+              "apiVersion": "2016-06-01",
+              "name": "[parameters('connectorName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "displayName": "Abstract Security",
+                "description": "Abstract Security API: search events, ASTRO verdicts and tuning filters, for the Abstract Security playbooks.",
+                "iconUri": "https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/abstract-logo-black.svg",
+                "brandColor": "#FF216B",
+                "apiType": "Rest",
+                "backendService": {
+                  "serviceUrl": "[parameters('abstractBaseUrl')]"
+                },
+                "swagger": {
+                  "swagger": "2.0",
+                  "info": {
+                    "title": "Abstract Security",
+                    "version": "1.0",
+                    "description": "Abstract Security API operations used by the Abstract Security for Microsoft Sentinel playbooks."
+                  },
+                  "host": "[replace(replace(parameters('abstractBaseUrl'), 'https://', ''), '/', '')]",
+                  "basePath": "/",
+                  "schemes": [
+                    "https"
+                  ],
+                  "consumes": [
+                    "application/json"
+                  ],
+                  "produces": [
+                    "application/json"
+                  ],
+                  "paths": {
+                    "/v1/streamviewer/search": {
+                      "post": {
+                        "operationId": "SearchEvents",
+                        "summary": "Search events",
+                        "description": "Runs a search over the tenant's events and returns the matching rows. Refused with 429 when every concurrent search slot is in use.",
+                        "x-ms-visibility": "important",
+                        "consumes": [
+                          "application/json"
+                        ],
+                        "produces": [
+                          "application/json"
+                        ],
+                        "parameters": [
+                          {
+                            "name": "x-as-vendor-account-id",
+                            "in": "header",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Vendor account ID",
+                            "description": "The Abstract tenant (vendor account ID)."
+                          },
+                          {
+                            "name": "body",
+                            "in": "body",
+                            "required": true,
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "start_time": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "end_time": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "page_number": {
+                                  "type": "integer",
+                                  "default": 1
+                                },
+                                "page_size": {
+                                  "type": "integer",
+                                  "default": 30,
+                                  "maximum": 10000
+                                },
+                                "selected_fields": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "kql_query": {
+                                  "type": "string"
+                                },
+                                "order_by": {
+                                  "type": "string"
+                                },
+                                "order_type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "asc",
+                                    "desc"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "responses": {
+                          "200": {
+                            "description": "The matching events",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "events": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object"
+                                  }
+                                },
+                                "metadata": {
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "events",
+                                "metadata"
+                              ]
+                            }
+                          },
+                          "429": {
+                            "description": "Every concurrent search slot is in use"
+                          }
+                        }
+                      }
+                    },
+                    "/v1/ase/workflows/verdict": {
+                      "post": {
+                        "operationId": "StartVerdict",
+                        "summary": "Start an ASTRO verdict",
+                        "description": "Starts the verdict workflow for an Abstract insight and returns its task_id (HTTP 202). The workflow typically takes 2 to 4 minutes.",
+                        "x-ms-visibility": "important",
+                        "consumes": [
+                          "application/json"
+                        ],
+                        "produces": [
+                          "application/json"
+                        ],
+                        "parameters": [
+                          {
+                            "name": "x-as-vendor-account-id",
+                            "in": "header",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Vendor account ID",
+                            "description": "The Abstract tenant (vendor account ID)."
+                          },
+                          {
+                            "name": "body",
+                            "in": "body",
+                            "required": true,
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "insight_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "insight_id"
+                              ]
+                            }
+                          }
+                        ],
+                        "responses": {
+                          "202": {
+                            "description": "Started",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "task_id": {
+                                  "type": "string"
+                                },
+                                "insight_id": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "analysis_status": {
+                                  "type": "string"
+                                },
+                                "expected_start_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "task_id"
+                              ]
+                            }
+                          },
+                          "404": {
+                            "description": "Insight not found"
+                          }
+                        }
+                      }
+                    },
+                    "/v1/ase/workflows/verdict/{task_id}": {
+                      "get": {
+                        "operationId": "GetVerdict",
+                        "summary": "Get an ASTRO verdict",
+                        "description": "Returns the verdict once the workflow completed (HTTP 200), the task status while it runs (HTTP 202), or 404 for an unknown task.",
+                        "x-ms-visibility": "important",
+                        "consumes": [
+                          "application/json"
+                        ],
+                        "produces": [
+                          "application/json"
+                        ],
+                        "parameters": [
+                          {
+                            "name": "x-as-vendor-account-id",
+                            "in": "header",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Vendor account ID",
+                            "description": "The Abstract tenant (vendor account ID)."
+                          },
+                          {
+                            "name": "task_id",
+                            "in": "path",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Task ID"
+                          }
+                        ],
+                        "responses": {
+                          "200": {
+                            "description": "Completed",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "success": {
+                                  "type": "boolean"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "thread_id": {
+                                  "type": "string"
+                                },
+                                "insight_id": {
+                                  "type": "string"
+                                },
+                                "verdict": {
+                                  "type": "string",
+                                  "enum": [
+                                    "True-Positive Malicious",
+                                    "MALICIOUS",
+                                    "False-Positive",
+                                    "FALSE_POSITIVE",
+                                    "True-Positive Benign",
+                                    "BENIGN",
+                                    "Non-Actionable",
+                                    "Resolved",
+                                    "Suspicious",
+                                    "SUSPICIOUS"
+                                  ]
+                                },
+                                "confidence": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "summary": {
+                                  "type": "string"
+                                },
+                                "evidence": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      },
+                                      "weight": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "recommended_actions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "total_events_analyzed": {
+                                  "type": "integer"
+                                },
+                                "iocs_enriched": {
+                                  "type": "integer"
+                                },
+                                "execution_time_ms": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "thread_id",
+                                "insight_id",
+                                "verdict",
+                                "confidence",
+                                "summary"
+                              ]
+                            }
+                          },
+                          "202": {
+                            "description": "Still running",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "task_id": {
+                                  "type": "string"
+                                },
+                                "insight_id": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "analysis_status": {
+                                  "type": "string"
+                                },
+                                "expected_start_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "task_id"
+                              ]
+                            }
+                          },
+                          "404": {
+                            "description": "Unknown task"
+                          }
+                        }
+                      }
+                    },
+                    "/v2/rule-tuning-filters/": {
+                      "get": {
+                        "operationId": "ListTuningFilters",
+                        "summary": "List tuning filters",
+                        "description": "Returns the tenant's tuning filters, newest first. Tune at Source reads it to reuse a filter it made before instead of creating a duplicate.",
+                        "x-ms-visibility": "important",
+                        "consumes": [
+                          "application/json"
+                        ],
+                        "produces": [
+                          "application/json"
+                        ],
+                        "parameters": [
+                          {
+                            "name": "x-as-vendor-account-id",
+                            "in": "header",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Vendor account ID",
+                            "description": "The Abstract tenant (vendor account ID)."
+                          },
+                          {
+                            "name": "page_number",
+                            "in": "query",
+                            "required": false,
+                            "type": "integer",
+                            "default": 1
+                          },
+                          {
+                            "name": "page_size",
+                            "in": "query",
+                            "required": false,
+                            "type": "integer",
+                            "default": 1000
+                          }
+                        ],
+                        "responses": {
+                          "200": {
+                            "description": "The filters",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "nanoid": {
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "tuning_filter_combination": {
+                                        "type": "object"
+                                      },
+                                      "applied_rule_count": {
+                                        "type": "integer"
+                                      }
+                                    }
+                                  }
+                                },
+                                "total_count": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "items"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "post": {
+                        "operationId": "CreateTuningFilter",
+                        "summary": "Create a tuning filter",
+                        "description": "Defines a tuning filter combination. It suppresses findings only on rules it is attached to; creating it changes no rule.",
+                        "x-ms-visibility": "important",
+                        "consumes": [
+                          "application/json"
+                        ],
+                        "produces": [
+                          "application/json"
+                        ],
+                        "parameters": [
+                          {
+                            "name": "x-as-vendor-account-id",
+                            "in": "header",
+                            "required": true,
+                            "type": "string",
+                            "x-ms-summary": "Vendor account ID",
+                            "description": "The Abstract tenant (vendor account ID)."
+                          },
+                          {
+                            "name": "body",
+                            "in": "body",
+                            "required": true,
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string"
+                                },
+                                "tuning_filter_combination": {
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "tuning_filter_combination"
+                              ]
+                            }
+                          }
+                        ],
+                        "responses": {
+                          "201": {
+                            "description": "Created",
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "nanoid": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "tuning_filter_combination": {
+                                  "type": "object"
+                                },
+                                "applied_rule_count": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "nanoid",
+                                "title"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "definitions": {},
+                  "securityDefinitions": {
+                    "api_key": {
+                      "type": "apiKey",
+                      "in": "header",
+                      "name": "Authorization"
+                    }
+                  },
+                  "security": [
+                    {
+                      "api_key": []
+                    }
+                  ]
+                },
+                "capabilities": [],
+                "connectionParameters": {
+                  "api_key": {
+                    "type": "securestring",
+                    "uiDefinition": {
+                      "displayName": "API key",
+                      "description": "Bearer and the Abstract API key: Bearer <key>.",
+                      "tooltip": "The Abstract API key, prefixed with Bearer and a space.",
+                      "constraints": {
+                        "tabIndex": 2,
+                        "clearText": false,
+                        "required": "true"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": {
+            "connectorId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Web/customApis', parameters('connectorName'))]"
+            }
+          }
+        },
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "abstractBaseUrl": {
+            "value": "[parameters('abstractBaseUrl')]"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/LogicAppsCustomConnector-02d74bbc-67a2-54b0-96af-3c883a31ceb2')]",
+      "location": "[parameters('workspaceLocation')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.Web/customApis', 'Abstract-Security-API')]",
+        "contentId": "02d74bbc-67a2-54b0-96af-3c883a31ceb2",
+        "kind": "LogicAppsCustomConnector",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'abstract-playbook-connector')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2021-04-01",
+      "name": "abstract-playbook-enrich",
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "PlaybookName": {
+              "type": "string",
+              "defaultValue": "Abstract-Enrich-Incident"
+            },
+            "abstractVendorAccountId": {
+              "type": "string"
+            },
+            "keyVaultSecretUri": {
+              "type": "string",
+              "metadata": {
+                "description": "Key Vault secret URI of the Abstract API key (with ?api-version). Read at run time with the playbook's managed identity."
+              }
+            },
+            "lookbackHours": {
+              "type": "int",
+              "defaultValue": 24
+            },
+            "connectorName": {
+              "type": "string",
+              "defaultValue": "Abstract-Security-API"
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Region of the playbook's Logic App and API connections."
+              }
+            }
+          },
+          "variables": {
+            "AzureSentinelConnectionName": "[concat('azuresentinel-', parameters('PlaybookName'))]",
+            "AbstractConnectionName": "[concat('abstractsecurity-', parameters('PlaybookName'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/connections",
+              "apiVersion": "2016-06-01",
+              "name": "[variables('AzureSentinelConnectionName')]",
+              "location": "[parameters('location')]",
+              "kind": "V1",
+              "properties": {
+                "displayName": "[variables('AzureSentinelConnectionName')]",
+                "customParameterValues": {},
+                "parameterValueType": "Alternative",
+                "api": {
+                  "id": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Web/locations/', parameters('location'), '/managedApis/azuresentinel')]"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Web/connections",
+              "apiVersion": "2016-06-01",
+              "name": "[variables('AbstractConnectionName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "displayName": "[variables('AbstractConnectionName')]",
+                "parameterValues": {},
+                "api": {
+                  "id": "[resourceId('Microsoft.Web/customApis', parameters('connectorName'))]"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Logic/workflows",
+              "apiVersion": "2019-05-01",
+              "name": "[parameters('PlaybookName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "tags": {
+                "hidden-SentinelTemplateName": "Abstract-Enrich-Incident",
+                "hidden-SentinelTemplateVersion": "2.0"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/connections', variables('AzureSentinelConnectionName'))]",
+                "[resourceId('Microsoft.Web/connections', variables('AbstractConnectionName'))]"
+              ],
+              "properties": {
+                "state": "Enabled",
+                "definition": {
+                  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+                  "contentVersion": "1.0.0.0",
+                  "parameters": {
+                    "$connections": {
+                      "type": "Object"
+                    },
+                    "abstractVendorAccountId": {
+                      "type": "string"
+                    },
+                    "keyVaultSecretUri": {
+                      "type": "string"
+                    },
+                    "lookbackHours": {
+                      "type": "Int"
+                    }
+                  },
+                  "triggers": {
+                    "Microsoft_Sentinel_incident": {
+                      "type": "ApiConnectionWebhook",
+                      "inputs": {
+                        "body": {
+                          "callback_url": "@{listCallbackUrl()}"
+                        },
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "path": "/incident-creation"
+                      }
+                    }
+                  },
+                  "actions": {
+                    "Abstract_key_configured": {
+                      "type": "If",
+                      "runAfter": {},
+                      "expression": {
+                        "not": {
+                          "equals": [
+                            "@coalesce(parameters('keyVaultSecretUri'), '')",
+                            ""
+                          ]
+                        }
+                      },
+                      "actions": {
+                        "Try": {
+                          "type": "Scope",
+                          "actions": {
+                            "Compute_window": {
+                              "type": "Compose",
+                              "runAfter": {},
+                              "inputs": {
+                                "start_time": "@{addHours(utcNow(), mul(parameters('lookbackHours'), -1))}",
+                                "end_time": "@{utcNow()}"
+                              }
+                            },
+                            "Search_Abstract_events": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "path": "/v1/streamviewer/search",
+                                "headers": {
+                                  "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT2M"
+                                },
+                                "body": {
+                                  "page_size": 25,
+                                  "selected_fields": [
+                                    "id",
+                                    "@@timestamp",
+                                    "severity",
+                                    "product",
+                                    "vendor",
+                                    "message",
+                                    "source_ipv4",
+                                    "dest_ipv4",
+                                    "user_name"
+                                  ],
+                                  "start_time": "@{outputs('Compute_window')['start_time']}",
+                                  "end_time": "@{outputs('Compute_window')['end_time']}"
+                                }
+                              },
+                              "runAfter": {
+                                "Compute_window": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            },
+                            "Add_comment_to_incident": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "path": "/Incidents/Comment",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "message": "<h3>Abstract Security - Enrich Incident</h3><p>Abstract events from the last @{parameters('lookbackHours')} hours: <b>@{length(coalesce(body('Search_Abstract_events')?['events'], json('[]')))}</b> returned (at most 25). First matches:</p><pre>@{substring(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))), 0, min(2800, length(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))))))}</pre>"
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT2M"
+                                }
+                              },
+                              "runAfter": {
+                                "Search_Abstract_events": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Catch": {
+                          "type": "Scope",
+                          "actions": {
+                            "Failed_steps": {
+                              "type": "Query",
+                              "runAfter": {},
+                              "inputs": {
+                                "from": "@result('Try')",
+                                "where": "@and(not(equals(item()?['status'], 'Succeeded')), not(equals(item()?['status'], 'Skipped')))"
+                              }
+                            },
+                            "Failure_lines": {
+                              "type": "Select",
+                              "runAfter": {
+                                "Failed_steps": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": {
+                                "from": "@body('Failed_steps')",
+                                "select": "@concat(item()?['name'], ': ', item()?['status'], if(empty(string(coalesce(item()?['outputs']?['statusCode'], ''))), '', concat(' (HTTP ', string(item()?['outputs']?['statusCode']), ')')), if(empty(coalesce(item()?['code'], '')), '', concat(', ', item()?['code'])))"
+                              }
+                            },
+                            "Comment_failure": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "path": "/Incidents/Comment",
+                                "body": {
+                                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                                  "message": "<p><b>Abstract Security - Enrich Incident</b> failed, so this incident was not updated by it.</p><p>@{join(body('Failure_lines'), '<br>')}</p><p>Calls that timed out or got HTTP 408, 429 or a server error were retried with exponential backoff, four tries in all; other errors are not retried. Open the Logic App's run history for the details; the API key is never shown there. Common causes: no key on the playbook's Abstract connection, or a wrong or expired one (HTTP 401: redeploy the solution with the key in Key Vault, or edit the API connection abstractsecurity-&lt;playbook&gt;), a wrong vendor account ID (HTTP 403 or 404), or the Abstract API busy (HTTP 429).</p>"
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT2M"
+                                }
+                              },
+                              "runAfter": {
+                                "Failure_lines": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Fail_the_run": {
+                              "type": "Terminate",
+                              "runAfter": {
+                                "Comment_failure": [
+                                  "Succeeded",
+                                  "Failed"
+                                ]
+                              },
+                              "inputs": {
+                                "runStatus": "Failed",
+                                "runError": {
+                                  "code": "AbstractCallFailed",
+                                  "message": "Abstract Security - Enrich Incident: an Abstract call failed; see the incident comment."
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Try": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Comment_key_not_configured": {
+                            "type": "ApiConnection",
+                            "inputs": {
+                              "host": {
+                                "connection": {
+                                  "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                }
+                              },
+                              "method": "post",
+                              "path": "/Incidents/Comment",
+                              "body": {
+                                "incidentArmId": "@triggerBody()?['object']?['id']",
+                                "message": "<p><b>Abstract Security</b>: Enrich Incident ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so this incident was not enriched with Abstract events.</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key, or set keyVaultSecretUri to the Key Vault secret that holds the key (with keyVaultMode None, or in this playbook: Logic app &gt; Parameters); the playbook's managed identity needs Key Vault Secrets User on that secret.</p>"
+                              },
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 3,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT2M"
+                              }
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "outputs": {}
+                },
+                "parameters": {
+                  "$connections": {
+                    "value": {
+                      "azuresentinel": {
+                        "connectionId": "[resourceId('Microsoft.Web/connections', variables('AzureSentinelConnectionName'))]",
+                        "connectionName": "[variables('AzureSentinelConnectionName')]",
+                        "id": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Web/locations/', parameters('location'), '/managedApis/azuresentinel')]",
+                        "connectionProperties": {
+                          "authentication": {
+                            "type": "ManagedServiceIdentity"
+                          }
+                        }
+                      },
+                      "abstractsecurity": {
+                        "connectionId": "[resourceId('Microsoft.Web/connections', variables('AbstractConnectionName'))]",
+                        "connectionName": "[variables('AbstractConnectionName')]",
+                        "id": "[resourceId('Microsoft.Web/customApis', parameters('connectorName'))]"
+                      }
+                    }
+                  },
+                  "abstractVendorAccountId": {
+                    "value": "[parameters('abstractVendorAccountId')]"
+                  },
+                  "keyVaultSecretUri": {
+                    "value": "[parameters('keyVaultSecretUri')]"
+                  },
+                  "lookbackHours": {
+                    "value": "[parameters('lookbackHours')]"
+                  }
+                }
+              }
+            }
+          ],
+          "outputs": {
+            "principalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]"
+            }
+          }
+        },
+        "parameters": {
+          "PlaybookName": {
+            "value": "Abstract-Enrich-Incident"
+          },
+          "abstractVendorAccountId": {
+            "value": "[parameters('abstractVendorAccountId')]"
+          },
+          "keyVaultSecretUri": {
+            "value": "[parameters('keyVaultSecretUri')]"
+          },
+          "lookbackHours": {
+            "value": "[parameters('lookbackHours')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'abstract-playbook-connector')]"
+      ]
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/Playbook-1f0e6a41-2b7c-5c8d-9e10-a1b2c3d4e5f6')]",
+      "location": "[parameters('workspaceLocation')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.Logic/workflows', 'Abstract-Enrich-Incident')]",
+        "contentId": "1f0e6a41-2b7c-5c8d-9e10-a1b2c3d4e5f6",
+        "kind": "Playbook",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'abstract-playbook-enrich')]"
+      ]
+    }
+  ]
+}

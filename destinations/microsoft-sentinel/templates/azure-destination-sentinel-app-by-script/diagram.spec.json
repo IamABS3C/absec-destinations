@@ -1,0 +1,262 @@
+{
+ "frame": {
+  "title": "A deployment script makes the app, then Abstract delivers to Sentinel",
+  "subtitle": "The same ingestion stack as the standard template, plus an app registration and secret created for you",
+  "cloud_label": "Your resource group",
+  "height": 730,
+  "abstract_y": 151,
+  "abstract_label": "Abstract platform",
+  "abstract_sublabel": "sends processed events\nto your workspace"
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "Sentinel destination, app by script",
+   "nodes": [
+    {
+     "id": "dce",
+     "label": "Data Collection Endpoint",
+     "sublabel": "abstract-dce\nAbstract sends here",
+     "icon": "azure:other/Data_Collection_Rules",
+     "x": 870,
+     "y": 160,
+     "builds": [
+      "Microsoft.Insights/dataCollectionEndpoints@"
+     ]
+    },
+    {
+     "id": "dcr",
+     "label": "Data Collection Rule",
+     "sublabel": "abstract-dcr\noptional ASIM dataflows",
+     "icon": "azure:other/Data_Collection_Rules",
+     "x": 600,
+     "y": 160,
+     "builds": [
+      "Microsoft.Insights/dataCollectionRules@"
+     ]
+    },
+    {
+     "id": "table",
+     "label": "Custom table",
+     "sublabel": "AbstractEventLogs_CL",
+     "icon": "azure:management_governance/Log_Analytics_Workspaces",
+     "x": 60,
+     "y": 90,
+     "parent": "ws",
+     "builds": [
+      "Microsoft.OperationalInsights/workspaces/tables@"
+     ]
+    },
+    {
+     "id": "sent",
+     "label": "Sentinel onboarding",
+     "sublabel": "new workspace and Sentinel,\nonly if createWorkspace",
+     "icon": "azure:security/Azure_Sentinel",
+     "x": 60,
+     "y": 230,
+     "parent": "ws",
+     "builds": [
+      "Microsoft.OperationalInsights/workspaces@",
+      "Microsoft.SecurityInsights/onboardingStates@"
+     ]
+    },
+    {
+     "id": "errors",
+     "label": "DCR error logs",
+     "sublabel": "DCRLogErrors table\noptional, on by default",
+     "icon": "azure:management_governance/Diagnostics_Settings",
+     "x": 260,
+     "y": 230,
+     "parent": "ws",
+     "builds": [
+      "Microsoft.Insights/diagnosticSettings@"
+     ]
+    },
+    {
+     "id": "role",
+     "label": "Metrics Publisher role",
+     "sublabel": "Monitoring Metrics Publisher on\nthe DCR for the new service principal",
+     "icon": "azure:security/Keys",
+     "x": 870,
+     "y": 340,
+     "builds": [
+      "Microsoft.Authorization/roleAssignments@"
+     ]
+    },
+    {
+     "id": "prov",
+     "label": "Provisioning identity",
+     "sublabel": "tier-0 managed identity\nyou create first",
+     "icon": "azure:identity/Managed_Identities",
+     "x": 870,
+     "y": 520,
+     "existing": true
+    },
+    {
+     "id": "script",
+     "label": "Deployment script",
+     "sublabel": "abstract-create-app",
+     "icon": "azure:management_governance/Automation_Accounts",
+     "x": 600,
+     "y": 520,
+     "builds": [
+      "Microsoft.Resources/deploymentScripts@"
+     ]
+    },
+    {
+     "id": "app",
+     "label": "App registration",
+     "sublabel": "and service principal,\nno API permissions",
+     "icon": "azure:identity/App_Registrations",
+     "x": 330,
+     "y": 520,
+     "builds": [
+      "appScript.properties.outputs.appId"
+     ]
+    },
+    {
+     "id": "kv",
+     "label": "Key Vault",
+     "sublabel": "new or existing, holds the\nclient secret",
+     "icon": "azure:security/Key_Vaults",
+     "x": 60,
+     "y": 520,
+     "builds": [
+      "Microsoft.KeyVault/vaults@"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "abstract",
+     "to": "dce",
+     "label": "sends events",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0.2
+    },
+    {
+     "from": "dce",
+     "to": "dcr",
+     "label": "routes by rule",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0
+    },
+    {
+     "from": "dcr",
+     "to": "table",
+     "label": "writes",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0.2
+    },
+    {
+     "from": "dcr",
+     "to": "errors",
+     "label": "ingestion errors",
+     "tone": "muted",
+     "dashed": true,
+     "exit": [
+      0,
+      0.9
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": -0.3
+    },
+    {
+     "from": "role",
+     "to": "dcr",
+     "label": "may write to the DCR",
+     "tone": "amber",
+     "dashed": true,
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.85
+     ],
+     "label_x": 0.4
+    },
+    {
+     "from": "prov",
+     "to": "script",
+     "label": "runs",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0
+    },
+    {
+     "from": "script",
+     "to": "app",
+     "label": "creates",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0
+    },
+    {
+     "from": "app",
+     "to": "kv",
+     "label": "client secret",
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0
+    }
+   ],
+   "groups": [
+    {
+     "id": "ws",
+     "label": "Log Analytics workspace (new or existing)",
+     "kind": "plain",
+     "color": "#2e9bf0",
+     "parent": "cloud",
+     "x": 40,
+     "y": 70,
+     "w": 440,
+     "h": 380
+    }
+   ]
+  }
+ ]
+}

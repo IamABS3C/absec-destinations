@@ -1,0 +1,277 @@
+{
+  "description": "Vendor-native lanes for the nativeVendors parameter. Each entry selects that vendor's Abstract events, unpacks event.original into the columns the vendor's Microsoft Sentinel connector expects, and runs Microsoft's published transformation for that connector into the vendor's table. Okta: the route generated and lab-proven on 2026-09-28, Microsoft Azure-Sentinel at the ref below, MIT licence (see NOTICE). Do not edit by hand. selectKql is the lane's own event selection, reused to keep those events out of the ASIM dataflows; it must stay identical to the where clause in transformKql (tools/sentinel-solution/test_solution.py checks it). Okta's selection keys on the System Log record shape (a uuid and an eventType in event.original), because Abstract's okta_user (user objects) and okta_access_gateway (syslog lines) records also carry vendor okta and would otherwise fill OktaV2_CL with empty rows (tightened 2026-11-27, lab evidence 94 onward).",
+  "ref": "f6cc4352c34b84d781735967808cfc953376e7f2",
+  "vendors": [
+    {
+      "name": "okta",
+      "family": "saas",
+      "option": "okta",
+      "outputStream": "Custom-OktaV2_CL",
+      "transformKql": "let abstractSource = source\n| where tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))\n| extend r = parse_json(tostring(event.original))\n| project uuid = tostring(r['uuid']), DomainName = \"\", published = todatetime(r['published']), eventType = tostring(r['eventType']), version = tostring(r['version']), severity = tostring(r['severity']), legacyEventType = tostring(r['legacyEventType']), displayMessage = tostring(r['displayMessage']), actor = r['actor'], client = r['client'], outcome = r['outcome'], target = r['target'], transaction = r['transaction'], debugContext = r['debugContext'], authenticationContext = r['authenticationContext'], securityContext = r['securityContext'], request = r['request'];\nlet OktaASIMSev = parse_json('{\"DEBUG\": \"Informational\",\"INFO\": \"Informational\",\"WARN\": \"Medium\", \"ERROR\": \"High\"}');\nlet OktaASIMEventResult = parse_json('{\"SUCCESS\": \"Success\",\"ALLOW\": \"Success\",\"DENY\": \"Failure\", \"SKIPPED\": \"Failure\",\"FAILURE\": \"Failure\",\"CHALLENGE\": \"Partial\", \"UNKNOWN\": \"NA\"}');\nlet OktaDvcAction = parse_json('{\"SUCCESS\": \"\",\"ALLOW\": \"Allow\",\"DENY\": \"Deny\", \"SKIPPED\": \"Drop\",\"FAILURE\": \"\",\"CHALLENGE\": \"\", \"UNKNOWN\": \"\"}');\nlet OktaActorUserType = parse_json('{\"SystemPrincipal\": \"System Principal\",\"PublicClientApp\": \"Application\",\"User\": \"Regular\"}');\nabstractSource | extend userId = iff((tostring(actor.id) == \"unknown\"), \"\", tostring(actor.id)),username = iff((tostring(actor.alternateId) contains \"@\"),tostring(actor.alternateId),\"\") | project TimeGenerated = todatetime(published), DomainName, ActorDetailEntry = actor.detailEntry,ActorDisplayName = tostring(actor.displayName),OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\"\", \"OktaId\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \"\", \"UPN\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep = toint(authenticationContext.authenticationStep),AuthenticationContextCredentialProvider = tostring(authenticationContext.credentialProvider),LogonMethod = tostring(authenticationContext.credentialType),ActorSessionId = tostring(authenticationContext.externalSessionId),AuthenticationContextInterface = tostring(authenticationContext.interface),AuthenticationContextIssuerId = tostring(authenticationContext.issuer.id),AuthenticationContextIssuerType = tostring(authenticationContext.issuer.type),OriginalClientDevice = tostring(client.device),SrcDeviceType = iff(tostring(client.device) == \"Computer\", \"Computer\", \"\"),SrcGeoCity = tostring(client.geographicalContext.city),SrcGeoCountry = tostring(client.geographicalContext.country),SrcGeoLatitude = toreal(client.geographicalContext.geolocation.lat), SrcGeoLongtitude = toreal(client.geographicalContext.geolocation.lon),  SrcGeoPostalCode = tostring(client.geographicalContext.postalCode), SrcGeoRegion = tostring(client.geographicalContext.state),  SrcDvcIdType = iff(isempty(client.id),\"\", \"OktaId\"),SrcDvcId = tostring(client.id),SrcIpAddr = tostring(client.ipAddress), ActingAppName = tostring(client.userAgent.browser),ActingAppType = \"Browser\",SrcDvcOs = tostring(client.userAgent.os), HttpUserAgent = tostring(client.userAgent.rawUserAgent),  SrcZone = tostring(client.zone), DebugData = debugContext.debugData, EventMessage = displayMessage,EventOriginalType = eventType,LegacyEventType = legacyEventType,EventOriginalUid = uuid,EventOriginalResultDetails = tostring(outcome.reason), EventResult = tostring(OktaASIMEventResult[tostring(outcome.result)]),  OriginalOutcomeResult = tostring(outcome.result),Request = request,SecurityContextAsNumber = toint(securityContext.asNumber), SecurityContextAsOrg = tostring(securityContext.asOrg),SecurityContextDomain = tostring(securityContext.domain),SrcIsp = tostring(securityContext.isp),  SecurityContextIsProxy = tobool(securityContext.isProxy),EventSeverity = tostring(OktaASIMSev[severity]),OriginalSeverity = severity,OriginalTarget = target,Version = version,TransactionType = tostring(transaction.type), TransactionId = tostring(transaction.id), TransactionDetail = transaction.detail,DvcAction = tostring(OktaDvcAction[tostring(outcome.result)]) \n",
+      "table": {
+        "name": "OktaV2_CL",
+        "columns": [
+          {
+            "name": "ActingAppName",
+            "type": "string"
+          },
+          {
+            "name": "ActingAppType",
+            "type": "string"
+          },
+          {
+            "name": "ActorDetailEntry",
+            "type": "dynamic"
+          },
+          {
+            "name": "ActorDisplayName",
+            "type": "string"
+          },
+          {
+            "name": "ActorSessionId",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserId",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserIdType",
+            "type": "string"
+          },
+          {
+            "name": "ActorUsername",
+            "type": "string"
+          },
+          {
+            "name": "ActorUsernameType",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserType",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextAuthenticationProvider",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextAuthenticationStep",
+            "type": "int"
+          },
+          {
+            "name": "AuthenticationContextCredentialProvider",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextInterface",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextIssuerId",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextIssuerType",
+            "type": "string"
+          },
+          {
+            "name": "DebugData",
+            "type": "dynamic"
+          },
+          {
+            "name": "DomainName",
+            "type": "string"
+          },
+          {
+            "name": "DvcAction",
+            "type": "string"
+          },
+          {
+            "name": "EventMessage",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalResultDetails",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalType",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalUid",
+            "type": "string"
+          },
+          {
+            "name": "EventResult",
+            "type": "string"
+          },
+          {
+            "name": "EventSeverity",
+            "type": "string"
+          },
+          {
+            "name": "HttpUserAgent",
+            "type": "string"
+          },
+          {
+            "name": "LegacyEventType",
+            "type": "string"
+          },
+          {
+            "name": "LogonMethod",
+            "type": "string"
+          },
+          {
+            "name": "OriginalActorAlternateId",
+            "type": "string"
+          },
+          {
+            "name": "OriginalClientDevice",
+            "type": "string"
+          },
+          {
+            "name": "OriginalOutcomeResult",
+            "type": "string"
+          },
+          {
+            "name": "OriginalSeverity",
+            "type": "string"
+          },
+          {
+            "name": "OriginalTarget",
+            "type": "dynamic"
+          },
+          {
+            "name": "OriginalUserId",
+            "type": "string"
+          },
+          {
+            "name": "OriginalUserType",
+            "type": "string"
+          },
+          {
+            "name": "Request",
+            "type": "dynamic"
+          },
+          {
+            "name": "SecurityContextAsNumber",
+            "type": "int"
+          },
+          {
+            "name": "SecurityContextAsOrg",
+            "type": "string"
+          },
+          {
+            "name": "SecurityContextDomain",
+            "type": "string"
+          },
+          {
+            "name": "SecurityContextIsProxy",
+            "type": "boolean"
+          },
+          {
+            "name": "SrcDeviceType",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcId",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcOs",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoCity",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoCountry",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoLatitude",
+            "type": "real"
+          },
+          {
+            "name": "SrcGeoLongtitude",
+            "type": "real"
+          },
+          {
+            "name": "SrcGeoPostalCode",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoRegion",
+            "type": "string"
+          },
+          {
+            "name": "SrcIpAddr",
+            "type": "string"
+          },
+          {
+            "name": "SrcIsp",
+            "type": "string"
+          },
+          {
+            "name": "SrcZone",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "TransactionDetail",
+            "type": "dynamic"
+          },
+          {
+            "name": "TransactionId",
+            "type": "string"
+          },
+          {
+            "name": "TransactionType",
+            "type": "string"
+          },
+          {
+            "name": "Version",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcIdType",
+            "type": "string"
+          }
+        ]
+      },
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "f6cc4352c34b84d781735967808cfc953376e7f2",
+        "dcr": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
+        "inputStream": "Custom-OktaSSO_CL",
+        "rawColumns": [
+          "uuid",
+          "DomainName",
+          "published",
+          "eventType",
+          "version",
+          "severity",
+          "legacyEventType",
+          "displayMessage",
+          "actor",
+          "client",
+          "outcome",
+          "target",
+          "transaction",
+          "debugContext",
+          "authenticationContext",
+          "securityContext",
+          "request"
+        ],
+        "tables": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_Tables.json"
+      },
+      "selectKql": "tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))"
+    }
+  ]
+}

@@ -1,0 +1,743 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentinel Discovery</title><meta name="description" content="A read-only inventory of one Microsoft Sentinel workspace: its tables and volumes, connectors, collection rules, agents, detections and settings, written to files you keep."><style>@font-face{font-family:"JetBrains Mono NL";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/JetBrainsMonoNL-Regular.woff2) format("woff2")}@font-face{font-family:"JetBrains Mono NL";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/JetBrainsMonoNL-Medium.woff2) format("woff2")}@font-face{font-family:"JetBrains Mono NL";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/JetBrainsMonoNL-Bold.woff2) format("woff2")}@font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/Barlow-Regular.woff2) format("woff2")}@font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/Barlow-Medium.woff2) format("woff2")}@font-face{font-family:"Barlow";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/Barlow-SemiBold.woff2) format("woff2")}@font-face{font-family:"Barlow";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/Barlow-Bold.woff2) format("woff2")}@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/BarlowSemiCondensed-SemiBold.woff2) format("woff2")}@font-face{font-family:"Barlow Semi Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/BarlowSemiCondensed-Bold.woff2) format("woff2")}@font-face{font-family:"Barlow Semi Condensed";font-weight:800;font-style:normal;font-display:swap;src:url(fonts/BarlowSemiCondensed-ExtraBold.woff2) format("woff2")}/* Layout: sticky brand bar with guide tabs; each guide is a hero, then a sticky table of contents beside one reading column of numbered steps. */
+:root{
+  --bg:#FFFFFF; --surface:#F7F5F8; --surface-2:#EFECF1; --ink:#060608; --muted:#3E3944; --line:#DAD4DE;
+  --pink:#FF216B; --pink-mid:#E8005D; --pink-deep:#C2004C; --pink-tint:#FFF0F5;
+  --teal:#01E69D; --teal-ink:#006B4F; --teal-tint:#E8FBF4; --amber:#F5C61E; --amber-tint:#FFF8DC; --blue:#2E9BF0; --blue-tint:#EAF5FE;
+  --code-bg:#060608; --code-ink:#F2EEF5; --shadow:0 1px 2px rgba(6,6,8,.06),0 8px 24px rgba(6,6,8,.05);
+  --display:"Barlow Semi Condensed","Barlow","Helvetica Neue",Arial,sans-serif; --body:"Barlow","Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono NL",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+
+*{box-sizing:border-box}
+html{scroll-padding-top:120px}
+body{background:var(--bg);color:var(--ink);font:500 18px/1.65 var(--body);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:1480px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:var(--pink-mid)} a:hover{color:var(--pink-deep)}
+code{font:600 .88em/1.4 var(--mono);background:var(--surface-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+h2,h3,h4{font-family:var(--display);text-wrap:balance;margin:0}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:20px;padding-block:12px}
+.brand{display:flex;line-height:0} .logo{height:32px;width:auto}
+.logo-light{display:none}
+
+.for{font:700 15px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-left:1px solid var(--line);padding-left:20px}
+.tabs-main{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs-main a{font:700 18px/1 var(--display);letter-spacing:.02em;color:var(--muted);text-decoration:none;padding:14px 18px 15px;border-bottom:4px solid transparent;white-space:nowrap}
+.tabs-main a:hover{color:var(--ink)}
+.tabs-main a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--pink)}
+
+/* hero */
+.hero{background:var(--surface);border-bottom:1px solid var(--line);padding-block:40px 32px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,33,107,.16),rgba(255,33,107,0) 70%);pointer-events:none}
+.eyebrow,.kicker{font:700 15px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--pink-deep);margin:0 0 10px}
+.hero h2{font-size:clamp(36px,5.5vw,64px);line-height:1.04;font-weight:700;letter-spacing:-.01em}
+.lede{font-size:22px;font-weight:500;color:var(--muted);max-width:66ch;margin:14px 0 0}
+.progress{font:600 15px/1 var(--mono);color:var(--muted);margin:18px 0 0}
+
+/* layout */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px;padding-block:32px 64px}
+.toc{position:sticky;top:120px;align-self:start;max-height:calc(100vh - 140px);overflow:auto}
+.toc p{font:700 14px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.toc a{display:block;padding:7px 0 7px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:16px;font-weight:600;line-height:1.3}
+.toc a:hover,.toc a.on{color:var(--ink);border-left-color:var(--pink)}
+.main{min-width:0;max-width:1140px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;gap:0}.toc{display:none}.for{display:none}}
+
+/* facts and cards */
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.facts>div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.big{font:700 42px/1 var(--display);color:var(--pink-mid);font-variant-numeric:tabular-nums}
+.facts span:not(.big){font-size:16.5px;font-weight:600;color:var(--muted);line-height:1.35}
+@media (max-width:700px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 8px}
+@media (max-width:700px){.twocol{grid-template-columns:1fr}}
+.card{border-radius:10px;padding:16px 18px;border:1px solid var(--line)}
+.card h4{font-size:17px;margin-bottom:6px} .card ul{margin:0;padding-left:18px} .card li{margin:4px 0;font-size:17px}
+.card.reuse{background:var(--teal-tint);border-color:color-mix(in srgb,var(--teal) 40%,var(--line))}
+.card.create{background:var(--pink-tint);border-color:color-mix(in srgb,var(--pink) 35%,var(--line))}
+
+/* parts */
+.part{padding-top:44px;margin-top:44px;border-top:1px solid var(--line)}
+.part:first-of-type{border-top:0}
+.part>h3{font-size:38px;line-height:1.1;font-weight:700}
+.part .lead{color:var(--muted);font-size:20px;max-width:72ch}
+.part h4{font-size:24px;margin:24px 0 8px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.vals{line-height:2.1}
+
+/* steps */
+ol.steps{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-direction:column;gap:18px;counter-reset:none}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.stephead{display:flex;gap:14px;align-items:flex-start;padding:16px 18px 10px}
+.num{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--pink-deep);color:#fff;font:700 21px/42px var(--display);text-align:center}
+.sh{flex:1;min-width:0} .sh h4{font-size:25px;line-height:1.2;margin:4px 0 2px}
+.who{font-size:16px;font-weight:600;color:var(--muted);margin:0}
+.mark{display:flex;align-items:center;gap:8px;font:700 16px/1 var(--display);letter-spacing:.04em;color:var(--muted);white-space:nowrap;cursor:pointer;padding-top:8px}
+.mark input{accent-color:var(--teal-ink);width:22px;height:22px}
+.step.isdone{border-color:color-mix(in srgb,var(--teal) 55%,var(--line))} .step.isdone .num{background:var(--teal);color:var(--ink)}
+.where{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:0;padding:0 20px 6px 76px;font:600 15px/1.5 var(--mono);color:var(--ink)}
+.where span:not(.sep){background:var(--surface-2);border-radius:6px;padding:3px 9px}
+.where .sep{color:var(--pink-mid)}
+.sbody{padding:8px 20px 22px 76px}
+.sbody>p{margin:8px 0}
+@media (max-width:600px){.where,.sbody{padding-left:18px}body{font-size:17px}table{font-size:15.5px}}
+.done{display:flex;gap:8px;align-items:flex-start;background:var(--teal-tint);border-radius:8px;padding:12px 14px;margin:16px 0 0;font-size:17px}
+.done>b:first-of-type{white-space:nowrap}
+.tick{flex:0 0 18px;height:18px;border-radius:50%;background:var(--teal);margin-top:3px;position:relative}
+.tick::after{content:"";position:absolute;left:6px;top:3px;width:4px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+/* tables */
+.tbl{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:17px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+thead th{background:var(--surface-2);font:700 14.5px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+tbody tr:last-child>*{border-bottom:0}
+table.kv th[scope=row]{width:34%;font-weight:700}
+table.apps td:nth-child(2){font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+table.wide{min-width:900px}
+
+/* figures */
+.shot{margin:16px 0}
+.shot .zoom{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);cursor:zoom-in;line-height:0}
+.shot img{width:100%;height:auto;display:block}
+figcaption{font-size:16.5px;font-weight:500;color:var(--muted);margin-top:10px;line-height:1.45}
+.credit{display:block;font:500 13px/1.4 var(--mono);color:var(--muted);opacity:.85;margin-top:2px}
+.diagram{margin:16px 0;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px;overflow-x:auto}
+.diagram img{width:100%;min-width:900px;height:auto;display:block}
+.diagram .zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;line-height:0}
+.diagram figcaption{color:#3E3944}
+
+.figs{display:grid;grid-template-columns:1fr;gap:4px 16px}
+.figs .shot{margin:14px 0 22px}
+
+/* code */
+details.code{margin:14px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.code>summary{cursor:pointer;padding:14px 16px;font:700 17px/1.3 var(--display);letter-spacing:.02em;list-style:none;display:flex;gap:8px;align-items:center}
+details.code>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--pink-mid);border-bottom:2px solid var(--pink-mid);transform:rotate(-45deg);transition:transform .15s}
+details.code[open]>summary::before{transform:rotate(45deg)}
+details.code>summary::-webkit-details-marker{display:none}
+.tabs{display:flex;gap:4px;padding:0 10px;flex-wrap:wrap}
+.tabs button{font:700 15px/1 var(--display);border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:6px 6px 0 0;padding:8px 12px;cursor:pointer;border-bottom:0}
+.tabs button[aria-selected="true"]{color:var(--ink);background:var(--code-bg);color:var(--code-ink);border-color:var(--code-bg)}
+.pane{padding:0 10px 10px} .pane .note{font-size:16px;color:var(--muted);margin:8px 2px}
+.codewrap{position:relative}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:0 8px 8px 8px;padding:14px 16px;overflow:auto;max-height:520px;font:500 15px/1.6 var(--mono);tab-size:2}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+.copy{position:absolute;top:8px;right:8px;font:700 14px/1 var(--display);background:var(--pink-deep);color:#fff;border:0;border-radius:6px;padding:7px 10px;cursor:pointer}
+.copy.ok{background:var(--teal);color:var(--ink)}
+
+/* callouts */
+.callout{border-radius:10px;padding:16px 18px;margin:18px 0;font-size:18px;border-left:6px solid}
+.callout p{margin:0} .callout.info{background:var(--blue-tint);border-color:var(--blue)} .callout.warn{background:var(--amber-tint);border-color:var(--amber)}
+
+/* route cards */
+.route{border:2px solid var(--line);border-radius:14px;padding:22px;margin:18px 0;box-shadow:var(--shadow);background:var(--bg)}
+.route header{display:flex;gap:14px;align-items:flex-start}
+.route header>div{flex:1;min-width:0} .route h4{font-size:28px;margin:2px 0 6px} .route header p{margin:0;color:var(--muted);font-size:18px}
+.rnum{flex:0 0 auto;width:50px;height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font:700 26px/50px var(--display);text-align:center}
+.rec{font:700 30px/1 var(--display);color:var(--pink-mid);text-align:right;font-variant-numeric:tabular-nums}
+.rec small{display:block;font:600 14px/1.4 var(--body);color:var(--muted)}
+@media (max-width:600px){.route header{flex-wrap:wrap}.rec{text-align:left}}
+ol.mini{margin:12px 0;padding-left:22px} ol.mini li{margin:6px 0;font-size:15px}
+.mark.big{padding:10px 0 0;font-size:17px;color:var(--ink);white-space:normal;line-height:1.3}
+ol.plain{padding-left:22px} ol.plain li{margin:6px 0}
+
+.foot{border-top:1px solid var(--line);background:var(--surface);padding-block:24px;font-size:15.5px;color:var(--muted)}
+dialog#lightbox{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog#lightbox::backdrop{background:rgba(6,6,8,.82)}
+dialog#lightbox img{max-width:96vw;max-height:88vh;display:block;border-radius:8px}
+dialog#lightbox .close{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));font:600 14px/1 var(--display);background:var(--pink-deep);color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* diagrams use the full page width on desktop, over the contents column, so their labels stay legible */
+@media (min-width:901px){.main .diagram{position:relative;z-index:2;margin-left:-298px;box-shadow:var(--shadow)}}
+
+/* ==== Sentinel design layer (2026-11-11): the website look of the Abstract × Microsoft Sentinel playbook, on a light reading body.
+   Dark only on the announcement bar, the header, each tab's hero band, the PDF cover and the PDF chapter openers. ==== */
+html,body{margin:0}
+:root{
+  --night:#060608; --night2:#0d0d12; --npanel:#121218; --nline:#23232d; --ngrid:rgba(255,255,255,.055);
+  --nmute:#a3a3b2; --ndim:#6b6b7a; --mute:#6b6b7a;
+}
+.disp{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.005em;line-height:.95}
+.bar{display:inline;background:var(--pink);color:#fff;padding:0 .14em .02em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.mono{font-family:var(--mono)}
+[hidden]{display:none!important}
+/* a highlighted line never covers the line above it */
+.view>.hero h2,.part>h3,.st .sh{line-height:1.06}
+.part>h3 .bar{white-space:nowrap}
+
+/* announcement bar */
+.ann{background:var(--teal);color:#060608;text-align:center;font:600 14px/1.35 var(--body);padding:9px 16px}
+.ann a{color:inherit;text-decoration:none} .ann a:hover{text-decoration:underline;color:inherit} .ann b{font-weight:700}
+
+/* header and stage rail */
+.top{background:rgba(6,6,8,.96);border-bottom:1px solid var(--nline);color:#fff}
+@supports (backdrop-filter:blur(8px)){.top{background:rgba(6,6,8,.88);backdrop-filter:blur(10px)}}
+body::before{background:var(--night)}
+.top .logo-dark{display:none} .top .logo-light{display:block} .top .logo{height:28px}
+.top .for{font:500 12px/1.2 var(--mono);color:var(--nmute);letter-spacing:.12em;border-left:1px solid var(--nline);padding-left:18px}
+.topin{padding-block:14px}
+.top .btn{border-radius:0;text-transform:uppercase;font:700 15px/1 var(--display);letter-spacing:.04em;padding:10px 14px}
+.top .btn.ghost{background:transparent;color:#fff;border:1px solid #3a3a46} .top .btn.ghost:hover{border-color:var(--pink);color:#fff}
+.top .btn i{display:inline-grid;place-items:center;width:20px;height:20px;background:#fff;color:var(--pink-mid);font-style:normal;font-weight:800;margin-left:4px}
+.top .btn.ghost i{background:var(--pink);color:#fff}
+.top .badge{border-radius:0;background:var(--amber);color:#060608}
+.tabs-main{border-top:1px solid var(--nline);gap:0}
+.tabs-main a{flex:0 0 auto;font:600 13.5px/1 var(--display);text-transform:uppercase;letter-spacing:.035em;color:var(--nmute);padding:13px 7px 12px;border-bottom:3px solid transparent}
+.tabs-main a b{font:500 10px/1 var(--mono);color:var(--ndim);margin-right:5px;letter-spacing:0}
+.tabs-main a:hover{color:#fff}
+.tabs-main a[aria-current="page"]{color:#fff;border-bottom-color:var(--c,var(--pink))}
+.tabs-main a[aria-current="page"] b{color:var(--c,var(--pink))}
+
+/* hero band, every tab */
+.view>.hero,.view>.hero.start{background-color:var(--night);color:#fff;border-bottom:0;padding-block:56px 48px;
+  background-image:linear-gradient(var(--ngrid) 1px,transparent 1px),linear-gradient(90deg,var(--ngrid) 1px,transparent 1px);background-size:64px 64px;background-position:-1px -1px}
+.view>.hero::after,.view>.hero::before{display:none}
+.hero .herogrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end}
+.hero.start .herogrid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}
+.view>.hero .eyebrow,.view>.hero.start .eyebrow{display:inline-block;border:1px solid var(--teal);color:var(--teal);font:500 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:7px 12px;margin:0 0 24px}
+.view>.hero h2{font-family:var(--display);font-weight:800;text-transform:uppercase;line-height:.95;letter-spacing:.005em;font-size:clamp(40px,5.4vw,80px);max-width:17ch;color:#fff}
+.view>.hero.start h2{font-size:clamp(50px,6.6vw,100px);max-width:13ch}
+.view>.hero h2 .bar{line-height:1.08}
+.view>.hero .lede,.view>.hero.start .lede{color:#d9d9e0;font-size:20px;font-weight:400;max-width:62ch;margin-top:22px}
+.view>.hero .progress,.view>.hero.start .progress{color:var(--nmute)}
+.view>.hero .progress .bar{background:#23232d;display:inline-block;padding:0}
+.stagenum{display:flex;flex-direction:column;align-items:flex-end;gap:10px;color:var(--c,var(--pink));line-height:.8;text-align:right}
+.stagenum b{font:800 clamp(96px,12vw,180px)/.78 var(--display)}
+.stagenum span{font:500 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;border:1px solid currentColor;padding:5px 8px}
+.heroart{position:relative}
+.heroart .iso{width:100%;height:auto;display:block}
+
+.hero.start .heroact{margin-top:30px;gap:12px}
+.hero .heroact .btn{border-radius:0;text-transform:uppercase;font:700 16px/1 var(--display);letter-spacing:.03em;padding:12px 16px}
+.hero .heroact .btn.ghost,.hero.start .btn.ghost{background:transparent;color:#fff;border:1px solid #3a3a46}
+.hero .heroact .btn.ghost:hover,.hero.start .btn.ghost:hover{border-color:var(--pink);color:#fff}
+.hero .heroact .btn i{display:inline-grid;place-items:center;width:22px;height:22px;background:#fff;color:var(--pink-mid);font-style:normal;font-weight:800;margin-left:6px}
+
+/* reading body: square, uppercase display headings, mono kickers */
+.btn{border-radius:0;text-transform:uppercase;letter-spacing:.04em}
+.part>.kicker,.kicker{font:500 13px/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--pink-deep)}
+.part>h3{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(30px,3.2vw,46px);line-height:.98;letter-spacing:.005em;max-width:24ch}
+.toc>p{font:500 12px/1 var(--mono);letter-spacing:.16em}
+.facts>div,.card,.step,.done,.tbl,.diagram,details.code,.callout,.route,.howto>div,.docs,.tq,.flowwrap,.flowpanel,.pcard,.ngroup,.fncard,.scopenote,.sgroup,.dlrow,.shot .zoom{border-radius:0}
+
+/* stat tiles */
+.facts.big4{gap:1px;background:var(--line);border:1px solid var(--line)}
+.facts.big4>div{border:0;background:#fff;padding:24px 22px 22px;position:relative}
+.facts.big4>div::before{content:"";position:absolute;left:0;top:0;width:44px;height:4px;background:var(--c,var(--pink))}
+.facts.big4>div:nth-child(1){--c:var(--pink)} .facts.big4>div:nth-child(2){--c:var(--amber)} .facts.big4>div:nth-child(3){--c:var(--teal)} .facts.big4>div:nth-child(4){--c:var(--blue)}
+.facts.big4 .big{font:800 72px/.9 var(--display);color:var(--ink)}
+
+/* the usual way vs this playbook */
+.vs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);margin:8px 0 0}
+.vs .col{padding:26px 28px}
+.vs .old{background:repeating-linear-gradient(135deg,#F6F6F7 0 10px,#F0F0F2 10px 20px);color:var(--muted)}
+.vs .new{background:linear-gradient(160deg,rgba(255,33,107,.10),rgba(255,33,107,.02) 60%),#fff;border-left:2px solid var(--pink)}
+.vs .vh{font:800 24px/1 var(--display);text-transform:uppercase;margin:0 0 14px;letter-spacing:.02em}
+.vs .old .vh{color:var(--muted)}
+.vs ul{list-style:none;margin:0;padding:0}
+.vs li{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:12px 0;border-top:1px solid rgba(6,6,8,.08);font-size:16.5px;line-height:1.45}
+.vs li b{font:500 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);padding-top:3px}
+.vs .new li span{color:var(--ink)} .vs .new li span::before{content:"";display:inline-block;width:7px;height:7px;background:var(--pink-mid);margin:0 8px 2px 0}
+
+/* the path */
+.journey{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:8px 0 0}
+.st{position:relative;display:block;background:#fff;border:1px solid var(--line);padding:24px 20px 20px;min-height:220px;overflow:hidden;color:var(--ink);text-decoration:none}
+.st:hover{border-color:var(--c);color:var(--ink)}
+.st::after{content:"";position:absolute;right:-30px;bottom:-30px;width:70px;height:70px;opacity:.16;
+  background:linear-gradient(135deg,transparent 46%,var(--c) 46% 54%,transparent 54%),linear-gradient(45deg,transparent 46%,var(--c) 46% 54%,transparent 54%)}
+.st .num{font:800 60px/.8 var(--display);color:var(--ink);width:auto;height:auto;border-radius:0;background:none;text-align:left}
+.st>*{position:relative;z-index:1} .st::after{z-index:0}
+.st .sh{font:800 28px/1 var(--display);text-transform:uppercase;margin:16px 0 10px}
+.st p{color:var(--muted);margin:0;font-size:15.5px;line-height:1.45}
+.st .tag{position:absolute;top:16px;right:16px;font:500 10px/1 var(--mono);letter-spacing:.12em;color:var(--ink);border:1px solid var(--c);padding:4px 6px;text-transform:uppercase}
+
+/* footer */
+.foot{font:400 13px/1.6 var(--mono);color:var(--muted)}
+
+@media (max-width:900px){
+  .hero .herogrid,.hero.start .herogrid{grid-template-columns:1fr}
+  .stagenum{flex-direction:row;align-items:center;justify-content:flex-start}
+  .stagenum b{font-size:72px}
+  .heroart{max-width:460px}
+  .journey{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts.big4 .big{font-size:56px}
+}
+@media (max-width:640px){
+  .vs{grid-template-columns:1fr} .vs .new{border-left:0;border-top:2px solid var(--pink)} .vs li{grid-template-columns:1fr;gap:2px}
+  .journey{grid-template-columns:1fr} .st{min-height:0}
+  .script{font-size:24px}
+  .view>.hero,.view>.hero.start{padding-block:36px 32px}
+  .ann{font-size:13px}
+  .tabs-main a{flex:0 0 auto}
+}
+
+/* ==== basic and advanced: the quick start is the landing page; the full playbook is one click away ==== */
+.top .modebtn{display:none}
+body.quickmode .top .tofull,body:not(.quickmode) .top .toquick{display:inline-flex}
+body.quickmode .tabs-main,body.quickmode .topact .badge,body.quickmode .topact [data-act="print"]{display:none!important}
+#view-quick .part:first-of-type{border-top:0}
+.qmore2{border:1px solid var(--line);margin:14px 0 0;background:#fff}
+.qmore2>summary{cursor:pointer;padding:12px 14px;font:700 15px/1.2 var(--display);text-transform:uppercase;letter-spacing:.04em;list-style:none}
+.qmore2>summary::-webkit-details-marker{display:none}
+.qmore2>summary::before{content:"+";display:inline-block;width:18px;color:var(--pink-mid);font-weight:800}
+.qmore2[open]>summary::before{content:"–"}
+.qmb{padding:0 14px 14px}
+.qgroup{border:1px solid var(--line);margin:0 0 10px;background:#fff}
+.qgroup>summary{cursor:pointer;padding:14px 16px;font:800 19px/1.2 var(--display);text-transform:uppercase;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.qgroup>summary::-webkit-details-marker{display:none}
+.qgroup>summary::before{content:"+";color:var(--pink-mid);width:14px}
+.qgroup[open]>summary::before{content:"–"}
+.qvia{font:500 12px/1 var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.qcount{margin-left:auto;font:500 12px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.qgroup .tbl{margin:0 16px 16px}
+.facts.big6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0 0 16px}
+.facts.big6>div{background:#fff;border:0;border-radius:0;padding:16px 14px;position:relative}
+.facts.big6>div::before{content:"";position:absolute;left:0;top:0;width:32px;height:3px;background:var(--pink)}
+.facts.big6 .big{font:800 44px/.9 var(--display)} .facts.big6 span:not(.big){font-size:14.5px}
+.qcols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qcol{border:1px solid var(--line);padding:16px 18px;background:#fff} .qcol.add{border-top:3px solid var(--pink)} .qcol.keep{border-top:3px solid #6b6b7a}
+.qcol .vh{font:800 20px/1 var(--display);text-transform:uppercase;margin:0 0 10px}
+.qcol ul{margin:0;padding-left:18px} .qcol li{margin:0 0 8px;font-size:16px;line-height:1.45} .qcol li.chg{color:var(--pink-deep)}
+.qlist{padding-left:18px} .qlist li{margin:0 0 10px}
+.qflow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 0}
+.qflow span{font:600 15px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);padding:10px 12px;background:#fff}
+.qflow .qa{background:var(--night);color:#fff;border-color:var(--night)} .qflow .qc{border-color:var(--blue)}
+.qflow b{color:var(--pink-mid);font-size:20px}
+.qtools{display:flex;justify-content:flex-end;margin:0 0 10px}
+.qsteps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.qs{border-bottom:1px solid var(--line);position:relative}
+.qs::before{content:"";position:absolute;left:0;top:22px;width:4px;height:40px;background:var(--c)}
+.qs summary{display:grid;grid-template-columns:72px minmax(0,1fr) 28px;gap:18px;align-items:center;padding:20px 0;cursor:pointer;list-style:none}
+.qs summary::-webkit-details-marker{display:none}
+.qs summary:hover .qt{color:var(--pink-deep)}
+.qn{font:800 52px/.9 var(--display);color:var(--ink);padding-left:16px}
+.qb{display:block}
+.qt{display:block;font:800 24px/1.05 var(--display);text-transform:uppercase;margin:0 0 6px}
+.qw{display:block;margin:0;font-size:15px;color:var(--muted)} .qw b{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.qx{width:28px;height:28px;border:1px solid var(--line);position:relative}
+.qx::before,.qx::after{content:"";position:absolute;left:7px;right:7px;top:13px;height:2px;background:var(--ink)}
+.qx::after{transform:rotate(90deg)} details[open]>summary .qx::after{display:none}
+.qbody{padding:0 0 22px 90px}
+.qacts{margin:0 0 14px;padding-left:20px} .qacts li{margin:0 0 12px;line-height:1.55;font-size:17px}
+.qp{display:block;font:500 13px/1.45 var(--mono);color:var(--pink-deep);margin:0 0 3px}
+.qdone{margin:0;padding:12px 14px;background:var(--teal-tint);border-left:3px solid var(--teal);font-size:16px}
+.qdone>b:first-child{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-right:8px}
+.qalt{margin:12px 0 0;font-size:15.5px;color:var(--muted)}
+.qdeep{margin:14px 0 0;font-size:14px;color:var(--muted)} .qdeep a{color:var(--muted);text-decoration:underline}
+@media (max-width:640px){.qs summary{grid-template-columns:44px minmax(0,1fr) 28px;gap:12px} .qn{font-size:38px;padding-left:12px} .qbody{padding-left:14px} .qt{font-size:20px}}
+@media print{.qtools,.qx,.qdeep{display:none!important} .qs{break-inside:auto} .qs summary{break-after:avoid;break-inside:avoid} .qacts li,.qdone{break-inside:avoid} .qs summary{grid-template-columns:16mm 1fr;padding:4mm 0} .qbody{padding:0 0 4mm 16mm} #view-quick .main{max-width:none}}
+
+/* ==== print: dark full-bleed cover and chapter openers; light body pages ==== */
+.opener,.pcover{display:none}
+@page bleed{margin:0}
+@media print{
+  .ann{display:none!important}
+  .view>.hero{display:none!important}
+  .cover{display:none!important}
+  .opener,.pcover{display:block!important;page:bleed;position:relative;overflow:hidden;width:210mm;height:296.9mm;background:#060608!important;color:#fff;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:page;break-inside:avoid}
+  .view{break-before:page}
+  .view>.opener{break-before:auto}
+  .pgrid{position:absolute;inset:0;width:210mm;height:297mm}
+  .oin{position:absolute;left:16mm;right:16mm;top:16mm;bottom:16mm;display:flex;flex-direction:column}
+  .ologo{height:9mm;width:auto;display:block;align-self:flex-start}
+  .onum{font:800 150pt/.78 var(--display);color:var(--c,#FF216B);margin:auto 0 4mm}
+  .ostage{display:inline-block;align-self:flex-start;font:500 9pt/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c,#FF216B);border:1px solid currentColor;padding:2mm 3mm;margin:0 0 7mm}
+  .opener h2.otitle{font:800 40pt/1.07 var(--display);text-transform:uppercase;color:#fff;margin:0 0 6mm;max-width:15ch}
+  .opener .bar,.pcover .bar{background:#FF216B;color:#fff}
+  .olede{font:400 12.5pt/1.5 var(--body);color:#d9d9e0;max-width:120mm;margin:0 0 9mm}
+  .otoc{list-style:none;margin:0 0 4mm;padding:0;columns:2;column-gap:10mm;border-top:1px solid #23232d;padding-top:4mm}
+  .otoc li{font:500 9.5pt/1.35 var(--body);color:#a3a3b2;margin:0 0 2.2mm;break-inside:avoid}
+  .otoc li::before{content:"";display:inline-block;width:1.6mm;height:1.6mm;background:var(--c,#FF216B);margin:0 2mm .4mm 0}
+  .ofoot{display:flex;justify-content:space-between;font:500 8pt/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#6b6b7a;border-top:1px solid #23232d;padding-top:3mm;margin-top:4mm}
+  .pcover .oin{top:14mm;bottom:14mm}
+  .pcover .ceyebrow{display:inline-block;align-self:flex-start;border:1px solid #01e69d;color:#01e69d;font:500 9pt/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:2.2mm 3.2mm;margin:16mm 0 7mm}
+  .pcover h1{font:800 46pt/1.06 var(--display);text-transform:uppercase;color:#fff;margin:0 0 6mm;max-width:12ch}
+  .pcover .csub{font:400 12.5pt/1.5 var(--body);color:#d9d9e0;max-width:118mm;margin:0}
+  .pcover .ciso{position:absolute;right:-6mm;top:30mm;width:98mm;height:auto}
+
+  .pcover .carch{margin-top:auto;background:#fff;padding:3mm}
+  .pcover .carch img{display:block;width:100%;max-height:96mm;object-fit:contain}
+  .pcover .cmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;border-top:1px solid #23232d;padding-top:4mm;margin-top:6mm}
+  .pcover .cmeta b{display:block;font:500 7.5pt/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#01e69d}
+  .pcover .cmeta span{font:600 9.5pt/1.35 var(--body);color:#fff}
+  .pcover .cbar{position:absolute;left:0;right:0;top:0;height:3mm;background:#01e69d}
+  .facts.big4>div{background:#fff!important}
+  .vs .old{background:#F6F6F7!important}
+  .vs .new{background:var(--pink-tint)!important}
+  .st{min-height:0;break-inside:avoid} .journey{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .part>h3{font-size:24pt;max-width:none}
+  .vs .col{padding:5mm 5mm} .vs li{grid-template-columns:22mm 1fr;gap:3mm;font-size:9.5pt;padding:2.2mm 0} .vs li b{font-size:6.5pt}
+  .contents{padding-top:0!important} .contents li{padding:1.7mm 0!important} .contents h2{font-size:22pt!important;margin:0 0 3mm!important} .contents .lead{margin:0 0 2mm!important} .contents .cp{line-height:1.45!important}
+}
+
+/* navigation: chapters menu, back to the quick start, previous and next */
+.jump{position:relative}
+.jump>summary{list-style:none;cursor:pointer} .jump>summary::-webkit-details-marker{display:none}
+.top .jump>summary.btn{display:inline-flex}
+.jumpnav{position:absolute;right:0;top:calc(100% + 8px);width:min(440px,92vw);max-height:min(72vh,720px);overflow:auto;background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 40px rgba(6,6,8,.35);z-index:30;padding:8px 0}
+.jumpnav ol{list-style:none;margin:0;padding:0} .jumpnav>ol>li{border-bottom:1px solid var(--line);padding:6px 14px 8px}
+.jumpnav a{color:var(--ink);text-decoration:none} .jumpnav a:hover{color:var(--pink-deep)}
+.jumpnav .jm{display:flex;gap:8px;align-items:baseline;font:800 17px/1.3 var(--display);text-transform:uppercase}
+.jumpnav .jm b{font:500 11px/1 var(--mono);color:var(--pink-deep)}
+.jumpnav ul{list-style:none;margin:4px 0 0 26px;padding:0;display:flex;flex-wrap:wrap;gap:2px 12px}
+.jumpnav ul a{font-size:14px;color:var(--muted)}
+.backpill{position:fixed;left:16px;bottom:16px;z-index:25;background:var(--night);color:#fff;text-decoration:none;font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;padding:12px 16px;border-left:4px solid var(--pink);box-shadow:0 8px 24px rgba(6,6,8,.3)}
+.backpill:hover{color:#fff;background:#1a1a22}
+body.quickmode .backpill{display:none!important}
+.pnav{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:48px 0 0;padding:20px 0 0;border-top:1px solid var(--line)}
+.pnav a{text-decoration:none;color:var(--ink);font:800 18px/1.2 var(--display);text-transform:uppercase}
+.pnav a small{display:block;font:500 11px/1 var(--mono);letter-spacing:.12em;color:var(--muted);margin:0 0 4px}
+.pnav .nx{text-align:right} .pnav .pq{font:600 14px/1 var(--display);border:1px solid var(--line);padding:10px 14px}
+.pnav a:hover{color:var(--pink-deep)}
+@media (max-width:900px){.facts.big6{grid-template-columns:repeat(3,minmax(0,1fr))} .qcols{grid-template-columns:1fr}}
+@media (max-width:640px){.facts.big6{grid-template-columns:repeat(2,minmax(0,1fr))} .pnav{grid-template-columns:1fr 1fr} .pnav .pq{display:none} .jump>summary.btn{padding:9px 10px}}
+@media print{.jump,.backpill,.pnav{display:none!important} .qmore2>.qmb,.qgroup>*{display:block!important} .qgroup .tbl{margin:0 0 4mm}}
+@media (max-width:640px){.top .topact{gap:6px} .top .topact .btn{padding:8px 9px;font-size:13px} .top .topact [data-dl="file"]{display:none} .top .btn i{display:none} .jumpnav{position:fixed;left:8px;right:8px;top:calc(100% + 4px);width:auto;max-height:calc(100dvh - 210px)}}
+
+/* ==== Sentinel setup playbook: the pieces the kit's two sheets do not carry ==== */
+html{overflow-x:clip}
+body{overflow-x:clip}
+main{display:block}
+.topact{margin-left:auto;display:flex;gap:10px;align-items:center}
+.top .logo{height:28px;width:auto;display:block}
+.btn{display:inline-flex;align-items:center;gap:6px;font:700 16px/1 var(--display);background:var(--pink-mid);color:#fff;text-decoration:none;border:0;padding:12px 16px;cursor:pointer}
+.btn:hover{background:var(--pink-deep);color:#fff}
+.part>h3{margin:6px 0 14px}
+.part .lead{margin:0 0 18px}
+.lead2{color:var(--muted);font-size:19px;max-width:76ch;margin:0 0 14px}
+.muted{color:var(--muted)} .small{font-size:14px;line-height:1.4}
+pre{white-space:pre;border-radius:0}
+.codewrap{margin:12px 0}
+.codewrap .lang{position:absolute;left:0;top:-1px;transform:translateY(-100%);font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:0 0 5px}
+.codewrap:has(.lang){margin-top:28px}
+.copy{border-radius:0}
+code{border-radius:0}
+.callout{border-left-width:4px}
+
+/* flow chips: the separator is drawn, not typed */
+.qflow b{width:9px;height:9px;border-right:3px solid var(--pink-mid);border-top:3px solid var(--pink-mid);transform:rotate(45deg);margin:0 4px 0 -2px;display:inline-block}
+
+/* chooser */
+.chooser{border:1px solid var(--line);border-top:4px solid var(--pink);background:var(--surface);padding:20px 22px 14px;margin:0 0 18px}
+.chooser .kicker{margin:0 0 6px}
+.chlead{margin:0 0 12px;color:var(--muted);font-size:17px;max-width:80ch}
+.chooser fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}
+.chooser legend{font:800 18px/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em;padding:0;margin:0 0 8px}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px 22px}
+.pick{position:relative;display:inline-flex}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:inline-block;border:1px solid var(--line);background:#fff;padding:9px 13px;font:600 16px/1.2 var(--body);color:var(--ink)}
+.pick em{font:500 11px/1 var(--mono);font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--pink-deep);margin-left:6px}
+.pick input:checked+span{background:var(--night);color:#fff;border-color:var(--night)}
+.pick input:checked+span em{color:var(--teal)}
+.pick input:focus-visible+span{outline:2px solid var(--pink);outline-offset:2px}
+.pick.chip span{padding:7px 11px;font-size:15px}
+.chfoot{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:0;font:600 14px/1.2 var(--body);color:var(--pink-deep);text-decoration:underline;cursor:pointer}
+
+.tdo{margin:0 0 6px;color:var(--pink-deep)}
+.opt{display:inline-block;font:500 11px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#5a4a00;background:var(--amber-tint);border:1px solid var(--amber);padding:2px 6px;margin-left:8px;vertical-align:middle}
+.rectag{display:inline-block;font:500 11px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);border:1px solid var(--teal);background:var(--teal-tint);padding:2px 6px;margin-left:6px}
+.qq{margin:0 0 14px}
+.qq>p{margin:0 0 2px}
+.donelist{list-style:none;margin:0;padding:0;border:1px solid var(--line)}
+.donelist li{padding:14px 16px 14px 46px;border-bottom:1px solid var(--line);position:relative;background:var(--teal-tint)}
+.donelist li:last-child{border-bottom:0}
+.donelist li::before{content:"";position:absolute;left:16px;top:20px;width:14px;height:8px;border-left:3px solid var(--teal-ink);border-bottom:3px solid var(--teal-ink);transform:rotate(-45deg)}
+.docs{border:1px solid var(--line);padding:16px 18px;margin:14px 0 0;background:#fff}
+.docs .vh{font:800 20px/1 var(--display);text-transform:uppercase;margin:0 0 10px}
+.docs ul{margin:0;padding-left:18px;columns:2 320px} .docs li{margin:0 0 6px;break-inside:avoid}
+
+/* downloads */
+.dls{list-style:none;margin:10px 0;padding:0;border:1px solid var(--line)}
+.dls li{padding:9px 12px;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.4;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.dls li:last-child{border-bottom:0} .dls li[hidden]{display:none}
+.dls li span{color:var(--muted);flex:1 1 280px;min-width:0}
+a.dl,.dlbtn{font:600 14px/1.3 var(--mono);color:var(--pink-deep);overflow-wrap:anywhere;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;text-align:left}
+
+/* expanders used in chapters */
+.qgroup>summary>span:first-of-type{flex:1 1 auto;min-width:0}
+.qgroup>.qmb{padding:0 16px 16px}
+.qgroup .tbl{margin:10px 0}
+.qmore2>summary{display:block}
+.pbox{border:1px solid var(--line);border-left:4px solid var(--pink);padding:14px 16px;margin:16px 0;background:#fff}
+
+/* method tabs */
+.mtabs{margin:10px 0}
+.mtabs .tabs{padding:0;border-bottom:2px solid var(--ink)}
+.mtabs .tabs button{border-radius:0;font-size:15px;text-transform:uppercase;letter-spacing:.04em}
+.mtabs .pane{padding:12px 0 0}
+
+/* tables: wrap long values; stack into labelled rows on a phone */
+table{table-layout:auto}
+td,th{overflow-wrap:anywhere}
+table.wrapcode code{white-space:normal}
+table.wrapcode td:first-child{min-width:230px}
+table.fields td:nth-child(1){width:22%} table.fields td:nth-child(3){width:14%}
+.tbl{border-radius:0}
+tr[hidden]{display:none}
+@media (max-width:760px){
+  table.stack thead{display:none}
+  table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:auto!important}
+  table.stack tr{border-bottom:2px solid var(--line);padding:8px 0}
+  table.stack tr[hidden]{display:none}
+  table.stack td{border:0;padding:4px 12px;min-width:0!important}
+  table.stack td::before{content:attr(data-l);display:block;font:500 11px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .chooser{padding:16px 14px 12px}
+  pre{font-size:13px}
+}
+.figs .shot{max-width:980px}
+.diagram img{min-width:0}
+@media (min-width:901px){.main .diagram{margin-left:0}}
+
+@media print{
+  .top,.ann,.chooser,.copy,.rail,.fnav,.fdone{display:none!important}
+  .flowgrid{display:block}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;overflow:visible}
+  .tbl{overflow:visible} table{table-layout:fixed}
+  .onehero{background:#fff!important;color:#000;padding:0 0 6mm}
+  .onehero h2{color:#000;font-size:28pt} .onehero .lede{color:#333}
+}
+
+/* ==== review fixes: heading leading, sizes, colours, click-path chips ==== */
+.onehero h2,.onehero h2 .bar,.chead h2,.chh,.refall>summary .sh{line-height:1.06}
+.pick em,.st .tag{font-size:11px}
+.rectag,.opt{font-size:11px}
+.facts.big6 .big,.facts .big{color:var(--ink)}
+pre,code,.mono{font-variant-ligatures:none;font-feature-settings:"calt" 0}
+.where.inl{display:inline-flex;flex-wrap:wrap;gap:3px 4px;align-items:center;padding:0;margin:0 2px;font:600 .86em/1.5 var(--mono);vertical-align:baseline}
+.where.inl>span:not(.sep){background:var(--surface-2);padding:1px 7px;border-radius:0}
+.where.inl .sep{width:6px;height:6px;border-right:2px solid var(--pink-mid);border-top:2px solid var(--pink-mid);transform:rotate(45deg);margin:0 3px 0 0;background:none;padding:0}
+.where.inl b{font-weight:700} .where.inl code{background:none;padding:0;font-size:1em}
+@media (max-width:760px){table.stack td::before{font-size:11px}}
+@media (min-width:761px){table.dests td:nth-child(-n+2){white-space:nowrap}}
+
+/* ==== one guided flow: the method cards, the numbered steps, the rail, Check it worked, the Reference ==== */
+.onehero{padding-block:34px 30px;background-color:var(--night,#060608);background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:64px 64px;border-bottom:0;color:#fff}
+.onehero::after{display:none}
+.onehero .eyebrow{display:inline-block;border:1px solid var(--teal);color:var(--teal);font:500 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:7px 12px;margin:0 0 18px}
+.onehero h2{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.005em;font-size:clamp(40px,4.2vw,62px);max-width:none;color:#fff;margin:0}
+.onehero .lede{margin-top:14px;font-size:19px;font-weight:400;color:#d9d9e0;max-width:92ch}
+.pickwrap{margin-top:-1px}
+.chooser{border:0;border-bottom:1px solid var(--line);background:#fff;padding:28px 0 22px;margin:0}
+.chh{font:800 30px/1.06 var(--display);text-transform:uppercase;letter-spacing:.01em;margin:0 0 18px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:0 0 16px}
+.card{position:relative;display:flex;flex-direction:column;gap:8px;border:2px solid var(--line);background:#fff;padding:22px 18px 16px;cursor:pointer;min-height:150px;transition:border-color .12s}
+.card:hover{border-color:var(--pink-mid)}
+.card input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.card .ct{font:800 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}
+.card .cl{font-size:15.5px;line-height:1.4;color:var(--muted)}
+.card .cc{margin-top:auto;font:500 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card .cc b{font:800 20px/1 var(--display);color:var(--ink);letter-spacing:0;margin-right:4px}
+.card .rec{position:absolute;top:-12px;left:14px;font:600 11px/1 var(--mono);font-style:normal;letter-spacing:.1em;text-transform:uppercase;background:var(--teal);color:#060608;padding:5px 8px}
+.card:has(input:checked){border-color:var(--pink);background:#fff4f8;box-shadow:inset 0 0 0 1px var(--pink)}
+.card:has(input:checked) .ct::before{content:"";display:inline-block;width:12px;height:12px;background:var(--pink);margin:0 8px 2px 0;vertical-align:middle}
+.card:has(input:focus-visible){outline:3px solid var(--pink);outline-offset:3px}
+.opts{border:1px solid var(--line);background:var(--surface)}
+.opts>summary{display:flex;align-items:baseline;gap:14px;padding:13px 16px;cursor:pointer;list-style:none}
+.opts>summary::-webkit-details-marker{display:none}
+.opts>summary>b{font:800 17px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+#optsum{color:var(--muted);font-size:15.5px;flex:1 1 auto;min-width:0}
+.optedit{font:600 14px/1 var(--body);color:var(--pink-deep);text-decoration:underline}
+.opts[open]>summary{border-bottom:1px solid var(--line)}
+.optbody{padding:14px 16px 10px}
+.flowgrid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:44px;padding-block:30px 72px;align-items:start}
+.rail{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding-right:4px}
+.railh{font:800 15px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.rail ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.rail li{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:2px;margin-left:-2px;border-left:2px solid transparent;padding:5px 0 5px 10px}
+.rail li[hidden]{display:none}
+.rail li.rx{grid-template-columns:minmax(0,1fr);padding-left:34px;margin-top:6px}
+.rail li.on{border-left-color:var(--pink)}
+.rail input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--teal-ink)}
+.rail a{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600;line-height:1.3}
+.rail li.rx a{grid-template-columns:minmax(0,1fr);color:var(--muted)}
+.rail a b{font:800 16px/1.3 var(--display);color:var(--muted)}
+.rail li.on a b{color:var(--pink-deep)}
+.rail li.ticked a{color:var(--muted);text-decoration:line-through}
+.rail a:hover span{text-decoration:underline}
+.flow{list-style:none;margin:0;padding:0}
+.fstep{border:1px solid var(--line);background:#fff;margin:0 0 24px;scroll-margin-top:84px}
+.fstep[hidden]{display:none}
+.fhead{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:20px;align-items:start;padding:22px 24px 16px;border-bottom:1px solid var(--line)}
+.fnum{display:grid;place-items:center;width:72px;height:72px;background:var(--ink);color:#fff;font:800 44px/1 var(--display)}
+.fstep.ticked .fnum{background:var(--teal-ink)}
+.fhead h3{font:800 27px/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;margin:4px 0 8px}
+.fwhy{margin:0;color:var(--muted);font-size:17px;line-height:1.45;max-width:80ch}
+.fdone{display:inline-flex;gap:6px;align-items:center;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;margin-top:8px}
+.fdone input{width:18px;height:18px;margin:0;accent-color:var(--teal-ink)}
+.fbody{padding:18px 24px 8px}
+.fbody .qacts{margin:0 0 12px}
+.files{margin:12px 0}
+.files .fh{margin:0 0 4px;font-size:15.5px;color:var(--muted)}
+.files .fh b{color:var(--ink);margin-right:6px}
+.more{border-top:1px solid var(--line)}
+.more>summary{cursor:pointer;list-style:none;padding:13px 24px;font:700 16px/1.2 var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--pink-deep);display:flex;gap:10px;align-items:center}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--pink-mid);border-bottom:2px solid var(--pink-mid);transform:rotate(-45deg);transition:transform .15s}
+.more[open]>summary::before{transform:rotate(45deg)}
+.more>.qmb{padding:4px 24px 18px}
+.rpart{margin:18px 0 0;padding-top:14px;border-top:1px dashed var(--line)}
+.rpart[hidden]{display:none}
+.rpart>h4{font:800 20px/1.15 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0 0 8px}
+.fnav{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0;padding:12px 24px;border-top:1px solid var(--line);background:var(--surface);font-size:15.5px}
+.fnav a{color:var(--pink-deep);font-weight:600}
+.fnav .nextlink span{font-weight:700}
+.fnav .totop{color:var(--muted)}
+.check{border-top:6px solid var(--blue);background:#fff;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:24px 24px 20px;margin:8px 0 28px;scroll-margin-top:84px}
+.chead{display:flex;gap:20px;align-items:center;margin:0 0 16px}
+.chead h2{font:800 38px/1.06 var(--display);text-transform:uppercase;margin:0}
+.check>h2{margin:0}
+.check>h4{font:800 20px/1.2 var(--display);text-transform:uppercase;margin:24px 0 10px}
+.refsec{scroll-margin-top:84px}
+.refall{border:1px solid var(--line);border-top:6px solid var(--amber);background:#fff}
+.refall>summary{cursor:pointer;list-style:none;padding:20px 24px;display:flex;flex-direction:column;gap:6px}
+.refall>summary::-webkit-details-marker{display:none}
+.refall>summary .sh{font:800 34px/1.06 var(--display);text-transform:uppercase}
+.refall>summary .refline{color:var(--muted);font-size:16px}
+.refall>summary .sh::after{content:"Open";font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--pink-deep);border:1px solid var(--pink-mid);padding:4px 8px;margin-left:14px;vertical-align:middle}
+.refall[open]>summary .sh::after{content:"Close"}
+.refbody{padding:0 24px 20px}
+@media (max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.flowgrid{grid-template-columns:230px minmax(0,1fr);gap:28px}}
+@media (max-width:760px){.cards{grid-template-columns:minmax(0,1fr)}.flowgrid{grid-template-columns:minmax(0,1fr)}.rail{position:static;max-height:none}.fhead{grid-template-columns:52px minmax(0,1fr)}.fnum{width:52px;height:52px;font-size:30px}.fdone{grid-column:2}}
+.flowfoot{font-size:16px;color:var(--muted);margin:0 0 10px;max-width:90ch}
+.flowfoot a{color:var(--pink-deep);font-weight:600}
+.need{border-top:0;padding-top:0;margin:0 0 16px}
+.need .tbl{margin:6px 0 0}
+.rail li.rx.rcheck{grid-template-columns:24px minmax(0,1fr);padding-left:10px}
+.rail li.rx.rcheck a{grid-column:2;grid-template-columns:30px minmax(0,1fr);color:var(--ink)}
+.need td:first-child{min-width:170px;overflow-wrap:normal}
+.need td:last-child{min-width:190px;overflow-wrap:normal}
+/* Round 4A: the Deploy to Azure buttons beside each item, and the full queries */
+.deploybtn{font-size:14px;padding:8px 12px;white-space:nowrap}
+.deployrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* ==== Sentinel Discovery: only what the playbook's sheets do not carry ==== */
+.cards.dcards{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-m][hidden]{display:none!important}
+.qcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:10px 0}
+.qcol{border:1px solid var(--line);padding:14px 16px;background:#fff}
+.qcol .vh{font:800 18px/1.1 var(--display);text-transform:uppercase;margin:0 0 8px}
+.qcol.add{border-top:4px solid var(--teal)} .qcol.keep{border-top:4px solid var(--blue)}
+.qcol ul{margin:0;padding-left:18px} .qcol li{margin:0 0 6px}
+.check .muted{margin:14px 0 0}
+</style></head><body><div class="ann">Sentinel Discovery · <b>Pick how you run it, then follow its steps</b> · <a href="#steps">Go to the steps</a></div><header class="top"><div class="wrap topin"><a class="brand" href="#top" aria-label="Back to the top"><svg class="logo" role="img" aria-label="Abstract Security" width="790" height="150" viewBox="0 0 790 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#white-clip0_423_1113)">
+<mask id="white-mask0_423_1113" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="169" height="150">
+<path d="M168.948 0H0V149.981H168.948V0Z" fill="white"/>
+</mask>
+<g mask="url(#white-mask0_423_1113)">
+<path d="M153.268 146.625L133.228 109.622C142.25 107.978 152.641 107.864 160.971 112.129C163.164 113.252 165.226 114.717 166.595 116.736C171.065 123.297 168.525 134.367 164.055 140.26C161.68 143.385 158.397 146.201 154.291 148.627C154.06 148.188 153.746 147.569 153.284 146.625H153.268Z" fill="#E8005D"/>
+<path d="M16.4096 118.411C15.5354 118.313 14.6942 118.085 13.9025 117.694C12.0882 116.782 10.7852 115.074 10.01 113.218C7.10698 106.233 9.15228 97.296 11.7748 90.5566C14.2654 84.1754 18.5043 78.3471 22.0176 72.4865C25.4319 65.7471 29.9017 59.3656 33.7943 52.8865C35.9055 49.3539 39.0558 46.6352 42.8825 45.0236C47.1709 43.2166 53.7025 41.084 60.5145 41.084C60.5145 41.084 61.0753 41.084 61.2237 41.084H61.5866H61.7186H62.0485C66.9308 41.2794 71.6151 42.4352 76.0189 44.5189C75.458 44.2585 69.3221 52.2678 68.7781 52.9516C65.4459 57.0703 62.2959 61.3191 59.2775 65.6659C53.785 73.5446 48.8203 81.7661 44.202 90.1822C41.9918 94.2031 39.6497 98.2568 37.6869 102.392C35.7241 106.527 34.4375 110.401 31.0068 113.38C28.5657 115.497 25.4978 116.734 22.3805 117.645C20.4507 118.199 18.3724 118.638 16.4096 118.411Z" fill="#C2004C"/>
+<path d="M108.458 64.661C103.922 57.4981 96.2852 47.6491 85.4487 40.9095L83.0574 39.4769C76.5584 35.635 69.4828 33.5838 62.0275 33.3559C61.5657 33.3396 61.0708 33.3396 60.5925 33.3396C54.2423 33.3396 48.5024 34.6257 43.7852 36.2211L47.2654 30.4419L48.7168 28.0814L50.8446 24.5325L51.8342 22.8884C54.6052 18.265 57.7061 14.2278 61.0214 10.8579L61.3677 10.5161C62.0605 9.84864 62.7365 9.19744 63.4295 8.59515C64.2045 7.91141 65.0295 7.24397 65.8871 6.60908C66.7779 5.9416 67.6518 5.33927 68.5263 4.78577C68.8725 4.55786 69.1529 4.37879 69.4334 4.24856L69.8784 4.02065L69.9611 3.93925C70.1263 3.84158 70.291 3.7439 70.4562 3.64622L70.9176 3.41832C71.6437 3.04389 72.4187 2.66947 73.3752 2.24621L73.5236 2.18109C74.7111 1.70899 75.7997 1.33457 76.8388 1.02526L77.0535 0.976423C77.6307 0.829913 78.1584 0.683396 78.7362 0.585722L80.6987 0.243857C81.8036 0.0973438 82.9091 0.0322266 84.0139 0.0322266C85.0199 0.0322266 86.0922 0.0973439 87.214 0.227578C87.6096 0.276416 88.0221 0.341533 88.4178 0.40665L88.451 0.439209L89.4406 0.602001C89.6385 0.634559 89.8363 0.683396 90.0673 0.732233C90.5455 0.84619 90.9743 0.960146 91.3706 1.09038L91.7662 1.20434C92.0629 1.30201 92.3765 1.38341 92.6733 1.49736L93.3168 1.72527L93.9597 1.96946C94.3559 2.13225 94.7847 2.31132 95.2135 2.50668C96.1043 2.89738 97.0114 3.3532 97.9347 3.89041C98.8255 4.39507 99.7163 4.94857 100.673 5.59974C103.395 7.50443 106.05 9.91373 108.54 12.7138C109.827 14.1626 111.097 15.7906 112.334 17.5324C113.736 19.5023 114.957 21.7976 115.98 24.386C116.408 25.4442 116.721 26.5511 116.92 27.6744C117.332 29.9372 117.612 31.7605 117.711 32.9326C117.744 33.2908 117.777 33.6489 117.777 33.9908V34.1861C117.81 34.4304 117.827 34.6583 117.827 34.9187V35.0815C117.859 35.6838 117.876 36.3024 117.876 36.9536C117.876 42.7816 116.804 48.4143 114.692 53.705L114.627 53.8678C114.577 53.998 114.528 54.112 114.478 54.2259L114.396 54.405L114.33 54.5841L114.264 54.7306L114.214 54.8771C114.214 54.8771 114.148 55.0399 114.115 55.1213C112.647 58.4748 110.751 61.6818 108.441 64.7261L108.458 64.661Z" fill="url(#white-paint0_linear_423_1113)"/>
+<path d="M28.293 149.977C26.5611 149.977 24.8292 149.83 23.1303 149.505C19.0068 148.723 15.1142 146.949 11.733 144.523C8.35171 142.098 5.3663 138.891 3.28805 135.228C2.80973 134.398 2.39738 133.535 2.01802 132.655C1.42423 131.239 0.962403 129.791 0.632525 128.293C0.550053 127.87 0.467583 127.446 0.385113 127.007L0.302643 126.567C0.236668 126.176 0.187186 125.721 0.137704 125.248C0.0882215 124.744 0.0552337 124.207 0.0387397 123.719V123.328C0.00575178 122.856 -0.0107422 122.465 -0.0107422 122.09C-0.0107422 121.521 0.0882215 119.111 0.137704 118.753C0.137704 118.753 0.220173 117.907 0.269656 117.614L0.418101 116.523C0.418101 116.523 0.583041 115.53 0.583041 115.497C0.583041 115.497 1.22631 112.323 1.30878 112.03C1.82009 115.188 2.79323 117.858 4.21171 119.99C6.35593 123.067 9.48976 125.086 13.1844 125.867C16.3843 126.535 19.7325 126.29 22.9159 125.607C28.9197 124.304 34.1813 121.407 39.6243 118.737C42.4778 117.337 45.2652 115.823 48.0362 114.293C56.0688 109.914 63.9858 105.307 71.8533 100.651C78.6653 96.6295 85.6588 92.7716 92.2568 88.4247L93.1469 87.8712L93.7905 87.4968L93.8236 87.4646C94.1041 87.3016 94.3845 87.1224 94.665 86.9433L95.7204 86.3086L95.803 86.2113C101.576 82.5319 106.573 78.446 110.697 74.0179C115.315 69.0524 118.927 63.583 121.418 57.7385C123.81 52.1873 125.195 46.2779 125.558 40.1406L134.118 55.2804L136.131 58.7479L152.195 87.0084L153.037 88.5065C154.439 90.997 157.985 97.4111 161.185 103.825C159.997 103.37 158.744 102.978 157.391 102.621C156.93 102.474 156.468 102.36 155.99 102.246C155.263 102.083 154.554 101.92 153.795 101.79L152.74 101.595C151.866 101.449 150.926 101.318 149.986 101.204L149.771 101.172H149.557C149.293 101.123 149.012 101.09 148.715 101.074C148.303 101.025 147.891 101.009 147.479 100.976C146.192 100.895 145.021 100.862 143.8 100.862C138.308 100.862 132.42 101.644 126.317 103.174C117.888 105.323 108.916 108.937 99.5965 113.967L99.1345 114.114L98.9367 114.293L98.8704 114.325L98.8209 114.374C94.5986 116.881 90.36 119.388 86.1371 121.895C82.1621 124.255 78.187 126.6 74.212 128.944C70.6 131.077 66.9712 133.226 63.3429 135.358C60.1758 137.23 57.009 139.086 53.8421 140.942C50.3783 142.977 46.9476 145.061 43.2365 146.64C41.3067 147.47 39.3439 148.17 37.3152 148.723C34.3627 149.521 31.2948 149.993 28.227 149.977H28.293Z" fill="#FF216B"/>
+</g>
+<path d="M789.975 128.596H778.419C767.183 128.596 761.167 126.715 755.94 122.484C750.563 118.095 747.552 111.982 747.552 101.481V59.634H735.996V45.5282H747.552V18.8838H766.075V45.5282H789.499V59.634H766.075V93.018C766.075 98.6604 765.599 106.497 770.983 110.885C775.095 114.334 782.063 114.49 785.387 114.49H789.975V128.596Z" fill="white"/>
+<path d="M731.933 128.596H691.569C685.234 128.596 674.154 127.342 666.554 118.408C659.593 110.258 658.961 99.9136 658.961 88.159C658.961 78.2844 659.117 64.022 668.457 54.4615C671.938 51.0134 679.061 45.5278 694.098 45.5278H730.03V59.6337H700.114C687.606 59.6337 681.597 65.7464 679.537 72.7989C678.273 77.1873 678.11 85.9648 678.11 88.472C678.11 93.3309 678.586 101.324 680.802 105.713C684.921 113.706 694.098 114.49 701.854 114.49H731.933V128.596Z" fill="white"/>
+<path d="M577.332 45.5278H624.976C632.1 45.5278 638.591 48.0355 642.391 51.9538C645.871 55.5586 648.563 62.2983 648.563 71.545V114.646C648.563 117.624 648.244 122.326 645.239 125.304C642.228 128.282 637.64 128.596 633.683 128.596H593.635C589.045 128.596 583.188 128.596 578.44 124.52C571.633 118.721 571.158 108.064 571.158 101.951C571.158 94.5848 571.95 87.2187 578.281 81.7326C583.505 77.1873 589.203 76.8743 593.635 76.8743H630.04V71.0751C630.04 68.5673 629.727 65.7464 627.668 63.2386C625.135 60.1039 621.494 59.6337 618.645 59.6337H577.332V45.5278ZM630.04 90.9799H599.176C597.909 90.9799 594.427 91.1367 592.369 93.8014C591.736 94.5848 590.311 96.7791 590.311 102.735C590.311 105.242 590.628 109.631 592.844 111.982C594.11 113.236 596.485 114.49 598.859 114.49H624.66C625.768 114.49 627.511 114.49 628.776 113.549C630.04 112.452 630.04 111.355 630.04 110.101V90.9799Z" fill="white"/>
+<path d="M523.756 128.596V76.8743C523.756 67.7838 525.338 58.85 532.462 52.7374C540.218 45.998 551.14 45.5278 557.629 45.5278H570.134V59.6337H562.378C557.471 59.6337 550.981 60.2606 546.549 65.4328C543.067 69.6644 542.275 75.4636 542.275 81.7326V128.596H523.756Z" fill="white"/>
+<path d="M517.453 128.596H505.898C494.66 128.596 488.645 126.715 483.421 122.484C478.039 118.095 475.032 111.982 475.032 101.481V59.634H463.477V45.5282H475.032V18.8838H493.552V45.5282H516.978V59.634H493.552V93.018C493.552 98.6604 493.077 106.497 498.458 110.885C502.574 114.334 509.539 114.49 512.863 114.49H517.453V128.596Z" fill="white"/>
+<path d="M385.227 128.596V114.49H432.397C434.297 114.49 436.829 114.177 438.57 112.139C440.153 110.415 440.153 108.221 440.153 106.967C440.153 104.772 439.837 102.578 437.779 100.698C436.513 99.6005 434.297 98.5028 422.583 95.3683L406.438 90.9799C397.574 88.6289 391.401 85.4944 388.077 80.9491C384.753 76.4039 384.119 70.9183 384.119 66.8435C384.119 62.7681 384.753 57.2827 388.077 52.7374C392.984 45.998 401.056 45.5278 408.179 45.5278H455.507V59.6337H411.029C408.97 59.6337 406.597 59.6337 404.538 61.201C402.322 62.9249 402.164 64.9623 402.164 67.1565C402.164 69.5076 402.322 71.545 404.855 73.583C407.229 75.4636 413.086 77.1873 415.302 77.8146L433.347 82.8297C443.319 85.6512 450.125 87.8454 454.241 92.2338C458.515 96.7791 459.306 102.892 459.306 107.437C459.306 117.468 455.507 122.64 452.341 125.148C448.068 128.282 442.845 128.596 438.887 128.596H385.227Z" fill="white"/>
+<path d="M298.07 18.8838H316.59V45.5282H341.125C351.255 45.5282 363.285 47.0955 370.408 59.1639C374.998 66.8436 375.948 77.0312 375.948 87.5325C375.948 101.011 373.89 109.318 370.566 114.96C363.76 126.558 351.413 128.596 341.6 128.596H315.165C310.417 128.596 305.668 128.439 301.869 124.991C298.545 121.856 298.07 117.938 298.07 114.647V18.8838ZM316.59 59.634V107.594C316.59 109.318 316.432 111.512 317.857 113.08C319.123 114.333 321.022 114.49 322.921 114.49H336.376C341.283 114.49 349.673 114.177 353.946 106.026C355.054 103.832 356.795 99.287 356.795 88.3159C356.795 75.1507 354.579 69.9781 353.946 68.7242C350.305 61.0446 342.708 59.634 337.009 59.634H316.59Z" fill="white"/>
+<path d="M214.228 45.5278H261.872C268.995 45.5278 275.485 48.0355 279.284 51.9538C282.767 55.5586 285.457 62.2983 285.457 71.545V114.646C285.457 117.624 285.141 122.326 282.133 125.304C279.126 128.282 274.535 128.596 270.578 128.596H230.532C225.941 128.596 220.084 128.596 215.336 124.52C208.529 118.721 208.055 108.064 208.055 101.951C208.055 94.5848 208.846 87.2187 215.177 81.7326C220.401 77.1873 226.099 76.8743 230.532 76.8743H266.938V71.0751C266.938 68.5673 266.621 65.7464 264.563 63.2386C262.031 60.1039 258.39 59.6337 255.541 59.6337H214.228V45.5278ZM266.938 90.9799H236.072C234.805 90.9799 231.323 91.1367 229.265 93.8014C228.632 94.5848 227.207 96.7791 227.207 102.735C227.207 105.242 227.524 109.631 229.74 111.982C231.006 113.236 233.38 114.49 235.755 114.49H261.556C262.664 114.49 264.405 114.49 265.671 113.549C266.938 112.452 266.938 111.355 266.938 110.101V90.9799Z" fill="white"/>
+</g>
+<defs>
+<linearGradient id="white-paint0_linear_423_1113" x1="66.0417" y1="9.0674" x2="112.992" y2="58.4591" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FF216B"/>
+<stop offset="0.671702" stop-color="#E8005D"/>
+</linearGradient>
+<clipPath id="white-clip0_423_1113">
+<rect width="790" height="150" fill="white"/>
+</clipPath>
+</defs>
+</svg>
+</a><span class="for">Microsoft Sentinel</span><div class="topact"><a class="btn ghost" href="#reference">Reference</a></div></div></header><main id="top"><section class="hero onehero"><div class="wrap"><p class="eyebrow">Read-only inventory · Microsoft Sentinel</p><h2>Sentinel <span class="bar">Discovery</span></h2><p class="lede">A read-only inventory of one Microsoft Sentinel workspace: its tables and volumes, connectors, collection rules, agents, detections and settings, written to files you keep.</p></div></section><div class="wrap pickwrap"><section class="chooser" id="chooser" aria-label="How you run it"><h3 class="chh">Choose how you <span class="bar">run it</span></h3><div class="cards dcards" role="radiogroup" aria-label="How you run it"><label class="card"><input type="radio" name="method" value="form" data-hash="deploy-to-azure" checked><span class="ct">Deploy to Azure<em class="rec">Recommended</em></span><span class="cl">Most teams. A portal form with help on every field. Nothing to install, and the report lands in a storage account you own.</span><span class="cc"><b>7</b> steps</span></label><label class="card"><input type="radio" name="method" value="cli" data-hash="azure-cli"><span class="ct">Azure CLI</span><span class="cl">Teams that script their deployments, or want to run the same inventory again with the same values.</span><span class="cc"><b>8</b> steps</span></label><label class="card"><input type="radio" name="method" value="ps" data-hash="powershell"><span class="ct">PowerShell script</span><span class="cl">A quick run with nothing deployed in Azure: one script in Cloud Shell or on a workstation, one zip out.</span><span class="cc"><b>7</b> steps</span></label></div><p class="chlead">Every method runs the same read-only inventory. The form and the Azure CLI deploy it into your subscription and also write an HTML report; the script runs where you are and writes one zip.</p></section></div><div class="wrap flowgrid" id="steps"><nav class="rail" aria-label="Your steps"><p class="railh">Your steps</p><ol><li data-step="s-before" data-m="form cli ps"><input type="checkbox" data-tick="s-before" aria-label="Check who can run it done"><a href="#s-before"><b>1</b><span>Check who can run it</span></a></li><li data-step="s-form-deploy" data-m="form"><input type="checkbox" data-tick="s-form-deploy" aria-label="Deploy with the form done"><a href="#s-form-deploy"><b>2</b><span>Deploy with the form</span></a></li><li data-step="s-cli-signin" data-m="cli" hidden><input type="checkbox" data-tick="s-cli-signin" aria-label="Download the files and sign in done"><a href="#s-cli-signin"><b></b><span>Download the files and sign in</span></a></li><li data-step="s-cli-deploy" data-m="cli" hidden><input type="checkbox" data-tick="s-cli-deploy" aria-label="Deploy the template done"><a href="#s-cli-deploy"><b></b><span>Deploy the template</span></a></li><li data-step="s-outputs" data-m="form cli"><input type="checkbox" data-tick="s-outputs" aria-label="Read the outputs done"><a href="#s-outputs"><b>3</b><span>Read the outputs</span></a></li><li data-step="s-report" data-m="form cli"><input type="checkbox" data-tick="s-report" aria-label="Open the report done"><a href="#s-report"><b>4</b><span>Open the report</span></a></li><li data-step="s-ps-upload" data-m="ps" hidden><input type="checkbox" data-tick="s-ps-upload" aria-label="Open Cloud Shell and upload the script done"><a href="#s-ps-upload"><b></b><span>Open Cloud Shell and upload the script</span></a></li><li data-step="s-ps-run" data-m="ps" hidden><input type="checkbox" data-tick="s-ps-run" aria-label="Run the inventory done"><a href="#s-ps-run"><b></b><span>Run the inventory</span></a></li><li data-step="s-ps-download" data-m="ps" hidden><input type="checkbox" data-tick="s-ps-download" aria-label="Keep the zip done"><a href="#s-ps-download"><b></b><span>Keep the zip</span></a></li><li data-step="s-workbook" data-m="form cli ps"><input type="checkbox" data-tick="s-workbook" aria-label="Open the inventory workbook (optional) done"><a href="#s-workbook"><b>5</b><span>Open the inventory workbook (optional)</span></a></li><li data-step="s-send" data-m="form cli ps"><input type="checkbox" data-tick="s-send" aria-label="Send it to Abstract (optional) done"><a href="#s-send"><b>6</b><span>Send it to Abstract (optional)</span></a></li><li class="rx rcheck"><a href="#check"><b id="railcheck">7</b><span>Check it worked</span></a></li><li class="rx"><a href="#reference"><b></b><span>Reference</span></a></li></ol></nav><div class="fmain"><ol class="flow"><li class="fstep" id="s-before" data-m="form cli ps"><div class="fhead"><span class="fnum" aria-hidden="true">1</span><div class="ftit"><h3>Check who can run it</h3><p class="fwhy">The inventory only reads, but the account that starts it needs the roles below.</p></div><label class="fdone"><input type="checkbox" data-tick="s-before"><span>Done</span></label></div><div class="fbody"><div data-m="form cli"><div class="tbl"><table class="stack"><thead><tr><th>Role</th><th>Where</th><th>Why</th></tr></thead><tbody><tr><td data-l="Role">Owner, or Contributor plus Role Based Access Control Administrator</td><td data-l="Where">The resource group you deploy into, and the workspace's resource group</td><td data-l="Why">Create the resources, and give the discovery identity its read roles.</td></tr><tr><td data-l="Role">The same</td><td data-l="Where">The workspace's subscription, only with Reader on the subscription on</td><td data-l="Why">Give the identity Reader there, so it can list collection rules, endpoints, workbooks and playbooks.</td></tr></tbody></table></div><p>The subscription must have the <code>Microsoft.ContainerInstance</code> resource provider registered: the two scripts run in short-lived containers.</p></div><div data-m="ps"><div class="tbl"><table class="stack"><thead><tr><th>Role</th><th>Where</th><th>Why</th></tr></thead><tbody><tr><td data-l="Role">Microsoft Sentinel Reader</td><td data-l="Where">The workspace's resource group</td><td data-l="Why">Read rules, connectors, content and settings.</td></tr><tr><td data-l="Role">Log Analytics Reader</td><td data-l="Where">The workspace's resource group</td><td data-l="Why">Run the read queries on the workspace's tables.</td></tr><tr><td data-l="Role">Reader</td><td data-l="Where">Each subscription with collection rules, endpoints, workbooks or the sending servers</td><td data-l="Why">List those resources. Without it they are recorded as not read.</td></tr><tr><td data-l="Role">Global Reader in Microsoft Entra ID (optional)</td><td data-l="Where">The tenant</td><td data-l="Why">Licence counts and the app-registration setting. Leave it out with -SkipEntra.</td></tr></tbody></table></div><p>Assign the roles at resource group or subscription level. If a role is missing, the script keeps going and names the role that would fill the gap.</p></div><p class="qdone"><b>Done when</b> <span data-m="form cli">You hold Owner, or Contributor plus Role Based Access Control Administrator, on both resource groups.</span><span data-m="ps">You hold Microsoft Sentinel Reader and Log Analytics Reader on the workspace's resource group.</span></p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>The template gives its own identity Reader, Microsoft Sentinel Reader and Log Analytics Reader on the workspace's resource group, Storage Blob Data Contributor on the output container only, and, when you leave it on, Reader on the workspace's subscription. The identity cannot hold a Microsoft Entra role, so the template run leaves out the licence counts and the app-registration setting.</p><p>Every permission, and why it is needed, is in the Reference.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-form-deploy" data-m="form"><div class="fhead"><span class="fnum" aria-hidden="true">2</span><div class="ftit"><h3>Deploy with the form</h3><p class="fwhy">The form creates an identity, a storage account and two short scripts in your subscription, and runs the inventory from there.</p></div><label class="fdone"><input type="checkbox" data-tick="s-form-deploy"><span>Done</span></label></div><div class="fbody"><p><a class="btn" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-discovery%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-discovery%2FcreateUiDefinition.json" target="_blank" rel="noopener">Deploy to Azure</a></p><ol class="qacts"><li>If the portal asks whether you trust the authors' code, select <b>Yes, I trust the authors</b>. The form then shows its own tabs and help.</li><li>On <b>Basics</b>, choose the subscription and a new resource group for the discovery, for example <code>sentinel-discovery</code>. A dedicated group makes cleanup one step.</li><li>On <b>Workspace</b>, pick the workspace to read. If it is not listed, switch <b>How to choose the workspace</b> to enter it yourself.</li><li>On <b>What to read</b>, keep the 30-day window unless Abstract asked for another.</li><li>On <b>Output</b>, keep <b>Install the inventory workbook</b>, <b>Let me open the report</b> and <b>Reader on the workspace's subscription</b> on. Leave <b>Send a copy to Abstract</b> off unless you agreed to send it.</li><li>Select <b>Review + create</b>, then <b>Create</b>.</li></ol><div class="figs"><figure class="shot"><button class="zoom" type="button" data-src="shots/form-basics.webp" aria-label="The form&#x27;s Basics tab: subscription, a resource group for the discovery, region and setup depth."><img src="shots/form-basics.webp" alt="The form&#x27;s Basics tab: subscription, a resource group for the discovery, region and setup depth." loading="lazy"></button><figcaption>The form&#x27;s Basics tab: subscription, a resource group for the discovery, region and setup depth.</figcaption></figure><figure class="shot"><button class="zoom" type="button" data-src="shots/form-workspace.webp" aria-label="The Workspace tab lists the Sentinel workspaces you can see."><img src="shots/form-workspace.webp" alt="The Workspace tab lists the Sentinel workspaces you can see." loading="lazy"></button><figcaption>The Workspace tab lists the Sentinel workspaces you can see.</figcaption></figure><figure class="shot"><button class="zoom" type="button" data-src="shots/form-output.webp" aria-label="The Output tab: the workbook, opening the report, Reader on the subscription and sending a copy to Abstract."><img src="shots/form-output.webp" alt="The Output tab: the workbook, opening the report, Reader on the subscription and sending a copy to Abstract." loading="lazy"></button><figcaption>The Output tab: the workbook, opening the report, Reader on the subscription and sending a copy to Abstract.</figcaption></figure></div><div class="files"><p class="fh"><b>Downloads</b></p><ul class="dls"><li><a class="dl" href="files/azuredeploy.json" download>azuredeploy.json</a><span>The ARM template. It creates the identity, the storage account, the two scripts and the workbook, and runs the inventory.</span></li><li><a class="dl" href="files/createUiDefinition.json" download>createUiDefinition.json</a><span>The portal form the Deploy to Azure button opens with the template.</span></li></ul></div><p class="qdone"><b>Done when</b> The deployment shows <b>Your deployment is complete</b>. Expect 5 to 15 minutes; most of it is waiting for the role assignments to take effect.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Behind the button is the same <code>azuredeploy.json</code> and <code>createUiDefinition.json</code> you can download here. The button loads them from Abstract's public template repository; nothing is fetched while the deployment runs.</p><p>Setup depth <b>Every setting</b> shows the sender breakdown window, the number of tables to profile, the storage account name, the role wait and how long Azure keeps the script logs.</p><p>To run the inventory again later, deploy again with the same values. Each run writes a new folder.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-cli-signin" data-m="cli" hidden><div class="fhead"><span class="fnum" aria-hidden="true"></span><div class="ftit"><h3>Download the files and sign in</h3><p class="fwhy">The commands read the template from the folder the zip unpacks to.</p></div><label class="fdone"><input type="checkbox" data-tick="s-cli-signin"><span>Done</span></label></div><div class="fbody"><ol class="qacts"><li>Download <a class="dl" href="files/sentinel-discovery.zip" download>sentinel-discovery.zip</a> and unzip it. It unpacks to one folder, <code>sentinel-discovery</code>.</li><li>Open a shell with the Azure CLI in the folder that contains <code>sentinel-discovery</code>, then sign in and choose the subscription that will hold the discovery.</li></ol><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>az login
+az account set --subscription &lt;subscription-id&gt;</code></pre></div><div class="files"><p class="fh"><b>Downloads</b></p><ul class="dls"><li><a class="dl" href="files/sentinel-discovery.zip" download>sentinel-discovery.zip</a><span>Every file on this page in one folder, sentinel-discovery.</span></li></ul></div><p class="qdone"><b>Done when</b> <code>az account show</code> names the subscription you chose.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Azure Cloud Shell (Bash) already has the Azure CLI and is signed in: upload the zip with Manage files, then <code>unzip sentinel-discovery.zip</code>.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-cli-deploy" data-m="cli" hidden><div class="fhead"><span class="fnum" aria-hidden="true"></span><div class="ftit"><h3>Deploy the template</h3><p class="fwhy">One deployment creates the identity, the storage account and the two scripts, and runs the inventory.</p></div><label class="fdone"><input type="checkbox" data-tick="s-cli-deploy"><span>Done</span></label></div><div class="fbody"><p>Replace each value in angle brackets. Use a new resource group that holds only the discovery: cleanup deletes the whole group.</p><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>cd sentinel-discovery
+az group create -n &lt;discovery-resource-group&gt; -l &lt;region&gt;
+az deployment group create -g &lt;discovery-resource-group&gt; -n azure-destination-sentinel-discovery \
+  --template-file azuredeploy.json \
+  --parameters workspaceName=&lt;workspace-name&gt; workspaceResourceGroup=&lt;workspace-resource-group&gt;</code></pre></div><div class="files"><p class="fh"><b>Downloads</b></p><ul class="dls"><li><a class="dl" href="files/azuredeploy.json" download>azuredeploy.json</a><span>The ARM template. It creates the identity, the storage account, the two scripts and the workbook, and runs the inventory.</span></li><li><a class="dl" href="files/parameters.example.json" download>parameters.example.json</a><span>A parameters file with the one required value. Copy it, add the parameters you want to change and pass it with --parameters @file.</span></li></ul></div><p class="qdone"><b>Done when</b> The command returns with <code>"provisioningState": "Succeeded"</code>. Expect 5 to 15 minutes.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Add <code>NAME=VALUE</code> pairs after <code>--parameters</code> to change any setting in the Reference, for example <code>days=14</code>, <code>skipRuleQueryText=true</code> or <code>deployWorkbook=false</code>. <code>parameters.example.json</code> is a parameters file to copy; pass it with <code>--parameters @your-file.json</code>.</p><p>Preview the change first with <code>az deployment group what-if</code> and the same arguments; it changes nothing.</p><p>To run the inventory again later, run the same command. Each run writes a new folder.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-outputs" data-m="form cli"><div class="fhead"><span class="fnum" aria-hidden="true">3</span><div class="ftit"><h3>Read the outputs</h3><p class="fwhy">The outputs say how much of the workspace was read and where the report is.</p></div><label class="fdone"><input type="checkbox" data-tick="s-outputs"><span>Done</span></label></div><div class="fbody"><div data-m="form"><ol class="qacts"><li>In the finished deployment, select <span class="where inl"><span>Outputs</span></span>.</li></ol></div><div data-m="cli"><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>az deployment group show -g &lt;discovery-resource-group&gt; -n azure-destination-sentinel-discovery --query properties.outputs</code></pre></div></div><div class="figs" data-m="form"><figure class="shot"><button class="zoom" type="button" data-src="shots/deploy-outputs.webp" aria-label="The deployment&#x27;s Outputs: areas read, read errors and the address of the report."><img src="shots/deploy-outputs.webp" alt="The deployment&#x27;s Outputs: areas read, read errors and the address of the report." loading="lazy"></button><figcaption>The deployment&#x27;s Outputs: areas read, read errors and the address of the report.</figcaption></figure></div><p class="qdone"><b>Done when</b> <code>areasRead</code> shows how many areas were read completely, and <code>reportBlobUrl</code> ends in <code>report.html</code>.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p><code>readErrors</code> counts the reads that failed and <code>readsRefused</code> the ones refused for a missing role. Each one is listed, with the role that would grant it, in <code>read_errors.csv</code> next to the report.</p><p>Every output is described in the Reference.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-report" data-m="form cli"><div class="fhead"><span class="fnum" aria-hidden="true">4</span><div class="ftit"><h3>Open the report</h3><p class="fwhy">report.html is the inventory in one self-contained page; the zip beside it holds the same data as CSV files.</p></div><label class="fdone"><input type="checkbox" data-tick="s-report"><span>Done</span></label></div><div class="fbody"><div data-m="form"><ol class="qacts"><li>Open the storage account named in the outputs, then <span class="where inl"><span>Containers</span><span class="sep" aria-hidden="true"></span><span>sentinel-discovery</span><span class="sep" aria-hidden="true"></span><span>runs</span></span>, your workspace, and the run's timestamp.</li><li>If the portal says you lack permission, set <b>Authentication method</b> to <b>Microsoft Entra user account</b> at the top of the container.</li><li>Select <code>report.html</code>, then <b>Download</b>, and open the file in a browser.</li></ol></div><div data-m="cli"><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>SA=$(az deployment group show -g &lt;discovery-resource-group&gt; -n azure-destination-sentinel-discovery --query properties.outputs.storageAccountName.value -o tsv)
+RUN=$(az deployment group show -g &lt;discovery-resource-group&gt; -n azure-destination-sentinel-discovery --query properties.outputs.runPrefix.value -o tsv)
+az storage blob download --auth-mode login --account-name &quot;$SA&quot; -c sentinel-discovery -n &quot;$RUN/report.html&quot; -f report.html
+az storage blob download --auth-mode login --account-name &quot;$SA&quot; -c sentinel-discovery -n &quot;$RUN/inventory.zip&quot; -f inventory.zip</code></pre></div><p>Open <code>report.html</code> in a browser.</p></div><div class="figs"><figure class="shot"><button class="zoom" type="button" data-src="shots/storage-run.webp" aria-label="The run&#x27;s folder in the storage account: the report, the zip, the CSV files and the read errors."><img src="shots/storage-run.webp" alt="The run&#x27;s folder in the storage account: the report, the zip, the CSV files and the read errors." loading="lazy"></button><figcaption>The run&#x27;s folder in the storage account: the report, the zip, the CSV files and the read errors.</figcaption></figure><figure class="shot"><button class="zoom" type="button" data-src="shots/report.webp" aria-label="The report opens in any browser and needs no network access."><img src="shots/report.webp" alt="The report opens in any browser and needs no network access." loading="lazy"></button><figcaption>The report opens in any browser and needs no network access.</figcaption></figure></div><p class="qdone"><b>Done when</b> <code>report.html</code> opens and names your workspace at the top.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Each run writes one folder, <code>runs/&lt;workspace&gt;/&lt;timestamp&gt;</code>, in the container <code>sentinel-discovery</code>:</p><div class="tbl"><table class="stack"><thead><tr><th>File</th><th>What it holds</th></tr></thead><tbody><tr><td data-l="File"><code>report.html</code></td><td data-l="What it holds">The report: workspace at a glance, every table with its volume, plan and list cost, connectors, collection rules, agents, CEF and Syslog senders, detections and what reads each table, and what could not be read.</td></tr><tr><td data-l="File"><code>inventory.zip</code></td><td data-l="What it holds">Every file below in one zip. This is the file to send if you choose to.</td></tr><tr><td data-l="File"><code>csv/*.csv</code></td><td data-l="What it holds">One file per area, with fixed column names.</td></tr><tr><td data-l="File"><code>summary.json</code></td><td data-l="What it holds">Totals, the status of each area, and the API versions used.</td></tr><tr><td data-l="File"><code>read_errors.csv</code></td><td data-l="What it holds">Everything that could not be read, why, and the role that would grant it.</td></tr><tr><td data-l="File"><code>prices.json</code>, <code>report.log</code></td><td data-l="What it holds">The list prices the report used, and the report script's log.</td></tr></tbody></table></div><p>Shared-key access is off on the storage account, so the files open only for accounts with a blob data role on the container. <b>Let me open the report</b> gives you Storage Blob Data Reader there.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-ps-upload" data-m="ps" hidden><div class="fhead"><span class="fnum" aria-hidden="true"></span><div class="ftit"><h3>Open Cloud Shell and upload the script</h3><p class="fwhy">Cloud Shell already has PowerShell 7 and the Azure CLI, and is signed in as you.</p></div><label class="fdone"><input type="checkbox" data-tick="s-ps-upload"><span>Done</span></label></div><div class="fbody"><ol class="qacts"><li>In the Azure portal, open Cloud Shell and choose <b>PowerShell</b>.</li><li>Select <span class="where inl"><span>Manage files</span><span class="sep" aria-hidden="true"></span><span>Upload</span></span> and upload <code>Get-SentinelInventory.ps1</code>.</li></ol><div class="files"><p class="fh"><b>Downloads</b></p><ul class="dls"><li><a class="dl" href="files/Get-SentinelInventory.ps1" download>Get-SentinelInventory.ps1</a><span>The inventory script. The template runs this same file inside Azure.</span></li></ul></div><p class="qdone"><b>Done when</b> <code>ls</code> in Cloud Shell lists <code>Get-SentinelInventory.ps1</code>.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>On a Linux or macOS workstation, install PowerShell 7 and the Azure CLI, run <code>az login</code>, and run the script from its folder. It needs no PowerShell modules and no Azure CLI extensions: every read goes through <code>az rest</code>.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-ps-run" data-m="ps" hidden><div class="fhead"><span class="fnum" aria-hidden="true"></span><div class="ftit"><h3>Run the inventory</h3><p class="fwhy">One script reads the workspace and writes one zip; it creates, changes and deletes nothing in Azure.</p></div><label class="fdone"><input type="checkbox" data-tick="s-ps-run"><span>Done</span></label></div><div class="fbody"><p>Replace each value in angle brackets with the workspace you want read.</p><div class="codewrap"><span class="lang">PowerShell</span><button class="copy" type="button">Copy</button><pre><code>./Get-SentinelInventory.ps1 -SubscriptionId &lt;subscription-id&gt; -ResourceGroup &lt;workspace-resource-group&gt; -WorkspaceName &lt;workspace-name&gt;</code></pre></div><p class="qdone"><b>Done when</b> The script ends by naming the zip it wrote, with the number of areas read.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Options:</p><ul><li><code>-Days 30</code>: the look-back window for volume, health, agents and rules (1 to 90).</li><li><code>-DeviceDays 1</code>: the window for the CEF and Syslog breakdowns. Leave it at 1.</li><li><code>-GraphSubscriptionId &lt;id&gt;,&lt;id&gt;</code>: search only these subscriptions for collection rules, endpoints, workbooks and playbooks. By default it searches every subscription you can see.</li><li><code>-SkipRuleQueryText</code> and <code>-SkipContentQueryText</code>: leave the KQL text of analytics rules, or of functions, hunting and saved queries, out of the output. Which content reads which table is still listed.</li><li><code>-SkipEntra</code>: leave out the two Microsoft Entra reads.</li><li><code>-ProfileTopTables 15</code> and <code>-ProfileDays 1</code>: how many of the largest Analytics-plan tables to break down, and over how many days. 0 turns it off.</li></ul><p>Expect a few minutes. The table breakdowns and the one-day CEF and Syslog breakdown take longest on a busy workspace.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-ps-download" data-m="ps" hidden><div class="fhead"><span class="fnum" aria-hidden="true"></span><div class="ftit"><h3>Keep the zip</h3><p class="fwhy">The zip is the whole inventory; nothing else is written anywhere.</p></div><label class="fdone"><input type="checkbox" data-tick="s-ps-download"><span>Done</span></label></div><div class="fbody"><ol class="qacts"><li>Select <span class="where inl"><span>Manage files</span><span class="sep" aria-hidden="true"></span><span>Download</span></span> and enter the zip's name from the last line the script printed.</li><li>Unzip it to read the files. <code>summary.json</code> has the totals and <code>read_errors.csv</code> lists anything that could not be read.</li></ol><p class="qdone"><b>Done when</b> The zip is on your machine and holds <code>summary.json</code>, <code>read_errors.csv</code> and one CSV file per area.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>The script writes CSV files, not <code>report.html</code>: Abstract builds the report from the zip if you send it. For the HTML report in your own storage account, use the Deploy to Azure form or the Azure CLI; they run this same script.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-workbook" data-m="form cli ps"><div class="fhead"><span class="fnum" aria-hidden="true">5</span><div class="ftit"><h3>Open the inventory workbook (optional)</h3><p class="fwhy">The workbook shows volumes, cost, connectors, collection rules and agents live in Sentinel, and can be installed on its own.</p></div><label class="fdone"><input type="checkbox" data-tick="s-workbook"><span>Done</span></label></div><div class="fbody"><div data-m="form cli"><p><b>Installed by the template.</b> With <b>Install the inventory workbook</b> on (the default), open the discovery resource group, select the Azure Workbook resource <b>Sentinel inventory (&lt;workspace&gt;)</b>, then <span class="where inl"><span>Workbook</span></span> in its menu. It is attached to your workspace and reads from it. Being in the discovery resource group, it is not listed under My workbooks in Microsoft Sentinel.</p></div><p><b>On its own, on any workspace.</b> <a class="btn ghost deploybtn" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-discovery%2Finventory-workbook%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-discovery%2Finventory-workbook%2FcreateUiDefinition.json" target="_blank" rel="noopener">Deploy the workbook to Azure</a> opens a short portal form that saves it on the workspace you pick; or paste it by hand:</p><ol class="qacts"><li>To install it on its own, on any workspace: in Microsoft Sentinel select <span class="where inl"><span>Workbooks</span><span class="sep" aria-hidden="true"></span><span>Add workbook</span><span class="sep" aria-hidden="true"></span><span>Edit</span><span class="sep" aria-hidden="true"></span><span>Advanced editor</span></span>.</li><li>Choose <b>Gallery Template</b>, paste the contents of <code>Sentinel-Inventory-Workbook.json</code>, and select <b>Apply</b>, then <b>Save</b>.</li></ol><div class="figs"><figure class="shot"><button class="zoom" type="button" data-src="shots/workbook.webp" aria-label="The inventory workbook the template installs, on its Tables and volume tab."><img src="shots/workbook.webp" alt="The inventory workbook the template installs, on its Tables and volume tab." loading="lazy"></button><figcaption>The inventory workbook the template installs, on its Tables and volume tab.</figcaption></figure></div><div class="files"><p class="fh"><b>Downloads</b></p><ul class="dls"><li><a class="dl" href="files/Sentinel-Inventory-Workbook.json" download>Sentinel-Inventory-Workbook.json</a><span>The inventory workbook, as a gallery template to paste into the workbook editor.</span></li><li><a class="dl" href="files/queries.kql" download>queries.kql</a><span>The same reads as queries to paste into Logs and Resource Graph one at a time, for a team that runs no script.</span></li></ul></div><p class="qdone"><b>Done when</b> The workbook opens on your workspace and its grids fill.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>Saving a workbook needs the Workbook Contributor role. Each grid has Export to Excel.</p><p>The workbook covers volumes and list cost per table, benefits applied, connectors and health, collection rules, agents, CEF and Syslog senders, rule health, Sentinel workbooks, playbooks and the data lake marker. Only the script reads the Content Hub list, the full analytics rule list, workspace functions and parsers, hunting queries, UEBA settings, the table breakdowns and which detection reads which table.</p><p><code>queries.kql</code> holds the same reads as queries to paste into Logs and Resource Graph one at a time, for a team that runs no script.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li><li class="fstep" id="s-send" data-m="form cli ps"><div class="fhead"><span class="fnum" aria-hidden="true">6</span><div class="ftit"><h3>Send it to Abstract (optional)</h3><p class="fwhy">Abstract turns the inventory into a discovery report and a source list. Nothing is sent unless you choose to.</p></div><label class="fdone"><input type="checkbox" data-tick="s-send"><span>Done</span></label></div><div class="fbody"><div data-m="form cli"><p>Choose one:</p><ul class="qacts"><li>Download <code>inventory.zip</code> and <code>report.html</code> from the run's folder and send them the way you agreed with Abstract.</li><li>Deploy again with <b>Send a copy to Abstract</b> on and the SAS URL Abstract gave you (<code>sendToAbstract=true 'abstractSasUrl=&lt;url&gt;'</code> with the Azure CLI; keep the quotes, because the address contains <code>&amp;</code>). The run then uploads the same two files to that address over HTTPS.</li></ul></div><div data-m="ps"><ol class="qacts"><li>Send the zip the way you agreed with Abstract.</li></ol></div><p class="qdone"><b>Done when</b> Abstract confirms it has the files, or you kept them.</p></div><details class="more"><summary>More detail</summary><div class="qmb"><p>With <b>Send a copy to Abstract</b> off, the default, nothing leaves your tenant. With it on, exactly two files go, over HTTPS, to the SAS URL you entered: <code>inventory.zip</code> and <code>report.html</code>.</p><p>They hold Azure resource names and IDs, table volumes, computer names and IP addresses from Heartbeat, device vendor and product names, and the KQL text of rules, functions and hunting queries unless you left it out. They hold no log records, no watchlist items, no names or e-mail addresses of the people who created content, and no credentials or connector secrets; key vaults are listed by name only.</p><p>The SAS URL needs write permission on Abstract's container only, and reaches the script as a secure value.</p></div></details><p class="fnav"><a class="nextlink" href="#check">Next: <span>Check it worked</span></a><a class="totop" href="#top">Back to the top</a></p></li></ol><section class="check" id="check"><p class="kicker">The last step</p><div class="chead"><span class="fnum" id="checknum" aria-hidden="true">7</span><h2 class="sh">Check it <span class="bar">worked</span></h2></div><ul class="donelist"><li data-m="form cli">The deployment succeeded, and its output <code>areasRead</code> shows the areas read completely.</li><li data-m="form cli"><code>readErrors</code> is 0, or every read it counts is listed in <code>read_errors.csv</code> with the role that would grant it.</li><li data-m="form cli"><code>report.html</code> opens from the run's folder and names your workspace.</li><li data-m="ps">The script named the zip it wrote, and the zip holds <code>summary.json</code> and one CSV file per area.</li><li data-m="ps"><code>read_errors.csv</code> is empty, or lists each read that failed with the role that would grant it.</li><li>Nothing in the workspace changed: the inventory only reads.</li></ul><p class="muted">On a workspace created in the last day, most areas are empty until its first complete day. That is not an error.</p></section><section class="refsec" id="reference"><details class="refall"><summary><span class="sh">Reference</span><span class="refline">Every parameter, output and permission, what leaves your tenant, cost and run time, cleanup and every file. Closed until you need it.</span></summary><div class="refbody"><details class="qgroup" id="r-reads"><summary><span>What it reads</span></summary><div class="qmb"><p class="muted">Every area of the inventory.</p><ul><li>Workspace settings: pricing tier and commitment level, Sentinel pricing, daily cap, retention, dedicated cluster, linked services, and the other workspaces you can see.</li><li>Every table: billable and free GB over the window, plan (Analytics, Basic, Auxiliary), retention, and whether it is a classic or a DCR-based table.</li><li>Data connectors, codeless connector definitions and Content Hub solutions, with a last-data time and, where available, health.</li><li>Data collection rules (every dataflow, source, endpoint and associated machine), and the agents with their last heartbeat.</li><li>CEF and Syslog senders for one day: vendor, product, sending device, collector and facility.</li><li>Analytics rules, functions and parsers, hunting and saved queries, workbooks, summary rules, and the tables each one reads.</li><li>UEBA and Sentinel settings, data export rules, watchlist definitions (never their items), automation rules and playbooks.</li><li>Benefits already applied to your bill, Microsoft's SOC optimization recommendations, and whether the Sentinel data lake is onboarded.</li><li>What decides how the Abstract templates are set up: locks, policy assignments, Defender plans, private link scopes, key vault names, and what you may deploy.</li></ul><p>An area that finds nothing still writes one row that says which kind of nothing it is: none, not enabled, or not readable.</p></div></details><details class="qgroup" id="r-parameters"><summary><span>Every parameter</span></summary><div class="qmb"><p class="muted">Each parameter of the template, where the form sets it, and its default.</p><div class="tbl"><table class="stack wrapcode"><thead><tr><th>Parameter</th><th>On the form</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td data-l="Parameter"><code>location</code><br><span class="muted small">string</span></td><td data-l="On the form">Basics: Region</td><td data-l="Default"><code>the resource group&#x27;s region</code></td><td data-l="What it does">Region for the resources this template creates. The workspace can be in any region.</td></tr><tr><td data-l="Parameter"><code>workspaceName</code><br><span class="muted small">string</span></td><td data-l="On the form">Workspace: Workspace to read</td><td data-l="Default"><code>required</code></td><td data-l="What it does">Name of the Log Analytics workspace that has Microsoft Sentinel. It is only read.</td></tr><tr><td data-l="Parameter"><code>workspaceResourceGroup</code><br><span class="muted small">string</span></td><td data-l="On the form">Workspace: picked with the workspace, or Workspace resource group</td><td data-l="Default"><code>this resource group</code></td><td data-l="What it does">Resource group of the workspace. Defaults to this resource group.</td></tr><tr><td data-l="Parameter"><code>workspaceSubscriptionId</code><br><span class="muted small">string</span></td><td data-l="On the form">Workspace: picked with the workspace, or Workspace subscription</td><td data-l="Default"><code>this subscription</code></td><td data-l="What it does">Subscription of the workspace. Defaults to this subscription.</td></tr><tr><td data-l="Parameter"><code>assignSubscriptionReader</code><br><span class="muted small">bool</span></td><td data-l="On the form">Output: Reader on the workspace&#x27;s subscription</td><td data-l="Default"><code>true</code></td><td data-l="What it does">Grant the identity Reader on the workspace subscription. The kit needs it to list data collection rules, endpoints, Sentinel workbooks and playbooks. Off: those areas are recorded as not read.</td></tr><tr><td data-l="Parameter"><code>storageAccountName</code><br><span class="muted small">string</span></td><td data-l="On the form">Output: More settings, Report storage account name</td><td data-l="Default"><code>empty</code></td><td data-l="What it does">Storage account for the output. Empty generates a name. Created with public blob access and shared-key access off.</td></tr><tr><td data-l="Parameter"><code>grantDeployerBlobRead</code><br><span class="muted small">bool</span></td><td data-l="On the form">Output: Let me open the report</td><td data-l="Default"><code>true</code></td><td data-l="What it does">Give the person deploying this template Storage Blob Data Reader on the output container, so they can open the report. Shared keys are off, so the Owner role alone cannot read the blobs.</td></tr><tr><td data-l="Parameter"><code>days</code><br><span class="muted small">int</span></td><td data-l="On the form">What to read: Look-back window</td><td data-l="Default"><code>30</code></td><td data-l="What it does">Look-back window in days for volume, health, agents and rules.</td></tr><tr><td data-l="Parameter"><code>deviceDays</code><br><span class="muted small">int</span></td><td data-l="On the form">What to read: More settings, Sender breakdown window</td><td data-l="Default"><code>true</code></td><td data-l="What it does">Window in days for the CEF and Syslog sender breakdowns. These scan the raw tables; leave at 1.</td></tr><tr><td data-l="Parameter"><code>profileTopTables</code><br><span class="muted small">int</span></td><td data-l="On the form">What to read: More settings, Tables to profile</td><td data-l="Default"><code>15</code></td><td data-l="What it does">How many of the largest Analytics-plan tables to break down by two columns. 0 turns it off.</td></tr><tr><td data-l="Parameter"><code>skipRuleQueryText</code><br><span class="muted small">bool</span></td><td data-l="On the form">What to read: Leave out analytics rule KQL</td><td data-l="Default"><code>false</code></td><td data-l="What it does">Leave the KQL text of analytics rules out of the output. The rule-to-table mapping is still produced.</td></tr><tr><td data-l="Parameter"><code>skipContentQueryText</code><br><span class="muted small">bool</span></td><td data-l="On the form">What to read: Leave out function and hunting KQL</td><td data-l="Default"><code>false</code></td><td data-l="What it does">Leave the KQL text of functions, hunting queries and saved searches out of the output. The content-to-table mapping is still produced.</td></tr><tr><td data-l="Parameter"><code>deployWorkbook</code><br><span class="muted small">bool</span></td><td data-l="On the form">Output: Install the inventory workbook</td><td data-l="Default"><code>true</code></td><td data-l="What it does">Install the Sentinel inventory workbook for this workspace. The workbook resource goes in this resource group.</td></tr><tr><td data-l="Parameter"><code>sendToAbstract</code><br><span class="muted small">bool</span></td><td data-l="On the form">Output: Send a copy to Abstract</td><td data-l="Default"><code>false</code></td><td data-l="What it does">Send a copy to Abstract. OFF by default. When on, exactly two files leave your tenant, over HTTPS, to the SAS URL below: inventory.zip (the CSVs and summary.json: Azure resource names and IDs, table volumes, computer names and IP addresses from Heartbeat, device vendor and product names, and the KQL text of rules and functions unless you turned that off) and report.html (the same content as a report). No log records, watchlist items or credentials are in either file. With this off, nothing leaves your tenant.</td></tr><tr><td data-l="Parameter"><code>abstractSasUrl</code><br><span class="muted small">securestring</span></td><td data-l="On the form">Output: Abstract SAS URL</td><td data-l="Default"><code>empty</code></td><td data-l="What it does">Only with sendToAbstract: the HTTPS SAS URL of the container Abstract gave you. It needs write permission on that container only.</td></tr><tr><td data-l="Parameter"><code>scriptRetention</code><br><span class="muted small">string</span></td><td data-l="On the form">Run: More settings, Keep script logs for</td><td data-l="Default"><code>P1D</code></td><td data-l="What it does">How long Azure keeps the deployment script resources and their logs after a run (ISO 8601). Azure allows 1 to 26 hours. The output in your storage account is not affected.</td></tr><tr><td data-l="Parameter"><code>rbacWaitMinutes</code><br><span class="muted small">int</span></td><td data-l="On the form">Run: More settings, Wait for role assignments</td><td data-l="Default"><code>20</code></td><td data-l="What it does">Minutes to wait for the role assignments to take effect before failing the deployment.</td></tr><tr><td data-l="Parameter"><code>forceUpdateTag</code><br><span class="muted small">string</span></td><td data-l="On the form">Not on the form</td><td data-l="Default"><code>the time of the deployment</code></td><td data-l="What it does">Change this value to run the discovery again. The default runs it on every deployment.</td></tr><tr><td data-l="Parameter"><code>tags</code><br><span class="muted small">object</span></td><td data-l="On the form">Run: More settings, Tags</td><td data-l="Default"><code>{}</code></td><td data-l="What it does">Tags for the resources this template creates.</td></tr></tbody></table></div></div></details><details class="qgroup" id="r-outputs"><summary><span>Every output</span></summary><div class="qmb"><p class="muted">What the deployment returns.</p><div class="tbl"><table class="stack wrapcode"><thead><tr><th>Output</th><th>What it is</th></tr></thead><tbody><tr><td data-l="Output"><code>identityPrincipalId</code></td><td data-l="What it is">Object ID of the discovery identity. Use it to list or remove its role assignments.</td></tr><tr><td data-l="Output"><code>storageAccountName</code></td><td data-l="What it is">The storage account that holds the output.</td></tr><tr><td data-l="Output"><code>containerName</code></td><td data-l="What it is">The container, sentinel-discovery.</td></tr><tr><td data-l="Output"><code>runPrefix</code></td><td data-l="What it is">This run&#x27;s folder in the container: runs/&lt;workspace&gt;/&lt;timestamp&gt;.</td></tr><tr><td data-l="Output"><code>reportBlobUrl</code></td><td data-l="What it is">The address of report.html. It opens only for an account with a blob data role on the container.</td></tr><tr><td data-l="Output"><code>areasRead</code></td><td data-l="What it is">How many inventory areas were read completely, as &quot;N of M&quot;.</td></tr><tr><td data-l="Output"><code>readErrors</code></td><td data-l="What it is">How many reads failed. Each one is in read_errors.csv with the reason and the role that would grant it.</td></tr><tr><td data-l="Output"><code>readsRefused</code></td><td data-l="What it is">How many of those were refused for a missing role, after one retry.</td></tr><tr><td data-l="Output"><code>pricesLive</code></td><td data-l="What it is">true when the report read current list prices from the Azure Retail Prices API; false when it used the dated prices built into it.</td></tr><tr><td data-l="Output"><code>sentToAbstract</code></td><td data-l="What it is">true when the two files were sent to Abstract.</td></tr><tr><td data-l="Output"><code>listCostPerMonthNow</code></td><td data-l="What it is">The workspace&#x27;s monthly cost at list price for its current volume, in US dollars. An estimate, not an invoice.</td></tr><tr><td data-l="Output"><code>workbookId</code></td><td data-l="What it is">Resource ID of the inventory workbook; empty when the workbook is off.</td></tr></tbody></table></div></div></details><details class="qgroup" id="r-permissions"><summary><span>Permissions</span></summary><div class="qmb"><p class="muted">Who needs which role, where, and why; the subscription Reader option.</p><p><b>The Deploy to Azure form and the Azure CLI.</b> You deploy; the template's own identity reads.</p><div class="tbl"><table class="stack"><thead><tr><th>Role</th><th>Where</th><th>Why</th></tr></thead><tbody><tr><td data-l="Role">Owner, or Contributor plus Role Based Access Control Administrator or User Access Administrator</td><td data-l="Where">The deployment resource group, the workspace&#x27;s resource group, and its subscription if assignSubscriptionReader is on</td><td data-l="Why">Deployer: create the resources and the role assignments for the discovery identity.</td></tr><tr><td data-l="Role">Reader, Microsoft Sentinel Reader, Log Analytics Reader</td><td data-l="Where">The workspace&#x27;s resource group</td><td data-l="Why">The discovery identity: read the workspace, its tables, rules and content.</td></tr><tr><td data-l="Role">Reader</td><td data-l="Where">The workspace&#x27;s subscription (assignSubscriptionReader)</td><td data-l="Why">The discovery identity: list data collection rules, endpoints, workbooks and playbooks.</td></tr><tr><td data-l="Role">Storage Blob Data Contributor</td><td data-l="Where">The output container only</td><td data-l="Why">The discovery identity: write the report and data files.</td></tr></tbody></table></div><p><b>Reader on the subscription is optional.</b> It lets the identity list data collection rules, endpoints, Sentinel workbooks and playbooks across the workspace's subscription. Turn it off (<b>Reader on the workspace's subscription</b>, or <code>assignSubscriptionReader=false</code>) when you cannot grant a role at subscription level: the deployment then needs no subscription-level permission, and those areas are recorded as not read.</p><p><b>The PowerShell script.</b> It runs as you, with your roles; it creates no identity and assigns no role.</p><div class="tbl"><table class="stack"><thead><tr><th>Role</th><th>Where</th><th>Why</th></tr></thead><tbody><tr><td data-l="Role">Microsoft Sentinel Reader</td><td data-l="Where">The workspace's resource group</td><td data-l="Why">Read rules, connectors, content and settings.</td></tr><tr><td data-l="Role">Log Analytics Reader</td><td data-l="Where">The workspace's resource group</td><td data-l="Why">Run the read queries on the workspace's tables.</td></tr><tr><td data-l="Role">Reader</td><td data-l="Where">Each subscription with collection rules, endpoints, workbooks or the sending servers</td><td data-l="Why">List those resources. Without it they are recorded as not read.</td></tr><tr><td data-l="Role">Global Reader in Microsoft Entra ID (optional)</td><td data-l="Where">The tenant</td><td data-l="Why">Licence counts and the app-registration setting. Leave it out with -SkipEntra.</td></tr></tbody></table></div><p>Besides Azure Resource Manager, Resource Graph and Log Analytics, the script reads exactly two Microsoft Graph endpoints, <code>subscribedSkus</code> and <code>policies/authorizationPolicy</code>, both read-only. Counts only: no user names.</p></div></details><details class="qgroup" id="r-creates"><summary><span>What it creates and never touches</span></summary><div class="qmb"><p class="muted">The resources in your subscription, and what the inventory leaves alone.</p><div class="qcols"><div class="qcol add"><p class="vh">The template creates</p><ul><li>A user-assigned managed identity abstract-sentinel-discovery-&lt;id&gt;</li><li>A storage account with public blob access and shared-key access off, and a container sentinel-discovery for the output</li><li>Two deployment scripts (Azure PowerShell and Azure CLI) that run the inventory and build report.html; Azure adds a temporary storage account and container instance for each and removes them on success</li><li>The workbook Sentinel inventory (&lt;workspace&gt;) attached to the workspace, when deployWorkbook is on</li></ul></div><div class="qcol keep"><p class="vh">Never touched</p><ul><li>Workspace settings, tables, data, retention, plans or the pricing tier</li><li>Analytics rules, automation rules, hunting queries, incidents, watchlists, data connectors, functions or parsers</li><li>Data collection rules, endpoints and agents</li><li>Anything in Microsoft Entra ID, and any secret; key vault names are listed, never their contents</li></ul></div></div><p>The PowerShell script creates nothing in Azure. It writes one zip in the folder it runs from.</p></div></details><details class="qgroup" id="r-leaves"><summary><span>What leaves your tenant</span></summary><div class="qmb"><p class="muted">Nothing, unless you turn on sending a copy to Abstract.</p><p>With <b>Send a copy to Abstract</b> off, the default, nothing leaves your tenant. With it on, exactly two files go, over HTTPS, to the SAS URL you entered: <code>inventory.zip</code> and <code>report.html</code>.</p><p>They hold Azure resource names and IDs, table volumes, computer names and IP addresses from Heartbeat, device vendor and product names, and the KQL text of rules, functions and hunting queries unless you left it out. They hold no log records, no watchlist items, no names or e-mail addresses of the people who created content, and no credentials or connector secrets; key vaults are listed by name only.</p><p>The SAS URL needs write permission on Abstract's container only, and reaches the script as a secure value.</p></div></details><details class="qgroup" id="r-output"><summary><span>The output files</span></summary><div class="qmb"><p class="muted">What each run writes to the storage account.</p><p>Each run writes one folder, <code>runs/&lt;workspace&gt;/&lt;timestamp&gt;</code>, in the container <code>sentinel-discovery</code>:</p><div class="tbl"><table class="stack"><thead><tr><th>File</th><th>What it holds</th></tr></thead><tbody><tr><td data-l="File"><code>report.html</code></td><td data-l="What it holds">The report: workspace at a glance, every table with its volume, plan and list cost, connectors, collection rules, agents, CEF and Syslog senders, detections and what reads each table, and what could not be read.</td></tr><tr><td data-l="File"><code>inventory.zip</code></td><td data-l="What it holds">Every file below in one zip. This is the file to send if you choose to.</td></tr><tr><td data-l="File"><code>csv/*.csv</code></td><td data-l="What it holds">One file per area, with fixed column names.</td></tr><tr><td data-l="File"><code>summary.json</code></td><td data-l="What it holds">Totals, the status of each area, and the API versions used.</td></tr><tr><td data-l="File"><code>read_errors.csv</code></td><td data-l="What it holds">Everything that could not be read, why, and the role that would grant it.</td></tr><tr><td data-l="File"><code>prices.json</code>, <code>report.log</code></td><td data-l="What it holds">The list prices the report used, and the report script's log.</td></tr></tbody></table></div><p>Shared-key access is off on the storage account, so the files open only for accounts with a blob data role on the container. <b>Let me open the report</b> gives you Storage Blob Data Reader there.</p></div></details><details class="qgroup" id="r-cost"><summary><span>Cost and run time</span></summary><div class="qmb"><p class="muted">Storage, two short containers per run, and the query charges to know about.</p><p>Storage for the output, and two short container instances per run. Azure removes the containers when the scripts succeed. The inventory reads Azure Resource Manager and Log Analytics at no query charge on Analytics tables; Basic and Auxiliary tables are charged per GB scanned and only CommonSecurityLog and Syslog are read there, for deviceDays.</p><p><b>Run time.</b> The form and the Azure CLI take 5 to 15 minutes, most of it waiting for the role assignments to take effect and for the containers to start. The script alone takes a few minutes; the table breakdowns and the CEF and Syslog breakdown take longest on a busy workspace.</p><p>Azure keeps the deployment script resources and their logs for <code>scriptRetention</code> (one day by default) after a run, and removes the containers once the scripts succeed.</p></div></details><details class="qgroup" id="r-cleanup"><summary><span>Cleanup</span></summary><div class="qmb"><p class="muted">Removing what the template created.</p><p><b>Deploy to Azure form and Azure CLI.</b> Deleting the resource group alone would leave the identity's role assignments on the workspace's resource group and subscription. <code>teardown.sh</code>, in the zip, removes those first and then deletes the discovery resource group with every report in it. It never touches the workspace or anything else in the workspace's resource group, but it deletes the <b>whole</b> discovery resource group: run it only on a group that holds nothing but the discovery.</p><p>From the <code>sentinel-discovery</code> folder, first see what it would remove; it changes nothing:</p><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>./teardown.sh &lt;discovery-resource-group&gt;</code></pre></div><p>Then remove it:</p><div class="codewrap"><span class="lang">bash</span><button class="copy" type="button">Copy</button><pre><code>./teardown.sh &lt;discovery-resource-group&gt; --yes</code></pre></div><p>Run it in a shell with the Azure CLI, signed in to the discovery subscription. Cloud Shell (Bash) works. It finds the identity's role assignments in that subscription only: when the workspace is in another subscription, also remove the identity's roles on the workspace's resource group there, in <span class="where inl"><span>Access control (IAM)</span><span class="sep" aria-hidden="true"></span><span>Role assignments</span></span>.</p><p><b>A workbook installed on its own.</b> In Microsoft Sentinel, open <span class="where inl"><span>Workbooks</span><span class="sep" aria-hidden="true"></span><span>My workbooks</span></span>, select it, and delete it.</p><p><b>The PowerShell script.</b> Delete the zip and the script from Cloud Shell or your workstation. Nothing else was created.</p></div></details><details class="qgroup" id="r-files"><summary><span>Every file</span></summary><div class="qmb"><p class="muted">Each download, what it is and which method uses it.</p><p><a class="btn" href="files/sentinel-discovery.zip" download>Download every file as one zip</a></p><div class="tbl"><table class="stack wrapcode"><thead><tr><th>File</th><th>What it is</th><th>Used by</th></tr></thead><tbody><tr><td data-l="File"><a class="dl" href="files/azuredeploy.json" download>azuredeploy.json</a><br><span class="muted small">178,606 bytes</span></td><td data-l="What it is">The ARM template. It creates the identity, the storage account, the two scripts and the workbook, and runs the inventory.</td><td data-l="Used by">Deploy to Azure, Azure CLI</td></tr><tr><td data-l="File"><a class="dl" href="files/createUiDefinition.json" download>createUiDefinition.json</a><br><span class="muted small">34,941 bytes</span></td><td data-l="What it is">The portal form the Deploy to Azure button opens with the template.</td><td data-l="Used by">Deploy to Azure</td></tr><tr><td data-l="File"><a class="dl" href="files/parameters.example.json" download>parameters.example.json</a><br><span class="muted small">223 bytes</span></td><td data-l="What it is">A parameters file with the one required value. Copy it, add the parameters you want to change and pass it with --parameters @file.</td><td data-l="Used by">Azure CLI</td></tr><tr><td data-l="File"><a class="dl" href="files/teardown.sh" download>teardown.sh</a><br><span class="muted small">2,537 bytes</span></td><td data-l="What it is">Removes what the template created: the identity&#x27;s role assignments, then the discovery resource group with every report in it.</td><td data-l="Used by">Deploy to Azure, Azure CLI</td></tr><tr><td data-l="File"><a class="dl" href="files/Get-SentinelInventory.ps1" download>Get-SentinelInventory.ps1</a><br><span class="muted small">152,130 bytes</span></td><td data-l="What it is">The inventory script. The template runs this same file inside Azure.</td><td data-l="Used by">PowerShell</td></tr><tr><td data-l="File"><a class="dl" href="files/abstract-discovery-menu.sh" download>abstract-discovery-menu.sh</a><br><span class="muted small">21,689 bytes</span></td><td data-l="What it is">The guided menu for Bash and the Azure CLI: prerequisites, run the inventory here or inside Azure, the workbook, export and clean up.</td><td data-l="Used by">Menu, Azure CLI</td></tr><tr><td data-l="File"><a class="dl" href="files/abstract-discovery-menu.ps1" download>abstract-discovery-menu.ps1</a><br><span class="muted small">24,076 bytes</span></td><td data-l="What it is">The same guided menu for PowerShell 7 and the Az module.</td><td data-l="Used by">Menu, PowerShell</td></tr><tr><td data-l="File"><a class="dl" href="files/queries.kql" download>queries.kql</a><br><span class="muted small">25,585 bytes</span></td><td data-l="What it is">The same reads as queries to paste into Logs and Resource Graph one at a time, for a team that runs no script.</td><td data-l="Used by">Any, by hand</td></tr><tr><td data-l="File"><a class="dl" href="files/Sentinel-Inventory-Workbook.json" download>Sentinel-Inventory-Workbook.json</a><br><span class="muted small">28,404 bytes</span></td><td data-l="What it is">The inventory workbook, as a gallery template to paste into the workbook editor.</td><td data-l="Used by">Any; also on its own</td></tr></tbody></table></div></div></details><details class="qgroup" id="r-deploy"><summary><span>Deploy to Azure buttons</span></summary><div class="qmb"><p class="muted">Discovery itself, and the inventory workbook on its own.</p><div class="tbl"><table class="stack wrapcode"><thead><tr><th>Item</th><th>What it deploys</th><th>What it needs</th><th></th></tr></thead><tbody><tr><td data-l="Item"><b>Sentinel Discovery</b></td><td data-l="What it deploys">Runs the read-only Sentinel inventory inside Azure and writes the report to a storage account in this resource group.</td><td data-l="What it needs">Reader roles on the workspace and its subscription; Owner or User Access Administrator on this resource group.</td><td data-l=""><a class="btn ghost deploybtn" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-discovery%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-discovery%2FcreateUiDefinition.json" target="_blank" rel="noopener">Deploy to Azure</a></td></tr><tr><td data-l="Item"><b>Sentinel inventory workbook</b></td><td data-l="What it deploys">Saves the Sentinel inventory workbook, pointed at one workspace. It reads the workspace only.</td><td data-l="What it needs">A Log Analytics workspace with Microsoft Sentinel.</td><td data-l=""><a class="btn ghost deploybtn" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-discovery%2Finventory-workbook%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-discovery%2Finventory-workbook%2FcreateUiDefinition.json" target="_blank" rel="noopener">Deploy to Azure</a></td></tr></tbody></table></div></div></details></div></details></section></div></div></main><dialog id="lightbox"><button class="close" type="button">Close</button><img alt=""></dialog><footer class="foot"><div class="wrap">Abstract Security · Sentinel Discovery</div></footer><script>/* Sentinel Discovery page: pick a method card, show that method's steps numbered 1..n, copy, lightbox. */
+(function () {
+  "use strict";
+  function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  var cards = all('.cards input[name="method"]');
+  var byHash = {};
+  cards.forEach(function (c) { byHash[c.getAttribute("data-hash")] = c.value; });
+  function current() { var c = cards.filter(function (x) { return x.checked; })[0]; return c ? c.value : cards[0].value; }
+  function has(el, m) { return (" " + el.getAttribute("data-m") + " ").indexOf(" " + m + " ") >= 0; }
+  function apply() {
+    var m = current(), n = 0;
+    all("[data-m]").forEach(function (el) { el.hidden = !has(el, m); });
+    all(".fstep").forEach(function (li) {
+      if (li.hidden) return;
+      n += 1;
+      var num = li.querySelector(".fnum"); if (num) num.textContent = n;
+      var r = document.querySelector('.rail li[data-step="' + li.id + '"] b'); if (r) r.textContent = n;
+    });
+    var cn = document.getElementById("checknum"); if (cn) cn.textContent = n + 1;
+    var rc = document.getElementById("railcheck"); if (rc) rc.textContent = n + 1;
+    var steps = all(".fstep").filter(function (li) { return !li.hidden; });
+    steps.forEach(function (li, i) {
+      var a = li.querySelector(".nextlink"); if (!a) return;
+      var nx = steps[i + 1];
+      a.setAttribute("href", "#" + (nx ? nx.id : "check"));
+      a.querySelector("span").textContent = nx ? nx.querySelector("h3").textContent : "Check it worked";
+    });
+  }
+  cards.forEach(function (c) {
+    c.addEventListener("change", function () {
+      apply();
+      if (history.replaceState) history.replaceState(null, "", "#" + c.getAttribute("data-hash"));
+    });
+  });
+  function show() {
+    var h = decodeURIComponent((location.hash || "").slice(1));
+    if (byHash[h]) {
+      cards.forEach(function (c) { c.checked = c.value === byHash[h]; });
+      apply();
+      return;
+    }
+    var el = h && document.getElementById(h);
+    if (!el) return;
+    var p = el;
+    while (p) { if (p.tagName === "DETAILS") p.open = true; p = p.parentElement; }
+    el.scrollIntoView();
+  }
+  document.addEventListener("click", function (ev) {
+    var c = ev.target.closest(".copy");
+    if (c) {
+      var text = c.parentElement.querySelector("code").textContent;
+      var done = function () { c.textContent = "Copied"; setTimeout(function () { c.textContent = "Copy"; }, 1600); };
+      try { navigator.clipboard.writeText(text).then(done, function () {}); } catch (e) { /* the text stays selectable */ }
+      return;
+    }
+    var z = ev.target.closest(".zoom");
+    if (z) {
+      var d = document.getElementById("lightbox");
+      d.querySelector("img").src = z.getAttribute("data-src");
+      d.querySelector("img").alt = z.getAttribute("aria-label");
+      if (d.showModal) d.showModal();
+    }
+  });
+  var lb = document.getElementById("lightbox");
+  if (lb) lb.addEventListener("click", function (ev) { if (ev.target === lb || ev.target.classList.contains("close")) lb.close(); });
+  all("[data-tick]").forEach(function (t) {
+    t.addEventListener("change", function () {
+      var li = document.getElementById(t.getAttribute("data-tick")); if (li) li.classList.toggle("ticked", t.checked);
+    });
+  });
+  window.addEventListener("beforeprint", function () { all("details").forEach(function (d) { d.open = true; }); });
+  window.addEventListener("hashchange", show);
+  apply();
+  show();
+})();
+</script></body></html>

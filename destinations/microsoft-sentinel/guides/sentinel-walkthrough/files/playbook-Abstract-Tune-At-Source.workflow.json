@@ -1,0 +1,590 @@
+{
+  "location": "__LOCATION__",
+  "identity": {
+    "type": "SystemAssigned"
+  },
+  "properties": {
+    "state": "Enabled",
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "type": "Object"
+        },
+        "abstractVendorAccountId": {
+          "type": "string"
+        },
+        "keyVaultSecretUri": {
+          "type": "string"
+        }
+      },
+      "triggers": {
+        "Microsoft_Sentinel_incident": {
+          "type": "ApiConnectionWebhook",
+          "inputs": {
+            "body": {
+              "callback_url": "@{listCallbackUrl()}"
+            },
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+              }
+            },
+            "path": "/incident-creation"
+          }
+        }
+      },
+      "actions": {
+        "Read_classification": {
+          "type": "Compose",
+          "runAfter": {},
+          "inputs": "@coalesce(triggerBody()?['object']?['properties']?['classification'], '')"
+        },
+        "Is_false_positive": {
+          "type": "If",
+          "runAfter": {
+            "Read_classification": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "or": [
+              {
+                "equals": [
+                  "@outputs('Read_classification')",
+                  "FalsePositive"
+                ]
+              },
+              {
+                "equals": [
+                  "@outputs('Read_classification')",
+                  "BenignPositive"
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Get_source_ip": {
+              "type": "Compose",
+              "runAfter": {},
+              "inputs": "@first(coalesce(json(string(coalesce(first(coalesce(triggerBody()?['object']?['properties']?['Alerts'], createArray()))?['properties']?['additionalData']?['Custom Details'], '{}')))?['SrcIpAddr'], createArray('')))"
+            },
+            "Abstract_key_configured": {
+              "type": "If",
+              "runAfter": {
+                "Get_source_ip": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@coalesce(parameters('keyVaultSecretUri'), '')",
+                    ""
+                  ]
+                }
+              },
+              "actions": {
+                "Has_source_ip": {
+                  "type": "If",
+                  "runAfter": {},
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('Get_source_ip')",
+                        ""
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "Filter_address": {
+                      "type": "Compose",
+                      "runAfter": {},
+                      "inputs": "@{if(contains(outputs('Get_source_ip'), '.'), first(split(outputs('Get_source_ip'), ':')), outputs('Get_source_ip'))}"
+                    },
+                    "Filter_title": {
+                      "type": "Compose",
+                      "runAfter": {
+                        "Filter_address": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": "@{concat('Sentinel false positive: stop alerting on source address ', outputs('Filter_address'))}"
+                    },
+                    "Keep_unless_ipv4": {
+                      "type": "Compose",
+                      "runAfter": {
+                        "Filter_title": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "order": 0,
+                        "operator": "ALL",
+                        "conditions": [],
+                        "combinations": [
+                          {
+                            "order": 0,
+                            "operator": "ANY",
+                            "conditions": [
+                              {
+                                "field": {
+                                  "field_path": "source_ipv4",
+                                  "field_type": "IPV4"
+                                },
+                                "order": 0,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv4": {
+                                    "operator": "IS_NULL"
+                                  }
+                                }
+                              },
+                              {
+                                "field": {
+                                  "field_path": "source_ipv4",
+                                  "field_type": "IPV4"
+                                },
+                                "order": 1,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv4": {
+                                    "operator": "IS_EMPTY"
+                                  }
+                                }
+                              },
+                              {
+                                "field": {
+                                  "field_path": "source_ipv4",
+                                  "field_type": "IPV4"
+                                },
+                                "order": 2,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv4_IPv4": {
+                                    "target": {
+                                      "string": "@{outputs('Filter_address')}"
+                                    },
+                                    "operator": "DOES_NOT_EQUAL"
+                                  }
+                                }
+                              }
+                            ],
+                            "combinations": [],
+                            "jqConditions": [],
+                            "modelConditions": [],
+                            "orderedConditions": []
+                          }
+                        ],
+                        "jqConditions": [],
+                        "modelConditions": [],
+                        "orderedConditions": []
+                      }
+                    },
+                    "Keep_unless_ipv6": {
+                      "type": "Compose",
+                      "runAfter": {
+                        "Keep_unless_ipv4": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "order": 0,
+                        "operator": "ALL",
+                        "conditions": [],
+                        "combinations": [
+                          {
+                            "order": 0,
+                            "operator": "ANY",
+                            "conditions": [
+                              {
+                                "field": {
+                                  "field_path": "source_ipv6",
+                                  "field_type": "IPV6"
+                                },
+                                "order": 0,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv6": {
+                                    "operator": "IS_NULL"
+                                  }
+                                }
+                              },
+                              {
+                                "field": {
+                                  "field_path": "source_ipv6",
+                                  "field_type": "IPV6"
+                                },
+                                "order": 1,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv6": {
+                                    "operator": "IS_EMPTY"
+                                  }
+                                }
+                              },
+                              {
+                                "field": {
+                                  "field_path": "source_ipv6",
+                                  "field_type": "IPV6"
+                                },
+                                "order": 2,
+                                "comparison": {
+                                  "security.abs.rules.avro.state.Compare_IPv6_IPv6": {
+                                    "target": {
+                                      "string": "@{outputs('Filter_address')}"
+                                    },
+                                    "operator": "DOES_NOT_EQUAL"
+                                  }
+                                }
+                              }
+                            ],
+                            "combinations": [],
+                            "jqConditions": [],
+                            "modelConditions": [],
+                            "orderedConditions": []
+                          }
+                        ],
+                        "jqConditions": [],
+                        "modelConditions": [],
+                        "orderedConditions": []
+                      }
+                    },
+                    "Try": {
+                      "type": "Scope",
+                      "actions": {
+                        "List_tuning_filters": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                              }
+                            },
+                            "method": "get",
+                            "path": "/v2/rule-tuning-filters/",
+                            "headers": {
+                              "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            },
+                            "queries": {
+                              "page_size": 1000
+                            }
+                          },
+                          "runAfter": {},
+                          "runtimeConfiguration": {
+                            "secureData": {
+                              "properties": [
+                                "inputs"
+                              ]
+                            }
+                          }
+                        },
+                        "Same_filter": {
+                          "type": "Query",
+                          "runAfter": {
+                            "List_tuning_filters": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "from": "@coalesce(body('List_tuning_filters')?['items'], json('[]'))",
+                            "where": "@or(equals(item()?['title'], outputs('Filter_title')), and(contains(string(item()?['tuning_filter_combination']), 'DOES_NOT_EQUAL'), contains(string(item()?['tuning_filter_combination']), concat('\"', outputs('Filter_address'), '\"'))))"
+                          }
+                        },
+                        "Already_exists": {
+                          "type": "If",
+                          "runAfter": {
+                            "Same_filter": [
+                              "Succeeded"
+                            ]
+                          },
+                          "expression": {
+                            "greater": [
+                              "@length(body('Same_filter'))",
+                              0
+                            ]
+                          },
+                          "actions": {},
+                          "else": {
+                            "actions": {
+                              "Create_tuning_filter": {
+                                "type": "ApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "connection": {
+                                      "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                                    }
+                                  },
+                                  "method": "post",
+                                  "path": "/v2/rule-tuning-filters/",
+                                  "headers": {
+                                    "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                                  },
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 3,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT2M"
+                                  },
+                                  "body": {
+                                    "title": "@{outputs('Filter_title')}",
+                                    "tuning_filter_combination": "@if(contains(outputs('Get_source_ip'), '.'), outputs('Keep_unless_ipv4'), outputs('Keep_unless_ipv6'))"
+                                  }
+                                },
+                                "runAfter": {},
+                                "runtimeConfiguration": {
+                                  "secureData": {
+                                    "properties": [
+                                      "inputs"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "Comment_result": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                              }
+                            },
+                            "method": "post",
+                            "path": "/Incidents/Comment",
+                            "body": {
+                              "incidentArmId": "@triggerBody()?['object']?['id']",
+                              "message": "<h3>Abstract Security - Tune at Source</h3><p>Incident classified <b>@{outputs('Read_classification')}</b>. Abstract tuning filter <b>@{coalesce(body('Create_tuning_filter')?['nanoid'], first(body('Same_filter'))?['nanoid'])}</b> @{if(greater(length(body('Same_filter')), 0), 'already existed for this address (an earlier incident or an earlier run of this one), so no new one was created', 'was created')}. A rule it is attached to stops creating findings for source address @{outputs('Filter_address')} and keeps alerting on every other address and on events with no address. It changes nothing until it is attached to a rule in Abstract (Rules &gt; the rule &gt; Tuning filters).</p>"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          },
+                          "runAfter": {
+                            "Already_exists": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Label_tuned": {
+                          "type": "ApiConnection",
+                          "runAfter": {
+                            "Comment_result": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                              }
+                            },
+                            "method": "put",
+                            "path": "/Incidents",
+                            "body": {
+                              "incidentArmId": "@triggerBody()?['object']?['id']",
+                              "tagsToAdd": {
+                                "TagsToAdd": [
+                                  {
+                                    "Tag": "Abstract tuning filter created"
+                                  }
+                                ]
+                              }
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Keep_unless_ipv6": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Catch": {
+                      "type": "Scope",
+                      "actions": {
+                        "Failed_steps": {
+                          "type": "Query",
+                          "runAfter": {},
+                          "inputs": {
+                            "from": "@result('Try')",
+                            "where": "@and(not(equals(item()?['status'], 'Succeeded')), not(equals(item()?['status'], 'Skipped')))"
+                          }
+                        },
+                        "Failure_lines": {
+                          "type": "Select",
+                          "runAfter": {
+                            "Failed_steps": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "from": "@body('Failed_steps')",
+                            "select": "@concat(item()?['name'], ': ', item()?['status'], if(empty(string(coalesce(item()?['outputs']?['statusCode'], ''))), '', concat(' (HTTP ', string(item()?['outputs']?['statusCode']), ')')), if(empty(coalesce(item()?['code'], '')), '', concat(', ', item()?['code'])))"
+                          }
+                        },
+                        "Comment_failure": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                              }
+                            },
+                            "method": "post",
+                            "path": "/Incidents/Comment",
+                            "body": {
+                              "incidentArmId": "@triggerBody()?['object']?['id']",
+                              "message": "<p><b>Abstract Security - Tune at Source</b> failed, so this incident was not updated by it.</p><p>@{join(body('Failure_lines'), '<br>')}</p><p>Calls that timed out or got HTTP 408, 429 or a server error were retried with exponential backoff, four tries in all; other errors are not retried. Open the Logic App's run history for the details; the API key is never shown there. Common causes: no key on the playbook's Abstract connection, or a wrong or expired one (HTTP 401: redeploy the solution with the key in Key Vault, or edit the API connection abstractsecurity-&lt;playbook&gt;), a wrong vendor account ID (HTTP 403 or 404), or the Abstract API busy (HTTP 429).</p>"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          },
+                          "runAfter": {
+                            "Failure_lines": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Fail_the_run": {
+                          "type": "Terminate",
+                          "runAfter": {
+                            "Comment_failure": [
+                              "Succeeded",
+                              "Failed"
+                            ]
+                          },
+                          "inputs": {
+                            "runStatus": "Failed",
+                            "runError": {
+                              "code": "AbstractCallFailed",
+                              "message": "Abstract Security - Tune at Source: an Abstract call failed; see the incident comment."
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Try": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Comment_no_ip": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                            }
+                          },
+                          "method": "post",
+                          "path": "/Incidents/Comment",
+                          "body": {
+                            "incidentArmId": "@triggerBody()?['object']?['id']",
+                            "message": "<p><b>Abstract Security - Tune at Source</b> ran (incident classified <b>@{outputs('Read_classification')}</b>), but found no <code>SrcIpAddr</code> custom detail to build a precise tuning filter. Map SrcIpAddr on the originating analytics rule, or tune in Abstract.</p>"
+                          },
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 3,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT2M"
+                          }
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Comment_key_not_configured": {
+                    "type": "ApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connection": {
+                          "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                        }
+                      },
+                      "method": "post",
+                      "path": "/Incidents/Comment",
+                      "body": {
+                        "incidentArmId": "@triggerBody()?['object']?['id']",
+                        "message": "<p><b>Abstract Security</b>: Tune at Source ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no tuning filter was created in Abstract for this incident (classified <b>@{outputs('Read_classification')}</b>).</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key, or set keyVaultSecretUri to the Key Vault secret that holds the key (with keyVaultMode None, or in this playbook: Logic app &gt; Parameters); the playbook's managed identity needs Key Vault Secrets User on that secret.</p>"
+                      },
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 3,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT2M"
+                      }
+                    },
+                    "runAfter": {}
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "parameters": {
+      "$connections": {
+        "value": {
+          "azuresentinel": {
+            "connectionId": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/connections/azuresentinel-Abstract-Tune-At-Source",
+            "connectionName": "azuresentinel-Abstract-Tune-At-Source",
+            "id": "/subscriptions/__SUBSCRIPTION_ID__/providers/Microsoft.Web/locations/__LOCATION__/managedApis/azuresentinel",
+            "connectionProperties": {
+              "authentication": {
+                "type": "ManagedServiceIdentity"
+              }
+            }
+          },
+          "abstractsecurity": {
+            "connectionId": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/connections/abstractsecurity-Abstract-Tune-At-Source",
+            "connectionName": "abstractsecurity-Abstract-Tune-At-Source",
+            "id": "/subscriptions/__SUBSCRIPTION_ID__/resourceGroups/__RESOURCE_GROUP__/providers/Microsoft.Web/customApis/Abstract-Security-API"
+          }
+        }
+      },
+      "abstractVendorAccountId": {
+        "value": "__ABSTRACT_VENDOR_ACCOUNT_ID__"
+      },
+      "keyVaultSecretUri": {
+        "value": "__KEY_VAULT_SECRET_URI__"
+      }
+    }
+  }
+}

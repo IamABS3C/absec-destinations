@@ -1,0 +1,507 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for AWS VPC Flow Logs"
+  },
+  "parameters": {
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the new Data Collection Rule. Default abstract-dcr-aws-vpcflow. Abstract sends to it through its own Azure Sentinel Destination."
+      },
+      "defaultValue": "abstract-dcr-aws-vpcflow"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags on the rule and the tables it creates."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Send the rule's ingestion errors to DCRLogErrors."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "cloud",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": [
+      {
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'aws' and tostring(product) =~ 'vpc flow logs' and tostring(event.original) startswith '2 ' and array_length(split(tostring(event.original), ' ')) == 14\n| extend _f = split(tostring(event.original), ' ')\n| project ['version'] = iif(tostring(_f[0]) == '-', '', tostring(_f[0])), ['account_id'] = iif(tostring(_f[1]) == '-', '', tostring(_f[1])), ['interface_id'] = iif(tostring(_f[2]) == '-', '', tostring(_f[2])), ['srcaddr'] = iif(tostring(_f[3]) == '-', '', tostring(_f[3])), ['dstaddr'] = iif(tostring(_f[4]) == '-', '', tostring(_f[4])), ['srcport'] = iif(tostring(_f[5]) == '-', '', tostring(_f[5])), ['dstport'] = iif(tostring(_f[6]) == '-', '', tostring(_f[6])), ['protocol'] = iif(tostring(_f[7]) == '-', '', tostring(_f[7])), ['packets'] = iif(tostring(_f[8]) == '-', '', tostring(_f[8])), ['bytes'] = iif(tostring(_f[9]) == '-', '', tostring(_f[9])), ['start'] = iif(tostring(_f[10]) == '-', '', tostring(_f[10])), ['end'] = iif(tostring(_f[11]) == '-', '', tostring(_f[11])), ['action'] = iif(tostring(_f[12]) == '-', '', tostring(_f[12])), ['log_status'] = iif(tostring(_f[13]) == '-', '', tostring(_f[13])), ['account-id'] = tostring(''), ['interface-id'] = tostring(''), ['log-status'] = tostring(''), ['vpc-id'] = tostring(''), ['vpc_id'] = tostring(''), ['subnet-id'] = tostring(''), ['subnet_id'] = tostring(''), ['instance-id'] = tostring(''), ['instance_id'] = tostring(''), ['tcp-flags'] = tostring(''), ['tcp_flags'] = tostring(''), ['type'] = tostring(''), ['pkt-srcaddr'] = tostring(''), ['pkt_srcaddr'] = tostring(''), ['pkt-dstaddr'] = tostring(''), ['pkt_dstaddr'] = tostring(''), ['region'] = tostring(''), ['az-id'] = tostring(''), ['az_id'] = tostring(''), ['sublocation-type'] = tostring(''), ['sublocation_type'] = tostring(''), ['sublocation-id'] = tostring(''), ['sublocation_id'] = tostring(''), ['pkt-src-aws-service'] = tostring(''), ['pkt_src_aws_service'] = tostring(''), ['pkt-dst-aws-service'] = tostring(''), ['pkt_dst_aws_service'] = tostring(''), ['flow-direction'] = tostring(''), ['flow_direction'] = tostring(''), ['traffic-path'] = tostring(''), ['traffic_path'] = tostring(''), ['ecs-cluster-arn'] = tostring(''), ['ecs_cluster_arn'] = tostring(''), ['ecs-cluster-name'] = tostring(''), ['ecs_cluster_name'] = tostring(''), ['ecs-container-instance-arn'] = tostring(''), ['ecs_container_instance_arn'] = tostring(''), ['ecs-container-instance-id'] = tostring(''), ['ecs_container_instance_id'] = tostring(''), ['ecs-container-id'] = tostring(''), ['ecs_container_id'] = tostring(''), ['ecs-second-container-id'] = tostring(''), ['ecs_second_container_id'] = tostring(''), ['ecs-service-name'] = tostring(''), ['ecs_service_name'] = tostring(''), ['ecs-task-definition-arn'] = tostring(''), ['ecs_task_definition_arn'] = tostring(''), ['ecs-task-arn'] = tostring(''), ['ecs_task_arn'] = tostring(''), ['ecs-task-id'] = tostring(''), ['ecs_task_id'] = tostring('');\nlet unixTimeSecondsToDatetime = (unixTime:string) { datetime(1970-01-01) + tolong(unixTime) * 1sec }; abstractSource | project TimeGenerated = iff(isnull(tostring(start)), now(), unixTimeSecondsToDatetime(tostring(start))), Version = toint(tostring(version)), AccountId = iff(isnotempty(tostring(account_id)), tostring(account_id), tostring(['account-id'])), InterfaceId = iff(isnotempty(tostring(interface_id)), tostring(interface_id), tostring(['interface-id'])), SrcAddr = tostring(srcaddr), DstAddr = tostring(dstaddr), SrcPort = toint(tostring(srcport)), DstPort = toint(tostring(dstport)), Protocol = toint(tostring(protocol)), Packets = toint(tostring(packets)), Bytes = tolong(tostring(bytes)), End = unixTimeSecondsToDatetime(tostring(end)), Action = tostring(action), LogStatus = iff(isnotempty(tostring(log_status)), tostring(log_status), tostring(['log-status'])), VpcId = iff(isnotempty(tostring(vpc_id)), tostring(vpc_id), tostring(['vpc-id'])), SubnetId = iff(isnotempty(tostring(subnet_id)), tostring(subnet_id), tostring(['subnet-id'])), InstanceId = iff(isnotempty(tostring(instance_id)), tostring(instance_id), tostring(['instance-id'])), TcpFlags = iff(isnotempty(tostring(tcp_flags)), toint(tostring(tcp_flags)), toint(tostring(['tcp-flags']))), TrafficType = tostring(type), PktSrcAddr = iff(isnotempty(tostring(pkt_srcaddr)), tostring(pkt_srcaddr), tostring(['pkt-srcaddr'])), PktDstAddr = iff(isnotempty(tostring(pkt_dstaddr)), tostring(pkt_dstaddr), tostring(['pkt-dstaddr'])), Region = tostring(region), AzId = iff(isnotempty(tostring(az_id)), tostring(az_id), tostring(['az-id'])), SublocationType = iff(isnotempty(tostring(sublocation_type)), tostring(sublocation_type), tostring(['sublocation-type'])), SublocationId = iff(isnotempty(tostring(sublocation_id)), tostring(sublocation_id), tostring(['sublocation-id'])), PktSrcAwsService = iff(isnotempty(tostring(pkt_src_aws_service)), tostring(pkt_src_aws_service), tostring(['pkt-src-aws-service'])), PktDstAwsService = iff(isnotempty(tostring(pkt_dst_aws_service)), tostring(pkt_dst_aws_service), tostring(['pkt-dst-aws-service'])), FlowDirection = iff(isnotempty(tostring(flow_direction)), tostring(flow_direction), tostring(['flow-direction'])), TrafficPath = iff(isnotempty(tostring(traffic_path)), tostring(traffic_path), tostring(['traffic-path'])), EcsClusterArn = iff(isnotempty(tostring(ecs_cluster_arn)), tostring(ecs_cluster_arn), tostring(['ecs-cluster-arn'])), EcsClusterName = iff(isnotempty(tostring(ecs_cluster_name)), tostring(ecs_cluster_name), tostring(['ecs-cluster-name'])), EcsContainerInstanceArn = iff(isnotempty(tostring(ecs_container_instance_arn)), tostring(ecs_container_instance_arn), tostring(['ecs-container-instance-arn'])), EcsContainerInstanceId = iff(isnotempty(tostring(ecs_container_instance_id)), tostring(ecs_container_instance_id), tostring(['ecs-container-instance-id'])), EcsContainerId = iff(isnotempty(tostring(ecs_container_id)), tostring(ecs_container_id), tostring(['ecs-container-id'])), EcsSecondContainerId = iff(isnotempty(tostring(ecs_second_container_id)), tostring(ecs_second_container_id), tostring(['ecs-second-container-id'])), EcsServiceName = iff(isnotempty(tostring(ecs_service_name)), tostring(ecs_service_name), tostring(['ecs-service-name'])), EcsTaskDefinitionArn = iff(isnotempty(tostring(ecs_task_definition_arn)), tostring(ecs_task_definition_arn), tostring(['ecs-task-definition-arn'])), EcsTaskArn = iff(isnotempty(tostring(ecs_task_arn)), tostring(ecs_task_arn), tostring(['ecs-task-arn'])), EcsTaskId = iff(isnotempty(tostring(ecs_task_id)), tostring(ecs_task_id), tostring(['ecs-task-id']))",
+        "outputStream": "Microsoft-AWSVPCFlow"
+      }
+    ],
+    "tables": []
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

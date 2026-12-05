@@ -1,0 +1,507 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for CEF sources"
+  },
+  "parameters": {
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the new Data Collection Rule. Default abstract-dcr-csl-cef. Abstract sends to it through its own Azure Sentinel Destination."
+      },
+      "defaultValue": "abstract-dcr-csl-cef"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags on the rule and the tables it creates."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Send the rule's ingestion errors to DCRLogErrors."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "csl",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": [
+      {
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw matches regex @'CEF:\\s?\\d+\\|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _cefAt = indexof(_raw, 'CEF:')\n| extend _prefix = substring(_raw, 0, _cefAt), _cef = replace(@'^CEF:\\s+', 'CEF:', replace(';', ' ', substring(_raw, _cefAt)))\n| extend _cef = replace(@'^CEF:(\\d+)\\|SmartDefense\\|Check Point\\|', @'CEF:\\1|Check Point|SmartDefense|Check Point|', replace(@'^CEF:(\\d+)\\|\\|', @'CEF:\\1|', _cef))\n| extend d = parse_cef_dictionary(_cef)['Extension'], _h = extract_all(@'((?:[^|\\\\]|\\\\.)*)\\|', _cef)\n| extend _ext = extract(@'^CEF:\\d+(?:\\|(?:[^|\\\\]|\\\\.)*){6}\\|(.*)$', 1, _cef)\n| extend _addl = replace(@'^;', '', replace(@'(?:^|;)(?:DeviceEventClassID|act|app|c6a1|c6a1Label|c6a2|c6a2Label|c6a3|c6a3Label|c6a4|c6a4Label|cat|cfp1|cfp1Label|cfp2|cfp2Label|cfp3|cfp3Label|cfp4|cfp4Label|cn1|cn1Label|cn2|cn2Label|cn3|cn3Label|cnt|cs1|cs1Label|cs2|cs2Label|cs3|cs3Label|cs4|cs4Label|cs5|cs5Label|cs6|cs6Label|destinationDnsDomain|destinationServiceName|destinationTranslatedAddress|destinationTranslatedPort|deviceCustomDate1|deviceCustomDate1Label|deviceCustomDate2|deviceCustomDate2Label|deviceDirection|deviceDnsDomain|deviceExternalId|deviceFacility|deviceInboundInterface|deviceNtDomain|deviceOutboundInterface|devicePayloadId|deviceProcessName|deviceTranslatedAddress|dhost|dmac|dntdom|dpid|dpriv|dproc|dpt|dst|dtz|duid|duser|dvc|dvchost|dvcmac|dvcpid|end|externalId|fileCreateTime|fileHash|fileId|fileModificationTime|filePath|filePermission|fileType|flexDate1|flexDate1Label|flexNumber1|flexNumber1Label|flexNumber2|flexNumber2Label|flexString1|flexString1Label|flexString2|flexString2Label|fname|fsize|in|msg|oldFileCreateTime|oldFileHash|oldFileId|oldFileModificationTime|oldFileName|oldFilePath|oldFilePermission|oldFileSize|oldFileType|out|outcome|proto|reason|request|requestClientApplication|requestContext|requestCookies|requestMethod|rt|shost|smac|sntdom|sourceDnsDomain|sourceServiceName|sourceTranslatedAddress|sourceTranslatedPort|spid|spriv|sproc|spt|src|start|suid|suser|type)=[^;]*', '', strcat(';', replace(@' ([A-Za-z0-9_.-]+)=', @';\\1=', _ext))))\n| extend _h5424 = extract(@'^<\\d{1,3}>\\d\\s+\\S+\\s+(\\S+)', 1, _prefix), _h3164 = extract(@'^(?:<\\d{1,3}>)?[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d\\s+(\\S+)', 1, _prefix)\n| extend _act = tolower(tostring(d['act']))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = replace(@'\\\\(.)', @'\\1', tostring(_h[1])),\n    DeviceProduct = replace(@'\\\\(.)', @'\\1', tostring(_h[2])),\n    DeviceVersion = replace(@'\\\\(.)', @'\\1', tostring(_h[3])),\n    DeviceEventClassID = replace(@'\\\\(.)', @'\\1', tostring(_h[4])),\n    Activity = replace(@'\\\\(.)', @'\\1', tostring(_h[5])),\n    LogSeverity = replace(@'\\\\(.)', @'\\1', tostring(_h[6])),\n    Computer = case(_h5424 != '', _h5424, _h3164 != '', _h3164, isnotempty(host_name), host_name, tostring(d['dvchost'])),\n    CollectorHostName = 'Abstract',\n    EventCount = iif(isnull(toint(d['cnt'])), toint(1), toint(d['cnt'])),\n    ExtID = tostring(d['externalId']),\n    AdditionalExtensions = _addl,\n    SimplifiedDeviceAction = case(_act in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _act startswith 'reset', 'Deny', _act in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted'), 'Allow', tostring(d['act'])),\n    DeviceAction = tostring(d['act']),\n    ApplicationProtocol = tostring(d['app']),\n    DeviceCustomIPv6Address1 = tostring(d['c6a1']),\n    DeviceCustomIPv6Address1Label = tostring(d['c6a1Label']),\n    DeviceCustomIPv6Address2 = tostring(d['c6a2']),\n    DeviceCustomIPv6Address2Label = tostring(d['c6a2Label']),\n    DeviceCustomIPv6Address3 = tostring(d['c6a3']),\n    DeviceCustomIPv6Address3Label = tostring(d['c6a3Label']),\n    DeviceCustomIPv6Address4 = tostring(d['c6a4']),\n    DeviceCustomIPv6Address4Label = tostring(d['c6a4Label']),\n    DeviceEventCategory = tostring(d['cat']),\n    DeviceCustomFloatingPoint1 = toreal(d['cfp1']),\n    DeviceCustomFloatingPoint1Label = tostring(d['cfp1Label']),\n    DeviceCustomFloatingPoint2 = toreal(d['cfp2']),\n    DeviceCustomFloatingPoint2Label = tostring(d['cfp2Label']),\n    DeviceCustomFloatingPoint3 = toreal(d['cfp3']),\n    DeviceCustomFloatingPoint3Label = tostring(d['cfp3Label']),\n    DeviceCustomFloatingPoint4 = toreal(d['cfp4']),\n    DeviceCustomFloatingPoint4Label = tostring(d['cfp4Label']),\n    DeviceCustomNumber1 = toint(d['cn1']),\n    DeviceCustomNumber1Label = tostring(d['cn1Label']),\n    DeviceCustomNumber2 = toint(d['cn2']),\n    DeviceCustomNumber2Label = tostring(d['cn2Label']),\n    DeviceCustomNumber3 = toint(d['cn3']),\n    DeviceCustomNumber3Label = tostring(d['cn3Label']),\n    DeviceCustomString1 = tostring(d['cs1']),\n    DeviceCustomString1Label = tostring(d['cs1Label']),\n    DeviceCustomString2 = tostring(d['cs2']),\n    DeviceCustomString2Label = tostring(d['cs2Label']),\n    DeviceCustomString3 = tostring(d['cs3']),\n    DeviceCustomString3Label = tostring(d['cs3Label']),\n    DeviceCustomString4 = tostring(d['cs4']),\n    DeviceCustomString4Label = tostring(d['cs4Label']),\n    DeviceCustomString5 = tostring(d['cs5']),\n    DeviceCustomString5Label = tostring(d['cs5Label']),\n    DeviceCustomString6 = tostring(d['cs6']),\n    DeviceCustomString6Label = tostring(d['cs6Label']),\n    DestinationDnsDomain = tostring(d['destinationDnsDomain']),\n    DestinationServiceName = tostring(d['destinationServiceName']),\n    DestinationTranslatedAddress = tostring(d['destinationTranslatedAddress']),\n    DestinationTranslatedPort = toint(d['destinationTranslatedPort']),\n    DeviceCustomDate1 = tostring(d['deviceCustomDate1']),\n    DeviceCustomDate1Label = tostring(d['deviceCustomDate1Label']),\n    DeviceCustomDate2 = tostring(d['deviceCustomDate2']),\n    DeviceCustomDate2Label = tostring(d['deviceCustomDate2Label']),\n    CommunicationDirection = tostring(d['deviceDirection']),\n    DeviceDnsDomain = tostring(d['deviceDnsDomain']),\n    DeviceExternalID = tostring(d['deviceExternalId']),\n    DeviceFacility = tostring(d['deviceFacility']),\n    DeviceInboundInterface = tostring(d['deviceInboundInterface']),\n    DeviceNtDomain = tostring(d['deviceNtDomain']),\n    DeviceOutboundInterface = tostring(d['deviceOutboundInterface']),\n    DevicePayloadId = tostring(d['devicePayloadId']),\n    ProcessName = tostring(d['deviceProcessName']),\n    DeviceTranslatedAddress = tostring(d['deviceTranslatedAddress']),\n    DestinationHostName = tostring(d['dhost']),\n    DestinationMACAddress = tostring(d['dmac']),\n    DestinationNTDomain = tostring(d['dntdom']),\n    DestinationProcessId = toint(d['dpid']),\n    DestinationUserPrivileges = tostring(d['dpriv']),\n    DestinationProcessName = tostring(d['dproc']),\n    DestinationPort = toint(d['dpt']),\n    DestinationIP = tostring(d['dst']),\n    DeviceTimeZone = tostring(d['dtz']),\n    DestinationUserID = tostring(d['duid']),\n    DestinationUserName = tostring(d['duser']),\n    DeviceAddress = tostring(d['dvc']),\n    DeviceName = tostring(d['dvchost']),\n    DeviceMacAddress = tostring(d['dvcmac']),\n    ProcessID = toint(d['dvcpid']),\n    EndTime = todatetime(d['end']),\n    ExternalID = toint(d['externalId']),\n    FileCreateTime = tostring(d['fileCreateTime']),\n    FileHash = tostring(d['fileHash']),\n    FileID = tostring(d['fileId']),\n    FileModificationTime = tostring(d['fileModificationTime']),\n    FilePath = tostring(d['filePath']),\n    FilePermission = tostring(d['filePermission']),\n    FileType = tostring(d['fileType']),\n    FlexDate1 = tostring(d['flexDate1']),\n    FlexDate1Label = tostring(d['flexDate1Label']),\n    FlexNumber1 = toint(d['flexNumber1']),\n    FlexNumber1Label = tostring(d['flexNumber1Label']),\n    FlexNumber2 = toint(d['flexNumber2']),\n    FlexNumber2Label = tostring(d['flexNumber2Label']),\n    FlexString1 = tostring(d['flexString1']),\n    FlexString1Label = tostring(d['flexString1Label']),\n    FlexString2 = tostring(d['flexString2']),\n    FlexString2Label = tostring(d['flexString2Label']),\n    FileName = tostring(d['fname']),\n    FileSize = toint(d['fsize']),\n    ReceivedBytes = tolong(d['in']),\n    Message = tostring(d['msg']),\n    OldFileCreateTime = tostring(d['oldFileCreateTime']),\n    OldFileHash = tostring(d['oldFileHash']),\n    OldFileID = tostring(d['oldFileId']),\n    OldFileModificationTime = tostring(d['oldFileModificationTime']),\n    OldFileName = tostring(d['oldFileName']),\n    OldFilePath = tostring(d['oldFilePath']),\n    OldFilePermission = tostring(d['oldFilePermission']),\n    OldFileSize = toint(d['oldFileSize']),\n    OldFileType = tostring(d['oldFileType']),\n    SentBytes = tolong(d['out']),\n    EventOutcome = tostring(d['outcome']),\n    Protocol = tostring(d['proto']),\n    Reason = tostring(d['reason']),\n    RequestURL = tostring(d['request']),\n    RequestClientApplication = tostring(d['requestClientApplication']),\n    RequestContext = tostring(d['requestContext']),\n    RequestCookies = tostring(d['requestCookies']),\n    RequestMethod = tostring(d['requestMethod']),\n    ReceiptTime = tostring(d['rt']),\n    SourceHostName = tostring(d['shost']),\n    SourceMACAddress = tostring(d['smac']),\n    SourceNTDomain = tostring(d['sntdom']),\n    SourceDnsDomain = tostring(d['sourceDnsDomain']),\n    SourceServiceName = tostring(d['sourceServiceName']),\n    SourceTranslatedAddress = tostring(d['sourceTranslatedAddress']),\n    SourceTranslatedPort = toint(d['sourceTranslatedPort']),\n    SourceProcessId = toint(d['spid']),\n    SourceUserPrivileges = tostring(d['spriv']),\n    SourceProcessName = tostring(d['sproc']),\n    SourcePort = toint(d['spt']),\n    SourceIP = tostring(d['src']),\n    StartTime = todatetime(d['start']),\n    SourceUserID = tostring(d['suid']),\n    SourceUserName = tostring(d['suser']),\n    EventType = toint(d['type'])\n",
+        "outputStream": "Microsoft-CommonSecurityLog"
+      }
+    ],
+    "tables": []
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

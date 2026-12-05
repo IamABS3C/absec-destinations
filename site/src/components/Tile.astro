@@ -1,0 +1,14 @@
+---
+interface Props { title: string; href?: string; icon?: string; state: 'available' | 'planned'; text: string; id?: string }
+const { title, href, icon, state, text, id } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const Tag = href ? 'a' : 'div';
+---
+<Tag class:list={['abs-tile', state]} href={href ? `${base}${href}` : undefined} id={id}>
+  <div class="head">
+    {icon ? <img class="icon" src={`${base}/icons/${icon}`} alt="" /> : <span class="mono">{title.slice(0, 2).toUpperCase()}</span>}
+    <h3>{title}</h3>
+  </div>
+  <p>{text}</p>
+  <span class:list={['abs-pill', state]}>{state}</span>
+</Tag>

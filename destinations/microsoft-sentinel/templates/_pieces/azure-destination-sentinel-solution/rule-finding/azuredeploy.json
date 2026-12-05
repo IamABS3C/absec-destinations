@@ -1,0 +1,149 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Finding"
+  },
+  "parameters": {
+    "parserNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turn the rule on now. Default false: installed off, to review first."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "ruleFinding": "// Abstract Security - Finding.\n// One alert per Abstract finding that the asim-alert lane wrote to ASimAlertEventLogs, Microsoft's ASIM Alert table.\n// Reads the table directly and calls no workspace function (Defender custom detections cannot call them, and the\n// built-in ASIM Alert parser did not yet read ASimAlertEventLogs when this was tested).\n// With store-once and excludeNativeVendorsFromAsim on, findings are only in this table, so this rule is how they become\n// incidents. Without them, findings are also in AbstractEventLogs_CL and \"High or Critical event\" sees the high ones:\n// enable one of the two for findings, not both. The placeholder below keeps the rule's text in step with the deployment.\nlet lookback = 1h;\nlet deployedLanes = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nASimAlertEventLogs\n| where TimeGenerated > ago(lookback)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| summarize arg_max(TimeGenerated, *) by AbstractInsightId = tostring(AdditionalFields.AbstractEventId)\n| project TimeGenerated, AbstractInsightId, AlertName, AlertDescription, EventSeverity, AttackTactics, AttackTechniques,\n    Username, DvcHostname, DvcIpAddr, RuleName, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/39247486-937c-5d06-bb48-49211a154781')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Finding",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Medium",
+        "description": "Identifies Abstract Security findings delivered to ASimAlertEventLogs. One alert per finding, with the finding's own name and severity and AbstractInsightId as a custom detail for the Verdict playbook.",
+        "query": "[replace(variables('ruleFinding'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "Selected",
+            "groupByEntities": [
+              "Account",
+              "Host"
+            ],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "AbstractInsightId": "AbstractInsightId",
+          "RuleName": "RuleName",
+          "AttackTechniques": "AttackTechniques"
+        },
+        "entityMappings": [
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "Username"
+              }
+            ]
+          },
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DvcHostname"
+              }
+            ]
+          },
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "DvcIpAddr"
+              }
+            ]
+          }
+        ],
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "Abstract finding: {{AlertName}}",
+          "alertDescriptionFormat": "{{AlertDescription}}",
+          "alertSeverityColumnName": "EventSeverity"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-39247486-937c-5d06-bb48-49211a154781')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]",
+        "contentId": "39247486-937c-5d06-bb48-49211a154781",
+        "kind": "AnalyticsRule",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+      ]
+    }
+  ]
+}

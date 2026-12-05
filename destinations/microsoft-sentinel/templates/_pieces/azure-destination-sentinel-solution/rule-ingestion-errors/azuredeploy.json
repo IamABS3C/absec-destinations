@@ -1,0 +1,127 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Ingestion errors"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "The vendor tables Abstract fills, by option name, as for parserNativeVendors."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turn the rule on now. Default false: installed off, to review first."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "ruleIngestionErrors": "// Abstract Security - Ingestion errors.\n// One alert per data collection rule, stream and operation that logged errors on the Abstract stream in the last hour:\n// events Azure refused (schema, size or transformation errors). The data plane turns on DCR error logging, which writes\n// DCRLogErrors; the empty datatable keeps the rule valid in a workspace where that table does not exist yet.\nlet _now = now();\nlet lookback = 1h;\nunion isfuzzy=true DCRLogErrors,\n    (datatable(TimeGenerated: datetime, InputStreamId: string, OperationName: string, Message: string, _ResourceId: string)[])\n| where TimeGenerated between ((_now - lookback) .. _now)\n// contains, not has: as a filter, has matches whole terms only, and \"Abstract\" is not a whole term of\n// \"Custom-AbstractEventLogs_CL\" (measured 2026-11-27: `where DataType has 'Abstract'` 0 rows, contains 212).\n| where InputStreamId contains \"Abstract\"\n| summarize Errors = count(), FirstError = min(TimeGenerated), LastError = max(TimeGenerated), SampleMessage = take_any(Message)\n    by DcrResourceId = _ResourceId, InputStreamId, OperationName\n| extend DcrName = tostring(split(DcrResourceId, \"/\")[-1]), SentinelScope_CF = \"\"\n| project LastError, DcrName, InputStreamId, OperationName, Errors, FirstError, SampleMessage, DcrResourceId, SentinelScope_CF\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/8c0dfe7d-54e5-5356-8616-1709a3724040')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Ingestion errors",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Medium",
+        "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation (DCRLogErrors). One alert per data collection rule, stream and operation.",
+        "query": "[replace(variables('ruleIngestionErrors'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": false,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "DcrName": "DcrName",
+          "InputStreamId": "InputStreamId",
+          "Errors": "Errors"
+        },
+        "entityMappings": [
+          {
+            "entityType": "AzureResource",
+            "fieldMappings": [
+              {
+                "identifier": "ResourceId",
+                "columnName": "DcrResourceId"
+              }
+            ]
+          }
+        ],
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "Azure refused Abstract events: {{OperationName}} on {{DcrName}}",
+          "alertDescriptionFormat": "{{Errors}} errors on {{InputStreamId}}. Example: {{SampleMessage}}"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-8c0dfe7d-54e5-5356-8616-1709a3724040')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '8c0dfe7d-54e5-5356-8616-1709a3724040')]",
+        "contentId": "8c0dfe7d-54e5-5356-8616-1709a3724040",
+        "kind": "AnalyticsRule",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '8c0dfe7d-54e5-5356-8616-1709a3724040')]"
+      ]
+    }
+  ]
+}

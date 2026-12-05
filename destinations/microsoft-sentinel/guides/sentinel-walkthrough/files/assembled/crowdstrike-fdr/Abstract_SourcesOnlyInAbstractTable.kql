@@ -1,0 +1,93 @@
+// Shared by the health rules (build_content.py puts it in front of each one). Every Abstract row in a time range, from
+// wherever the deployment stored it, with its source (vendor and product) and table: the main rule's tables and every
+// lane table, including those a lane family's own rule writes. Reads the tables directly and calls no workspace function
+// (Defender custom detections cannot call them). Ingested is when the row reached the workspace: the health rules judge
+// arrival by it, so late or backfilled events neither hide a new source nor look like a silence. Category is the ACS
+// event.category of rows kept in AbstractEventLogs_CL (empty elsewhere). _nv is the deployment's lane list, bound once.
+let _nv = dynamic(["crowdstrike-fdr-audit","crowdstrike-fdr-file","crowdstrike-fdr-network","crowdstrike-fdr-process","crowdstrike-fdr-auth","crowdstrike-fdr-dns","crowdstrike-fdr-registry","crowdstrike-fdr-user","crowdstrike-fdr-other"]);
+let _fdr = tostring(_nv) contains "crowdstrike-fdr-";
+let AbstractRows = (start: datetime, end: datetime) {
+    union isfuzzy=true
+        (AbstractEventLogs_CL
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Vendor = tostring(vendor), Product = tostring(product),
+                SourceTable = "AbstractEventLogs_CL", Category = tolower(tostring(column_ifexists("event", dynamic(null)).category)),
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        // FDR rows (crowdstrike-fdr, Microsoft's transformations) carry no AbstractEventId.
+        (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,
+            ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,
+            ASimDhcpEventLogs, ASimUserManagementActivityLogs
+            | where TimeGenerated between (start .. end)
+            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == "Falcon Data Replicator")
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = tostring(EventVendor), Product = tostring(EventProduct), SourceTable = Type,
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (OktaV2_CL
+            | where set_has_element(_nv, "okta")
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Okta", Product = "Okta", SourceTable = "OktaV2_CL",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (CommonSecurityLog
+            | where set_has_element(_nv, "csl-cef") or set_has_element(_nv, "csl-acs") or set_has_element(_nv, "zscaler-nss-web")
+            | where TimeGenerated between (start .. end)
+            | where CollectorHostName == "Abstract"
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = DeviceVendor, Product = DeviceProduct, SourceTable = "CommonSecurityLog",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (Syslog
+            | where set_has_element(_nv, "syslog") or set_has_element(_nv, "syslog-appliances")
+            | where TimeGenerated between (start .. end)
+            | where CollectorHostName == "Abstract"
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Syslog", Product = ProcessName, SourceTable = "Syslog",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (SecurityEvent
+            | where set_has_element(_nv, "windows-securityevent")
+            | where TimeGenerated between (start .. end)
+            | where SourceSystem == "Abstract"
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Microsoft", Product = "Windows", SourceTable = "SecurityEvent",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (AWSCloudTrail
+            | where set_has_element(_nv, "aws-cloudtrail")
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "AWS", Product = "CloudTrail", SourceTable = "AWSCloudTrail",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (AWSVPCFlow
+            | where set_has_element(_nv, "aws-vpcflow")
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "AWS", Product = "VPC Flow Logs", SourceTable = "AWSVPCFlow",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (CrowdStrikeHostsV2_CL
+            | where set_has_element(_nv, "crowdstrike-hosts")
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "CrowdStrike", Product = "Hosts", SourceTable = "CrowdStrikeHostsV2_CL",
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL
+            | where tostring(_nv) contains "cisco-umbrella-"
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Cisco", Product = "Umbrella", SourceTable = Type,
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
+    | extend Vendor = iff(isempty(Vendor), "Unknown", Vendor), Product = iff(isempty(Product), "Unknown", Product)
+};
+
+// Abstract - Sources stored only in the Abstract table.
+// Sources whose Abstract rows in the last day reached only AbstractEventLogs_CL, with the ASIM table their ACS event
+// category points to: no route is enabled for that schema, or the route's selection does not match these events, so
+// Microsoft's ASIM content does not see them. Reads the tables directly (the shared AbstractRows list), not
+// ASim_AbstractEvent, so a source also copied to an ASIM or vendor table is never reported here. Vendor and product are
+// compared without case, because vendor tables name a product their own way.
+let _now = now();
+AbstractRows(_now - 1d, _now)
+| extend V = tolower(Vendor), P = tolower(Product)
+| summarize Events = count(), Tables = make_set(SourceTable, 10), Categories = make_set_if(Category, isnotempty(Category), 5),
+    Vendor = take_any(Vendor), Product = take_any(Product) by V, P
+| where array_length(Tables) == 1 and tostring(Tables[0]) == "AbstractEventLogs_CL"
+| extend Categories = strcat_array(Categories, ", ")
+| extend LikelyAsimTable = case(
+    Categories has "authentication", "ASimAuthenticationEventLogs",
+    Categories has "network", "ASimNetworkSessionLogs",
+    Categories has "web", "ASimWebSessionLogs",
+    Categories has "process", "ASimProcessEventLogs",
+    Categories has "file", "ASimFileEventLogs",
+    Categories has "registry", "ASimRegistryEventLogs",
+    Categories has_any ("iam", "configuration"), "ASimAuditEventLogs",
+    "no ASIM table suggested")
+| project Vendor, Product, Events, Categories, LikelyAsimTable
+| sort by Events desc

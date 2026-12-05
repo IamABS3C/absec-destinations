@@ -1,0 +1,50 @@
+// Abstract Security - High or Critical event.
+// Reads the tables directly and calls no workspace function (Defender custom detections cannot call them).
+// The Abstract table holds what no ASIM dataflow took (findings, alerts and unmapped events); the ASim
+// tables hold the Abstract events the ASIM dataflows took, recognised by AdditionalFields.AbstractEventId.
+// When the deployment stores a lane's events only in that lane's table (excludeNativeVendorsFromAsim), that table is read
+// too: OktaV2_CL, and Abstract rows (CollectorHostName 'Abstract') in CommonSecurityLog and Syslog. A lane family's own rule
+// keeps its events only in its lane tables, so those are read too: the FDR lane's ASim rows (no AbstractEventId), and the
+// zscaler-nss-web and syslog-appliances rows. SecurityEvent, AWSVPCFlow and the Umbrella tables carry no severity this rule
+// can read, so they are left to Microsoft's own content. Abstract findings on the asim-alert lane are read by the rule
+// "Abstract Security - Finding", not here.
+// SentinelScope_CF is projected so that, with Sentinel scoping (row-level RBAC) on, alerts keep their rows' scope.
+let lookback = 1h;
+let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
+union isfuzzy=true
+    (AbstractEventLogs_CL
+        | where TimeGenerated > ago(lookback)
+        | extend AbstractSeverity = tolower(coalesce(severity, tostring(event.severity)))
+        | where AbstractSeverity in ("high", "critical")
+        | project TimeGenerated, AbstractSeverity, EventProduct = product, EventMessage = message,
+            SrcIpAddr = coalesce(source_ipv4, source_ipv6, source_address), ActorUsername = coalesce(user_name, user_id),
+            AbstractInsightId = acs_id, SourceTable = "AbstractEventLogs_CL", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,
+        ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs
+        | where TimeGenerated > ago(lookback)
+        | where (isnotnull(AdditionalFields.AbstractEventId) or (tostring(_nv) contains "crowdstrike-fdr-" and EventProduct == "Falcon Data Replicator"))
+            and EventSeverity == "High"
+        | project TimeGenerated, AbstractSeverity = "high", EventProduct, EventMessage = column_ifexists("EventMessage", ""),
+            SrcIpAddr = column_ifexists("SrcIpAddr", ""),
+            ActorUsername = coalesce(column_ifexists("ActorUsername", ""), column_ifexists("TargetUsername", "")),
+            AbstractInsightId = coalesce(tostring(AdditionalFields.AbstractEventId), tostring(column_ifexists("EventOriginalUid", ""))), SourceTable = Type, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (OktaV2_CL
+        | where set_has_element(_nv, 'okta')
+        | where TimeGenerated > ago(lookback)
+        | where EventSeverity == "High"
+        | project TimeGenerated, AbstractSeverity = "high", EventProduct = "Okta", EventMessage, SrcIpAddr, ActorUsername,
+            AbstractInsightId = EventOriginalUid, SourceTable = "OktaV2_CL", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (CommonSecurityLog
+        | where set_has_element(_nv, 'csl-cef') or set_has_element(_nv, 'csl-acs') or set_has_element(_nv, 'zscaler-nss-web')
+        | where TimeGenerated > ago(lookback)
+        | where CollectorHostName == "Abstract" and (toint(LogSeverity) >= 7 or LogSeverity in~ ("high", "very-high", "critical"))
+        | project TimeGenerated, AbstractSeverity = "high", EventProduct = DeviceProduct, EventMessage = Activity, SrcIpAddr = SourceIP,
+            ActorUsername = SourceUserName, AbstractInsightId = "", SourceTable = "CommonSecurityLog", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (Syslog
+        | where set_has_element(_nv, 'syslog') or set_has_element(_nv, 'syslog-appliances')
+        | where TimeGenerated > ago(lookback)
+        | where CollectorHostName == "Abstract" and SeverityLevel in ("crit", "alert", "emerg")
+        | project TimeGenerated, AbstractSeverity = "high", EventProduct = ProcessName, EventMessage = SyslogMessage, SrcIpAddr = HostIP,
+            ActorUsername = "", AbstractInsightId = "", SourceTable = "Syslog", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
+| project TimeGenerated, AbstractSeverity, EventProduct, EventMessage, SrcIpAddr, ActorUsername, AbstractInsightId, SourceTable,
+    SentinelScope_CF

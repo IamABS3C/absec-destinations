@@ -1,0 +1,6 @@
+ASim_AbstractEvent
+| where TimeGenerated > ago(14d)
+| summarize Events = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by EventProduct, EventVendor
+| where Events < 50 and FirstSeen > ago(3d)
+| extend Rarity = round(1.0 / Events, 4)
+| sort by Events asc

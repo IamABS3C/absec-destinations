@@ -1,0 +1,74 @@
+{
+  "kind": "Scheduled",
+  "properties": {
+    "displayName": "Abstract Security - Finding",
+    "enabled": false,
+    "severity": "Medium",
+    "description": "Identifies Abstract Security findings delivered to ASimAlertEventLogs. One alert per finding, with the finding's own name and severity and AbstractInsightId as a custom detail for the Verdict playbook.",
+    "query": "// Abstract Security - Finding.\n// One alert per Abstract finding that the asim-alert lane wrote to ASimAlertEventLogs, Microsoft's ASIM Alert table.\n// Reads the table directly and calls no workspace function (Defender custom detections cannot call them, and the\n// built-in ASIM Alert parser did not yet read ASimAlertEventLogs when this was tested).\n// With store-once and excludeNativeVendorsFromAsim on, findings are only in this table, so this rule is how they become\n// incidents. Without them, findings are also in AbstractEventLogs_CL and \"High or Critical event\" sees the high ones:\n// enable one of the two for findings, not both. The placeholder below keeps the rule's text in step with the deployment.\nlet lookback = 1h;\nlet deployedLanes = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nASimAlertEventLogs\n| where TimeGenerated > ago(lookback)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| summarize arg_max(TimeGenerated, *) by AbstractInsightId = tostring(AdditionalFields.AbstractEventId)\n| project TimeGenerated, AbstractInsightId, AlertName, AlertDescription, EventSeverity, AttackTactics, AttackTechniques,\n    Username, DvcHostname, DvcIpAddr, RuleName, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT1H",
+    "suppressionEnabled": false,
+    "tactics": [],
+    "incidentConfiguration": {
+      "createIncident": true,
+      "groupingConfiguration": {
+        "enabled": true,
+        "reopenClosedIncident": false,
+        "lookbackDuration": "PT5H",
+        "matchingMethod": "Selected",
+        "groupByEntities": [
+          "Account",
+          "Host"
+        ],
+        "groupByAlertDetails": [],
+        "groupByCustomDetails": []
+      }
+    },
+    "eventGroupingSettings": {
+      "aggregationKind": "AlertPerResult"
+    },
+    "customDetails": {
+      "AbstractInsightId": "AbstractInsightId",
+      "RuleName": "RuleName",
+      "AttackTechniques": "AttackTechniques"
+    },
+    "entityMappings": [
+      {
+        "entityType": "Account",
+        "fieldMappings": [
+          {
+            "identifier": "Name",
+            "columnName": "Username"
+          }
+        ]
+      },
+      {
+        "entityType": "Host",
+        "fieldMappings": [
+          {
+            "identifier": "HostName",
+            "columnName": "DvcHostname"
+          }
+        ]
+      },
+      {
+        "entityType": "IP",
+        "fieldMappings": [
+          {
+            "identifier": "Address",
+            "columnName": "DvcIpAddr"
+          }
+        ]
+      }
+    ],
+    "alertDetailsOverride": {
+      "alertDisplayNameFormat": "Abstract finding: {{AlertName}}",
+      "alertDescriptionFormat": "{{AlertDescription}}",
+      "alertSeverityColumnName": "EventSeverity"
+    }
+  }
+}

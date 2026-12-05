@@ -1,0 +1,507 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: the windows family rule"
+  },
+  "parameters": {
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the new Data Collection Rule. Default abstract-dcr-windows. Abstract sends to it through its own Azure Sentinel Destination."
+      },
+      "defaultValue": "abstract-dcr-windows"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags on the rule and the tables it creates."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Send the rule's ingestion errors to DCRLogErrors."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "windows",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": [
+      {
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'microsoft' and tostring(product) =~ 'windows' and ((tostring(event.original) startswith '<Event' and tostring(event.original) contains '<Channel>Security</Channel>') or tostring(event.original) contains @'\\u003cChannel\\u003eSecurity\\u003c/Channel\\u003e')\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| extend _xml = iif(_raw startswith '<', _raw, tostring(parse_json(_raw).ResourceLogs.ScopeLogs.LogRecord.body))\n| where _xml startswith '<Event'\n| extend _sys = parse_xml(_xml).Event.System\n| extend _time = todatetime(tostring(_sys.TimeCreated['@SystemTime']))\n| where _time > ago(2d)\n| extend _eid = toint(iif(isnotempty(tostring(_sys.EventID['#text'])), tostring(_sys.EventID['#text']), tostring(_sys.EventID)))\n| extend _tu = extract(@\"<(?:Data Name=['\"\"]TargetUserName['\"\"]|TargetUserName)>([^<]*)<\", 1, _xml), _td = extract(@\"<(?:Data Name=['\"\"]TargetDomainName['\"\"]|TargetDomainName)>([^<]*)<\", 1, _xml)\n| extend _su = extract(@\"<(?:Data Name=['\"\"]SubjectUserName['\"\"]|SubjectUserName)>([^<]*)<\", 1, _xml), _sd = extract(@\"<(?:Data Name=['\"\"]SubjectDomainName['\"\"]|SubjectDomainName)>([^<]*)<\", 1, _xml)\n| extend _target = iif(_tu in ('', '-'), '', iif(_td in ('', '-'), _tu, strcat(_td, @'\\', _tu))), _subject = iif(_su in ('', '-'), '', iif(_sd in ('', '-'), _su, strcat(_sd, @'\\', _su)))\n| extend _account = iif(_target != '', _target, _subject)\n| extend _proc = extract(@\"<Data Name=['\"\"](?:NewProcessName|ProcessName)['\"\"]>([^<]*)</Data>\", 1, _xml)\n| project\n    TimeGenerated = _time,\n    Computer = tostring(_sys.Computer),\n    EventID = _eid,\n    Activity = strcat(tostring(_eid), ' - ', tostring(parse_json('{\"4624\": \"An account was successfully logged on.\", \"4625\": \"An account failed to log on.\", \"4634\": \"An account was logged off.\", \"4647\": \"User initiated logoff.\", \"4648\": \"A logon was attempted using explicit credentials.\", \"4672\": \"Special privileges assigned to new logon.\", \"4688\": \"A new process has been created.\", \"4689\": \"A process has exited.\", \"4720\": \"A user account was created.\", \"4722\": \"A user account was enabled.\", \"4723\": \"An attempt was made to change an account\\'s password.\", \"4724\": \"An attempt was made to reset an account\\'s password.\", \"4725\": \"A user account was disabled.\", \"4726\": \"A user account was deleted.\", \"4728\": \"A member was added to a security-enabled global group.\", \"4732\": \"A member was added to a security-enabled local group.\", \"4738\": \"A user account was changed.\", \"4740\": \"A user account was locked out.\", \"4756\": \"A member was added to a security-enabled universal group.\", \"4768\": \"A Kerberos authentication ticket (TGT) was requested.\", \"4769\": \"A Kerberos service ticket was requested.\", \"4776\": \"The computer attempted to validate the credentials for an account.\", \"1102\": \"The audit log was cleared.\", \"4697\": \"A service was installed in the system.\", \"7045\": \"A service was installed in the system.\", \"4698\": \"A scheduled task was created.\"}')[tostring(_eid)])),\n    Channel = tostring(_sys.Channel),\n    EventSourceName = tostring(_sys.Provider['@Name']),\n    Level = tostring(_sys.Level),\n    Task = toint(_sys.Task),\n    EventData = extract(@'(<EventData>.*</EventData>|<UserData>.*</UserData>)', 1, _xml),\n    Account = _account,\n    AccountType = iif(_account endswith '$', 'Machine', 'User'),\n    SubjectAccount = _subject,\n    TargetAccount = _target,\n    Process = extract(@'([^\\\\]*)$', 1, _proc),\n    EventOriginId = tostring(['id']),\n    SourceSystem = 'Abstract',\n    AuthenticationPackageName = extract(@\"<Data Name=['\"\"]AuthenticationPackageName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    CommandLine = extract(@\"<Data Name=['\"\"]CommandLine['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ElevatedToken = extract(@\"<Data Name=['\"\"]ElevatedToken['\"\"]>([^<]*)</Data>\", 1, _xml),\n    FailureReason = extract(@\"<Data Name=['\"\"]FailureReason['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ImpersonationLevel = extract(@\"<Data Name=['\"\"]ImpersonationLevel['\"\"]>([^<]*)</Data>\", 1, _xml),\n    IpAddress = extract(@\"<Data Name=['\"\"]IpAddress['\"\"]>([^<]*)</Data>\", 1, _xml),\n    IpPort = extract(@\"<Data Name=['\"\"]IpPort['\"\"]>([^<]*)</Data>\", 1, _xml),\n    KeyLength = toint(extract(@\"<Data Name=['\"\"]KeyLength['\"\"]>([^<]*)</Data>\", 1, _xml)),\n    LmPackageName = extract(@\"<Data Name=['\"\"]LmPackageName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    LogonGuid = toguid(extract(@\"<Data Name=['\"\"]LogonGuid['\"\"]>([^<]*)</Data>\", 1, _xml)),\n    LogonProcessName = extract(@\"<Data Name=['\"\"]LogonProcessName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    LogonType = toint(extract(@\"<Data Name=['\"\"]LogonType['\"\"]>([^<]*)</Data>\", 1, _xml)),\n    MandatoryLabel = extract(@\"<Data Name=['\"\"]MandatoryLabel['\"\"]>([^<]*)</Data>\", 1, _xml),\n    NewProcessId = extract(@\"<Data Name=['\"\"]NewProcessId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    NewProcessName = extract(@\"<Data Name=['\"\"]NewProcessName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ParentProcessName = extract(@\"<Data Name=['\"\"]ParentProcessName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    PrivilegeList = extract(@\"<Data Name=['\"\"]PrivilegeList['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ProcessId = extract(@\"<Data Name=['\"\"]ProcessId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ProcessName = extract(@\"<Data Name=['\"\"]ProcessName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    RestrictedAdminMode = extract(@\"<Data Name=['\"\"]RestrictedAdminMode['\"\"]>([^<]*)</Data>\", 1, _xml),\n    Status = extract(@\"<Data Name=['\"\"]Status['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SubStatus = extract(@\"<Data Name=['\"\"]SubStatus['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SubjectDomainName = extract(@\"<(?:Data Name=['\"\"]SubjectDomainName['\"\"]|SubjectDomainName)>([^<]*)<\", 1, _xml),\n    SubjectLogonId = extract(@\"<(?:Data Name=['\"\"]SubjectLogonId['\"\"]|SubjectLogonId)>([^<]*)<\", 1, _xml),\n    SubjectUserName = extract(@\"<(?:Data Name=['\"\"]SubjectUserName['\"\"]|SubjectUserName)>([^<]*)<\", 1, _xml),\n    SubjectUserSid = extract(@\"<(?:Data Name=['\"\"]SubjectUserSid['\"\"]|SubjectUserSid)>([^<]*)<\", 1, _xml),\n    TargetDomainName = extract(@\"<(?:Data Name=['\"\"]TargetDomainName['\"\"]|TargetDomainName)>([^<]*)<\", 1, _xml),\n    TargetLinkedLogonId = extract(@\"<Data Name=['\"\"]TargetLinkedLogonId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetLogonId = extract(@\"<Data Name=['\"\"]TargetLogonId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetOutboundDomainName = extract(@\"<Data Name=['\"\"]TargetOutboundDomainName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetOutboundUserName = extract(@\"<Data Name=['\"\"]TargetOutboundUserName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetUserName = extract(@\"<(?:Data Name=['\"\"]TargetUserName['\"\"]|TargetUserName)>([^<]*)<\", 1, _xml),\n    TargetUserSid = extract(@\"<Data Name=['\"\"]TargetUserSid['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TokenElevationType = extract(@\"<Data Name=['\"\"]TokenElevationType['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TransmittedServices = extract(@\"<Data Name=['\"\"]TransmittedServices['\"\"]>([^<]*)</Data>\", 1, _xml),\n    VirtualAccount = extract(@\"<Data Name=['\"\"]VirtualAccount['\"\"]>([^<]*)</Data>\", 1, _xml),\n    WorkstationName = extract(@\"<Data Name=['\"\"]WorkstationName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    MemberName = extract(@\"<Data Name=['\"\"]MemberName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    MemberSid = extract(@\"<Data Name=['\"\"]MemberSid['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ServiceName = extract(@\"<Data Name=['\"\"]ServiceName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ServiceFileName = extract(@\"<Data Name=['\"\"]ServiceFileName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ServiceType = extract(@\"<Data Name=['\"\"]ServiceType['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ServiceStartType = toint(extract(@\"<Data Name=['\"\"]ServiceStartType['\"\"]>([^<]*)</Data>\", 1, _xml)),\n    ServiceAccount = extract(@\"<Data Name=['\"\"]ServiceAccount['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ObjectName = extract(@\"<Data Name=['\"\"]ObjectName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ObjectType = extract(@\"<Data Name=['\"\"]ObjectType['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ObjectServer = extract(@\"<Data Name=['\"\"]ObjectServer['\"\"]>([^<]*)</Data>\", 1, _xml),\n    AccessMask = extract(@\"<Data Name=['\"\"]AccessMask['\"\"]>([^<]*)</Data>\", 1, _xml),\n    AccessList = extract(@\"<Data Name=['\"\"]AccessList['\"\"]>([^<]*)</Data>\", 1, _xml),\n    HandleId = extract(@\"<Data Name=['\"\"]HandleId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ShareName = extract(@\"<Data Name=['\"\"]ShareName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    ShareLocalPath = extract(@\"<Data Name=['\"\"]ShareLocalPath['\"\"]>([^<]*)</Data>\", 1, _xml),\n    RelativeTargetName = extract(@\"<Data Name=['\"\"]RelativeTargetName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SamAccountName = extract(@\"<Data Name=['\"\"]SamAccountName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    DisplayName = extract(@\"<Data Name=['\"\"]DisplayName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    UserPrincipalName = extract(@\"<Data Name=['\"\"]UserPrincipalName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetSid = extract(@\"<Data Name=['\"\"]TargetSid['\"\"]>([^<]*)</Data>\", 1, _xml),\n    OldUacValue = extract(@\"<Data Name=['\"\"]OldUacValue['\"\"]>([^<]*)</Data>\", 1, _xml),\n    NewUacValue = extract(@\"<Data Name=['\"\"]NewUacValue['\"\"]>([^<]*)</Data>\", 1, _xml),\n    PasswordLastSet = extract(@\"<Data Name=['\"\"]PasswordLastSet['\"\"]>([^<]*)</Data>\", 1, _xml),\n    PrimaryGroupId = extract(@\"<Data Name=['\"\"]PrimaryGroupId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SidHistory = extract(@\"<Data Name=['\"\"]SidHistory['\"\"]>([^<]*)</Data>\", 1, _xml),\n    CallerProcessName = extract(@\"<Data Name=['\"\"]CallerProcessName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    CallerProcessId = extract(@\"<Data Name=['\"\"]CallerProcessId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetServerName = extract(@\"<Data Name=['\"\"]TargetServerName['\"\"]>([^<]*)</Data>\", 1, _xml),\n    TargetInfo = extract(@\"<Data Name=['\"\"]TargetInfo['\"\"]>([^<]*)</Data>\", 1, _xml),\n    Properties = extract(@\"<Data Name=['\"\"]Properties['\"\"]>([^<]*)</Data>\", 1, _xml),\n    OperationType = extract(@\"<Data Name=['\"\"]OperationType['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SubcategoryGuid = toguid(extract(@\"<Data Name=['\"\"]SubcategoryGuid['\"\"]>([^<]*)</Data>\", 1, _xml)),\n    AuditPolicyChanges = extract(@\"<Data Name=['\"\"]AuditPolicyChanges['\"\"]>([^<]*)</Data>\", 1, _xml),\n    CategoryId = extract(@\"<Data Name=['\"\"]CategoryId['\"\"]>([^<]*)</Data>\", 1, _xml),\n    SubcategoryId = extract(@\"<Data Name=['\"\"]SubcategoryId['\"\"]>([^<]*)</Data>\", 1, _xml)\n",
+        "outputStream": "Microsoft-SecurityEvent"
+      }
+    ],
+    "tables": []
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

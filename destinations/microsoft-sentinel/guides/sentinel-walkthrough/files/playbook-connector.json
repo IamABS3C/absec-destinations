@@ -1,0 +1,522 @@
+{
+  "location": "__LOCATION__",
+  "properties": {
+    "displayName": "Abstract Security",
+    "description": "Abstract Security API: search events, ASTRO verdicts and tuning filters, for the Abstract Security playbooks.",
+    "iconUri": "https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/abstract-logo-black.svg",
+    "brandColor": "#FF216B",
+    "apiType": "Rest",
+    "backendService": {
+      "serviceUrl": "__ABSTRACT_BASE_URL__"
+    },
+    "swagger": {
+      "swagger": "2.0",
+      "info": {
+        "title": "Abstract Security",
+        "version": "1.0",
+        "description": "Abstract Security API operations used by the Abstract Security for Microsoft Sentinel playbooks."
+      },
+      "host": "__ABSTRACT_HOST__",
+      "basePath": "/",
+      "schemes": [
+        "https"
+      ],
+      "consumes": [
+        "application/json"
+      ],
+      "produces": [
+        "application/json"
+      ],
+      "paths": {
+        "/v1/streamviewer/search": {
+          "post": {
+            "operationId": "SearchEvents",
+            "summary": "Search events",
+            "description": "Runs a search over the tenant's events and returns the matching rows. Refused with 429 when every concurrent search slot is in use.",
+            "x-ms-visibility": "important",
+            "consumes": [
+              "application/json"
+            ],
+            "produces": [
+              "application/json"
+            ],
+            "parameters": [
+              {
+                "name": "x-as-vendor-account-id",
+                "in": "header",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Vendor account ID",
+                "description": "The Abstract tenant (vendor account ID)."
+              },
+              {
+                "name": "body",
+                "in": "body",
+                "required": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "start_time": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "end_time": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "page_number": {
+                      "type": "integer",
+                      "default": 1
+                    },
+                    "page_size": {
+                      "type": "integer",
+                      "default": 30,
+                      "maximum": 10000
+                    },
+                    "selected_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "kql_query": {
+                      "type": "string"
+                    },
+                    "order_by": {
+                      "type": "string"
+                    },
+                    "order_type": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ]
+                    }
+                  }
+                }
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "The matching events",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "metadata": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "metadata"
+                  ]
+                }
+              },
+              "429": {
+                "description": "Every concurrent search slot is in use"
+              }
+            }
+          }
+        },
+        "/v1/ase/workflows/verdict": {
+          "post": {
+            "operationId": "StartVerdict",
+            "summary": "Start an ASTRO verdict",
+            "description": "Starts the verdict workflow for an Abstract insight and returns its task_id (HTTP 202). The workflow typically takes 2 to 4 minutes.",
+            "x-ms-visibility": "important",
+            "consumes": [
+              "application/json"
+            ],
+            "produces": [
+              "application/json"
+            ],
+            "parameters": [
+              {
+                "name": "x-as-vendor-account-id",
+                "in": "header",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Vendor account ID",
+                "description": "The Abstract tenant (vendor account ID)."
+              },
+              {
+                "name": "body",
+                "in": "body",
+                "required": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "insight_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "insight_id"
+                  ]
+                }
+              }
+            ],
+            "responses": {
+              "202": {
+                "description": "Started",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "task_id": {
+                      "type": "string"
+                    },
+                    "insight_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "analysis_status": {
+                      "type": "string"
+                    },
+                    "expected_start_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "task_id"
+                  ]
+                }
+              },
+              "404": {
+                "description": "Insight not found"
+              }
+            }
+          }
+        },
+        "/v1/ase/workflows/verdict/{task_id}": {
+          "get": {
+            "operationId": "GetVerdict",
+            "summary": "Get an ASTRO verdict",
+            "description": "Returns the verdict once the workflow completed (HTTP 200), the task status while it runs (HTTP 202), or 404 for an unknown task.",
+            "x-ms-visibility": "important",
+            "consumes": [
+              "application/json"
+            ],
+            "produces": [
+              "application/json"
+            ],
+            "parameters": [
+              {
+                "name": "x-as-vendor-account-id",
+                "in": "header",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Vendor account ID",
+                "description": "The Abstract tenant (vendor account ID)."
+              },
+              {
+                "name": "task_id",
+                "in": "path",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Task ID"
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "Completed",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "thread_id": {
+                      "type": "string"
+                    },
+                    "insight_id": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "True-Positive Malicious",
+                        "MALICIOUS",
+                        "False-Positive",
+                        "FALSE_POSITIVE",
+                        "True-Positive Benign",
+                        "BENIGN",
+                        "Non-Actionable",
+                        "Resolved",
+                        "Suspicious",
+                        "SUSPICIOUS"
+                      ]
+                    },
+                    "confidence": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "weight": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "recommended_actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "total_events_analyzed": {
+                      "type": "integer"
+                    },
+                    "iocs_enriched": {
+                      "type": "integer"
+                    },
+                    "execution_time_ms": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "thread_id",
+                    "insight_id",
+                    "verdict",
+                    "confidence",
+                    "summary"
+                  ]
+                }
+              },
+              "202": {
+                "description": "Still running",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "task_id": {
+                      "type": "string"
+                    },
+                    "insight_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "analysis_status": {
+                      "type": "string"
+                    },
+                    "expected_start_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "task_id"
+                  ]
+                }
+              },
+              "404": {
+                "description": "Unknown task"
+              }
+            }
+          }
+        },
+        "/v2/rule-tuning-filters/": {
+          "get": {
+            "operationId": "ListTuningFilters",
+            "summary": "List tuning filters",
+            "description": "Returns the tenant's tuning filters, newest first. Tune at Source reads it to reuse a filter it made before instead of creating a duplicate.",
+            "x-ms-visibility": "important",
+            "consumes": [
+              "application/json"
+            ],
+            "produces": [
+              "application/json"
+            ],
+            "parameters": [
+              {
+                "name": "x-as-vendor-account-id",
+                "in": "header",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Vendor account ID",
+                "description": "The Abstract tenant (vendor account ID)."
+              },
+              {
+                "name": "page_number",
+                "in": "query",
+                "required": false,
+                "type": "integer",
+                "default": 1
+              },
+              {
+                "name": "page_size",
+                "in": "query",
+                "required": false,
+                "type": "integer",
+                "default": 1000
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "The filters",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "nanoid": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "tuning_filter_combination": {
+                            "type": "object"
+                          },
+                          "applied_rule_count": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "total_count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "post": {
+            "operationId": "CreateTuningFilter",
+            "summary": "Create a tuning filter",
+            "description": "Defines a tuning filter combination. It suppresses findings only on rules it is attached to; creating it changes no rule.",
+            "x-ms-visibility": "important",
+            "consumes": [
+              "application/json"
+            ],
+            "produces": [
+              "application/json"
+            ],
+            "parameters": [
+              {
+                "name": "x-as-vendor-account-id",
+                "in": "header",
+                "required": true,
+                "type": "string",
+                "x-ms-summary": "Vendor account ID",
+                "description": "The Abstract tenant (vendor account ID)."
+              },
+              {
+                "name": "body",
+                "in": "body",
+                "required": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "tuning_filter_combination": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "tuning_filter_combination"
+                  ]
+                }
+              }
+            ],
+            "responses": {
+              "201": {
+                "description": "Created",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "nanoid": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "tuning_filter_combination": {
+                      "type": "object"
+                    },
+                    "applied_rule_count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "nanoid",
+                    "title"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "definitions": {},
+      "securityDefinitions": {
+        "api_key": {
+          "type": "apiKey",
+          "in": "header",
+          "name": "Authorization"
+        }
+      },
+      "security": [
+        {
+          "api_key": []
+        }
+      ]
+    },
+    "capabilities": [],
+    "connectionParameters": {
+      "api_key": {
+        "type": "securestring",
+        "uiDefinition": {
+          "displayName": "API key",
+          "description": "Bearer and the Abstract API key: Bearer <key>.",
+          "tooltip": "The Abstract API key, prefixed with Bearer and a space.",
+          "constraints": {
+            "tabIndex": 2,
+            "clearText": false,
+            "required": "true"
+          }
+        }
+      }
+    }
+  }
+}

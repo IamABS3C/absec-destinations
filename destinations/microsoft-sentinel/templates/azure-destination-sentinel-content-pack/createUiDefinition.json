@@ -1,0 +1,660 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-content-pack/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Sentinel content for Abstract data: rules and workbooks**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. A self-contained approximation of the Abstract Microsoft Sentinel solution that installs connector tiles, an ASIM parser function, analytics and automation rules, hunting queries, workbooks and playbooks into an existing Sentinel workspace. Sufficient for a lab or private install; not a substitute for the certified Content Hub package.\n\nThe Abstract connector tiles, parser, rules, workbooks and playbooks, into a workspace that already runs Microsoft Sentinel.",
+        "location": {
+          "visible": false
+        }
+      }
+    },
+    "basics": [
+      {
+        "name": "pitch",
+        "type": "Microsoft.Common.TextBlock",
+        "visible": true,
+        "options": {
+          "text": "The Abstract connector tiles, parser, rules, workbooks and playbooks, into a workspace that already runs Microsoft Sentinel."
+        }
+      },
+      {
+        "name": "depth",
+        "type": "Microsoft.Common.OptionsGroup",
+        "label": "Setup depth",
+        "toolTip": "Recommended settings shows only what most deployments set and keeps every other setting at its default. Show every setting adds a More settings section to each tab. Hidden settings are sent with their defaults, so either choice deploys.",
+        "defaultValue": "Recommended settings",
+        "visible": true,
+        "constraints": {
+          "required": true,
+          "allowedValues": [
+            {
+              "label": "Recommended settings",
+              "value": "recommended"
+            },
+            {
+              "label": "Show every setting",
+              "value": "all"
+            }
+          ]
+        }
+      },
+      {
+        "name": "abstractSupport",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "None",
+          "text": "Questions or help with this deployment: email support@abstract.security or use the contact page at https://www.abstract.security/contact-us.",
+          "uri": "https://www.abstract.security/contact-us"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "workspace",
+        "label": "Workspace",
+        "elements": [
+          {
+            "name": "wsApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "POST",
+              "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01",
+              "body": {
+                "subscriptions": [
+                  "[subscription().subscriptionId]"
+                ],
+                "query": "[concat('resources | where subscriptionId =~ \"', subscription().subscriptionId, '\" and type =~ \"microsoft.operationalinsights/workspaces\" and resourceGroup =~ \"', resourceGroup().name, '\" | project name, location, resourceGroup, subscriptionId, id = tolower(id) | join kind=leftouter (resources | where type =~ \"microsoft.operationsmanagement/solutions\" and name startswith \"SecurityInsights(\" | project id = tolower(tostring(properties.workspaceResourceId)), hasSentinel = 1) on id | extend sentinel = iff(isnotnull(hasSentinel), \"yes\", \"no\") | project name, location, resourceGroup, subscriptionId, id, sentinel | order by name asc')]",
+                "options": {
+                  "resultFormat": "objectArray"
+                }
+              }
+            }
+          },
+          {
+            "name": "workspace",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Microsoft Sentinel workspace",
+            "toolTip": "The workspace the content is installed into. It must already run Microsoft Sentinel and be in this resource group, because every item is created under it. Nothing it already has is changed; the content only adds its own items. Find it: Azure portal > Microsoft Sentinel, the workspace name. Example: sentinel-prod. The list is read live from Azure Resource Graph.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes'))), parse('[{\"label\":\"No workspace in this resource group runs Microsoft Sentinel\",\"value\":\"\"}]'), map(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => parse(concat('{\"label\":\"', w.name, '\",\"description\":\"', w.location, ', Microsoft Sentinel on\",\"value\":\"', w.name, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noSentinel",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')))]",
+            "options": {
+              "icon": "Warning",
+              "text": "No workspace in this resource group runs Microsoft Sentinel. The content needs a workspace that already runs it. Start again with the resource group that holds your Microsoft Sentinel workspace."
+            }
+          },
+          {
+            "name": "noWorkspaceBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Workspace required",
+            "toolTip": "No workspace in this resource group runs Microsoft Sentinel. The content needs a workspace that already runs it. Start again with the resource group that holds your Microsoft Sentinel workspace.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "No workspace in this resource group runs Microsoft Sentinel. The content needs a workspace that already runs it. Start again with the resource group that holds your Microsoft Sentinel workspace."
+                }
+              ]
+            },
+            "visible": "[empty(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')))]"
+          },
+          {
+            "name": "workspaceRegion",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[not(empty(coalesce(steps('workspace').workspace, '')))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('Region of ', coalesce(steps('workspace').workspace, ''), ': ', coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspace, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, 'unknown'), '. Everything this deployment creates under the workspace uses this region.')]"
+            }
+          },
+          {
+            "name": "contentText",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": true,
+            "options": {
+              "text": "Installs the Abstract Security data connector tiles, the ASim_AbstractEvent parser, two analytics rules and three automation rules (all installed disabled), three hunting queries, the Abstract Security for Microsoft Sentinel workbook, and three playbooks. Your own rules, workbooks and playbooks are not touched."
+            }
+          },
+          {
+            "name": "ingestionText",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "This template installs content only. Deploy the Abstract data plane (Data Collection Endpoint, Data Collection Rule and AbstractEventLogs_CL) separately with the Sentinel destination template; the connector tile and workbooks read what it creates."
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "customTableName",
+                "label": "Abstract table read by the content",
+                "toolTip": "The custom table the Abstract destination writes to, which the connector tile, the parser and the workbooks read. Change it only if the data plane was deployed with another table name; a wrong name leaves the content reading an empty table. Find it: Azure portal > Log Analytics workspaces > the workspace > Tables. Example: AbstractEventLogs_CL. Default: AbstractEventLogs_CL.",
+                "visible": true,
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "AbstractEventLogs_CL",
+                "constraints": {
+                  "required": true,
+                  "validations": [
+                    {
+                      "regex": "^[A-Za-z][A-Za-z0-9_]{0,43}_CL$",
+                      "message": "Letters, digits and underscores, starting with a letter and ending in _CL."
+                    }
+                  ]
+                }
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      },
+      {
+        "name": "automation",
+        "label": "Playbooks",
+        "elements": [
+          {
+            "name": "kvApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "POST",
+              "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01",
+              "body": {
+                "subscriptions": [
+                  "[subscription().subscriptionId]"
+                ],
+                "query": "[concat('resources | where subscriptionId =~ \"', subscription().subscriptionId, '\" and resourceGroup =~ \"', resourceGroup().name, '\" and type =~ \"microsoft.keyvault/vaults\" | project name, location, rbac = iff(tobool(properties.enableRbacAuthorization), \"yes\", \"no\") | order by name asc')]",
+                "options": {
+                  "resultFormat": "objectArray"
+                }
+              }
+            }
+          },
+          {
+            "name": "kvNameCheck",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "POST",
+              "path": "[concat(subscription().id, '/providers/Microsoft.KeyVault/checkNameAvailability?api-version=2023-07-01')]",
+              "body": {
+                "name": "[coalesce(steps('automation').keyVaultNameNew, 'abskvs-placeholder')]",
+                "type": "Microsoft.KeyVault/vaults"
+              }
+            }
+          },
+          {
+            "name": "kvDeletedApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(subscription().id, '/providers/Microsoft.KeyVault/deletedVaults?api-version=2023-07-01')]"
+            }
+          },
+          {
+            "name": "raWsApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(empty(coalesce(steps('workspace').workspace, '')), '/providers/Microsoft.OperationalInsights/operations?api-version=2022-10-01', concat(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.OperationalInsights/workspaces/', coalesce(steps('workspace').workspace, '')), '/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&$filter=atScope()'))]"
+            }
+          },
+          {
+            "name": "pb_enrich",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.Logic/workflows/Abstract-Enrich-Incident?api-version=2019-05-01')]"
+            }
+          },
+          {
+            "name": "pb_verdict",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.Logic/workflows/Abstract-Verdict?api-version=2019-05-01')]"
+            }
+          },
+          {
+            "name": "pb_tune",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.Logic/workflows/Abstract-Tune-At-Source?api-version=2019-05-01')]"
+            }
+          },
+          {
+            "name": "raSecretApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), empty(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''))), '/providers/Microsoft.OperationalInsights/operations?api-version=2022-10-01', concat(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.KeyVault/vaults/', if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''), '/secrets/', if(and(equals(basics('depth'), 'all'), or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))), coalesce(steps('automation').advanced.keyVaultSecretName, ''), 'abstract-api-key')), '/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&$filter=atScope()'))]"
+            }
+          },
+          {
+            "name": "secretsApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[if(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')), '/providers/Microsoft.OperationalInsights/operations?api-version=2022-10-01', concat(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, ''), '/secrets?api-version=2023-07-01'))]"
+            }
+          },
+          {
+            "name": "autoInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "The playbooks read the Abstract API key from a Key Vault secret at run time. Later installs them without one: they fail at their first Abstract call until a secret is set. In a new or an existing Key Vault, the key you enter is sent only as a secure parameter, never in the outputs or the deployment history, and the deployment can grant each playbook its two roles. After the install, authorize each playbook's Microsoft Sentinel API connection."
+            }
+          },
+          {
+            "name": "abstractVendorAccountId",
+            "label": "Abstract vendor account ID",
+            "toolTip": "Your Abstract tenant's vendor account ID, which the playbooks send as x-as-vendor-account-id to select your tenant. Leave it empty to set it later in each playbook's parameters; until then the playbooks' Abstract calls fail. Find it: Abstract > your account settings, or ask Abstract. Example: AbCdEf1234.",
+            "visible": true,
+            "type": "Microsoft.Common.TextBox",
+            "defaultValue": "",
+            "constraints": {
+              "required": false,
+              "validations": [
+                {
+                  "regex": "^$|^[^\\s'\"]+$",
+                  "message": "No spaces or quotes, or empty to set it later."
+                }
+              ]
+            },
+            "placeholder": "Leave empty to set it later"
+          },
+          {
+            "name": "apiKeyMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Store my Abstract API key now",
+            "toolTip": "Where the playbooks read the Abstract API key at run time. Later stores nothing and asks for nothing, so the deployment never waits on a key; the playbooks fail at their first Abstract call until a secret is set. In a new Key Vault creates a vault in this resource group and writes the key you enter into it; in an existing Key Vault writes it into a vault in this resource group. With either, the key travels only as a secure parameter, never in the outputs or the deployment history, and the deployment can grant each playbook the two roles it needs. I already have a secret points the playbooks at a secret you made yourself, and you grant their roles. Find it: Azure portal > Key vaults > the vault > Objects > Secrets. Default: Later.",
+            "defaultValue": "Later",
+            "visible": true,
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Later",
+                  "value": "later"
+                },
+                {
+                  "label": "In a new Key Vault",
+                  "value": "create"
+                },
+                {
+                  "label": "In an existing Key Vault in this resource group",
+                  "value": "existing"
+                },
+                {
+                  "label": "I already have a secret",
+                  "value": "secret"
+                }
+              ]
+            }
+          },
+          {
+            "name": "abstractApiKey",
+            "label": {
+              "password": "Abstract API key",
+              "confirmPassword": "Confirm the Abstract API key"
+            },
+            "toolTip": "The API key Abstract issued for your tenant. The deployment writes it into the Key Vault as a secret, which the playbooks read at run time. Required when the key is stored in a new or existing Key Vault, and not used otherwise. It is a secure parameter: it never appears in the deployment's inputs, outputs or history. A rerun that stores the key needs it again and writes a new version of the secret. Anyone who can read the secret can call the Abstract API as your tenant. Find it: The API key Abstract issued for your tenant, or ask Abstract.",
+            "visible": "[or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))]",
+            "type": "Microsoft.Common.PasswordBox",
+            "constraints": {
+              "required": true,
+              "regex": "^\\S+$",
+              "validationMessage": "The key as Abstract gave it, with no spaces."
+            },
+            "options": {
+              "hideConfirmation": false
+            }
+          },
+          {
+            "name": "keyVaultNameNew",
+            "type": "Microsoft.Common.TextBox",
+            "label": "New Key Vault name",
+            "toolTip": "The name of the vault this deployment creates in this resource group, in the resource group's region, with Azure RBAC permissions, soft delete (7 days) and purge protection on. Key Vault names are unique across Azure and cannot be changed. Purge protection keeps a deleted vault, and its name, for 7 days: after a resource group or vault is deleted the same name fails until then, so pick another. A vault already in this resource group is refused: creating it again would reset its network settings, so choose In an existing Key Vault. The form checks the name with Azure, and against the deleted vaults of this subscription, as you type. Find it: Azure portal > Key vaults, and Key vaults > Manage deleted vaults. Example: abstract-sentinel-kv.",
+            "placeholder": "abstract-sentinel-kv",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'))]",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^[A-Za-z](?!.*--)[A-Za-z0-9-]{1,22}[A-Za-z0-9]$",
+                  "message": "3 to 24 letters, digits and hyphens, starting with a letter, ending with a letter or digit, no two hyphens in a row."
+                },
+                {
+                  "isValid": "[empty(filter(coalesce(steps('automation').kvApi.data, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('automation').keyVaultNameNew, '')))))]",
+                  "message": "A Key Vault with this name is already in this resource group. Choose In an existing Key Vault and pick it: creating it again would reset its network settings to public access."
+                },
+                {
+                  "isValid": "[empty(filter(coalesce(steps('automation').kvDeletedApi.value, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('automation').keyVaultNameNew, '')))))]",
+                  "message": "A deleted Key Vault with this name is still held under purge protection (up to 7 days after it was deleted), so Azure refuses the name. Pick another name, or recover that vault and choose In an existing Key Vault."
+                },
+                {
+                  "isValid": "[or(empty(coalesce(steps('automation').keyVaultNameNew, '')), coalesce(steps('automation').kvNameCheck.nameAvailable, bool('true')))]",
+                  "message": "Azure says this Key Vault name is taken (a vault anywhere in Azure, possibly one an earlier run created here). Pick another name, or choose In an existing Key Vault to reuse a vault in this resource group."
+                }
+              ]
+            }
+          },
+          {
+            "name": "keyVaultExistsHere",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), not(empty(filter(coalesce(steps('automation').kvApi.data, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('automation').keyVaultNameNew, '')))))))]",
+            "options": {
+              "icon": "Warning",
+              "text": "[concat('Key Vault ', coalesce(steps('automation').keyVaultNameNew, ''), ' is already in this resource group. Choose In an existing Key Vault and pick it: Create new would apply the new-vault settings to it again and reopen a vault you locked down.')]"
+            }
+          },
+          {
+            "name": "keyVaultNameExisting",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Existing Key Vault in this resource group",
+            "toolTip": "The Key Vaults in this resource group, read live from Azure Resource Graph, each with its region and permission model. The key is written into the vault you pick as a new secret, or a new version of it; nothing else in the vault changes. A vault that uses access policies instead of Azure RBAC permissions does not take the role grants. Find it: Azure portal > Key vaults, filtered to this resource group. Example: abstract-sentinel-kv.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(coalesce(steps('automation').kvApi.data, parse('[]'))), parse('[{\"label\":\"No Key Vault in this resource group\",\"value\":\"\"}]'), map(coalesce(steps('automation').kvApi.data, parse('[]')), (v) => parse(concat('{\"label\":\"', v.name, '\",\"description\":\"', v.location, ', ', if(equals(v.rbac, 'yes'), 'Azure RBAC permissions', 'access policies: the role grant does not apply'), '\",\"value\":\"', v.name, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noKeyVaultBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Key Vault required",
+            "toolTip": "There is no Key Vault in this resource group. Choose In a new Key Vault, or I already have a secret.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "There is no Key Vault in this resource group. Choose In a new Key Vault, or I already have a secret."
+                }
+              ]
+            },
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), empty(coalesce(steps('automation').kvApi.data, parse('[]'))))]"
+          },
+          {
+            "name": "keyVaultAccessPolicies",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), not(empty(coalesce(steps('automation').keyVaultNameExisting, ''))), not(equals(coalesce(first(filter(coalesce(steps('automation').kvApi.data, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('automation').keyVaultNameExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"rbac\":\"yes\"}')).rbac, 'yes')))]",
+            "options": {
+              "icon": "Warning",
+              "text": "This vault uses access policies, not Azure RBAC permissions, so the Key Vault Secrets User grant has no effect there. After the deployment, add an access policy with the Get secret permission for each playbook (Key vaults > the vault > Access policies), or pick a vault that uses Azure role-based access control."
+            }
+          },
+          {
+            "name": "grantPlaybookRoles",
+            "label": "Grant the playbooks their roles",
+            "toolTip": "Gives each playbook's managed identity Key Vault Secrets User on the stored secret only (not the vault) and Microsoft Sentinel Responder on the workspace, the two roles the playbooks need to run. Applies only when the deployment stores the key; with no Key Vault, nothing is granted. Needs Owner, or User Access Administrator, on this resource group, or the deployment fails. Turn it off only if your team grants roles another way; until both roles are granted, the playbooks fail. It is the master switch: the two switches below leave out one role each. Find it: Azure portal > Key vaults > the vault > Objects > Secrets > the secret > Access control (IAM), and the workspace > Access control (IAM). Default: on.",
+            "visible": "[or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))]",
+            "type": "Microsoft.Common.CheckBox",
+            "defaultValue": true
+          },
+          {
+            "name": "grantPlaybookResponderSkipped",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true')), not(empty(filter(if(empty(coalesce(steps('workspace').workspace, '')), parse('[]'), coalesce(steps('automation').raWsApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '3e150937-b8fe-4cfb-8069-0eaf05ecd056'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.OperationalInsights/workspaces/', coalesce(steps('workspace').workspace, '')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, ''))))))))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('Microsoft Sentinel Responder on the workspace is already assigned to ', string(length(filter(if(empty(coalesce(steps('workspace').workspace, '')), parse('[]'), coalesce(steps('automation').raWsApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '3e150937-b8fe-4cfb-8069-0eaf05ecd056'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.OperationalInsights/workspaces/', coalesce(steps('workspace').workspace, '')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, ''))))))), ' of the three Abstract playbooks by an assignment made outside this deployment, so the deployment does not grant it: a second assignment fails with RoleAssignmentExists. Grant it yourself to any playbook that lacks it: the workspace > Access control (IAM).')]"
+            }
+          },
+          {
+            "name": "grantPlaybookSecretsUserSkipped",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true')), not(empty(filter(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), empty(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''))), parse('[]'), coalesce(steps('automation').raSecretApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '4633458b-17de-408a-b874-0445c86b69e6'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.KeyVault/vaults/', if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''), '/secrets/', if(and(equals(basics('depth'), 'all'), or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))), coalesce(steps('automation').advanced.keyVaultSecretName, ''), 'abstract-api-key')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, ''))))))))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('Key Vault Secrets User on the secret is already assigned to ', string(length(filter(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), empty(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''))), parse('[]'), coalesce(steps('automation').raSecretApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '4633458b-17de-408a-b874-0445c86b69e6'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.KeyVault/vaults/', if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''), '/secrets/', if(and(equals(basics('depth'), 'all'), or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))), coalesce(steps('automation').advanced.keyVaultSecretName, ''), 'abstract-api-key')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, ''))))))), ' of the three Abstract playbooks by an assignment made outside this deployment, so the deployment does not grant it: a second assignment fails with RoleAssignmentExists. Grant it yourself to any playbook that lacks it: the secret > Access control (IAM).')]"
+            }
+          },
+          {
+            "name": "keyVaultSecretUriMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "How to find your secret",
+            "toolTip": "Pick a secret lists the Key Vaults you can see, in every subscription, and the secrets of the one you choose. Enter the URI is for a vault the list does not show, or a secret you cannot list. The key itself never enters this deployment: the playbooks read the secret at run time. Find it: Azure portal > Key vaults > the vault > Objects > Secrets. Default: Pick a secret.",
+            "defaultValue": "Pick a secret",
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Pick a secret",
+                  "value": "pick"
+                },
+                {
+                  "label": "Enter the URI",
+                  "value": "manual"
+                }
+              ]
+            }
+          },
+          {
+            "name": "keyVaultSecretUriPick",
+            "type": "Microsoft.Solutions.ResourceSelector",
+            "label": "Key Vault holding the secret",
+            "toolTip": "The vault that holds the Abstract API key secret. The deployment does not change it. Each playbook's managed identity needs Key Vault Secrets User on the secret to read it, which you grant after the deployment. Find it: Azure portal > Key vaults. Example: kv-secops.",
+            "resourceType": "Microsoft.KeyVault/vaults",
+            "options": {
+              "filter": {
+                "subscription": "all",
+                "location": "all"
+              }
+            },
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'), equals(steps('automation').keyVaultSecretUriMode, 'pick'))]"
+          },
+          {
+            "name": "keyVaultSecretUriBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Selection required",
+            "toolTip": "Select the Key Vault that holds the secret in the list above, or choose Enter the URI instead.",
+            "placeholder": "Select the Key Vault above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "Select the Key Vault that holds the secret in the list above, or choose Enter the URI instead."
+                }
+              ]
+            },
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'), equals(steps('automation').keyVaultSecretUriMode, 'pick'), empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')))]"
+          },
+          {
+            "name": "keyVaultSecretUriSecret",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Secret holding the Abstract API key",
+            "toolTip": "The secrets of the chosen vault, listed through Azure Resource Manager: names and URIs only, values are never read. The playbooks read the latest version of the secret you pick on every run, so rotating the key needs no redeploy. Find it: Azure portal > Key vaults > the vault > Objects > Secrets. Example: abstract-api-key.",
+            "multiLine": true,
+            "filter": true,
+            "filterPlaceholder": "Filter by name",
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'), equals(steps('automation').keyVaultSecretUriMode, 'pick'), not(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, ''))))]",
+            "constraints": {
+              "required": true,
+              "allowedValues": "[if(empty(if(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')), parse('[]'), coalesce(steps('automation').secretsApi.value, parse('[]')))), parse('[{\"label\":\"No secrets in this vault, or no permission to list them\",\"value\":\"\"}]'), map(if(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')), parse('[]'), coalesce(steps('automation').secretsApi.value, parse('[]'))), (x) => parse(concat('{\"label\":\"', x.name, '\",\"description\":\"', x.properties.secretUri, '\",\"value\":\"', x.properties.secretUri, '\"}'))))]"
+            }
+          },
+          {
+            "name": "noSecretBlock",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Secret required",
+            "toolTip": "No secret could be listed in this vault: it has none, or you may not list them. Choose Enter the URI, or pick another vault.",
+            "placeholder": "Nothing to select here. See the message above.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[equals(1, 2)]",
+                  "message": "No secret could be listed in this vault: it has none, or you may not list them. Choose Enter the URI, or pick another vault."
+                }
+              ]
+            },
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'), equals(steps('automation').keyVaultSecretUriMode, 'pick'), not(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, ''))), empty(if(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')), parse('[]'), coalesce(steps('automation').secretsApi.value, parse('[]')))))]"
+          },
+          {
+            "name": "keyVaultSecretUriManual",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Key Vault secret holding the Abstract API key",
+            "toolTip": "The URI of a Key Vault secret you already hold the Abstract API key in, with ?api-version, as the playbooks call it at run time. Used only when the deployment does not store the key itself (Store the Abstract API key: None); when it stores the key, it points the playbooks at that secret instead. Leave it empty to set it later; until then the playbooks' Abstract calls fail. On a rerun that installs the playbooks again, give the URI the playbooks use now (the abstractApiKeySecretUri output of the earlier deployment): a rerun that neither stores the key nor gives a URI sets the playbooks' secret URI to empty. Find it: Azure portal > Key vaults > the vault > Objects > Secrets > the secret > Secret Identifier, then add ?api-version=7.4. Example: https://myvault.vault.azure.net/secrets/abstract-api-key?api-version=7.4.",
+            "placeholder": "https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4",
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'secret'), not(equals(steps('automation').keyVaultSecretUriMode, 'pick')))]",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "regex": "^$|^https://[A-Za-z0-9.-]+/secrets/[A-Za-z0-9-]+(/[0-9a-fA-F]{32})?\\?api-version=[0-9.]+(-preview)?$",
+                  "message": "A Key Vault secret URI with the API version, such as https://<vault>.vault.azure.net/secrets/<name>?api-version=7.4, or empty."
+                }
+              ]
+            }
+          },
+          {
+            "name": "playbookRoles",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[or(not(or(equals(steps('automation').apiKeyMode, 'create'), equals(steps('automation').apiKeyMode, 'existing'))), not(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true'))))]",
+            "options": {
+              "icon": "Info",
+              "text": "The deployment grants the playbooks their roles only when it stores the key and Grant the playbooks their roles is on. Otherwise, after the deployment, give each playbook's managed identity Key Vault Secrets User on the secret (Key vaults > the vault > Objects > Secrets > the secret > Access control (IAM)) and Microsoft Sentinel Responder on the workspace."
+            }
+          },
+          {
+            "name": "keepSecret",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), equals(steps('automation').apiKeyMode, 'later'), not(empty(coalesce(coalesce(coalesce(coalesce(steps('automation').pb_enrich.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''))))]",
+            "options": {
+              "icon": "Info",
+              "text": "[concat('The installed playbooks read the Abstract API key from ', coalesce(coalesce(coalesce(coalesce(steps('automation').pb_enrich.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), '. Later keeps that secret: this deployment gives the same URI to the playbooks it installs again.')]"
+            }
+          },
+          {
+            "name": "advanced",
+            "type": "Microsoft.Common.Section",
+            "label": "More settings",
+            "elements": [
+              {
+                "name": "keyVaultSecretName",
+                "label": "Secret name",
+                "toolTip": "The name of the Key Vault secret that holds the Abstract API key, 1 to 127 letters, digits and hyphens. Used only when the deployment stores the key. A secret of that name already in the vault gets a new version, and the playbooks read the latest version. Keep the default unless your naming standard says otherwise. Find it: Azure portal > Key vaults > the vault > Objects > Secrets. Example: abstract-api-key. Default: abstract-api-key.",
+                "visible": "[or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))]",
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "abstract-api-key",
+                "constraints": {
+                  "required": true,
+                  "validations": [
+                    {
+                      "regex": "^[0-9A-Za-z-]{1,127}$",
+                      "message": "1 to 127 letters, digits and hyphens."
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "abstractBaseUrl",
+                "label": "Abstract API base URL",
+                "toolTip": "The Abstract API the playbooks call. Change it only for a non-production Abstract environment, as Abstract tells you. A wrong URL makes every playbook call fail. Find it: The address of your Abstract API, as given by Abstract. Example: https://api.abstractsecurity.app. Default: https://api.abstractsecurity.app.",
+                "visible": true,
+                "type": "Microsoft.Common.TextBox",
+                "defaultValue": "https://api.abstractsecurity.app",
+                "constraints": {
+                  "required": true,
+                  "validations": [
+                    {
+                      "regex": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$",
+                      "message": "An https:// URL with no path or trailing slash."
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "lookbackHours",
+                "label": "Enrich-incident lookback",
+                "toolTip": "How many hours of Abstract data the Abstract-Enrich-Incident playbook reads around an incident. Raise it for slow-moving investigations; a longer window makes each run slower. Find it: Azure portal > Logic apps > Abstract-Enrich-Incident > Parameters. Example: 72. Default: 24.",
+                "visible": true,
+                "type": "Microsoft.Common.DropDown",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "1 hours",
+                      "value": 1
+                    },
+                    {
+                      "label": "4 hours",
+                      "value": 4
+                    },
+                    {
+                      "label": "12 hours",
+                      "value": 12
+                    },
+                    {
+                      "label": "24 hours",
+                      "value": 24
+                    },
+                    {
+                      "label": "2 days",
+                      "value": 48
+                    },
+                    {
+                      "label": "3 days",
+                      "value": 72
+                    },
+                    {
+                      "label": "7 days",
+                      "value": 168
+                    }
+                  ]
+                },
+                "defaultValue": "24 hours"
+              }
+            ],
+            "visible": "[equals(basics('depth'), 'all')]"
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "workspace": "[coalesce(steps('workspace').workspace, '')]",
+      "workspaceLocation": "[coalesce(coalesce(first(filter(filter(coalesce(steps('workspace').wsApi.data, parse('[]')), (w) => equals(w.sentinel, 'yes')), (w) => equals(toLower(w.name), toLower(coalesce(steps('workspace').workspace, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"id\":\"\",\"resourceGroup\":\"\",\"subscriptionId\":\"\"}')).location, location())]",
+      "customTableName": "[if(equals(basics('depth'), 'all'), coalesce(steps('workspace').advanced.customTableName, ''), 'AbstractEventLogs_CL')]",
+      "abstractVendorAccountId": "[coalesce(steps('automation').abstractVendorAccountId, '')]",
+      "keyVaultMode": "[if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None'))]",
+      "abstractApiKey": "[if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), coalesce(steps('automation').abstractApiKey, ''), '')]",
+      "keyVaultName": "[if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), '')]",
+      "keyVaultNameSuffix": "",
+      "keyVaultSecretName": "[if(and(equals(basics('depth'), 'all'), or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))), coalesce(steps('automation').advanced.keyVaultSecretName, ''), 'abstract-api-key')]",
+      "grantPlaybookRoles": "[if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true'))]",
+      "grantPlaybookResponder": "[if(and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true'))), empty(filter(if(empty(coalesce(steps('workspace').workspace, '')), parse('[]'), coalesce(steps('automation').raWsApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '3e150937-b8fe-4cfb-8069-0eaf05ecd056'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.OperationalInsights/workspaces/', coalesce(steps('workspace').workspace, '')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, '')))))), bool('true'))]",
+      "grantPlaybookSecretsUser": "[if(and(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), steps('automation').grantPlaybookRoles, bool('true'))), empty(filter(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), empty(if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''))), parse('[]'), coalesce(steps('automation').raSecretApi.value, parse('[]'))), (a) => and(contains(toLower(coalesce(a.properties.roleDefinitionId, '')), '4633458b-17de-408a-b874-0445c86b69e6'), equals(toLower(coalesce(a.properties.scope, '')), toLower(concat(concat('/subscriptions/', subscription().subscriptionId, '/resourceGroups/', resourceGroup().name), '/providers/Microsoft.KeyVault/vaults/', if(or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing')), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), coalesce(steps('automation').keyVaultNameNew, ''), if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'), coalesce(steps('automation').keyVaultNameExisting, ''), '')), ''), '/secrets/', if(and(equals(basics('depth'), 'all'), or(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Create'), equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'Existing'))), coalesce(steps('automation').advanced.keyVaultSecretName, ''), 'abstract-api-key')))), not(startsWith(coalesce(a.properties.description, ''), 'Abstract playbook ')), or(equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_enrich.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_verdict.identity, parse('{\"principalId\":\"\"}')).principalId, '')), equals(coalesce(a.properties.principalId, ''), coalesce(coalesce(steps('automation').pb_tune.identity, parse('{\"principalId\":\"\"}')).principalId, '')))))), bool('true'))]",
+      "keyVaultSecretUri": "[if(equals(if(equals(steps('automation').apiKeyMode, 'create'), 'Create', if(equals(steps('automation').apiKeyMode, 'existing'), 'Existing', 'None')), 'None'), if(equals(steps('automation').apiKeyMode, 'later'), coalesce(coalesce(coalesce(coalesce(steps('automation').pb_enrich.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), if(not(equals(steps('automation').apiKeyMode, 'secret')), '', if(equals(steps('automation').keyVaultSecretUriMode, 'pick'), if(or(empty(coalesce(coalesce(steps('automation').keyVaultSecretUriPick, parse('{\"id\":\"\",\"name\":\"\",\"location\":\"\"}')).id, '')), empty(coalesce(steps('automation').keyVaultSecretUriSecret, ''))), '', concat(coalesce(steps('automation').keyVaultSecretUriSecret, ''), '?api-version=7.4')), coalesce(steps('automation').keyVaultSecretUriManual, '')))), '')]",
+      "abstractBaseUrl": "[if(equals(basics('depth'), 'all'), coalesce(steps('automation').advanced.abstractBaseUrl, ''), 'https://api.abstractsecurity.app')]",
+      "lookbackHours": "[if(equals(basics('depth'), 'all'), coalesce(steps('automation').advanced.lookbackHours, 24), 24)]"
+    }
+  }
+}

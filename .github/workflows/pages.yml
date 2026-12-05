@@ -1,0 +1,51 @@
+# Builds the site from site/ and deploys it to GitHub Pages, then checks the live site and every raw template URL.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: site/package-lock.json }
+      - run: npm ci --ignore-scripts
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Live site answers
+        run: |
+          for p in "" microsoft-sentinel/ azure-event-hubs/ sentinel-walkthrough/ sentinel-discovery/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://iamabs3c.github.io/absec-destinations/$p")
+            echo "$code /absec-destinations/$p"; [ "$code" = 200 ] || exit 1
+          done
+      - name: Every raw template URL returns 200 with CORS
+        run: python3 shared/site-kit/ci/check_tree.py --repo IamABS3C/absec-destinations --online

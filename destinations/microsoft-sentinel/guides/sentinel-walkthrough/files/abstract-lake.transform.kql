@@ -1,0 +1,8 @@
+source
+| extend _lake_category = tolower(tostring(event.category))
+| extend _lake = (_lake_category has 'network') and not(false)
+| where _lake
+| project-away _lake, _lake_category
+| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())
+| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))
+| project-away ['id'], ['type']

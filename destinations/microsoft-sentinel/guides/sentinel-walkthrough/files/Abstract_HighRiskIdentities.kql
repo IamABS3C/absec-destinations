@@ -1,0 +1,5 @@
+ASim_AbstractEvent
+| where TimeGenerated > ago(7d) and isnotempty(AbstractIdentity)
+| summarize TotalRisk = sum(EventRiskScore), Events = count(), Products = make_set(EventProduct, 10), SrcIps = make_set(SrcIpAddr, 10), LastSeen = max(TimeGenerated) by AbstractIdentity, ActorUsername
+| where TotalRisk > 100 and array_length(Products) >= 2
+| sort by TotalRisk desc

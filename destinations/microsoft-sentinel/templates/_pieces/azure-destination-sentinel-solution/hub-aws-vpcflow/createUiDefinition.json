@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Microsoft Content hub solutions for AWS VPC Flow Logs"
+      }
+    },
+    "basics": [
+      {
+        "name": "wsNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+        }
+      },
+      {
+        "name": "workspace",
+        "type": "Microsoft.Solutions.ResourceSelector",
+        "label": "Microsoft Sentinel workspace",
+        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "resourceType": "Microsoft.OperationalInsights/workspaces",
+        "options": {
+          "filter": {
+            "subscription": "onBasics",
+            "location": "all"
+          }
+        }
+      },
+      {
+        "name": "hubNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "A deployment script installs the solutions as a managed identity this deployment creates and grants Microsoft Sentinel Contributor on this resource group. You need Owner, or User Access Administrator, on the resource group."
+        }
+      }
+    ],
+    "steps": [],
+    "outputs": {
+      "workspaceName": "[basics('workspace').name]",
+      "workspaceLocation": "[basics('workspace').location]",
+      "location": "[location()]"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+---
+import { templatesFor, readme } from './data';
+interface Props { vendor: string }
+const rows = templatesFor(Astro.props.vendor);
+---
+<table class="abs-table">
+  <thead><tr><th>Template</th><th>What it sets up</th><th>Deploy</th></tr></thead>
+  <tbody>
+    {rows.map((t) => (
+      <tr>
+        <td><a href={readme(t)}><strong>{t.title}</strong></a><br /><code>{t.id}</code></td>
+        <td class="what">{t.summary}</td>
+        <td>
+          {!t.for_customers ? <span class="abs-pill build">build input</span>
+            : t.links.deploy_to_azure ? <a class="deploy" href={t.links.deploy_to_azure} target="_blank" rel="noopener"><img src="https://aka.ms/deploytoazurebutton" alt="Deploy to Azure" /></a>
+            : <span class="abs-pill planned">command line</span>}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>

@@ -1,0 +1,20 @@
+// Abstract Security - Data stopped arriving.
+// One alert per source (vendor and product) and table that sent at least minEvents events in the last two days and has
+// now been quiet for between `quiet` and `quiet` + 1 hour. The rule runs every hour, so each silence alerts once.
+// `quiet` is 3 hours because delivery from Abstract can lag by more than an hour. Quiet means nothing ingested, judged by
+// ingestion time, so a source that delivers late but steadily is not reported. Microsoft's SentinelHealth table does
+// not report this: it covers connectors that poll, not data that Abstract sends.
+// A source that still arrives in another table is not silent: it moved (for example to a lane family's own rule, or from
+// the Abstract table to a lane table), so vendor and product are matched without case across every table.
+let _now = now();
+let quiet = 3h;
+let minEvents = 20;
+let rows = materialize(AbstractRows(_now - 2d, _now) | extend V = tolower(Vendor), P = tolower(Product));
+let stillArriving = rows | where Ingested > _now - quiet | distinct V, P;
+rows
+| summarize LastSeen = max(Ingested), Events = count(), SentinelScope_CF = take_any(SentinelScope_CF)
+    by Vendor, Product, SourceTable, V, P
+| where Events >= minEvents and LastSeen between ((_now - quiet - 1h) .. (_now - quiet))
+| join kind=leftanti stillArriving on V, P
+| extend Source = strcat(Vendor, " / ", Product), QuietHours = round((_now - LastSeen) / 1h, 1)
+| project LastSeen, Source, Vendor, Product, SourceTable, Events, QuietHours, SentinelScope_CF

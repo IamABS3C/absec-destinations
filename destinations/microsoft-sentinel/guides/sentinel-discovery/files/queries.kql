@@ -1,0 +1,370 @@
+// =====================================================================================
+// Sentinel inventory kit: standalone queries (read-only)
+// Version 1.3.1, 2026-11-27 (first written 2026-10-25). Same KQL as Get-SentinelInventory.ps1 with Days=30, DeviceDays=1.
+//
+// How to use:
+//   Log Analytics queries: Microsoft Sentinel > Logs (or the workspace > Logs). Paste ONE block,
+//   set the time range picker to "Set in query", run it, then Export > CSV (all columns).
+//   Resource Graph queries (section B): Azure portal > Resource Graph Explorer.
+//   ARM reads (section C): Azure Cloud Shell, or anywhere the Azure CLI is signed in.
+//
+// Cost and time:
+//   Usage, SentinelHealth and Heartbeat are small. CommonSecurityLog and Syslog are not:
+//   blocks A7 and A8 read one complete day on purpose. Run more days one day at a time.
+//   Queries on Basic or Auxiliary plan tables are billed per GB scanned.
+//
+// Every table and column used below is documented on Microsoft Learn (see SOURCES.md).
+// Lines starting with "// @query" are markers the kit's checker reads. Leave them in place.
+// =====================================================================================
+
+
+// -------------------------------------------------------------------------------------
+// A. Log Analytics (KQL). Run in Sentinel > Logs.
+// -------------------------------------------------------------------------------------
+
+// @query A1 usage-by-table engine=la
+// Billable and free GB per table for the last 30 complete days, with the solutions that own each table.
+// Built on Learn's "Analyze usage" filter. Usage.Quantity is in MB; Learn divides by 1000.
+Usage
+| where TimeGenerated > ago(31d)
+| where StartTime >= startofday(ago(30d)) and EndTime < startofday(now())
+| summarize BillableGB = sumif(Quantity, IsBillable == true) / 1000.,
+            FreeGB = sumif(Quantity, IsBillable == false) / 1000.,
+            FirstRecordUtc = min(StartTime), LastCompleteDayRecordUtc = max(EndTime),
+            Solutions = make_set(Solution, 20)
+            by DataType
+// @end
+
+// @query A1b usage-billable-learn-verbatim engine=la
+// Learn's own query, unchanged (billable only, per solution and table), for comparison.
+Usage
+| where TimeGenerated > ago(32d)
+| where StartTime >= startofday(ago(31d)) and EndTime < startofday(now())
+| where IsBillable == true
+| summarize BillableDataGB = sum(Quantity) / 1000 by Solution, DataType
+| sort by Solution asc, DataType asc
+// @end
+
+// @query A2 usage-last-seen engine=la
+// Most recent Usage record per table. This is the "last data" signal the kit joins to each connector.
+Usage
+| where TimeGenerated > ago(30d)
+| summarize LastUsageRecordUtc = max(EndTime) by DataType
+// @end
+
+// @query A3 usage-daily engine=la
+// GB per day, per table, billable and free, for the last 30 complete days.
+Usage
+| where TimeGenerated > ago(31d)
+| where StartTime >= startofday(ago(30d)) and EndTime < startofday(now())
+| summarize GB = sum(Quantity) / 1000. by Day = startofday(StartTime), DataType, IsBillable
+| order by Day asc, DataType asc
+// @end
+
+// @query A4 connector-health engine=la
+// Data connector health from SentinelHealth. Needs "Auditing and health monitoring" turned on in
+// Sentinel settings, and covers selected connectors only. "Failed to resolve table" = not turned on.
+let window = 30d;
+SentinelHealth
+| where TimeGenerated > ago(window)
+| where SentinelResourceType == "Data connector"
+| summarize arg_max(TimeGenerated, Status, Description, OperationName, SentinelResourceKind, Reason) by SentinelResourceName, SentinelResourceId
+| join kind=leftouter (
+    SentinelHealth
+    | where TimeGenerated > ago(window)
+    | where SentinelResourceType == "Data connector"
+    | summarize Failures = countif(Status == "Failure"), Successes = countif(Status == "Success"), Events = count() by SentinelResourceId
+  ) on SentinelResourceId
+| project ConnectorName = SentinelResourceName, ConnectorKind = SentinelResourceKind, LastStatus = Status, LastOperation = OperationName,
+          LastReason = Reason, LastDescription = Description, LastEventUtc = TimeGenerated, Failures, Successes, Events, SentinelResourceId
+// @end
+
+// @query A5 analytics-rule-health engine=la
+// Analytics rule runs and failures from SentinelHealth (same prerequisite as A4).
+SentinelHealth
+| where TimeGenerated > ago(30d)
+| where SentinelResourceType == "Analytics rule"
+| summarize Runs = count(), Failures = countif(Status == "Failure"), LastRunUtc = max(TimeGenerated)
+            by RuleName = SentinelResourceName, RuleKind = SentinelResourceKind, SentinelResourceId
+// @end
+
+// @query A6 agents engine=la
+// Agents reporting: last heartbeat per computer and agent category.
+// Learn: Category "Azure Monitor Agent" = AMA. "Direct Agent" = the legacy Log Analytics agent (MMA/OMS).
+Heartbeat
+| where TimeGenerated > ago(30d)
+| summarize arg_max(TimeGenerated, OSType, OSName, OSMajorVersion, OSMinorVersion, Version, ComputerEnvironment, ResourceId, ResourceType, ComputerIP, SourceSystem, Solutions) by Computer, Category
+| extend AgentType = case(Category == "Azure Monitor Agent", "AMA",
+                          Category == "Direct Agent", "Direct Agent (legacy Log Analytics agent, MMA/OMS)",
+                          Category startswith "SCOM", "SCOM",
+                          "Other")
+| project Computer, AgentType, Category, OSType, OSName, OSMajorVersion, OSMinorVersion, AgentVersion = Version,
+          ComputerEnvironment, ResourceId, ResourceType, ComputerIP, SourceSystem, Solutions, LastHeartbeatUtc = TimeGenerated
+| order by Computer asc
+// @end
+
+// @query A7 cef-senders-1day engine=la
+// CommonSecurityLog by vendor, product, sending device (Computer) and collector, for yesterday only.
+// One complete day. Do not widen this in one run on a large workspace; run day by day instead.
+CommonSecurityLog
+| where TimeGenerated between (startofday(ago(1d)) .. startofday(now()))
+| summarize Events = count(), BilledGB = sum(_BilledSize) / 1e9, FirstSeenUtc = min(TimeGenerated), LastSeenUtc = max(TimeGenerated)
+            by DeviceVendor, DeviceProduct, DeviceVersion, Computer, CollectorHostName, IsBillable = _IsBillable
+| order by BilledGB desc
+// @end
+
+// @query A8 syslog-senders-1day engine=la
+// Syslog by computer, host name, collector and facility, for yesterday only.
+Syslog
+| where TimeGenerated between (startofday(ago(1d)) .. startofday(now()))
+| summarize Events = count(), BilledGB = sum(_BilledSize) / 1e9, FirstSeenUtc = min(TimeGenerated), LastSeenUtc = max(TimeGenerated),
+            ProcessNames = make_set(ProcessName, 10)
+            by Computer, HostName, CollectorHostName, Facility, IsBillable = _IsBillable
+| order by BilledGB desc
+// @end
+
+// @query A9 benefits-used engine=la
+// Data ingestion benefits applied (Microsoft 365 E5 grant, Defender for Servers). Usage and _IsBillable do not show these.
+// Source: https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/cost-usage
+Operation
+| where TimeGenerated > ago(30d)
+| where Detail startswith "Benefit amount used"
+| parse Detail with "Benefit amount used: " BenefitUsedGB " GB"
+| parse OperationKey with "Benefit type used: " BenefitType
+| summarize BenefitGB = sum(todouble(BenefitUsedGB)), DaysWithBenefit = dcount(startofday(TimeGenerated)), LastUtc = max(TimeGenerated) by BenefitType
+// @end
+
+// @query A10 list-cost-by-table engine=la
+// Billable GB per day and list cost per month for each table. 4.30 USD is the eastus pay-as-you-go list price
+// (Sentinel simplified pricing, Analytics plan, Azure Retail Prices API, 2026-11-02). Change PricePerGB for your
+// region or commitment tier. Basic and Auxiliary tables cost less than this; benefits are not subtracted (see A9).
+let PricePerGB = 4.30;
+Usage
+| where TimeGenerated > ago(31d)
+| where StartTime >= startofday(ago(30d)) and EndTime < startofday(now())
+| where IsBillable == true
+| summarize BillableGBPerDay = sum(Quantity) / 1000. / 30 by DataType
+| extend ListUSDPerMonth = round(BillableGBPerDay * 30.4 * PricePerGB, 2)
+| order by ListUSDPerMonth desc
+// @end
+
+// @query A11 sentinel-audit-7days engine=la
+// Kit 1.3. Audited changes to Microsoft Sentinel resources in the last 7 days. Microsoft audits analytics rules only.
+// No rows does not prove nothing changed: auditing may be off. Check Settings > Auditing and health monitoring, or the first C16 read.
+SentinelAudit
+| where TimeGenerated > ago(7d)
+| summarize Events = count(), Resources = dcount(SentinelResourceId), FirstEventUtc = min(TimeGenerated), LastEventUtc = max(TimeGenerated)
+            by OperationName, SentinelResourceType, Status
+| order by Events desc
+// @end
+
+// @query A12 dcr-log-errors-7days engine=la
+// Kit 1.3. Data collection rule errors (OperationName Ingestion or Transformation) logged in this workspace in the last 7 days.
+// Only rules whose diagnostic setting sends Log Errors to this workspace write here; the second C16 read shows a rule's setting.
+DCRLogErrors
+| where TimeGenerated > ago(7d)
+| summarize Errors = count(), FirstErrorUtc = min(TimeGenerated), LastErrorUtc = max(TimeGenerated)
+            by DcrResourceId = tolower(_ResourceId), InputStreamId, OperationName
+| order by Errors desc
+// @end
+
+// For more than one day of A7 or A8, run them again with the window moved back one day at a time:
+// startofday(ago(2d)) .. startofday(ago(1d)), then startofday(ago(3d)) .. startofday(ago(2d)), and so on.
+// Do not run them over 30 days in one go: on a large workspace that scans terabytes and times out.
+
+// Table plans (Analytics / Basic / Auxiliary), retention and Classic vs DCR-based are NOT in any
+// Log Analytics table. They come from the Tables API: see C2 below. (The kit reads them for you.)
+
+// Rules-to-tables is not answerable in KQL: LAQueryLogs does not log scheduled alert queries
+// (Learn, "Audit queries in Azure Monitor Logs"). Use C6 below, or SOC optimization > Data value.
+
+
+// -------------------------------------------------------------------------------------
+// B. Azure Resource Graph. Run in Resource Graph Explorer (choose the subscriptions to search).
+// -------------------------------------------------------------------------------------
+
+// @query B1 dcr-dataflows engine=arg
+// Every data collection rule dataflow: input stream -> output stream (table), transform, destinations, DCE.
+// No outputStream on a Microsoft-* stream means that stream's own table.
+resources
+| where type =~ 'microsoft.insights/datacollectionrules'
+| mv-expand df = properties.dataFlows
+| mv-expand stream = df.streams
+| project dcrName = name, resourceGroup, subscriptionId, kind,
+          stream = tostring(stream), outputStream = tostring(df.outputStream),
+          destinations = tostring(df.destinations), transformKql = tostring(df.transformKql),
+          dataCollectionEndpointId = tostring(properties.dataCollectionEndpointId),
+          logAnalyticsDestinations = tostring(properties.destinations.logAnalytics), id
+| order by dcrName asc
+// @end
+
+// @query B2 dcr-associations engine=arg
+// Which machines (VMs, Arc servers, anything else) are associated with which DCR.
+// Learn's sample filters to virtual machines; this keeps every resource type.
+insightsresources
+| where type =~ 'microsoft.insights/datacollectionruleassociations'
+| extend targetResourceId = tostring(split(tolower(id), '/providers/microsoft.insights/datacollectionruleassociations/')[0])
+| project targetResourceId, dataCollectionRuleId = tostring(properties.dataCollectionRuleId),
+          dataCollectionEndpointId = tostring(properties.dataCollectionEndpointId), associationName = name, id
+| order by targetResourceId asc
+// @end
+
+// @query B3 dces engine=arg
+resources
+| where type =~ 'microsoft.insights/datacollectionendpoints'
+| project dceName = name, resourceGroup, subscriptionId, location,
+          logsIngestionEndpoint = tostring(properties.logsIngestion.endpoint),
+          publicNetworkAccess = tostring(properties.networkAcls.publicNetworkAccess), id
+// @end
+
+// @query B4 sentinel-workspaces-and-pricing engine=arg
+// Workspaces with the Sentinel solution, its sku ("Unified" = simplified pricing) and the Log Analytics sku.
+resources
+| where type =~ 'microsoft.operationsmanagement/solutions'
+| where name startswith 'SecurityInsights'
+| project solutionName = name, workspaceResourceId = tolower(tostring(properties.workspaceResourceId)),
+          sentinelSku = tostring(properties.sku.name), sentinelCapacityReservationLevel = tostring(properties.sku.capacityReservationLevel)
+| join kind=leftouter (
+    resources
+    | where type =~ 'microsoft.operationalinsights/workspaces'
+    | project workspaceResourceId = tolower(id), workspaceName = name, logAnalyticsSku = tostring(properties.sku.name),
+              logAnalyticsCapacityReservationLevel = tostring(properties.sku.capacityReservationLevel),
+              retentionInDays = tostring(properties.retentionInDays), dailyQuotaGb = tostring(properties.workspaceCapping.dailyQuotaGb)
+  ) on workspaceResourceId
+| project-away workspaceResourceId1
+// @end
+
+// @query B5 sentinel-data-lake engine=arg
+// Onboarding the Sentinel data lake creates this resource. None found does not prove the lake is off: since
+// September 2026 it can be switched on from Table management.
+resources
+| where type =~ 'microsoft.sentinelplatformservices/sentinelplatformservices'
+| project id, name, subscriptionId, resourceGroup, location
+// @end
+
+// @query B6 sentinel-workbooks engine=arg
+// Saved workbooks and the workspace each one reads (sourceId). Their queries are not in Resource Graph; the script reads them.
+resources
+| where type =~ 'microsoft.insights/workbooks'
+| extend category = tostring(properties.category), sourceId = tostring(properties.sourceId)
+| where category =~ 'sentinel'
+| project id, displayName = tostring(properties.displayName), sourceId, timeModified = tostring(properties.timeModified), subscriptionId, resourceGroup
+// @end
+
+// @query B7 sentinel-playbooks engine=arg
+// Logic Apps (Consumption) triggered by Microsoft Sentinel. Standard Logic Apps are microsoft.web/sites: see B10.
+resources
+| where type =~ 'microsoft.logic/workflows'
+| extend triggers = tostring(properties.definition.triggers)
+| where triggers has 'Microsoft_Sentinel' or triggers has 'azuresentinel'
+| project id, name, state = tostring(properties.state), subscriptionId, resourceGroup, location
+// @end
+
+// @query B8 dedicated-clusters engine=arg
+// Kit 1.3. Log Analytics dedicated clusters: commitment tier (capacity, GB per day), billing type, whether a customer-managed
+// key is set, availability zones and the workspaces linked to each. Your workspace's own link is features.clusterResourceId (C1).
+resources
+| where type =~ 'microsoft.operationalinsights/clusters'
+| project id, name, subscriptionId, resourceGroup, location,
+          skuName = tostring(sku.name), capacity = tostring(sku.capacity),
+          billingType = tostring(properties.billingType),
+          customerManagedKey = isnotempty(tostring(properties.keyVaultProperties.keyVaultUri)),
+          availabilityZones = tostring(properties.isAvailabilityZonesEnabled),
+          associatedWorkspaces = properties.associatedWorkspaces,
+          provisioningState = tostring(properties.provisioningState)
+// @end
+
+// @query B9 workspace-transformation-dcrs engine=arg
+// Kit 1.3. Workspace transformation DCRs and the table each dataflow transforms (stream Microsoft-Table-<table>).
+// Keep the rows whose workspaceResourceId is your workspace. Split tables (_SPLT) come from the C2 tables list.
+resources
+| where type =~ 'microsoft.insights/datacollectionrules' and kind =~ 'WorkspaceTransforms'
+| mv-expand flow = properties.dataFlows
+| mv-expand stream = flow.streams
+| project id, name, location,
+          workspaceResourceId = tostring(properties.destinations.logAnalytics[0].workspaceResourceId),
+          stream = tostring(stream), transformKql = tostring(flow.transformKql)
+// @end
+
+// @query B10 logic-apps-standard engine=arg
+// Kit 1.3. Standard (single-tenant) Logic Apps. Every one is listed: their workflows and triggers are not in this query,
+// so this does not say which ones Microsoft Sentinel runs.
+resources
+| where type =~ 'microsoft.web/sites' and kind contains 'workflowapp'
+| project id, name, kind, state = tostring(properties.state), subscriptionId, resourceGroup, location
+// @end
+
+
+// -------------------------------------------------------------------------------------
+// C. ARM reads with the Azure CLI (Cloud Shell). All are GET. Replace <sub>, <rg>, <ws>.
+//    If the JSON has a "nextLink", run az rest again on that URL until it is gone.
+// -------------------------------------------------------------------------------------
+// C1 workspace settings (pricing tier, daily cap, retention):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>?api-version=2025-07-01"
+// C2 tables (plan, retention, Classic vs DCR-based):
+//   az monitor log-analytics workspace table list --resource-group <rg> --workspace-name <ws> -o json
+// C3 data connectors (GA, then preview for GenericUI/APIPolling/... kinds):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/dataConnectors?api-version=2025-09-01"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/dataConnectors?api-version=2025-07-01-preview"
+// C4 connector definitions (Codeless Connector Framework):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/dataConnectorDefinitions?api-version=2025-09-01"
+// C5 Content Hub installed vs catalog:
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/contentPackages?api-version=2025-09-01"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/contentProductPackages?api-version=2025-09-01"
+// C6 analytics rules with their queries (preview API also returns NRT, ML and TI rule kinds):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/alertRules?api-version=2025-07-01-preview"
+// C7 workspace functions, ASIM and custom parsers, hunting queries and saved queries:
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/savedSearches?api-version=2025-07-01"
+// C8 Sentinel settings (UEBA data sources, entity analytics, anomalies, Eyes On). Preview api-version only: Azure rejects 2025-09-01 here.
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/settings?api-version=2025-07-01-preview"
+// C9 data export rules:
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/dataExports?api-version=2025-07-01"
+// C11 SOC optimization recommendations (preview API; GET only):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/recommendations?api-version=2025-07-01-preview"
+// C12 summary rules:
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/summaryLogs?api-version=2025-07-01"
+// C13 Sentinel workbooks with their content (keep those whose properties.sourceId is the workspace):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/providers/Microsoft.Insights/workbooks?category=sentinel&canFetchContent=true&api-version=2023-06-01"
+// C14 kit 1.2, deployment readiness (all GET):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Authorization/permissions?api-version=2022-04-01"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Authorization/locks?api-version=2020-05-01"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/providers/Microsoft.Security/pricings?api-version=2024-01-01"
+// C15 Microsoft Entra (needs Global Reader; not run by run_live.py):
+//   az rest --method get --resource https://graph.microsoft.com --url "https://graph.microsoft.com/v1.0/subscribedSkus?$select=skuId,skuPartNumber,appliesTo,consumedUnits,prepaidUnits"
+//   az rest --method get --resource https://graph.microsoft.com --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy?$select=defaultUserRolePermissions"
+// C10 watchlists and automation rules:
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/watchlists?api-version=2025-09-01"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/automationRules?api-version=2025-09-01"
+// C16 kit 1.3 (all GET). An empty "value" list means none; an error means not read.
+//   Microsoft Sentinel auditing and health monitoring: the diagnostic setting on Microsoft Sentinel (auditing is on when one sends Analytics, or allLogs, to the workspace):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/settings/SentinelHealth/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview"
+//   Error logging of one data collection rule (category LogErrors, or allLogs; workspaceId is where DCRLogErrors lands):
+//   az rest --method get --url "https://management.azure.com/<DCR resource id>/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview"
+//   The dedicated cluster the workspace names in properties.features.clusterResourceId (C1):
+//   az rest --method get --url "https://management.azure.com/<cluster resource id>?api-version=2022-10-01"
+//   Azure Lighthouse delegations on a subscription (single quotes keep $expandRegistrationDefinition literal in bash and PowerShell):
+//   az rest --method get --url 'https://management.azure.com/subscriptions/<sub>/providers/Microsoft.ManagedServices/registrationAssignments?api-version=2022-10-01&$expandRegistrationDefinition=true'
+//   Workspace manager on this workspace (members answer 400 "not enabled" when there is no configuration):
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/workspaceManagerConfigurations?api-version=2023-05-01-preview"
+//   az rest --method get --url "https://management.azure.com/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>/providers/Microsoft.SecurityInsights/workspaceManagerMembers?api-version=2023-05-01-preview"
+//   Sentinel scoping and split tables come from the C2 tables list: a table with a SentinelScope_CF column, a table whose name ends in _SPLT.
+//
+// -------------------------------------------------------------------------------------
+// D. What fills a large table (the script runs this for up to 15 of the biggest Analytics-plan tables).
+//    Only run it on a table whose plan is Analytics: Basic and Auxiliary (data lake) queries are charged.
+//    Replace <Table>, <Column1>, <Column2> with a row of $ProfileDims in Get-SentinelInventory.ps1,
+//    for example SecurityEvent / EventID / Activity.
+// -------------------------------------------------------------------------------------
+// let base = <Table>
+// | where TimeGenerated between (startofday(ago(1d)) .. startofday(now()))
+// | summarize Events = count(), BillableGB = sumif(_BilledSize, tostring(_IsBillable) =~ "true") / 1e9, TotalGB = sum(_BilledSize) / 1e9
+//             by Value1 = tostring(column_ifexists('<Column1>', '')), Value2 = tostring(column_ifexists('<Column2>', ''));
+// let total = toscalar(base | summarize sum(TotalGB));
+// base
+// | top 50 by TotalGB desc
+// | extend SharePct = round(100.0 * TotalGB / total, 2)
+//
+// If you prefer the az extension commands (they install on first use and may prompt):
+//   az monitor log-analytics query --workspace <workspace GUID> --analytics-query "Usage | take 5" --timespan P1D
+//   az graph query -q "resources | where type =~ 'microsoft.insights/datacollectionrules' | project name, id" --first 1000
+// The kit uses az rest instead so it needs no extensions and controls paging itself.

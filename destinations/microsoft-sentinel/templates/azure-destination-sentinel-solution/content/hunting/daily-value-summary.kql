@@ -1,0 +1,20 @@
+// Abstract Security - Daily volume and aggregation summary (one row per day).
+// Findings are the Abstract findings the asim-alert lane writes to ASimAlertEventLogs, one per finding id (the rows the rule
+// "Abstract Security - Finding" reads); HighFindings are those with EventSeverity High, the highest ASIM severity.
+// Without the asim-alert lane both are 0.
+let events = ASim_AbstractEvent | extend agg=todouble(coalesce(toreal(AbstractEvent.aggregation_count),1.0)), b=todouble(estimate_data_size(AbstractEvent))
+  | summarize RawRepresented=sum(agg), Ingested=count(), IngestedGB=round(sum(b)/1024.0/1024/1024,4) by Day=bin(TimeGenerated,1d);
+let findings = union isfuzzy=true
+    (ASimAlertEventLogs
+        | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == "Abstract Security"
+        | summarize arg_max(TimeGenerated, EventSeverity) by AbstractInsightId = tostring(AdditionalFields.AbstractEventId)),
+    (datatable(TimeGenerated:datetime, EventSeverity:string)[])
+  | summarize Findings=count(), HighFindings=countif(EventSeverity == "High") by Day=bin(TimeGenerated,1d);
+let incidents = SecurityIncident | summarize Incidents=count() by Day=bin(TimeGenerated,1d);
+events
+| join kind=leftouter findings on Day
+| join kind=leftouter incidents on Day
+| extend AggregationRatio=round(RawRepresented/Ingested,1), Findings=coalesce(Findings, 0), HighFindings=coalesce(HighFindings, 0),
+    Incidents=coalesce(Incidents, 0)
+| project Day, RawRepresented, Ingested, AggregationRatio, IngestedGB, Findings, HighFindings, Incidents
+| sort by Day desc

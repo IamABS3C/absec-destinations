@@ -1,0 +1,1228 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: the saas family rule"
+  },
+  "parameters": {
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the new Data Collection Rule. Default abstract-dcr-saas. Abstract sends to it through its own Azure Sentinel Destination."
+      },
+      "defaultValue": "abstract-dcr-saas"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags on the rule and the tables it creates."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Send the rule's ingestion errors to DCRLogErrors."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "saas",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": [
+      {
+        "transformKql": "let abstractSource = source\n| where tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))\n| extend r = parse_json(tostring(event.original))\n| project uuid = tostring(r['uuid']), DomainName = \"\", published = todatetime(r['published']), eventType = tostring(r['eventType']), version = tostring(r['version']), severity = tostring(r['severity']), legacyEventType = tostring(r['legacyEventType']), displayMessage = tostring(r['displayMessage']), actor = r['actor'], client = r['client'], outcome = r['outcome'], target = r['target'], transaction = r['transaction'], debugContext = r['debugContext'], authenticationContext = r['authenticationContext'], securityContext = r['securityContext'], request = r['request'];\nlet OktaASIMSev = parse_json('{\"DEBUG\": \"Informational\",\"INFO\": \"Informational\",\"WARN\": \"Medium\", \"ERROR\": \"High\"}');\nlet OktaASIMEventResult = parse_json('{\"SUCCESS\": \"Success\",\"ALLOW\": \"Success\",\"DENY\": \"Failure\", \"SKIPPED\": \"Failure\",\"FAILURE\": \"Failure\",\"CHALLENGE\": \"Partial\", \"UNKNOWN\": \"NA\"}');\nlet OktaDvcAction = parse_json('{\"SUCCESS\": \"\",\"ALLOW\": \"Allow\",\"DENY\": \"Deny\", \"SKIPPED\": \"Drop\",\"FAILURE\": \"\",\"CHALLENGE\": \"\", \"UNKNOWN\": \"\"}');\nlet OktaActorUserType = parse_json('{\"SystemPrincipal\": \"System Principal\",\"PublicClientApp\": \"Application\",\"User\": \"Regular\"}');\nabstractSource | extend userId = iff((tostring(actor.id) == \"unknown\"), \"\", tostring(actor.id)),username = iff((tostring(actor.alternateId) contains \"@\"),tostring(actor.alternateId),\"\") | project TimeGenerated = todatetime(published), DomainName, ActorDetailEntry = actor.detailEntry,ActorDisplayName = tostring(actor.displayName),OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\"\", \"OktaId\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \"\", \"UPN\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep = toint(authenticationContext.authenticationStep),AuthenticationContextCredentialProvider = tostring(authenticationContext.credentialProvider),LogonMethod = tostring(authenticationContext.credentialType),ActorSessionId = tostring(authenticationContext.externalSessionId),AuthenticationContextInterface = tostring(authenticationContext.interface),AuthenticationContextIssuerId = tostring(authenticationContext.issuer.id),AuthenticationContextIssuerType = tostring(authenticationContext.issuer.type),OriginalClientDevice = tostring(client.device),SrcDeviceType = iff(tostring(client.device) == \"Computer\", \"Computer\", \"\"),SrcGeoCity = tostring(client.geographicalContext.city),SrcGeoCountry = tostring(client.geographicalContext.country),SrcGeoLatitude = toreal(client.geographicalContext.geolocation.lat), SrcGeoLongtitude = toreal(client.geographicalContext.geolocation.lon),  SrcGeoPostalCode = tostring(client.geographicalContext.postalCode), SrcGeoRegion = tostring(client.geographicalContext.state),  SrcDvcIdType = iff(isempty(client.id),\"\", \"OktaId\"),SrcDvcId = tostring(client.id),SrcIpAddr = tostring(client.ipAddress), ActingAppName = tostring(client.userAgent.browser),ActingAppType = \"Browser\",SrcDvcOs = tostring(client.userAgent.os), HttpUserAgent = tostring(client.userAgent.rawUserAgent),  SrcZone = tostring(client.zone), DebugData = debugContext.debugData, EventMessage = displayMessage,EventOriginalType = eventType,LegacyEventType = legacyEventType,EventOriginalUid = uuid,EventOriginalResultDetails = tostring(outcome.reason), EventResult = tostring(OktaASIMEventResult[tostring(outcome.result)]),  OriginalOutcomeResult = tostring(outcome.result),Request = request,SecurityContextAsNumber = toint(securityContext.asNumber), SecurityContextAsOrg = tostring(securityContext.asOrg),SecurityContextDomain = tostring(securityContext.domain),SrcIsp = tostring(securityContext.isp),  SecurityContextIsProxy = tobool(securityContext.isProxy),EventSeverity = tostring(OktaASIMSev[severity]),OriginalSeverity = severity,OriginalTarget = target,Version = version,TransactionType = tostring(transaction.type), TransactionId = tostring(transaction.id), TransactionDetail = transaction.detail,DvcAction = tostring(OktaDvcAction[tostring(outcome.result)]) \n",
+        "outputStream": "Custom-OktaV2_CL"
+      },
+      {
+        "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))))\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Policy_Identity_Label'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Internal_Client_IP'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['External_Client_IP'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['Destination_IP'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Content_Type'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['URL'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Referer'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['User_Agent'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Status_Code'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Request_Size'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Response_Size'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Response_Body_Size'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['SHA256_Hash'] = replace(@'\"\"', @'\"', tostring(_f[14])), ['Categories'] = replace(@'\"\"', @'\"', tostring(_f[15])), ['AV_Detections'] = replace(@'\"\"', @'\"', tostring(_f[16])), ['PUAs'] = replace(@'\"\"', @'\"', tostring(_f[17])), ['AMP_Disposition'] = replace(@'\"\"', @'\"', tostring(_f[18])), ['AMP_Malware_Name'] = replace(@'\"\"', @'\"', tostring(_f[19])), ['AMP_Score'] = replace(@'\"\"', @'\"', tostring(_f[20])), ['Policy_Identity_Type'] = replace(@'\"\"', @'\"', tostring(_f[21])), ['Blocked_Categories'] = replace(@'\"\"', @'\"', tostring(_f[22])), ['Identities'] = tostring(''), ['Identity_Types'] = tostring(''), ['Request_Method'] = tostring(''), ['DLP_Status'] = tostring(''), ['Certificate_Errors'] = tostring(''), ['File_Name'] = tostring(''), ['Ruleset_ID'] = tostring(''), ['Rule_ID'] = tostring(''), ['Destination_List_IDs'] = tostring(''), ['Isolate_Action'] = tostring(''), ['File_Action'] = tostring(''), ['Warn_Status'] = tostring(''), ['Forwarding_Method'] = tostring(''), ['Producer'] = tostring(''), ['MSP_Organization_ID'] = tostring(''), ['Geo_Location_Of_Blocked_Destination_Countries'] = tostring(''), ['Application_IDs'] = tostring(''), ['Host_Name'] = tostring(''), ['Data_Center'] = tostring(''), ['Egress'] = tostring(''), ['Server_Name'] = tostring(''), ['Time_Based_Rule'] = tostring(''), ['Security_Overridden'] = tostring(''), ['Detected_Response_File_Type'] = tostring(''), ['Warn_Categories'] = tostring(''), ['Organization_ID'] = tostring(''), ['Application_Entity_Name'] = tostring(''), ['Application_Entity_Category'] = tostring(''), ['Egress_IP'] = tostring(''), ['AI_Model_Name'] = tostring(''), ['AI_Supply_Chain_Categories'] = tostring(''), ['Event_correlation_ID'] = tostring(''), ['Isolation_Profile_ID'] = tostring('');\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , PolicyIdentityLabel = ['Policy_Identity_Label'] , InternalClientIp = ['Internal_Client_IP'] , ExternalClientIp = ['External_Client_IP'] , DestinationIp = ['Destination_IP'] , ContentType = ['Content_Type'] , Url = ['URL'] , UserAgent = ['User_Agent'] , StatusCode = ['Status_Code'] , RequestSize = ['Request_Size'] , ResponseSize = ['Response_Size'] , ResponseBodySize = ['Response_Body_Size'] , Sha256Hash = ['SHA256_Hash'] , AvDetections = ['AV_Detections'] , Puas = ['PUAs'] , AmpDisposition = ['AMP_Disposition'] , AmpMalwareName = ['AMP_Malware_Name'] , AmpScore = ['AMP_Score'] , PolicyIdentityType = ['Policy_Identity_Type'] , BlockedCategories = ['Blocked_Categories'] , IdentityTypes = ['Identity_Types'] , RequestMethod = ['Request_Method'] , DlpStatus = ['DLP_Status'] , CertificateErrors = ['Certificate_Errors'] , FileName = ['File_Name'] , RulesetId = ['Ruleset_ID'] , RuleId = ['Rule_ID'] , DestinationListIds = ['Destination_List_IDs'] , IsolateAction = ['Isolate_Action'] , FileAction = ['File_Action'] , WarnStatus = ['Warn_Status'] , ForwardingMethod = ['Forwarding_Method'] , MspOrganizationId = ['MSP_Organization_ID'] , GeoLocationOfBlockedDestinationCountries = ['Geo_Location_Of_Blocked_Destination_Countries'] , ApplicationIds = ['Application_IDs'] , HostName = ['Host_Name'] , DataCenter = ['Data_Center'] , ServerName = ['Server_Name'] , TimeBasedRule = ['Time_Based_Rule'] , SecurityOverridden = ['Security_Overridden'] , DetectedResponseFileType = ['Detected_Response_File_Type'] , WarnCategories = ['Warn_Categories'] , OrganizationId = ['Organization_ID'] , ApplicationEntityName = ['Application_Entity_Name'] , ApplicationEntityCategory = ['Application_Entity_Category'] , EgressIp = ['Egress_IP'] , AiModelName = ['AI_Model_Name'] , AiSupplyChainCategories = ['AI_Supply_Chain_Categories'] , EventCorrelationId = ['Event_correlation_ID'] , IsolationProfileId = ['Isolation_Profile_ID'] | project TimeGenerated , Timestamp , PolicyIdentityLabel , InternalClientIp , ExternalClientIp , DestinationIp , ContentType , Action , Url , Referer , UserAgent , StatusCode , RequestSize , ResponseSize , ResponseBodySize , Sha256Hash , Categories , AvDetections , Puas , AmpDisposition , AmpMalwareName , AmpScore , PolicyIdentityType , BlockedCategories , Identities , IdentityTypes , RequestMethod , DlpStatus , CertificateErrors , FileName , RulesetId , RuleId , DestinationListIds , IsolateAction , FileAction , WarnStatus , ForwardingMethod , Producer , MspOrganizationId , GeoLocationOfBlockedDestinationCountries , ApplicationIds , HostName , DataCenter , Egress , ServerName , TimeBasedRule , SecurityOverridden , DetectedResponseFileType , WarnCategories , OrganizationId , ApplicationEntityName , ApplicationEntityCategory , EgressIp , AiModelName , AiSupplyChainCategories , EventCorrelationId , IsolationProfileId",
+        "outputStream": "Custom-CiscoUmbrellaWebTraffic_CL"
+      },
+      {
+        "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://'))\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Most_Granular_Identity'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Identities'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['Internal_IP'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['External_IP'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Query_Type'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['Response_Code'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Domain'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['Categories'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Most_Granular_Identity_Type'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Identity_Types'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Blocked_Categories'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Rule_ID'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['Destination_Countries'] = replace(@'\"\"', @'\"', tostring(_f[14])), ['Organization_ID'] = replace(@'\"\"', @'\"', tostring(_f[15]));\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , MostGranularIdentity = ['Most_Granular_Identity'] , InternalIp = ['Internal_IP'] , ExternalIp = ['External_IP'] , QueryType = ['Query_Type'] , ResponseCode = ['Response_Code'] , MostGranularIdentityType = ['Most_Granular_Identity_Type'] , IdentityTypes = ['Identity_Types'] , BlockedCategories = ['Blocked_Categories'] , RuleId = ['Rule_ID'] , DestinationCountries = ['Destination_Countries'] , OrganizationId = ['Organization_ID'] | project TimeGenerated , Timestamp , MostGranularIdentity , Identities , InternalIp , ExternalIp , Action , QueryType , ResponseCode , Domain , Categories , MostGranularIdentityType , IdentityTypes , BlockedCategories , RuleId , DestinationCountries , OrganizationId",
+        "outputStream": "Custom-CiscoUmbrellaDNS_CL"
+      },
+      {
+        "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\('))\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Origin_IDs'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Identities'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['Identity_Types'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['Direction'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Protocol'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Packet_Size'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['Source_IP'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Source_Port'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['Destination_IP'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Destination_Port'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Data_Center'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Rule_ID'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['FQDNS'] = tostring(''), ['Destination_List_IDs'] = tostring(''), ['First_Packet_Timestamp'] = tostring(''), ['Last_Packet_Timestamp'] = tostring(''), ['Packets_Sent'] = tostring(''), ['Packets_Received'] = tostring(''), ['Bytes_Sent'] = tostring(''), ['Bytes_Received'] = tostring(''), ['FW_Event_ID'] = tostring(''), ['Destination_Country'] = tostring(''), ['AWS_Region'] = tostring(''), ['App_ID'] = tostring(''), ['Private_App_ID'] = tostring(''), ['Private_Flow'] = tostring(''), ['Posture_ID'] = tostring(''), ['CASI_Category_IDs'] = parse_json('null'), ['Traffic_Source'] = tostring(''), ['Content_Category_IDs'] = tostring(''), ['Content_Category_List_IDs'] = tostring(''), ['Organization_ID'] = tostring(''), ['Egress_IP'] = tostring(''), ['Egress'] = tostring(''), ['Event_Correlation_ID'] = tostring(''), ['Destination_SGT_Origin_ID'] = tostring(''), ['Fw_Block_Reason'] = tostring('');\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , OriginIds = ['Origin_IDs'] , IdentityType = ['Identity_Types'] , PacketSize = ['Packet_Size'] , SourceIp = ['Source_IP'] , SourcePort = ['Source_Port'] , DestinationIp = ['Destination_IP'] , DestinationPort = ['Destination_Port'] , DataCenter = ['Data_Center'] , RuleId = ['Rule_ID'] , Fqdns = ['FQDNS'] , DestinationListIds = ['Destination_List_IDs'] , FirstPacketTimestamp = ['First_Packet_Timestamp'] , LastPacketTimestamp = ['Last_Packet_Timestamp'] , PacketsSent = ['Packets_Sent'] , PacketsReceived = ['Packets_Received'] , BytesSent = ['Bytes_Sent'] , BytesReceived = ['Bytes_Received'] , FwEventId = ['FW_Event_ID'] , DestinationCountry = ['Destination_Country'] , AwsRegion = ['AWS_Region'] , AppId = ['App_ID'] , PrivateAppGroupId = ['Private_App_ID'] , PrivateFlow = ['Private_Flow'] , PostureId = ['Posture_ID'] , CasiCategoryIds = ['CASI_Category_IDs'] , TrafficSource = ['Traffic_Source'] , ContentCategoryIds = ['Content_Category_IDs'] , ContentCategoryListIds = ['Content_Category_List_IDs'] , OrganizationId = ['Organization_ID'] , EgressIp = ['Egress_IP'] , EventCorrelationId = ['Event_Correlation_ID'] , DestinationSgtOriginId = ['Destination_SGT_Origin_ID'] , FwBlockReason = ['Fw_Block_Reason'] | project TimeGenerated , Timestamp , OriginIds , Identities , IdentityType , Direction , Protocol , PacketSize , SourceIp , SourcePort , DestinationIp , DestinationPort , DataCenter , RuleId , Action , Fqdns , DestinationListIds , FirstPacketTimestamp , LastPacketTimestamp , PacketsSent , PacketsReceived , BytesSent , BytesReceived , FwEventId , DestinationCountry , AwsRegion , AppId , PrivateAppGroupId , PrivateFlow , PostureId , CasiCategoryIds , TrafficSource , ContentCategoryIds , ContentCategoryListIds , OrganizationId , EgressIp , Egress , EventCorrelationId , DestinationSgtOriginId , FwBlockReason",
+        "outputStream": "Custom-CiscoUmbrellaCloudFirewall_CL"
+      }
+    ],
+    "tables": [
+      {
+        "name": "OktaV2_CL",
+        "columns": [
+          {
+            "name": "ActingAppName",
+            "type": "string"
+          },
+          {
+            "name": "ActingAppType",
+            "type": "string"
+          },
+          {
+            "name": "ActorDetailEntry",
+            "type": "dynamic"
+          },
+          {
+            "name": "ActorDisplayName",
+            "type": "string"
+          },
+          {
+            "name": "ActorSessionId",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserId",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserIdType",
+            "type": "string"
+          },
+          {
+            "name": "ActorUsername",
+            "type": "string"
+          },
+          {
+            "name": "ActorUsernameType",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserType",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextAuthenticationProvider",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextAuthenticationStep",
+            "type": "int"
+          },
+          {
+            "name": "AuthenticationContextCredentialProvider",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextInterface",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextIssuerId",
+            "type": "string"
+          },
+          {
+            "name": "AuthenticationContextIssuerType",
+            "type": "string"
+          },
+          {
+            "name": "DebugData",
+            "type": "dynamic"
+          },
+          {
+            "name": "DomainName",
+            "type": "string"
+          },
+          {
+            "name": "DvcAction",
+            "type": "string"
+          },
+          {
+            "name": "EventMessage",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalResultDetails",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalType",
+            "type": "string"
+          },
+          {
+            "name": "EventOriginalUid",
+            "type": "string"
+          },
+          {
+            "name": "EventResult",
+            "type": "string"
+          },
+          {
+            "name": "EventSeverity",
+            "type": "string"
+          },
+          {
+            "name": "HttpUserAgent",
+            "type": "string"
+          },
+          {
+            "name": "LegacyEventType",
+            "type": "string"
+          },
+          {
+            "name": "LogonMethod",
+            "type": "string"
+          },
+          {
+            "name": "OriginalActorAlternateId",
+            "type": "string"
+          },
+          {
+            "name": "OriginalClientDevice",
+            "type": "string"
+          },
+          {
+            "name": "OriginalOutcomeResult",
+            "type": "string"
+          },
+          {
+            "name": "OriginalSeverity",
+            "type": "string"
+          },
+          {
+            "name": "OriginalTarget",
+            "type": "dynamic"
+          },
+          {
+            "name": "OriginalUserId",
+            "type": "string"
+          },
+          {
+            "name": "OriginalUserType",
+            "type": "string"
+          },
+          {
+            "name": "Request",
+            "type": "dynamic"
+          },
+          {
+            "name": "SecurityContextAsNumber",
+            "type": "int"
+          },
+          {
+            "name": "SecurityContextAsOrg",
+            "type": "string"
+          },
+          {
+            "name": "SecurityContextDomain",
+            "type": "string"
+          },
+          {
+            "name": "SecurityContextIsProxy",
+            "type": "boolean"
+          },
+          {
+            "name": "SrcDeviceType",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcId",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcOs",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoCity",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoCountry",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoLatitude",
+            "type": "real"
+          },
+          {
+            "name": "SrcGeoLongtitude",
+            "type": "real"
+          },
+          {
+            "name": "SrcGeoPostalCode",
+            "type": "string"
+          },
+          {
+            "name": "SrcGeoRegion",
+            "type": "string"
+          },
+          {
+            "name": "SrcIpAddr",
+            "type": "string"
+          },
+          {
+            "name": "SrcIsp",
+            "type": "string"
+          },
+          {
+            "name": "SrcZone",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "TransactionDetail",
+            "type": "dynamic"
+          },
+          {
+            "name": "TransactionId",
+            "type": "string"
+          },
+          {
+            "name": "TransactionType",
+            "type": "string"
+          },
+          {
+            "name": "Version",
+            "type": "string"
+          },
+          {
+            "name": "SrcDvcIdType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "CiscoUmbrellaWebTraffic_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Timestamp",
+            "type": "string"
+          },
+          {
+            "name": "PolicyIdentityLabel",
+            "type": "string"
+          },
+          {
+            "name": "InternalClientIp",
+            "type": "string"
+          },
+          {
+            "name": "ExternalClientIp",
+            "type": "string"
+          },
+          {
+            "name": "DestinationIp",
+            "type": "string"
+          },
+          {
+            "name": "ContentType",
+            "type": "string"
+          },
+          {
+            "name": "Action",
+            "type": "string"
+          },
+          {
+            "name": "Url",
+            "type": "string"
+          },
+          {
+            "name": "Referer",
+            "type": "string"
+          },
+          {
+            "name": "UserAgent",
+            "type": "string"
+          },
+          {
+            "name": "StatusCode",
+            "type": "string"
+          },
+          {
+            "name": "RequestSize",
+            "type": "string"
+          },
+          {
+            "name": "ResponseSize",
+            "type": "string"
+          },
+          {
+            "name": "ResponseBodySize",
+            "type": "string"
+          },
+          {
+            "name": "Sha256Hash",
+            "type": "string"
+          },
+          {
+            "name": "Categories",
+            "type": "string"
+          },
+          {
+            "name": "AvDetections",
+            "type": "string"
+          },
+          {
+            "name": "Puas",
+            "type": "string"
+          },
+          {
+            "name": "AmpDisposition",
+            "type": "string"
+          },
+          {
+            "name": "AmpMalwareName",
+            "type": "string"
+          },
+          {
+            "name": "AmpScore",
+            "type": "string"
+          },
+          {
+            "name": "PolicyIdentityType",
+            "type": "string"
+          },
+          {
+            "name": "BlockedCategories",
+            "type": "string"
+          },
+          {
+            "name": "Identities",
+            "type": "string"
+          },
+          {
+            "name": "IdentityTypes",
+            "type": "string"
+          },
+          {
+            "name": "RequestMethod",
+            "type": "string"
+          },
+          {
+            "name": "DlpStatus",
+            "type": "string"
+          },
+          {
+            "name": "CertificateErrors",
+            "type": "string"
+          },
+          {
+            "name": "FileName",
+            "type": "string"
+          },
+          {
+            "name": "RulesetId",
+            "type": "string"
+          },
+          {
+            "name": "RuleId",
+            "type": "string"
+          },
+          {
+            "name": "DestinationListIds",
+            "type": "string"
+          },
+          {
+            "name": "IsolateAction",
+            "type": "string"
+          },
+          {
+            "name": "FileAction",
+            "type": "string"
+          },
+          {
+            "name": "WarnStatus",
+            "type": "string"
+          },
+          {
+            "name": "ForwardingMethod",
+            "type": "string"
+          },
+          {
+            "name": "Producer",
+            "type": "string"
+          },
+          {
+            "name": "MspOrganizationId",
+            "type": "string"
+          },
+          {
+            "name": "GeoLocationOfBlockedDestinationCountries",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationIds",
+            "type": "string"
+          },
+          {
+            "name": "HostName",
+            "type": "string"
+          },
+          {
+            "name": "DataCenter",
+            "type": "string"
+          },
+          {
+            "name": "Egress",
+            "type": "string"
+          },
+          {
+            "name": "ServerName",
+            "type": "string"
+          },
+          {
+            "name": "TimeBasedRule",
+            "type": "string"
+          },
+          {
+            "name": "SecurityOverridden",
+            "type": "string"
+          },
+          {
+            "name": "DetectedResponseFileType",
+            "type": "string"
+          },
+          {
+            "name": "WarnCategories",
+            "type": "string"
+          },
+          {
+            "name": "OrganizationId",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationEntityName",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationEntityCategory",
+            "type": "string"
+          },
+          {
+            "name": "EgressIp",
+            "type": "string"
+          },
+          {
+            "name": "AiModelName",
+            "type": "string"
+          },
+          {
+            "name": "AiSupplyChainCategories",
+            "type": "string"
+          },
+          {
+            "name": "EventCorrelationId",
+            "type": "string"
+          },
+          {
+            "name": "IsolationProfileId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "CiscoUmbrellaDNS_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Timestamp",
+            "type": "string"
+          },
+          {
+            "name": "MostGranularIdentity",
+            "type": "string"
+          },
+          {
+            "name": "Identities",
+            "type": "string"
+          },
+          {
+            "name": "InternalIp",
+            "type": "string"
+          },
+          {
+            "name": "ExternalIp",
+            "type": "string"
+          },
+          {
+            "name": "Action",
+            "type": "string"
+          },
+          {
+            "name": "QueryType",
+            "type": "string"
+          },
+          {
+            "name": "ResponseCode",
+            "type": "string"
+          },
+          {
+            "name": "Domain",
+            "type": "string"
+          },
+          {
+            "name": "Categories",
+            "type": "string"
+          },
+          {
+            "name": "MostGranularIdentityType",
+            "type": "string"
+          },
+          {
+            "name": "IdentityTypes",
+            "type": "string"
+          },
+          {
+            "name": "BlockedCategories",
+            "type": "string"
+          },
+          {
+            "name": "RuleId",
+            "type": "string"
+          },
+          {
+            "name": "DestinationCountries",
+            "type": "string"
+          },
+          {
+            "name": "OrganizationId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "CiscoUmbrellaCloudFirewall_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Timestamp",
+            "type": "string"
+          },
+          {
+            "name": "OriginIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "Identities",
+            "type": "string"
+          },
+          {
+            "name": "IdentityType",
+            "type": "string"
+          },
+          {
+            "name": "Direction",
+            "type": "string"
+          },
+          {
+            "name": "Protocol",
+            "type": "string"
+          },
+          {
+            "name": "PacketSize",
+            "type": "string"
+          },
+          {
+            "name": "SourceIp",
+            "type": "string"
+          },
+          {
+            "name": "SourcePort",
+            "type": "string"
+          },
+          {
+            "name": "DestinationIp",
+            "type": "string"
+          },
+          {
+            "name": "DestinationPort",
+            "type": "string"
+          },
+          {
+            "name": "DataCenter",
+            "type": "string"
+          },
+          {
+            "name": "RuleId",
+            "type": "string"
+          },
+          {
+            "name": "Action",
+            "type": "string"
+          },
+          {
+            "name": "Fqdns",
+            "type": "string"
+          },
+          {
+            "name": "DestinationListIds",
+            "type": "string"
+          },
+          {
+            "name": "FirstPacketTimestamp",
+            "type": "string"
+          },
+          {
+            "name": "LastPacketTimestamp",
+            "type": "string"
+          },
+          {
+            "name": "PacketsSent",
+            "type": "string"
+          },
+          {
+            "name": "PacketsReceived",
+            "type": "string"
+          },
+          {
+            "name": "BytesSent",
+            "type": "string"
+          },
+          {
+            "name": "BytesReceived",
+            "type": "string"
+          },
+          {
+            "name": "FwEventId",
+            "type": "string"
+          },
+          {
+            "name": "DestinationCountry",
+            "type": "string"
+          },
+          {
+            "name": "AwsRegion",
+            "type": "string"
+          },
+          {
+            "name": "AppId",
+            "type": "string"
+          },
+          {
+            "name": "PrivateAppGroupId",
+            "type": "string"
+          },
+          {
+            "name": "PrivateFlow",
+            "type": "string"
+          },
+          {
+            "name": "PostureId",
+            "type": "string"
+          },
+          {
+            "name": "CasiCategoryIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "TrafficSource",
+            "type": "string"
+          },
+          {
+            "name": "ContentCategoryIds",
+            "type": "string"
+          },
+          {
+            "name": "ContentCategoryListIds",
+            "type": "string"
+          },
+          {
+            "name": "OrganizationId",
+            "type": "string"
+          },
+          {
+            "name": "EgressIp",
+            "type": "string"
+          },
+          {
+            "name": "Egress",
+            "type": "string"
+          },
+          {
+            "name": "EventCorrelationId",
+            "type": "string"
+          },
+          {
+            "name": "DestinationSgtOriginId",
+            "type": "string"
+          },
+          {
+            "name": "FwBlockReason",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

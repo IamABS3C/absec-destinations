@@ -1,0 +1,140 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Repeated auth failures followed by success"
+  },
+  "parameters": {
+    "parserNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turn the rule on now. Default false: installed off, to review first."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Region of the workspace. Default: the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "ruleAuthFailures": "// Abstract Security - Repeated auth failures followed by success.\n// Reads the tables directly and calls no workspace function (Defender custom detections cannot call them).\n// Authentication events are in ASimAuthenticationEventLogs when the ASIM dataflows are on, and in the\n// Abstract table otherwise (or in both, when the one-copy option is off); one row per Abstract event id.\n// When the deployment stores a vendor's events only in that vendor's table (excludeNativeVendorsFromAsim), that table is read too,\n// and so are the sign-ins a lane family's own rule writes: the FDR lane's ASim rows (no AbstractEventId) and SecurityEvent\n// logons (4624 success, 4625 failure) with SourceSystem 'Abstract'.\nlet lookback = 1h;\nlet _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nlet auth = union isfuzzy=true\n    (AbstractEventLogs_CL\n        | where TimeGenerated > ago(lookback)\n        | extend _category = tolower(tostring(event.category)), _outcome = tolower(tostring(event.outcome))\n        | where _category has \"authentication\" or _category has \"session\" or tolower(action) has_any (\"login\", \"logon\", \"auth\")\n        | project TimeGenerated, AbstractEventId = acs_id, SrcIpAddr = coalesce(source_ipv4, source_ipv6, source_address),\n            ActorUsername = coalesce(user_name, user_id), EventProduct = product,\n            EventResult = case(_outcome in (\"success\", \"succeeded\", \"allowed\", \"allow\"), \"Success\",\n                               _outcome in (\"failure\", \"failed\", \"fail\", \"denied\", \"blocked\", \"deny\"), \"Failure\", \"NA\"),\n            SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (ASimAuthenticationEventLogs\n        | where TimeGenerated > ago(lookback)\n        | where isnotnull(AdditionalFields.AbstractEventId) or (set_has_element(_nv, 'crowdstrike-fdr-auth') and EventProduct == \"Falcon Data Replicator\")\n        | project TimeGenerated, AbstractEventId = coalesce(tostring(AdditionalFields.AbstractEventId), tostring(column_ifexists(\"EventOriginalUid\", \"\"))), SrcIpAddr,\n            ActorUsername = TargetUsername, EventProduct, EventResult, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (OktaV2_CL\n        | where set_has_element(_nv, 'okta')\n        | where TimeGenerated > ago(lookback)\n        | where EventOriginalType has_any (\"user.session.start\", \"user.authentication\")\n        | project TimeGenerated, AbstractEventId = EventOriginalUid, SrcIpAddr, ActorUsername, EventProduct = \"Okta\", EventResult, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (SecurityEvent\n        | where set_has_element(_nv, 'windows-securityevent')\n        | where TimeGenerated > ago(lookback)\n        | where SourceSystem == \"Abstract\" and EventID in (4624, 4625)\n        | project TimeGenerated, AbstractEventId = EventOriginId, SrcIpAddr = IpAddress, ActorUsername = TargetUserName, EventProduct = \"Windows\",\n            EventResult = iff(EventID == 4625, \"Failure\", \"Success\"), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")))\n    | extend _key = iff(isempty(AbstractEventId), strcat(tostring(TimeGenerated), SrcIpAddr, ActorUsername, EventResult), AbstractEventId)\n    | summarize arg_max(TimeGenerated, *) by _key;\nlet failures = auth\n    | where EventResult == \"Failure\"\n    | summarize Failures = count(), FailUsers = make_set(ActorUsername, 25) by SrcIpAddr, bin(TimeGenerated, 10m)\n    | where Failures >= 10;\nlet successes = auth\n    | where EventResult == \"Success\"\n    | project SuccessTime = TimeGenerated, SrcIpAddr, ActorUsername, AbstractInsightId = AbstractEventId, EventProduct, SentinelScope_CF;\nfailures\n| join kind=inner successes on SrcIpAddr\n| where SuccessTime between (TimeGenerated .. (TimeGenerated + 10m))\n| where set_has_element(FailUsers, ActorUsername)\n| project SuccessTime, SrcIpAddr, ActorUsername, Failures, EventProduct, AbstractInsightId, SentinelScope_CF\n| sort by Failures desc\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Repeated auth failures followed by success",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "High",
+        "description": "Identifies a likely successful brute force or password spray: many failed authentication events followed by a success from the same source IP within a short window, in Abstract authentication events (ASim_AbstractEvent). Tune the EventResult terms to your products.",
+        "query": "[replace(variables('ruleAuthFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "CredentialAccess"
+        ],
+        "techniques": [
+          "T1110"
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "Selected",
+            "groupByEntities": [
+              "IP",
+              "Account"
+            ],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "AbstractInsightId": "AbstractInsightId",
+          "FailureCount": "Failures",
+          "SrcIpAddr": "SrcIpAddr"
+        },
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "SrcIpAddr"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "ActorUsername"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+        "contentId": "7918c399-841e-5466-ade1-8dc5ac08a6c5",
+        "kind": "AnalyticsRule",
+        "version": "4.1.2",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
+      ]
+    }
+  ]
+}
