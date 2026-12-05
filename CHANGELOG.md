@@ -2,7 +2,7 @@
 
 ## 2026-12-05
 
-- First publish. Destination kits move here from the onboarding templates repository: Microsoft Sentinel (the solution,
+- Initial publish. Destination kits move here from the onboarding templates repository: Microsoft Sentinel (the solution,
   Sentinel Discovery, the destination with your own app registration, the app registration by Graph or by script, the
   content build input, every piece as its own deployment, the setup walkthrough, the Discovery guide and the guided
   installer) and Azure Event Hubs.
