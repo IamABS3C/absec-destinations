@@ -1,0 +1,781 @@
+---
+import { template } from './data';
+
+const sol = template('azure-destination-sentinel-solution');
+const recommended = sol.presets.find((p) => p.id === 'dataplane-content') ?? sol.presets[0];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const methods = [
+  { id: 'portal', label: 'Deploy to Azure form', desc: 'Portal wizard with guided tabs and preflight checks.' },
+  { id: 'installer', label: 'Guided installer', desc: 'abstract-sentinel PowerShell 7 menu and CLI tool.' },
+  { id: 'bicep', label: 'Bicep', desc: 'Infrastructure as code with main.bicep and Azure CLI.' },
+  { id: 'manual', label: 'By hand', desc: 'Step-by-step portal and CLI setup for each resource.' },
+];
+
+const optionalSections = [
+  { id: 'playbooks', label: 'Playbooks', defaultOn: true },
+  { id: 'workbooks', label: 'Workbooks', defaultOn: true },
+  { id: 'api-connector', label: 'Abstract API connector', defaultOn: false },
+  { id: 'discovery', label: 'Discovery', defaultOn: false },
+  { id: 'source-coverage', label: 'Source coverage', defaultOn: false },
+  { id: 'troubleshooting', label: 'Troubleshooting', defaultOn: true },
+];
+---
+
+<div class="abs-guide-builder" data-base={base}>
+  <section class="guide-controls" aria-label="Guide options">
+    <div class="guide-control-group">
+      <h2>Deployment method</h2>
+      <div class="guide-method-grid" role="radiogroup" aria-label="Deployment method">
+        {methods.map((m, idx) => (
+          <label class="guide-method-card">
+            <input type="radio" name="guide-method" value={m.id} checked={idx === 0} />
+            <span class="guide-method-title">{m.label}</span>
+            <span class="guide-method-desc">{m.desc}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+
+    <div class="guide-control-group">
+      <div class="guide-opt-head">
+        <h2>Optional sections</h2>
+        <div class="guide-opt-actions">
+          <button type="button" class="guide-link-btn" data-action="select-all">Select all</button>
+          <button type="button" class="guide-link-btn" data-action="clear-all">Clear optional</button>
+        </div>
+      </div>
+      <div class="guide-checks-grid">
+        {optionalSections.map((s) => (
+          <label class="guide-check-pill">
+            <input type="checkbox" name="guide-section" value={s.id} checked={s.defaultOn} />
+            <span>{s.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+
+    <div class="guide-toolbar">
+      <button type="button" class="abs-btn" data-action="print">Save as PDF</button>
+      <button type="button" class="abs-btn ghost" data-action="copy-link">Copy guide link</button>
+      <span class="guide-copy-status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <article class="guide-doc" id="printable-guide">
+    <header class="guide-cover">
+      <div class="guide-cover-top">
+        <img
+          src={`${base}/icons/abstract-logo-white.svg`}
+          alt="Abstract Security"
+          width="790"
+          height="150"
+          class="guide-cover-logo"
+        />
+        <span class="guide-cover-kicker">Destination deployment guide</span>
+      </div>
+      <div class="guide-cover-main">
+        <div class="guide-cover-bar" aria-hidden="true"></div>
+        <h1>Abstract Security for Microsoft Sentinel</h1>
+        <p class="guide-cover-sub">
+          Single-deployment setup for receiving Abstract Security events in Microsoft Sentinel.
+        </p>
+        <dl class="guide-cover-meta">
+          <div>
+            <dt>Deployment method</dt>
+            <dd id="guide-cover-method">Deploy to Azure form</dd>
+          </div>
+          <div>
+            <dt>Included sections</dt>
+            <dd id="guide-cover-sections">Playbooks, Workbooks, Troubleshooting</dd>
+          </div>
+          <div>
+            <dt>Source</dt>
+            <dd>iamabs3c.github.io/absec-destinations</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    <div class="guide-body">
+      <section class="guide-section-block">
+        <h2>Prerequisites and scope</h2>
+        <p>
+          One deployment prepares a new or existing Log Analytics workspace running Microsoft Sentinel to receive Abstract Security events through the Azure Monitor Logs Ingestion API.
+        </p>
+        <ul>
+          <li><strong>Azure roles:</strong> Owner, or Contributor plus User Access Administrator, on the target resource group.</li>
+          <li><strong>Microsoft Entra ID:</strong> permission to register an application, or an existing Abstract service principal Object ID.</li>
+          <li><strong>Existing workspace:</strong> must sit in the target resource group with Microsoft Sentinel enabled. Deploy the Data Collection Endpoint and Data Collection Rule in the workspace region.</li>
+          <li><strong>Deployment mode:</strong> use Incremental mode. Complete mode deletes unlisted resources in the resource group.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section-block" data-method="portal">
+        <h2>Method: Deploy to Azure form</h2>
+        <ol>
+          <li>
+            Open the solution template in the Azure portal with the <strong>Azure resources + content</strong> preset:
+            <p class="guide-inline-action">
+              <a class="guide-ext-link" href={recommended.deploy_to_azure} target="_blank" rel="noopener">
+                Open Deploy to Azure: {recommended.label}
+              </a>
+            </p>
+          </li>
+          <li>
+            <strong>Basics:</strong> pick the Subscription and the Resource group that holds your Sentinel workspace (or a new group for a new workspace). Choose <strong>Azure resources + content</strong> and select whether to create a workspace or target an existing one.
+          </li>
+          <li>
+            <strong>Abstract app:</strong> provide the service principal <strong>Object ID</strong> (Enterprise applications &gt; Overview &gt; Object ID, not the Application client ID) so the deployment grants Monitoring Metrics Publisher on the Data Collection Rule.
+          </li>
+          <li>
+            <strong>Data collection:</strong> keep <code>abstract-dce</code>, <code>abstract-dcr</code>, and <code>enableDcrErrorLogs</code> enabled. Choose whether to enable <code>excludeAsimFromAbstractTable</code> to store each event once across ASIM or vendor tables.
+          </li>
+          <li>
+            <strong>ASIM, Data lake, and Vendor tables:</strong> turn on <code>enableAsim</code> or select vendor tables (such as <code>okta</code> or <code>csl-cef</code>) as needed. Leave analytics rules disabled at deploy time and enable the rules you want in <code>enabledAnalyticsRules</code>.
+          </li>
+          <li>
+            <strong>Review + create:</strong> wait for validation to pass, then select <strong>Create</strong>. Record the deployment outputs <code>dataCollectionEndpointUrl</code>, <code>dataCollectionRuleImmutableId</code>, and <code>logStreamName</code> (<code>Custom-AbstractEventLogs_CL</code>).
+          </li>
+        </ol>
+      </section>
+
+      <section class="guide-section-block" data-method="installer" hidden>
+        <h2>Method: Guided installer (abstract-sentinel)</h2>
+        <p>
+          <code>abstract-sentinel</code> is one PowerShell 7.2+ tool with an interactive menu, full command-line flags, Azure CLI (<code>--engine cli</code>) or Az PowerShell (<code>--engine az</code>) engines, and built-in Sentinel Discovery.
+        </p>
+        <p class="guide-note">
+          <strong>Availability note:</strong> The one-line start scripts below publish into <code>destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/</code> in the next release. Until that publish arrives, use the current shell menus under <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/</code>.
+        </p>
+        <h3>1. Start abstract-sentinel</h3>
+        <p>In Azure Cloud Shell (Bash) or Linux/macOS (installs PowerShell 7.6.2 for the current user when missing):</p>
+        <pre><code>curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash</code></pre>
+        <p>In PowerShell 7.2 or later:</p>
+        <pre><code>irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex</code></pre>
+        <h3>2. Preview and deploy</h3>
+        <p>Use the menu to fill in subscription, resource group, workspace, identity, and routing, or run directly with flags:</p>
+        <pre><code># Preview changes with Azure what-if without modifying Azure
+abstract-sentinel intake install --items intake --what-if
+
+# Deploy from a settings file with confirmation
+abstract-sentinel deploy --items intake,rules,workbook --settings ./abstract-sentinel.settings.json --yes
+
+# Verify installed resources, row counts, and errors
+abstract-sentinel diagnose --non-interactive</code></pre>
+      </section>
+
+      <section class="guide-section-block" data-method="bicep" hidden>
+        <h2>Method: Bicep</h2>
+        <p>
+          Clone the repository and deploy <code>main.bicep</code> in Incremental mode after reviewing <code>what-if</code> output.
+        </p>
+        <h3>1. Clone and check parameters</h3>
+        <pre><code>git clone https://github.com/IamABS3C/absec-destinations
+cd absec-destinations/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution</code></pre>
+        <h3>2. Preview with what-if</h3>
+        <pre><code>az deployment group what-if \
+  -g RESOURCE_GROUP \
+  --template-file main.bicep \
+  --parameters createWorkspace=false workspaceName=WORKSPACE_NAME principalId=SP_OBJECT_ID</code></pre>
+        <h3>3. Deploy</h3>
+        <pre><code>az deployment group create \
+  -g RESOURCE_GROUP \
+  --mode Incremental \
+  --name azure-destination-sentinel-solution \
+  --template-file main.bicep \
+  --parameters createWorkspace=false workspaceName=WORKSPACE_NAME principalId=SP_OBJECT_ID</code></pre>
+        <p>
+          Alternatively, run <code>./deploy.sh RESOURCE_GROUP</code> to preview and <code>./deploy.sh RESOURCE_GROUP --yes</code> to deploy.
+        </p>
+        <h3>4. Read outputs</h3>
+        <pre><code>az deployment group show -g RESOURCE_GROUP -n azure-destination-sentinel-solution --query properties.outputs</code></pre>
+      </section>
+
+      <section class="guide-section-block" data-method="manual" hidden>
+        <h2>Method: By hand</h2>
+        <p>
+          Follow these steps when policy requires creating each resource explicitly instead of running a combined template.
+        </p>
+        <h3>1. Register the Microsoft Entra application</h3>
+        <pre><code># Create an app registration and service principal with no Graph API permissions
+az ad app create --display-name abstract-sentinel-destination
+az ad sp create --id &lt;app-client-id&gt;
+az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
+        <p>Create a client secret in Microsoft Entra ID and keep the Client ID, Client Secret, Tenant ID, and Service Principal Object ID.</p>
+        <h3>2. Create the custom table (AbstractEventLogs_CL)</h3>
+        <p>
+          In the Log Analytics workspace, create a DCR-based custom table named <code>AbstractEventLogs_CL</code> using the schema in <code>destinations/microsoft-sentinel/templates/_modules/sentinel/all_fields.json</code> and transformation in <code>all_fields.transform.kql</code>.
+        </p>
+        <h3>3. Create the Data Collection Endpoint and Rule</h3>
+        <p>
+          Create a Data Collection Endpoint (<code>abstract-dce</code>) and a Data Collection Rule (<code>abstract-dcr</code>) in the same region as the workspace, pointing stream <code>Custom-AbstractEventLogs_CL</code> at <code>AbstractEventLogs_CL</code>. Enable diagnostic settings on the DCR to send <code>DCRLogErrors</code> to the workspace.
+        </p>
+        <h3>4. Grant Monitoring Metrics Publisher on the DCR</h3>
+        <pre><code>az role assignment create \
+  --assignee-object-id &lt;sp-object-id&gt; \
+  --assignee-principal-type ServicePrincipal \
+  --role "Monitoring Metrics Publisher" \
+  --scope &lt;dcr-resource-id&gt;</code></pre>
+      </section>
+
+      <section class="guide-section-block" data-section="source-coverage" hidden>
+        <h2>Source coverage and routing options</h2>
+        <p>
+          Abstract normalizes events into the Abstract Common Schema (ACS) before sending them to the Data Collection Rule:
+        </p>
+        <ul>
+          <li><strong>Fallback table (<code>AbstractEventLogs_CL</code>):</strong> holds every ACS field for events not diverted by store-once rules.</li>
+          <li><strong>Microsoft ASIM tables (<code>enableAsim</code>):</strong> maps activity events into eight normalized ASIM tables (<code>ASimAuthenticationEventLogs</code>, <code>ASimAuditEventLogs</code>, <code>ASimNetworkSessionLogs</code>, <code>ASimDnsActivityLogs</code>, <code>ASimWebSessionLogs</code>, <code>ASimProcessEventLogs</code>, <code>ASimFileEventLogs</code>, <code>ASimRegistryEventLogs</code>).</li>
+          <li><strong>Vendor tables (<code>nativeVendors</code>):</strong> writes supported sources (such as Okta into <code>OktaV2_CL</code>, CEF into <code>CommonSecurityLog</code>, AWS CloudTrail into <code>AWSCloudTrail</code>) using Microsoft's connector schema. Past 20 dataflows, group vendor families into separate family DCRs with <code>laneFamilies</code>.</li>
+          <li><strong>Store each event once:</strong> enable <code>excludeAsimFromAbstractTable</code> (and keep <code>excludeNativeVendorsFromAsim=true</code>) so events stored in ASIM or vendor tables are not duplicated in <code>AbstractEventLogs_CL</code>.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section-block" data-section="workbooks" hidden>
+        <h2>Workbooks</h2>
+        <p>
+          Setting <code>deployWorkbooks=true</code> deploys the <strong>Abstract Security for Microsoft Sentinel</strong> workbook under <strong>Microsoft Sentinel &gt; Workbooks &gt; My workbooks</strong> (with eight tabs: overview, sources and coverage, data health, security activity, detections and response, cost and volume, compare workspaces, and how to use).
+        </p>
+      </section>
+
+      <section class="guide-section-block" data-section="playbooks" hidden>
+        <h2>Playbooks</h2>
+        <p>
+          Setting <code>deployPlaybooks=true</code> installs three Logic App playbooks: <code>Abstract-Enrich-Incident</code>, <code>Abstract-Verdict</code>, and <code>Abstract-Tune-At-Source</code>.
+        </p>
+        <ul>
+          <li><strong>API key storage:</strong> store the Abstract API key in Azure Key Vault (<code>keyVaultMode</code> = <code>Create</code> or <code>Existing</code>) or pass an existing secret URI (<code>keyVaultSecretUri</code>).</li>
+          <li><strong>Playbook runtime roles:</strong> each playbook's managed identity needs <strong>Microsoft Sentinel Responder</strong> on the workspace and <strong>Key Vault Secrets User</strong> on the stored secret.</li>
+          <li><strong>Automation rule permission:</strong> before deploying <code>deployPlaybookAutomationRules=true</code>, grant <strong>Microsoft Sentinel Automation Contributor</strong> on the playbooks' resource group to <strong>Azure Security Insights</strong> (<code>98785600-1bb7-4fb9-b9fa-19afe2c8a360</code>) and wait 10 minutes for propagation:</li>
+        </ul>
+        <pre><code>az role assignment create \
+  --assignee 98785600-1bb7-4fb9-b9fa-19afe2c8a360 \
+  --role "Microsoft Sentinel Automation Contributor" \
+  --scope /subscriptions/&lt;subscription-id&gt;/resourceGroups/&lt;resource-group&gt;</code></pre>
+      </section>
+
+      <section class="guide-section-block" data-section="api-connector" hidden>
+        <h2>Abstract API connector</h2>
+        <p>
+          The <strong>Abstract Security API connector</strong> is the Logic Apps custom connector (<code>Microsoft.Web/customApis</code>) that the three playbooks (<code>Abstract-Enrich-Incident</code>, <code>Abstract-Verdict</code>, and <code>Abstract-Tune-At-Source</code>) call the Abstract API through.
+        </p>
+        <ul>
+          <li><strong>Included with playbooks:</strong> deployed automatically when <code>deployPlaybooks=true</code>, or on its own from <code>_pieces/azure-destination-sentinel-solution/playbook-connector/azuredeploy.json</code> (inputs: <code>location</code> and <code>abstractBaseUrl</code>).</li>
+          <li><strong>Authentication:</strong> when <code>keyVaultMode</code> is <code>None</code> and <code>keyVaultSecretUri</code> is supplied, configure the Abstract API key on each playbook connection (<code>abstractsecurity-&lt;playbook&gt;</code>) and set <code>abstractVendorAccountId</code>.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section-block" data-section="discovery" hidden>
+        <h2>Sentinel Discovery</h2>
+        <p>
+          Sentinel Discovery runs a non-modifying inventory of one Microsoft Sentinel workspace: tables and volumes, classic tables (<code>tableSubType == 'Classic'</code>), connectors, Data Collection Rules, agents, analytics rules, and settings.
+        </p>
+        <ul>
+          <li><strong>Portal or Azure CLI:</strong> deploy <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery</code> to write CSVs, an HTML report, and an optional inventory workbook to a storage account you own.</li>
+          <li><strong>Menu scripts:</strong> run <code>abstract-discovery-menu.sh</code> (Bash) or <code>abstract-discovery-menu.ps1</code> (PowerShell 7.2+) under <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/</code>.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section-block">
+        <h2>Connect Abstract and verify arrival</h2>
+        <ol>
+          <li>In Abstract, add the <strong>Azure Sentinel Destination</strong> integration using the Entra app's Client ID, Client Secret, and Tenant ID plus the deployment outputs: <code>dataCollectionEndpointUrl</code>, <code>dataCollectionRuleImmutableId</code>, and stream <code>Custom-AbstractEventLogs_CL</code>.</li>
+          <li>Route a low-volume source and wait about 6 minutes for a new custom table to surface rows (about 1.5 minutes for an existing table).</li>
+          <li>Verify rows stored in Log Analytics (an HTTP <code>204</code> from the ingestion endpoint means receipt, not storage):</li>
+        </ol>
+        <pre><code>AbstractEventLogs_CL
+| where TimeGenerated &gt; ago(1h)
+| summarize Events = count(), Latest = max(TimeGenerated) by vendor, product</code></pre>
+        <p>Also confirm zero ingestion drops in <code>DCRLogErrors</code>:</p>
+        <pre><code>DCRLogErrors
+| where TimeGenerated &gt; ago(1h)
+| summarize Errors = count() by InputStreamId, OperationName, Message</code></pre>
+      </section>
+
+      <section class="guide-section-block" data-section="troubleshooting" hidden>
+        <h2>Troubleshooting checklist</h2>
+        <ul>
+          <li><strong>HTTP 204 with no rows:</strong> query <code>DCRLogErrors</code> for schema, JSON, or transformation errors; wait up to 15 minutes after a DCR update.</li>
+          <li><strong>Analytics rule errors:</strong> query <code>SentinelHealth | where TimeGenerated &gt; ago(24h) and SentinelResourceKind == 'AnalyticsRule'</code>.</li>
+          <li><strong>Classic tables:</strong> Microsoft ended support for the HTTP Data Collector API on September 14, 2026. Inspect tables with <code>tableSubType == 'Classic'</code> before migrating.</li>
+          <li><strong>Playbook deploy error:</strong> grant <code>Microsoft Sentinel Automation Contributor</code> to <code>98785600-1bb7-4fb9-b9fa-19afe2c8a360</code> on the resource group and wait 10 minutes.</li>
+          <li><strong>Fallback table plan:</strong> <code>AbstractEventLogs_CL</code> defaults to Analytics when created; switching a table to Auxiliary stops Sentinel analytics rules on that table.</li>
+        </ul>
+        <p>Full queries and citations are on the <a href={`${base}/microsoft-sentinel/troubleshooting/`}>Microsoft Sentinel Troubleshooting</a> page.</p>
+      </section>
+    </div>
+  </article>
+</div>
+
+<script is:inline>
+  (function () {
+    const root = document.querySelector('.abs-guide-builder');
+    if (!root) return;
+
+    const methodLabels = {
+      portal: 'Deploy to Azure form',
+      installer: 'Guided installer (abstract-sentinel)',
+      bicep: 'Bicep',
+      manual: 'By hand',
+    };
+    const sectionLabels = {
+      playbooks: 'Playbooks',
+      workbooks: 'Workbooks',
+      'api-connector': 'Abstract API connector',
+      discovery: 'Discovery',
+      'source-coverage': 'Source coverage',
+      troubleshooting: 'Troubleshooting',
+    };
+
+    const radios = Array.from(root.querySelectorAll('input[name="guide-method"]'));
+    const checks = Array.from(root.querySelectorAll('input[name="guide-section"]'));
+    const methodBlocks = Array.from(root.querySelectorAll('[data-method]'));
+    const sectionBlocks = Array.from(root.querySelectorAll('[data-section]'));
+    const coverMethod = document.getElementById('guide-cover-method');
+    const coverSections = document.getElementById('guide-cover-sections');
+    const copyStatus = root.querySelector('.guide-copy-status');
+
+    function applyParams() {
+      const params = new URLSearchParams(window.location.search);
+      const m = params.get('method');
+      if (m && methodLabels[m]) {
+        for (const r of radios) r.checked = r.value === m;
+      }
+      const s = params.get('sections');
+      if (s !== null) {
+        if (s === 'all') {
+          for (const c of checks) c.checked = true;
+        } else if (s === 'none' || s === '') {
+          for (const c of checks) c.checked = false;
+        } else {
+          const wanted = new Set(s.split(',').map((x) => x.trim()));
+          for (const c of checks) c.checked = wanted.has(c.value);
+        }
+      }
+    }
+
+    function render(syncUrl) {
+      const selectedMethod = (radios.find((r) => r.checked) || radios[0]).value;
+      const selectedSections = checks.filter((c) => c.checked).map((c) => c.value);
+
+      for (const el of methodBlocks) {
+        el.hidden = el.getAttribute('data-method') !== selectedMethod;
+      }
+      for (const el of sectionBlocks) {
+        el.hidden = !selectedSections.includes(el.getAttribute('data-section'));
+      }
+      if (coverMethod) coverMethod.textContent = methodLabels[selectedMethod] || selectedMethod;
+      if (coverSections) {
+        coverSections.textContent = selectedSections.length
+          ? selectedSections.map((id) => sectionLabels[id] || id).join(', ')
+          : 'Core setup (no optional sections)';
+      }
+
+      if (syncUrl) {
+        const next = new URL(window.location.href);
+        next.searchParams.set('method', selectedMethod);
+        next.searchParams.set('sections', selectedSections.length ? selectedSections.join(',') : 'none');
+        window.history.replaceState(null, '', next.toString());
+      }
+    }
+
+    for (const r of radios) r.addEventListener('change', () => render(true));
+    for (const c of checks) c.addEventListener('change', () => render(true));
+
+    root.querySelector('[data-action="select-all"]')?.addEventListener('click', () => {
+      for (const c of checks) c.checked = true;
+      render(true);
+    });
+    root.querySelector('[data-action="clear-all"]')?.addEventListener('click', () => {
+      for (const c of checks) c.checked = false;
+      render(true);
+    });
+    root.querySelector('[data-action="print"]')?.addEventListener('click', () => {
+      window.print();
+    });
+    root.querySelector('[data-action="copy-link"]')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        if (copyStatus) copyStatus.textContent = 'Link copied';
+      } catch {
+        if (copyStatus) copyStatus.textContent = window.location.href;
+      }
+    });
+
+    applyParams();
+    render(false);
+  })();
+</script>
+
+<style>
+  .guide-controls {
+    background: var(--abs-card);
+    border: 1px solid var(--abs-card-line);
+    border-radius: 14px;
+    padding: 1.25rem;
+    margin-block-end: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .guide-control-group h2 {
+    margin: 0 0 0.65rem 0 !important;
+    font-size: 1.05rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-2);
+  }
+  .guide-opt-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+  }
+  .guide-opt-head h2 {
+    margin: 0 !important;
+  }
+  .guide-opt-actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .guide-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--sl-color-accent-high);
+    font: 600 0.85rem var(--sl-font);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .guide-method-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0.7rem;
+  }
+  .guide-method-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--abs-card-line);
+    background: var(--sl-color-bg);
+    cursor: pointer;
+  }
+  .guide-method-card:has(input:checked) {
+    border-color: var(--abs-pink);
+    box-shadow: 0 0 0 1px var(--abs-pink);
+  }
+  .guide-method-card input {
+    accent-color: var(--abs-pink);
+    margin: 0 0 0.25rem 0;
+  }
+  .guide-method-title {
+    font-family: var(--abs-font-head);
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--sl-color-white);
+  }
+  .guide-method-desc {
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-2);
+    line-height: 1.35;
+  }
+  .guide-checks-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .guide-check-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--abs-card-line);
+    background: var(--sl-color-bg);
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--sl-color-white);
+  }
+  .guide-check-pill:has(input:checked) {
+    border-color: var(--abs-pink);
+  }
+  .guide-check-pill input {
+    accent-color: var(--abs-pink);
+  }
+  .guide-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+  }
+  .guide-toolbar button {
+    cursor: pointer;
+  }
+  .guide-copy-status {
+    font-size: 0.85rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  /* Abstract doc look: dark cover, light body */
+  .guide-doc {
+    border: 1px solid var(--abs-card-line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    color: #060608;
+  }
+  .guide-cover {
+    background: #060608;
+    color: #ffffff;
+    padding: 2.25rem 2.25rem 2rem;
+    border-bottom: 4px solid #FF216B;
+  }
+  .guide-cover-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 2rem;
+  }
+  .guide-cover-logo {
+    height: 26px;
+    width: auto;
+    display: block;
+  }
+  .guide-cover-kicker {
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #c4c4cf;
+  }
+  .guide-cover-bar {
+    width: 56px;
+    height: 4px;
+    background: #FF216B;
+    margin-bottom: 1rem;
+  }
+  .guide-cover h1 {
+    color: #ffffff !important;
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif !important;
+    font-size: 2.15rem;
+    line-height: 1.1;
+    margin: 0 0 0.6rem 0 !important;
+  }
+  .guide-cover-sub {
+    color: #c4c4cf;
+    font-size: 1.05rem;
+    margin: 0 0 1.5rem 0;
+  }
+  .guide-cover-meta {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr 1.2fr;
+    gap: 1rem;
+    margin: 0;
+    padding-top: 1.1rem;
+    border-top: 1px solid #2a2a33;
+  }
+  .guide-cover-meta dt {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #8d8d9c;
+    margin: 0 0 0.2rem 0;
+  }
+  .guide-cover-meta dd {
+    margin: 0;
+    font-weight: 600;
+    color: #ffffff;
+    font-size: 0.95rem;
+  }
+
+  .guide-body {
+    background: #ffffff;
+    color: #060608;
+    padding: 2rem 2.25rem;
+    font-family: 'Barlow', system-ui, sans-serif;
+  }
+  .guide-body h2 {
+    color: #060608 !important;
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif !important;
+    font-size: 1.45rem;
+    margin: 0 0 0.75rem 0 !important;
+    padding-bottom: 0.35rem;
+    border-bottom: 2px solid #FF216B;
+  }
+  .guide-body h3 {
+    color: #060608 !important;
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif !important;
+    font-size: 1.1rem;
+    margin: 1.1rem 0 0.45rem 0 !important;
+  }
+  .guide-body p,
+  .guide-body li {
+    color: #16161c;
+    line-height: 1.55;
+  }
+  .guide-body a {
+    color: #C2004C;
+    font-weight: 600;
+  }
+  .guide-body code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    background: #f2f0f5;
+    color: #060608;
+    padding: 0.12em 0.35em;
+    border-radius: 4px;
+    font-size: 0.86em;
+  }
+  .guide-body pre {
+    background: #060608 !important;
+    color: #f2eef5 !important;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    margin: 0.65rem 0 1rem;
+  }
+  .guide-body pre code {
+    background: transparent !important;
+    color: #f2eef5 !important;
+    padding: 0;
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+  .guide-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.75rem 0 1rem;
+    font-size: 0.92rem;
+  }
+  .guide-body th,
+  .guide-body td {
+    border: 1px solid #d8d4de;
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+    color: #060608;
+  }
+  .guide-body th:first-child,
+  .guide-body td:first-child {
+    white-space: nowrap;
+  }
+  .guide-body th {
+    background: #f5f3f7;
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+    font-weight: 700;
+  }
+  .guide-section-block {
+    margin-bottom: 1.9rem;
+  }
+  .guide-section-block:last-child {
+    margin-bottom: 0;
+  }
+  .guide-note {
+    background: #fff5f8;
+    border-left: 4px solid #FF216B;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0 8px 8px 0;
+  }
+  .guide-ext-link {
+    display: inline-block;
+    background: #FF216B;
+    color: #ffffff !important;
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    text-decoration: none;
+    font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+    font-weight: 700;
+  }
+
+  @media print {
+    @page {
+      size: letter;
+      margin: 14mm;
+    }
+    :global(:root) {
+      --sl-nav-height: 0px !important;
+      --sl-content-pad-x: 0px !important;
+    }
+    :global(html),
+    :global(body),
+    :global(.page),
+    :global(.main-frame),
+    :global(.main-pane),
+    :global(.content-panel),
+    :global(.sl-container),
+    :global(.sl-markdown-content) {
+      background: #ffffff !important;
+      color: #060608 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      max-width: none !important;
+      width: 100% !important;
+      box-shadow: none !important;
+    }
+    :global(header.header),
+    :global(nav.sidebar),
+    :global(.right-sidebar-container),
+    :global(.mobile-preferences),
+    :global(starlight-toc),
+    :global(.pagination-links),
+    :global(footer),
+    :global(.content-panel:has(#_top)),
+    :global(.guide-intro),
+    .guide-controls {
+      display: none !important;
+    }
+    .guide-doc {
+      border: none !important;
+      border-radius: 0 !important;
+      overflow: visible !important;
+    }
+    .guide-cover {
+      height: 9.65in;
+      min-height: 9.65in;
+      max-height: 9.65in;
+      overflow: hidden;
+      border-radius: 12px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18mm 16mm;
+      background: #060608 !important;
+      color: #ffffff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      break-inside: avoid;
+      break-after: page;
+    }
+    .guide-cover h1 {
+      font-size: 30pt !important;
+    }
+    .guide-body {
+      padding: 0 !important;
+      background: #ffffff !important;
+      color: #060608 !important;
+    }
+    .guide-section-block {
+      break-inside: avoid-page;
+    }
+    .guide-body h2,
+    .guide-body h3 {
+      break-after: avoid;
+    }
+    .guide-body pre,
+    .guide-body table,
+    .guide-note {
+      break-inside: avoid;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+</style>

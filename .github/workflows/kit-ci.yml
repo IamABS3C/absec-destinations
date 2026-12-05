@@ -1,8 +1,8 @@
 # Reusable checks for a kit repository (destinations here; the onboarding repository can call the same file):
 #   uses: IamABS3C/absec-destinations/.github/workflows/kit-ci.yml@main
 # Jobs: tree (JSON, relative links, Deploy to Azure targets, raw links), arm-ttk (every template folder with an ARM
-# template, pinned ARM-TTK, the source repository's skips), site (Astro Starlight build, then every internal link of the
-# built site). Read-only: contents: read, no secrets.
+# template, pinned ARM-TTK, the source repository's skips), site (Astro Starlight build, internal links, placeholder
+# check, Playwright header/logo clipping screenshots), guide-pdfs (headless Chromium PDFs per Sentinel deploy method).
 name: kit-ci
 on:
   workflow_call:
@@ -62,3 +62,36 @@ jobs:
       - run: npm run build
         working-directory: ${{ inputs.site-dir }}
       - run: python3 shared/site-kit/ci/check_tree.py --repo "${{ inputs.repo }}" --site-dist "${{ inputs.site-dir }}/dist" --site-base "${{ inputs.site-base }}"
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: ${{ inputs.site-dir }}
+      - name: Check header and logo clipping across 1024, 1280, and 1440 (light and dark)
+        run: node ../shared/site-kit/ci/check_header.mjs --dist dist --base "${{ inputs.site-base }}" --out ../artifacts/header-screenshots
+        working-directory: ${{ inputs.site-dir }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: header-screenshots
+          path: artifacts/header-screenshots
+          if-no-files-found: ignore
+  guide-pdfs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: '${{ inputs.site-dir }}/package-lock.json' }
+      - run: npm ci --ignore-scripts
+        working-directory: ${{ inputs.site-dir }}
+      - run: npm run build
+        working-directory: ${{ inputs.site-dir }}
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: ${{ inputs.site-dir }}
+      - name: Render per-method Sentinel guide PDFs
+        run: node ../shared/site-kit/ci/build_guide_pdfs.mjs --dist dist --base "${{ inputs.site-base }}" --out ../artifacts/sentinel-guides-pdf
+        working-directory: ${{ inputs.site-dir }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-guides-pdf
+          path: artifacts/sentinel-guides-pdf
+          if-no-files-found: error

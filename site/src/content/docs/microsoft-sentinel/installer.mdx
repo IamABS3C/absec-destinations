@@ -1,41 +1,130 @@
 ---
 title: Guided installer
-description: Menu scripts for the Sentinel solution and Sentinel Discovery, in Bash or PowerShell 7.
+description: abstract-sentinel, one PowerShell 7 tool with an interactive menu, full command-line flags, and Sentinel Discovery.
 ---
 
-Two menu scripts, one for the Sentinel solution and one for Sentinel Discovery. They ask the same questions as the portal forms, with every question explained and a default, and preview each change before they make it.
+`abstract-sentinel` is one PowerShell 7.2+ tool (`AbstractSentinel`) for setting up, updating, checking, diagnosing, and removing Abstract Security for Microsoft Sentinel. It replaces the separate solution and Discovery menu scripts with one module that provides both an interactive menu and command-line flags.
 
-## Sentinel solution
+- **One tool for deployment and Discovery**: Sentinel setup and Sentinel Discovery (`discovery` inventory, assessment, compare, export, and workbook) run from the same tool.
+- **Two Azure engines**: runs with Azure CLI (`--engine cli`, default) or Az PowerShell (`--engine az`). Both deploy the same templates.
+- **Preview before change**: every template deployment runs Azure `what-if` and every REST change prints a plan before asking to apply.
 
-In Azure Cloud Shell (Bash), or any shell with the Azure CLI signed in:
+## One-line starts
+
+> **Available after the next release.** The `abstract-sentinel` files publish into `destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/` in the next release. Until that publish completes, use the current shell menus listed under [Current scripts](#current-scripts).
+
+In Azure Cloud Shell (Bash) or any Linux/macOS shell (when PowerShell 7.2 or later is missing, the script downloads PowerShell 7.6.2 for the current user without `sudo`, verifies its SHA-256 checksum, and starts `abstract-sentinel`):
+
+```bash
+curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash
+```
+
+In PowerShell 7.2 or later (Azure Cloud Shell PowerShell or local):
+
+```powershell
+irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
+```
+
+Optional environment variables before running the one-line start:
+
+- `ABSTRACT_SENTINEL_NO_START=1` — install the `AbstractSentinel` module without launching the menu.
+- `ABSTRACT_SENTINEL_ARGS="diagnose --non-interactive"` — run a specific command immediately after install.
+- `ABSTRACT_SENTINEL_BASE` — override the source URL or local checkout folder for the manifest and templates.
+
+## Interactive menu and command-line parity
+
+Every menu choice maps to a command, and every command can run unattended with `--non-interactive`:
+
+```powershell
+# Launch the interactive menu
+abstract-sentinel
+
+# Inspect installed parts, data arrival, DCRLogErrors, SentinelHealth, and playbook runs
+abstract-sentinel diagnose --non-interactive
+
+# Preview the data intake template without changing Azure
+abstract-sentinel intake install --items intake --what-if
+
+# Deploy analytics rules and workbook from a saved settings file
+abstract-sentinel deploy --items rules,workbook --settings ./abstract-sentinel.settings.json --yes
+
+# Run Sentinel Discovery inventory and assessment queries
+abstract-sentinel discovery inventory
+abstract-sentinel discovery assessment
+
+# Test a playbook on a temporary test incident
+abstract-sentinel playbooks test --playbook Abstract-Enrich-Incident --yes
+```
+
+## Sections and commands
+
+| Command / Section | Actions | What it manages |
+|---|---|---|
+| `setup` | `status \| install [--items name,...]` | Pinned PowerShell modules, Azure CLI `log-analytics` extension, Azure resource providers, and deployer role checks |
+| `settings` | `new \| show \| save \| export-arm \| import-arm` | Settings JSON (no secrets stored) and ARM parameter import/export |
+| `identity` | `status \| install \| remove` | Microsoft Entra app registration and optional user-assigned managed identity (`app`, `managed-identity`) |
+| `workspace` | `status \| install \| remove` | Resource group, Log Analytics workspace, and Sentinel onboarding (`resource-group`, `workspace`, `sentinel`) |
+| `intake` | `status \| install \| update \| remove` | Data Collection Endpoint, `AbstractEventLogs_CL`, Data Collection Rule, vendor routes, family rules, data connector, or solution |
+| `content` | `status \| install \| update \| remove` | `ASim_AbstractEvent` parser, analytics rules, hunting queries, workbooks, automation rules, Content Hub solutions |
+| `playbooks` | `status \| install \| update \| remove \| test` | Key Vault, Abstract API connector, Logic App playbooks, and playbook automation rules |
+| `abstract` | `status \| install \| remove \| fields` | Abstract API key in Key Vault and the Azure Sentinel destination in Abstract |
+| `discovery` | `status \| inventory \| assessment \| compare \| export \| install \| remove` | Local Sentinel inventory (`Get-SentinelInventory.ps1`), assessment queries, before/after compare, in-Azure Discovery template, and inventory workbook |
+| `diagnose` | — | Checks installed resources, 24-hour table row counts, `DCRLogErrors`, `SentinelHealth`, and recent playbook runs |
+| `reports` | — | Lists run logs, JSON records, and HTML summaries in `--report-dir` (default `./abstract-sentinel-reports`) |
+| `update` | `[--check]` | Checks `manifest.json` for a newer tool version |
+| `list` | `items \| sections \| vendors \| families` | Lists available installable items and identifiers |
+
+## Common options
+
+- `--settings FILE` — settings JSON file (defaults to `./abstract-sentinel.settings.json` when present).
+- `--engine cli|az` — choose Azure CLI (`cli`, default) or Az PowerShell (`az`).
+- `--what-if` — preview Azure Resource Manager changes and stop before making any change.
+- `--yes` — confirm changes after previewing.
+- `--non-interactive` — never prompt; exits with code `5` if a change is requested without `--yes`.
+- `--choice dataplane|content|dataplane-content|everything` — preset scope for the solution.
+- `--vendors a,b`, `--families a,b`, `--asim all|a,b`, `--store-once` — routing options.
+- `--lake-table NAME_CL`, `--lake-categories a,b` — Auxiliary-plan lake table routing.
+- `--param ITEM.NAME=VALUE` — repeatable template parameter override for one item.
+
+## Integrity, secrets, and exit codes
+
+- **Manifest verification**: `install.ps1` and `abstract-sentinel` check every downloaded file against its SHA-256 digest in `manifest.json` before loading or caching it.
+- **Secret handling**: secrets are held as `SecureString` values in memory, scrubbed from logs and HTML reports, and never written to `abstract-sentinel.settings.json`. Pass `ABSTRACT_API_KEY` via environment variable or store it in Key Vault or local `SecretManagement`.
+- **Safe removal**: resources created by `abstract-sentinel` are tagged `abstract-created-by=abstract-sentinel-cli`, so `remove` skips pre-existing customer resources.
+- **Exit codes**: `0` completed, `1` step failed, `2` invalid arguments, `4` not signed in or prerequisite missing, `5` stopped before change (missing `--yes`).
+
+## Current scripts
+
+Until the next release publishes `abstract-sentinel`, start the current shell menus directly from `destinations/`.
+
+### Sentinel solution
+
+Azure Cloud Shell (Bash) or any shell with the Azure CLI signed in:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh && bash abstract-sentinel-menu.sh
 ```
 
-In PowerShell 7.2 or later with the Azure CLI signed in:
+PowerShell 7.2 or later with the Azure CLI signed in:
 
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1 -OutFile abstract-sentinel-menu.ps1; ./abstract-sentinel-menu.ps1
 ```
 
-The [setup walkthrough](/absec-destinations/microsoft-sentinel/walkthrough/) has the menu installer as a method of its own, step by step.
+### Sentinel Discovery
 
-## Sentinel Discovery
+Azure Cloud Shell (Bash) or any shell with the Azure CLI signed in:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.sh && bash abstract-discovery-menu.sh
 ```
 
+PowerShell 7.2 or later with the Azure CLI signed in:
+
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.ps1 -OutFile abstract-discovery-menu.ps1; ./abstract-discovery-menu.ps1
 ```
 
-## From a clone
+After the next release, those script paths automatically hand options over to `abstract-sentinel`.
 
-```bash
-git clone https://github.com/IamABS3C/absec-destinations
-cd absec-destinations/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts
-```
-
-Run from a clone, the menus use the templates beside them instead of downloading them.
+For a step-by-step printable guide tailored to your method and optional features, open [Build your guide](/absec-destinations/microsoft-sentinel/build-guide/).

@@ -11,6 +11,7 @@ const copies = [
   ['destinations/microsoft-sentinel/guides/sentinel-discovery', 'public/sentinel-discovery'],
   ['shared/brand', 'public/brand'],
   ['shared/site-kit/icons', 'public/icons'],
+  ['shared/site-kit/fonts', 'public/fonts'],
   ['assets/banner', 'public/banner'],
 ];
 for (const [from, to] of copies) {

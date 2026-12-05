@@ -1,0 +1,128 @@
+---
+title: Troubleshooting
+description: Health queries, HTTP 204 arrival checks, classic HTTP Data Collector tables, playbook permissions, and fallback table choices for Microsoft Sentinel.
+---
+
+Diagnostics and resolution steps for Abstract Security on Microsoft Sentinel.
+
+## DCRLogErrors and SentinelHealth queries
+
+The template enables `enableDcrErrorLogs=true` by default so rejected requests, malformed JSON payloads, size-limit drops, and transformation errors are written to `DCRLogErrors` ([Troubleshoot Microsoft Sentinel solutions](https://learn.microsoft.com/en-us/azure/sentinel/isv/troubleshoot-sentinel-solutions)).
+
+Query ingestion and transformation errors over the last 24 hours:
+
+```kusto
+DCRLogErrors
+| where TimeGenerated > ago(24h)
+| summarize Errors = count(), SampleMessage = take_any(Message) by InputStreamId, OperationName
+| order by Errors desc
+```
+
+Query analytics rule execution health in `SentinelHealth` (requires Sentinel health monitoring enabled on the workspace):
+
+```kusto
+SentinelHealth
+| where TimeGenerated > ago(24h)
+| where SentinelResourceKind == "AnalyticsRule" and SentinelResourceName startswith "Abstract Security"
+| summarize Runs = count(), Failures = countif(Status != "Success") by SentinelResourceName, Status, Description
+| order by Failures desc
+```
+
+If `abstract-sentinel` is installed, `abstract-sentinel diagnose --non-interactive` runs both queries and prints 24-hour row counts per table.
+
+## HTTP 204 does not mean data was stored
+
+The Azure Monitor Logs Ingestion API returns HTTP `204` as soon as it accepts a request, **before** validating the JSON structure, checking column types, or running the Data Collection Rule (DCR) transformation.
+
+Measured timing behaviour in a Sentinel workspace:
+
+- A malformed request returns HTTP `204` immediately and logs an error (such as `"Received data is not a valid JSON array."`) in `DCRLogErrors` about 4 minutes later.
+- Initial rows in a newly created custom table take about 6 minutes to appear; an existing table takes about 1.5 minutes.
+- A DCR transformation update takes about 15 minutes to settle.
+
+Documented Azure Monitor Logs Ingestion API and DCR limits ([Azure Monitor service limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits)):
+
+- **Per API call:** 1 MB maximum payload, 64 KB maximum per field value (truncated beyond 64 KB).
+- **Per DCR rate:** 12,000 requests per minute and 2 GB per minute.
+- **Per DCR structure:** 20 data flows, 20 streams, and 15,360 characters per transformation.
+- **Per table:** 500 columns maximum. Undeclared fields are dropped by the Logs Ingestion API ([Custom logs migration](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/custom-logs-migrate)).
+
+### Query that proves arrival
+
+Run this query in Log Analytics to confirm events reached `AbstractEventLogs_CL`:
+
+```kusto
+AbstractEventLogs_CL
+| where TimeGenerated > ago(1h)
+| summarize Events = count(), Latest = max(TimeGenerated) by vendor, product
+| order by Events desc
+```
+
+If `excludeAsimFromAbstractTable=true` or vendor tables (`nativeVendors`) are enabled, also query the unified `ASim_AbstractEvent` workspace function or the target ASIM and vendor tables directly:
+
+```kusto
+ASim_AbstractEvent
+| where TimeGenerated > ago(1h)
+| summarize Events = count(), Latest = max(TimeGenerated) by EventVendor, EventProduct
+| order by Events desc
+```
+
+**Auxiliary-plan tables:** the standard `/query` API and `az monitor log-analytics query` return `0` for an `Auxiliary` table even when it holds data. Query `Auxiliary` tables in the Log Analytics portal with an explicit time range or through the `/search` API (`POST https://api.loganalytics.io/v1/workspaces/<workspace-id>/search` with a `timespan`).
+
+## Classic HTTP Data Collector tables
+
+Microsoft ended support for the HTTP Data Collector API on September 14, 2026 ([Migrate from HTTP Data Collector API](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/custom-logs-migrate), [Microsoft Security Community notice](https://techcommunity.microsoft.com/t5/microsoft-security-community/action-required-transition-from-http-data-collector-api-in/ba-p/4499777)). Affected ingestion sources are no longer eligible for incident support, and rules, hunting queries, workbooks, playbooks, and parsers that depend on classic `_CL` tables must migrate to DCR-based tables.
+
+List classic tables in a workspace by checking `tableSubType == 'Classic'`:
+
+```bash
+az monitor log-analytics workspace table list \
+  -g <resource-group> \
+  --workspace-name <workspace> \
+  --query "[?schema.tableSubType=='Classic'].{name:name, plan:plan}" \
+  -o table
+```
+
+Custom table schema constraints ([Create a custom table](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/create-custom-table)):
+
+- Azure Monitor does not update DCRs automatically when a table schema changes.
+- A column name cannot be reused with a different data type.
+- If a workspace holds an older wrapped `AbstractEventLogs_CL` table (`TimeGenerated`, `Message`, `AbstractEvent`), deploying the 75-column ACS schema removes unlisted columns. Inspect the table beforehand with `az monitor log-analytics workspace table show -g <resource-group> --workspace-name <workspace> -n AbstractEventLogs_CL`.
+
+## Missing permissions: Microsoft Sentinel Automation Contributor for playbooks
+
+Deploying playbook automation rules (`deployPlaybookAutomationRules=true`) fails with `"Missing required permissions for Microsoft Sentinel on the playbook resource"` when Microsoft Sentinel lacks permission on the playbooks' resource group.
+
+Grant **Microsoft Sentinel Automation Contributor** on the playbooks' resource group to **Azure Security Insights** (application ID `98785600-1bb7-4fb9-b9fa-19afe2c8a360`, identical across every Microsoft Entra tenant), then wait about 10 minutes before deploying:
+
+```bash
+az role assignment create \
+  --assignee 98785600-1bb7-4fb9-b9fa-19afe2c8a360 \
+  --role "Microsoft Sentinel Automation Contributor" \
+  --scope /subscriptions/<subscription-id>/resourceGroups/<resource-group>
+```
+
+Check whether the assignment is already present:
+
+```bash
+az role assignment list \
+  -g <resource-group> \
+  --role "Microsoft Sentinel Automation Contributor" \
+  -o table
+```
+
+Additional permission checks:
+
+- **Playbook managed identities** ([Authenticate playbooks to Microsoft Sentinel](https://learn.microsoft.com/en-us/azure/sentinel/automation/authenticate-playbooks-to-sentinel)): each playbook needs **Microsoft Sentinel Responder** on the workspace and **Key Vault Secrets User** on the stored Abstract API key secret. If those roles were already assigned outside the template, set `grantPlaybookResponder=false` or `grantPlaybookSecretsUser=false` to avoid `RoleAssignmentExists` conflicts ([Role assignments in templates](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments-template)).
+- **Ingestion service principal (`principalId`)**: pass the Enterprise Application (service principal) **Object ID**, not the Application (client) ID (`az ad sp show --id <application-client-id> --query id -o tsv`). Without **Monitoring Metrics Publisher** on the DCR, Abstract receives HTTP `403`.
+
+## Fallback table choice
+
+`AbstractEventLogs_CL` acts as the fallback table for events not routed elsewhere, holding every top-level ACS field. Choose how it behaves with these settings:
+
+| Setting | Default | Behaviour and trade-offs |
+|---|---|---|
+| `excludeAsimFromAbstractTable` | `false` | `false`: keeps a copy of every event in `AbstractEventLogs_CL`. `true` (with `excludeNativeVendorsFromAsim=true`): keeps events stored in an ASIM table or main-rule vendor table out of `AbstractEventLogs_CL` so each event is stored once. Queries reading `AbstractEventLogs_CL` directly stop seeing those excluded events; `ASim_AbstractEvent` still reads all tables. |
+| `customTablePlan` | `Keep` | `Keep`: leaves an existing table's plan unchanged and creates a new table as `Analytics`. `Analytics`: supports Sentinel analytics rules and includes query cost. `Basic`: lower ingestion cost with limited KQL and per-query charges. `Auxiliary`: lowest-cost data lake tier; Sentinel analytics rules do not run on `Auxiliary` tables and customer-managed keys do not cover lake storage ([Sentinel data lake overview](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-lake-overview)). Plan changes on a table are limited to one change per week ([Log table plans](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/logs-table-plans)). |
+| `lakeTableName` and `lakeCategories` | empty | Routes chosen `event.category` values to a separate `Auxiliary` table instead of `AbstractEventLogs_CL`, while keeping `AbstractEventLogs_CL` on `Analytics` for detections. |
+| `laneFamilies` | empty | Vendor families with separate family DCRs (`<dataCollectionRuleName>-<family>`) handle vendor tables past the 20-dataflow DCR limit. A family DCR stores matching vendor events and drops unmatched events instead of writing to `AbstractEventLogs_CL`. |

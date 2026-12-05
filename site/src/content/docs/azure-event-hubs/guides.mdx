@@ -1,0 +1,28 @@
+---
+title: Guides
+description: Step-by-step setup guide for the Azure Event Hubs destination.
+---
+
+import { template } from '../../../components/data';
+
+export const eh = template('azure-destination-event-hub');
+
+## Setup summary
+
+1. Choose an unused `namespaceName` across Azure (6 to 50 characters, letters, numbers, and hyphens, starting with a letter). Verify availability with:
+
+   ```bash
+   az eventhubs namespace exists --name my-abstract-eh-ns --query nameAvailable -o tsv
+   ```
+
+2. Deploy `azure-destination-event-hub` using the [Deploy methods](/absec-destinations/azure-event-hubs/deploy/) page. Keep `safeMode=true` during initial onboarding so public network access remains active while Abstract connects.
+3. Read the deployment outputs:
+
+   ```bash
+   az deployment group show -g RESOURCE_GROUP -n azure-destination-event-hub \
+     --query properties.outputs.abstractDestinationOnboarding.value
+   ```
+
+4. In Abstract, configure the Azure Event Hubs destination with `eventHubName` and either the `abstract-send` SAS connection string or the Microsoft Entra app credentials (when `enableRbac=true`).
+
+For the full parameter reference, see <a href={eh.links.repo}>{eh.title}</a>.

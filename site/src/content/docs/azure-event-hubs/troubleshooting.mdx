@@ -1,0 +1,30 @@
+---
+title: Troubleshooting
+description: Common issues and checks for the Azure Event Hubs destination.
+---
+
+## Authentication failures (SAS vs Azure RBAC)
+
+- **Connection string mode (`enableSas=true`)**: the template creates a namespace-level SAS rule named `abstract-send` with Send rights. Its keys are never written to ARM deployment outputs. Retrieve the primary connection string from the Azure portal (**Event Hubs Namespace** > **Shared access policies** > **abstract-send**) or via `az eventhubs namespace authorization-rule keys list`.
+- **RBAC mode (`enableRbac=true`)**: `principalId` must be the Enterprise Application (service principal) **Object ID**, not the Application (client) ID. Look it up with:
+
+  ```bash
+  az ad sp show --id <application-client-id> --query id -o tsv
+  ```
+
+  Deploying with `enableRbac=true` requires **User Access Administrator** or **Owner** (in addition to **Contributor**) on the target resource group.
+
+## Network blocked during onboarding
+
+When `safeMode=true` (the default), public network access stays enabled and `allowedIpRanges` is ignored so Abstract can reach the namespace.
+
+If you set `safeMode=false` and `disablePublicNetwork=true`, Abstract cannot reach the hub unless private connectivity is configured. When using IP allowlists (`safeMode=false` with `allowedIpRanges`), include Abstract's egress IPs alongside your administrative ranges.
+
+## Verify event delivery
+
+Check **Incoming Messages** and **Incoming Bytes** on the Event Hubs namespace in Azure Monitor Metrics, and inspect `abstractDestinationOnboarding` from the deployment outputs:
+
+```bash
+az deployment group show -g RESOURCE_GROUP -n azure-destination-event-hub \
+  --query properties.outputs.abstractDestinationOnboarding.value
+```
