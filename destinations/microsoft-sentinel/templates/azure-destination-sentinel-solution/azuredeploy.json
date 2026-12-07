@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.47.16.16243",
-      "templateHash": "10029877897723335728"
+      "templateHash": "14591193289002517135"
     }
   },
   "parameters": {
@@ -344,7 +344,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Installs the Abstract Security (API connector) data connector into Content hub: its connector page and its content templates. It also creates what the connector writes through: the tables AbstractInsights_CL, AbstractRules_CL, AbstractVolume_CL and AbstractMttx_CL, the Data Collection Rule Abstract-Api-DCR-<workspace> and a Data Collection Endpoint named after the workspace. It creates no poller, so the tables stay empty until someone opens the connector under Data connectors and selects Connect with an Abstract API key. Microsoft then polls Abstract for insights, rules, volume and response times. Keep it on, so the connector is ready when you want that data. Turning it off later does not remove it. The default is true."
+        "description": "Installs the Abstract Security (API connector) data connector into Content hub: its connector page and its content templates. It also creates the tables AbstractInsights_CL, AbstractRules_CL, AbstractVolume_CL and AbstractMttx_CL, the Data Collection Rule Abstract-Api-DCR-<workspace> and a Data Collection Endpoint named after the workspace. It creates no poller, so the tables stay empty until someone opens the connector under Data connectors and selects Connect with an Abstract API key. Connect makes a rule of its own for the poller, Microsoft-Sentinel-Abstract-Api-DCR-<start of the workspace ID>, and an endpoint of its own, ASI-<workspace ID>. Microsoft then polls Abstract for insights, rules, volume and response times. Keep it on, so the connector is ready when you want that data. Turning it off later does not remove it. The default is true."
       }
     },
     "grantSentinelAutomationRole": {
@@ -16627,10 +16627,13 @@
                                                   {
                                                     "type": "Textbox",
                                                     "parameters": {
-                                                      "label": "Abstract API base URL",
+                                                      "label": "Abstract API base URL (optional, blank uses https://api.abstractsecurity.app)",
                                                       "placeholder": "https://api.abstractsecurity.app",
                                                       "type": "text",
-                                                      "name": "baseUrl"
+                                                      "name": "baseUrl",
+                                                      "validations": {
+                                                        "required": false
+                                                      }
                                                     }
                                                   },
                                                   {
@@ -16698,7 +16701,7 @@
                               }
                             },
                             {
-                              "name": "[concat('Abstract-Api-DCR-', take(parameters('workspace'), 47))]",
+                              "name": "Abstract-Api-DCR",
                               "apiVersion": "2022-06-01",
                               "type": "Microsoft.Insights/dataCollectionRules",
                               "location": "[parameters('workspace-location')]",
@@ -18044,10 +18047,13 @@
                                           {
                                             "type": "Textbox",
                                             "parameters": {
-                                              "label": "Abstract API base URL",
+                                              "label": "Abstract API base URL (optional, blank uses https://api.abstractsecurity.app)",
                                               "placeholder": "https://api.abstractsecurity.app",
                                               "type": "text",
-                                              "name": "baseUrl"
+                                              "name": "baseUrl",
+                                              "validations": {
+                                                "required": false
+                                              }
                                             }
                                           },
                                           {
@@ -18155,9 +18161,8 @@
                               "type": "object"
                             },
                             "baseUrl": {
-                              "defaultValue": "https://api.abstractsecurity.app",
-                              "type": "string",
-                              "minLength": 1
+                              "defaultValue": "",
+                              "type": "string"
                             },
                             "vendorAccountId": {
                               "defaultValue": "vendorAccountId",
@@ -18222,7 +18227,7 @@
                                   "ApiKeyIdentifier": "Bearer"
                                 },
                                 "request": {
-                                  "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/insights/')]",
+                                  "apiEndpoint": "[[concat(if(empty(parameters('baseUrl')), 'https://api.abstractsecurity.app', parameters('baseUrl')), '/v1/insights/')]",
                                   "httpMethod": "GET",
                                   "headers": {
                                     "Accept": "application/json",
@@ -18279,7 +18284,7 @@
                                   "ApiKeyIdentifier": "Bearer"
                                 },
                                 "request": {
-                                  "apiEndpoint": "[[concat(parameters('baseUrl'), '/v3/rules/')]",
+                                  "apiEndpoint": "[[concat(if(empty(parameters('baseUrl')), 'https://api.abstractsecurity.app', parameters('baseUrl')), '/v3/rules/')]",
                                   "httpMethod": "GET",
                                   "headers": {
                                     "Accept": "application/json",
@@ -18345,7 +18350,7 @@
                                   "ApiKeyIdentifier": "Bearer"
                                 },
                                 "request": {
-                                  "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/dashboard/metrics')]",
+                                  "apiEndpoint": "[[concat(if(empty(parameters('baseUrl')), 'https://api.abstractsecurity.app', parameters('baseUrl')), '/v1/dashboard/metrics')]",
                                   "httpMethod": "GET",
                                   "headers": {
                                     "Accept": "application/json",
@@ -18403,7 +18408,7 @@
                                   "ApiKeyIdentifier": "Bearer"
                                 },
                                 "request": {
-                                  "apiEndpoint": "[[concat(parameters('baseUrl'), '/v1/insights/dashboard/mttx')]",
+                                  "apiEndpoint": "[[concat(if(empty(parameters('baseUrl')), 'https://api.abstractsecurity.app', parameters('baseUrl')), '/v1/insights/dashboard/mttx')]",
                                   "httpMethod": "GET",
                                   "headers": {
                                     "Accept": "application/json",

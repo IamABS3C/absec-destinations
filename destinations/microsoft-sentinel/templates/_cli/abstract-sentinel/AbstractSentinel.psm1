@@ -3669,7 +3669,7 @@ function Invoke-AbsDiagnose {
         if ($r.properties.provisioningState -eq 'Succeeded') { Write-AbsOk "$($r.name): writes $($streams -join ', ')" } else { Write-AbsCheck "$($r.name): $($r.properties.provisioningState)" }
         foreach ($st in $streams) { $t = $st -replace '^(Custom|Microsoft)-', ''; if (-not $tables.Contains($t)) { $tables.Add($t) } }
     }
-    # The API connector's poller writes its own tables, through its own rule (Abstract-Api-DCR-<workspace>):
+    # The API connector's poller writes its own tables, through the rule Connect makes (Microsoft-Sentinel-Abstract-Api-DCR-<id>):
     # read from its template, so a new table is checked without a change here.
     $api = Get-AbsItem -Id 'api-connector'
     if ($api -and (Get-AbsTemplateStatus $api).State -ne 'not installed') {
