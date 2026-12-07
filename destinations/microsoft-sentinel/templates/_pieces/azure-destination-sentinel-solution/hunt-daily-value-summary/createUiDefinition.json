@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. Remove items with the installer's remove command, abstract-sentinel remove."
         }
       },
       {
@@ -25,14 +25,14 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+          "text": "Region: choose the region of your Microsoft Sentinel workspace. Azure refuses a Data Collection Rule or endpoint in another region."
         }
       },
       {
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -51,7 +51,7 @@
             "name": "vendors",
             "type": "Microsoft.Common.DropDown",
             "label": "Vendor tables Abstract fills here",
-            "toolTip": "So the query also reads the vendor tables Abstract writes in this workspace. None reads AbstractEventLogs_CL and the ASim tables only.",
+            "toolTip": "Lists the vendor tables Abstract fills in this workspace, so the query reads them too. Pick the same vendors as the Abstract deployment, because one left out is missed. None reads AbstractEventLogs_CL and the ASim tables alone.",
             "multiselect": true,
             "selectAll": true,
             "defaultValue": [],
@@ -125,7 +125,7 @@
             "name": "asim",
             "type": "Microsoft.Common.CheckBox",
             "label": "Abstract also writes Microsoft's ASim tables here",
-            "toolTip": "On when the ASIM option of the Abstract deployment is on.",
+            "toolTip": "Tick it when the Abstract deployment writes Microsoft's ASIM tables, so the query reads them too. A wrong answer misses those events.",
             "defaultValue": false
           }
         ]

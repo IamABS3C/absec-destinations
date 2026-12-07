@@ -5,17 +5,29 @@
     "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for AWS CloudTrail"
   },
   "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
     "name": {
       "type": "string",
       "metadata": {
-        "description": "Name of the new Data Collection Rule. Default abstract-dcr-aws-cloudtrail. Abstract sends to it through its own Azure Sentinel Destination."
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-aws-cloudtrail, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
       },
       "defaultValue": "abstract-dcr-aws-cloudtrail"
     },
     "location": {
       "type": "string",
       "metadata": {
-        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
       },
       "defaultValue": "[resourceGroup().location]"
     },
@@ -23,41 +35,41 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Tags on the rule and the tables it creates."
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
       }
     },
     "mainRuleName": {
       "type": "string",
       "metadata": {
-        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
       },
       "defaultValue": "abstract-dcr"
     },
     "dataCollectionEndpointName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
       },
       "defaultValue": "abstract-dce"
     },
     "workspaceName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
       }
     },
     "principalId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
       }
     },
     "enableDcrErrorLogs": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Send the rule's ingestion errors to DCRLogErrors."
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
       }
     }
   },
@@ -368,13 +380,36 @@
         "type": "string"
       }
     ],
-    "flows": [
-      {
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) has 'eventVersion' and tostring(event.original) has 'eventSource' and tostring(event.original) has 'awsRegion' and isnotempty(tostring(parse_json(tostring(event.original)).eventVersion)) and isnotempty(tostring(parse_json(tostring(event.original)).eventSource)) and isnotempty(tostring(parse_json(tostring(event.original)).awsRegion)) and case(isnotnull(todatetime(tostring(parse_json(tostring(event.original)).eventTime))), todatetime(tostring(parse_json(tostring(event.original)).eventTime)), isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw has 'eventVersion' and _raw has 'eventSource' and _raw has 'awsRegion'\n| extend r = parse_json(_raw)\n| where isnotempty(tostring(r.eventVersion)) and isnotempty(tostring(r.eventSource)) and isnotempty(tostring(r.awsRegion))\n| extend _et = todatetime(tostring(r.eventTime))\n| extend _time = case(isnotnull(_et), _et, isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _u = r.userIdentity, _s = r.userIdentity.sessionContext, _i = r.userIdentity.sessionContext.sessionIssuer, _t = r.tlsDetails\n| project\n    TimeGenerated = _time,\n    AwsEventId = toguid(tostring(r.eventID)),\n    EventVersion = tostring(r.eventVersion),\n    EventSource = tostring(r.eventSource),\n    EventTypeName = tostring(r.eventType),\n    EventName = tostring(r.eventName),\n    UserIdentityType = tostring(_u.type),\n    UserIdentityPrincipalid = tostring(_u.principalId),\n    UserIdentityArn = tostring(_u.arn),\n    UserIdentityAccountId = tostring(_u.accountId),\n    UserIdentityInvokedBy = tostring(_u.invokedBy),\n    UserIdentityAccessKeyId = tostring(_u.accessKeyId),\n    UserIdentityUserName = tostring(_u.userName),\n    UserIdentityUserId = tostring(_u.onBehalfOf.userId),\n    UserIdentityStoreArn = tostring(_u.onBehalfOf.identityStoreArn),\n    SessionMfaAuthenticated = tobool(tostring(_s.attributes.mfaAuthenticated)),\n    SessionCreationDate = todatetime(tostring(_s.attributes.creationDate)),\n    SessionIssuerType = tostring(_i.type),\n    SessionIssuerPrincipalId = tostring(_i.principalId),\n    SessionIssuerArn = tostring(_i.arn),\n    SessionIssuerAccountId = tostring(_i.accountId),\n    SessionIssuerUserName = tostring(_i.userName),\n    EC2RoleDelivery = tostring(_s.ec2RoleDelivery),\n    AWSRegion = tostring(r.awsRegion),\n    SourceIpAddress = tostring(r.sourceIPAddress),\n    UserAgent = tostring(r.userAgent),\n    ErrorCode = tostring(r.errorCode),\n    ErrorMessage = tostring(r.errorMessage),\n    RequestParameters = tostring(r.requestParameters),\n    ResponseElements = tostring(r.responseElements),\n    AdditionalEventData = tostring(r.additionalEventData),\n    AwsRequestId = toguid(tostring(r.requestID)),\n    AwsRequestId_ = tostring(r.requestID),\n    Resources = tostring(r.resources),\n    APIVersion = tostring(r.apiVersion),\n    ReadOnly = tobool(tostring(r.readOnly)),\n    RecipientAccountId = tostring(r.recipientAccountId),\n    ServiceEventDetails = tostring(r.serviceEventDetails),\n    SharedEventId = toguid(tostring(r.sharedEventID)),\n    VpcEndpointId = tostring(r.vpcEndpointId),\n    ManagementEvent = tobool(tostring(r.managementEvent)),\n    Category = tostring(r.eventCategory),\n    TlsVersion = tostring(_t.tlsVersion),\n    CipherSuite = tostring(_t.cipherSuite),\n    ClientProvidedHostHeader = tostring(_t.clientProvidedHostHeader)\n",
-        "outputStream": "Microsoft-AWSCloudTrail"
-      }
-    ],
-    "tables": []
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) has 'eventVersion' and tostring(event.original) has 'eventSource' and tostring(event.original) has 'awsRegion' and isnotempty(tostring(parse_json(tostring(event.original)).eventVersion)) and isnotempty(tostring(parse_json(tostring(event.original)).eventSource)) and isnotempty(tostring(parse_json(tostring(event.original)).awsRegion)) and case(isnotnull(todatetime(tostring(parse_json(tostring(event.original)).eventTime))), todatetime(tostring(parse_json(tostring(event.original)).eventTime)), isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw has 'eventVersion' and _raw has 'eventSource' and _raw has 'awsRegion'\n| extend r = parse_json(_raw)\n| where isnotempty(tostring(r.eventVersion)) and isnotempty(tostring(r.eventSource)) and isnotempty(tostring(r.awsRegion))\n| extend _et = todatetime(tostring(r.eventTime))\n| extend _time = case(isnotnull(_et), _et, isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _u = r.userIdentity, _s = r.userIdentity.sessionContext, _i = r.userIdentity.sessionContext.sessionIssuer, _t = r.tlsDetails\n| project\n    TimeGenerated = _time,\n    AwsEventId = toguid(tostring(r.eventID)),\n    EventVersion = tostring(r.eventVersion),\n    EventSource = tostring(r.eventSource),\n    EventTypeName = tostring(r.eventType),\n    EventName = tostring(r.eventName),\n    UserIdentityType = tostring(_u.type),\n    UserIdentityPrincipalid = tostring(_u.principalId),\n    UserIdentityArn = tostring(_u.arn),\n    UserIdentityAccountId = tostring(_u.accountId),\n    UserIdentityInvokedBy = tostring(_u.invokedBy),\n    UserIdentityAccessKeyId = tostring(_u.accessKeyId),\n    UserIdentityUserName = tostring(_u.userName),\n    UserIdentityUserId = tostring(_u.onBehalfOf.userId),\n    UserIdentityStoreArn = tostring(_u.onBehalfOf.identityStoreArn),\n    SessionMfaAuthenticated = tobool(tostring(_s.attributes.mfaAuthenticated)),\n    SessionCreationDate = todatetime(tostring(_s.attributes.creationDate)),\n    SessionIssuerType = tostring(_i.type),\n    SessionIssuerPrincipalId = tostring(_i.principalId),\n    SessionIssuerArn = tostring(_i.arn),\n    SessionIssuerAccountId = tostring(_i.accountId),\n    SessionIssuerUserName = tostring(_i.userName),\n    EC2RoleDelivery = tostring(_s.ec2RoleDelivery),\n    AWSRegion = tostring(r.awsRegion),\n    SourceIpAddress = tostring(r.sourceIPAddress),\n    UserAgent = tostring(r.userAgent),\n    ErrorCode = tostring(r.errorCode),\n    ErrorMessage = tostring(r.errorMessage),\n    RequestParameters = tostring(r.requestParameters),\n    ResponseElements = tostring(r.responseElements),\n    AdditionalEventData = tostring(r.additionalEventData),\n    AwsRequestId = toguid(tostring(r.requestID)),\n    AwsRequestId_ = tostring(r.requestID),\n    Resources = tostring(r.resources),\n    APIVersion = tostring(r.apiVersion),\n    ReadOnly = tobool(tostring(r.readOnly)),\n    RecipientAccountId = tostring(r.recipientAccountId),\n    ServiceEventDetails = tostring(r.serviceEventDetails),\n    SharedEventId = toguid(tostring(r.sharedEventID)),\n    VpcEndpointId = tostring(r.vpcEndpointId),\n    ManagementEvent = tobool(tostring(r.managementEvent)),\n    Category = tostring(r.eventCategory),\n    TlsVersion = tostring(_t.tlsVersion),\n    CipherSuite = tostring(_t.cipherSuite),\n    ClientProvidedHostHeader = tostring(_t.clientProvidedHostHeader)\n",
+          "outputStream": "Microsoft-AWSCloudTrail"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) has 'eventVersion' and tostring(event.original) has 'eventSource' and tostring(event.original) has 'awsRegion' and isnotempty(tostring(parse_json(tostring(event.original)).eventVersion)) and isnotempty(tostring(parse_json(tostring(event.original)).eventSource)) and isnotempty(tostring(parse_json(tostring(event.original)).awsRegion)) and case(isnotnull(todatetime(tostring(parse_json(tostring(event.original)).eventTime))), todatetime(tostring(parse_json(tostring(event.original)).eventTime)), isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) has 'eventVersion' and tostring(event.original) has 'eventSource' and tostring(event.original) has 'awsRegion' and isnotempty(tostring(parse_json(tostring(event.original)).eventVersion)) and isnotempty(tostring(parse_json(tostring(event.original)).eventSource)) and isnotempty(tostring(parse_json(tostring(event.original)).awsRegion)) and case(isnotnull(todatetime(tostring(parse_json(tostring(event.original)).eventTime))), todatetime(tostring(parse_json(tostring(event.original)).eventTime)), isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw has 'eventVersion' and _raw has 'eventSource' and _raw has 'awsRegion'\n| extend r = parse_json(_raw)\n| where isnotempty(tostring(r.eventVersion)) and isnotempty(tostring(r.eventSource)) and isnotempty(tostring(r.awsRegion))\n| extend _et = todatetime(tostring(r.eventTime))\n| extend _time = case(isnotnull(_et), _et, isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _u = r.userIdentity, _s = r.userIdentity.sessionContext, _i = r.userIdentity.sessionContext.sessionIssuer, _t = r.tlsDetails\n| project\n    TimeGenerated = _time,\n    AwsEventId = toguid(tostring(r.eventID)),\n    EventVersion = tostring(r.eventVersion),\n    EventSource = tostring(r.eventSource),\n    EventTypeName = tostring(r.eventType),\n    EventName = tostring(r.eventName),\n    UserIdentityType = tostring(_u.type),\n    UserIdentityPrincipalid = tostring(_u.principalId),\n    UserIdentityArn = tostring(_u.arn),\n    UserIdentityAccountId = tostring(_u.accountId),\n    UserIdentityInvokedBy = tostring(_u.invokedBy),\n    UserIdentityAccessKeyId = tostring(_u.accessKeyId),\n    UserIdentityUserName = tostring(_u.userName),\n    UserIdentityUserId = tostring(_u.onBehalfOf.userId),\n    UserIdentityStoreArn = tostring(_u.onBehalfOf.identityStoreArn),\n    SessionMfaAuthenticated = tobool(tostring(_s.attributes.mfaAuthenticated)),\n    SessionCreationDate = todatetime(tostring(_s.attributes.creationDate)),\n    SessionIssuerType = tostring(_i.type),\n    SessionIssuerPrincipalId = tostring(_i.principalId),\n    SessionIssuerArn = tostring(_i.arn),\n    SessionIssuerAccountId = tostring(_i.accountId),\n    SessionIssuerUserName = tostring(_i.userName),\n    EC2RoleDelivery = tostring(_s.ec2RoleDelivery),\n    AWSRegion = tostring(r.awsRegion),\n    SourceIpAddress = tostring(r.sourceIPAddress),\n    UserAgent = tostring(r.userAgent),\n    ErrorCode = tostring(r.errorCode),\n    ErrorMessage = tostring(r.errorMessage),\n    RequestParameters = tostring(r.requestParameters),\n    ResponseElements = tostring(r.responseElements),\n    AdditionalEventData = tostring(r.additionalEventData),\n    AwsRequestId = toguid(tostring(r.requestID)),\n    AwsRequestId_ = tostring(r.requestID),\n    Resources = tostring(r.resources),\n    APIVersion = tostring(r.apiVersion),\n    ReadOnly = tobool(tostring(r.readOnly)),\n    RecipientAccountId = tostring(r.recipientAccountId),\n    ServiceEventDetails = tostring(r.serviceEventDetails),\n    SharedEventId = toguid(tostring(r.sharedEventID)),\n    VpcEndpointId = tostring(r.vpcEndpointId),\n    ManagementEvent = tobool(tostring(r.managementEvent)),\n    Category = tostring(r.eventCategory),\n    TlsVersion = tostring(_t.tlsVersion),\n    CipherSuite = tostring(_t.cipherSuite),\n    ClientProvidedHostHeader = tostring(_t.clientProvidedHostHeader)\n",
+          "outputStream": "Microsoft-AWSCloudTrail"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) has 'eventVersion' and tostring(event.original) has 'eventSource' and tostring(event.original) has 'awsRegion' and isnotempty(tostring(parse_json(tostring(event.original)).eventVersion)) and isnotempty(tostring(parse_json(tostring(event.original)).eventSource)) and isnotempty(tostring(parse_json(tostring(event.original)).awsRegion)) and case(isnotnull(todatetime(tostring(parse_json(tostring(event.original)).eventTime))), todatetime(tostring(parse_json(tostring(event.original)).eventTime)), isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw has 'eventVersion' and _raw has 'eventSource' and _raw has 'awsRegion'\n| extend r = parse_json(_raw)\n| where isnotempty(tostring(r.eventVersion)) and isnotempty(tostring(r.eventSource)) and isnotempty(tostring(r.awsRegion))\n| extend _et = todatetime(tostring(r.eventTime))\n| extend _time = case(isnotnull(_et), _et, isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _u = r.userIdentity, _s = r.userIdentity.sessionContext, _i = r.userIdentity.sessionContext.sessionIssuer, _t = r.tlsDetails\n| project\n    TimeGenerated = _time,\n    AwsEventId = toguid(tostring(r.eventID)),\n    EventVersion = tostring(r.eventVersion),\n    EventSource = tostring(r.eventSource),\n    EventTypeName = tostring(r.eventType),\n    EventName = tostring(r.eventName),\n    UserIdentityType = tostring(_u.type),\n    UserIdentityPrincipalid = tostring(_u.principalId),\n    UserIdentityArn = tostring(_u.arn),\n    UserIdentityAccountId = tostring(_u.accountId),\n    UserIdentityInvokedBy = tostring(_u.invokedBy),\n    UserIdentityAccessKeyId = tostring(_u.accessKeyId),\n    UserIdentityUserName = tostring(_u.userName),\n    UserIdentityUserId = tostring(_u.onBehalfOf.userId),\n    UserIdentityStoreArn = tostring(_u.onBehalfOf.identityStoreArn),\n    SessionMfaAuthenticated = tobool(tostring(_s.attributes.mfaAuthenticated)),\n    SessionCreationDate = todatetime(tostring(_s.attributes.creationDate)),\n    SessionIssuerType = tostring(_i.type),\n    SessionIssuerPrincipalId = tostring(_i.principalId),\n    SessionIssuerArn = tostring(_i.arn),\n    SessionIssuerAccountId = tostring(_i.accountId),\n    SessionIssuerUserName = tostring(_i.userName),\n    EC2RoleDelivery = tostring(_s.ec2RoleDelivery),\n    AWSRegion = tostring(r.awsRegion),\n    SourceIpAddress = tostring(r.sourceIPAddress),\n    UserAgent = tostring(r.userAgent),\n    ErrorCode = tostring(r.errorCode),\n    ErrorMessage = tostring(r.errorMessage),\n    RequestParameters = tostring(r.requestParameters),\n    ResponseElements = tostring(r.responseElements),\n    AdditionalEventData = tostring(r.additionalEventData),\n    AwsRequestId = toguid(tostring(r.requestID)),\n    AwsRequestId_ = tostring(r.requestID),\n    Resources = tostring(r.resources),\n    APIVersion = tostring(r.apiVersion),\n    ReadOnly = tobool(tostring(r.readOnly)),\n    RecipientAccountId = tostring(r.recipientAccountId),\n    ServiceEventDetails = tostring(r.serviceEventDetails),\n    SharedEventId = toguid(tostring(r.sharedEventID)),\n    VpcEndpointId = tostring(r.vpcEndpointId),\n    ManagementEvent = tobool(tostring(r.managementEvent)),\n    Category = tostring(r.eventCategory),\n    TlsVersion = tostring(_t.tlsVersion),\n    CipherSuite = tostring(_t.cipherSuite),\n    ClientProvidedHostHeader = tostring(_t.clientProvidedHostHeader)\n",
+          "outputStream": "Microsoft-AWSCloudTrail"
+        }
+      ]
+    }
   },
   "resources": [
     {

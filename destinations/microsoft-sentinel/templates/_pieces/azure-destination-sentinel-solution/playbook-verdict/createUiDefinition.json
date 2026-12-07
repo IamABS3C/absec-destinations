@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. Remove items with the installer's remove command, abstract-sentinel remove."
         }
       },
       {
@@ -25,14 +25,14 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+          "text": "Region: choose the region of your Microsoft Sentinel workspace. Azure refuses a Data Collection Rule or endpoint in another region."
         }
       },
       {
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -51,7 +51,7 @@
             "name": "vendorAccount",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract vendor account ID",
-            "toolTip": "Selects your tenant in Abstract. Leave empty to set it later in the playbook's parameters.",
+            "toolTip": "Takes your Abstract vendor account ID, which selects your tenant in Abstract. Leave it empty to set it later under Logic app > Parameters. Until then the playbook's Abstract calls fail.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -64,7 +64,7 @@
             "name": "secretUri",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault secret URI of the Abstract API key (optional)",
-            "toolTip": "For example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group with Azure Resource Manager for template deployment on; the deployment sets the key on the playbook's Abstract connection from it. Leave empty to set it later.",
+            "toolTip": "Takes the URI of the secret that holds the key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group with Azure Resource Manager for template deployment on; the deployment then sets the key on the playbook's Abstract connection from it. Empty keeps the URI the installed playbook has, or, on a new install, leaves the key for later.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -74,17 +74,57 @@
             "visible": true
           },
           {
+            "name": "pbNow",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(resourceGroup().id, '/providers/Microsoft.Logic/workflows/Abstract-Verdict?api-version=2019-05-01')]"
+            }
+          },
+          {
+            "name": "connNow",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(resourceGroup().id, '/providers/Microsoft.Web/connections/abstractsecurity-Abstract-Verdict?api-version=2016-06-01')]"
+            }
+          },
+          {
+            "name": "apiKey",
+            "type": "Microsoft.Common.PasswordBox",
+            "label": {
+              "password": "Abstract API key (optional)",
+              "confirmPassword": "Confirm the key"
+            },
+            "toolTip": "Sets the key on the playbook's Abstract connection in the same write that creates it. Leave it empty to keep the key an existing connection has, or to set it later on the connection.",
+            "constraints": {
+              "required": false
+            },
+            "options": {
+              "hideConfirmation": false
+            }
+          },
+          {
+            "name": "pbKept",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[not(empty(coalesce(steps('options').pbNow.name, '')))]",
+            "options": {
+              "icon": "Info",
+              "text": "This playbook is installed already. Empty boxes keep its vendor account ID, its secret URI and its connection's key."
+            }
+          },
+          {
             "name": "grantRoles",
             "type": "Microsoft.Common.CheckBox",
             "label": "Grant the playbook's roles",
-            "toolTip": "Microsoft Sentinel Responder on the workspace and, with a secret URI, Key Vault Secrets User on that secret, for the playbook's managed identity. Needs Owner or User Access Administrator. Off when it already holds them.",
+            "toolTip": "Grants the playbook's managed identity Microsoft Sentinel Responder on the workspace and, with a secret URI, Key Vault Secrets User on that secret. It needs Owner or User Access Administrator. Clear it when the identity already holds them, because a second assignment fails with RoleAssignmentExists.",
             "defaultValue": true
           },
           {
             "name": "baseUrl",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract API address",
-            "toolTip": "The address of the Abstract API. Keep the default unless Abstract gives you another.",
+            "toolTip": "Sets the Abstract API address the connector calls. Keep the default unless Abstract gives you another environment, so the calls reach your tenant.",
             "defaultValue": "https://api.abstractsecurity.app",
             "constraints": {
               "required": true,
@@ -100,8 +140,12 @@
       "workspace": "[basics('workspace').name]",
       "workspaceLocation": "[basics('workspace').location]",
       "location": "[location()]",
-      "abstractVendorAccountId": "[steps('options').vendorAccount]",
-      "keyVaultSecretUri": "[steps('options').secretUri]",
+      "abstractVendorAccountId": "[if(empty(coalesce(steps('options').vendorAccount, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"abstractVendorAccountId\":{\"value\":\"\"}}}')).parameters, parse('{\"abstractVendorAccountId\":{\"value\":\"\"}}')).abstractVendorAccountId, parse('{\"value\":\"\"}')).value, ''), steps('options').vendorAccount)]",
+      "keyVaultSecretUri": "[if(empty(coalesce(steps('options').secretUri, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), steps('options').secretUri)]",
+      "abstractApiKey": "[coalesce(steps('options').apiKey, '')]",
+      "verdictConfidenceThreshold": "[if(empty(string(coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"verdictConfidenceThreshold\":{\"value\":\"\"}}}')).parameters, parse('{\"verdictConfidenceThreshold\":{\"value\":\"\"}}')).verdictConfidenceThreshold, parse('{\"value\":\"\"}')).value, ''))), 80, coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"verdictConfidenceThreshold\":{\"value\":\"\"}}}')).parameters, parse('{\"verdictConfidenceThreshold\":{\"value\":\"\"}}')).verdictConfidenceThreshold, parse('{\"value\":\"\"}')).value, ''))]",
+      "verdictCloseBenign": "[if(empty(string(coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"verdictCloseBenign\":{\"value\":\"\"}}}')).parameters, parse('{\"verdictCloseBenign\":{\"value\":\"\"}}')).verdictCloseBenign, parse('{\"value\":\"\"}')).value, ''))), false, coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"verdictCloseBenign\":{\"value\":\"\"}}}')).parameters, parse('{\"verdictCloseBenign\":{\"value\":\"\"}}')).verdictCloseBenign, parse('{\"value\":\"\"}')).value, ''))]",
+      "keepAbstractConnections": "[and(empty(coalesce(steps('options').apiKey, '')), empty(if(empty(coalesce(steps('options').secretUri, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), steps('options').secretUri)), not(empty(coalesce(steps('options').connNow.name, ''))))]",
       "grantPlaybookRoles": "[steps('options').grantRoles]",
       "abstractBaseUrl": "[steps('options').baseUrl]"
     }

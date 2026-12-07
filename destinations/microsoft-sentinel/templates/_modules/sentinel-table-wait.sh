@@ -55,11 +55,21 @@ print(json.dumps({"location": location, "tags": {"abstract-purpose": "table-read
                    "outputStream": s} for s in streams]}}))
 PY
 
+# arm ARGS...: az rest with a token of its own. The container signs in while the identity's role assignment is still
+# propagating, so az's cached account list can lack the subscription. az rest looks the subscription of the URL up in that
+# list and fails with "Subscription '...' not found" before it sends anything, on every retry. A token asked for without a
+# subscription comes from the tenant-level account, and Azure then decides what the identity may do.
+arm() {
+  local token
+  token=$(az account get-access-token --query accessToken -o tsv) && [ -n "$token" ] || return 1
+  az rest --skip-authorization-header --headers "Authorization=Bearer $token" "$@"
+}
+
 log "waiting for $(echo "$STREAMS" | wc -w | tr -d ' ') Microsoft table(s) to accept a Data Collection Rule (up to ${MAX_MINUTES} min)"
 attempt=0; delay=10; last=""
 while true; do
   attempt=$((attempt + 1))
-  if az rest --method put --url "$URL" --body @"$WORK/body.json" -o none 2> "$WORK/err"; then
+  if arm --method put --url "$URL" --body @"$WORK/body.json" -o none 2> "$WORK/err"; then
     break
   fi
   last=$(grep -oE "Table for output stream '[^']+'|AuthorizationFailed|InvalidAuthenticationToken|TooManyRequests|InternalServerError|ServiceUnavailable|Conflict" "$WORK/err" | head -1 || true)
@@ -82,7 +92,7 @@ log "accepted after ${WAITED}s (${attempt} attempt(s))"
 # Delete the probe, with retries; a leftover probe stores nothing, but it is not left on purpose.
 deleted=false
 for i in 1 2 3 4 5; do
-  if az rest --method delete --url "$URL" -o none 2> "$WORK/err"; then deleted=true; break; fi
+  if arm --method delete --url "$URL" -o none 2> "$WORK/err"; then deleted=true; break; fi
   warn "delete attempt ${i} failed, retrying in $(( i * 10 ))s"; sleep $(( i * 10 ))
 done
 

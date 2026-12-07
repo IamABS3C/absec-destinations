@@ -2,7 +2,7 @@
 //  One lane family's Data Collection Rule (main.bicep, laneFamilies)
 //
 //  A family rule takes the same Custom-AbstractEventLogs_CL stream as the main rule, on the same Data Collection
-//  Endpoint, and holds only that family's lanes: no catch-all, no ASIM routes, no lake. An event the family's lanes do
+//  Endpoint, and holds only that family's lanes: no fallback dataflow, no ASIM routes, no lake. An event the family's lanes do
 //  not select is dropped here, so Abstract sends a family rule only the sources its lanes are for (one Abstract
 //  destination per rule). Each rule gets the Abstract app's Monitoring Metrics Publisher role and its own DCRLogErrors
 //  diagnostic setting. Two tags mark the rule as this deployment's own (abstract-lane-family and abstract-main-rule);

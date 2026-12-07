@@ -39,9 +39,239 @@
         }
       },
       "actions": {
+        "Init_alerts": {
+          "type": "InitializeVariable",
+          "runAfter": {},
+          "inputs": {
+            "variables": [
+              {
+                "name": "Alerts",
+                "type": "array",
+                "value": "@coalesce(triggerBody()?['object']?['properties']?['Alerts'], createArray())"
+              }
+            ]
+          }
+        },
+        "Init_entities": {
+          "type": "InitializeVariable",
+          "runAfter": {
+            "Init_alerts": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "variables": [
+              {
+                "name": "Entities",
+                "type": "array",
+                "value": "@coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], createArray())"
+              }
+            ]
+          }
+        },
+        "Wait_for_alerts": {
+          "type": "If",
+          "runAfter": {
+            "Init_entities": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "or": [
+              {
+                "equals": [
+                  "@length(variables('Alerts'))",
+                  0
+                ]
+              },
+              {
+                "equals": [
+                  "@length(variables('Entities'))",
+                  0
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Alerts_missing": {
+              "type": "If",
+              "runAfter": {},
+              "expression": {
+                "equals": [
+                  "@length(variables('Alerts'))",
+                  0
+                ]
+              },
+              "actions": {
+                "Read_alerts_again": {
+                  "type": "Until",
+                  "runAfter": {},
+                  "expression": "@greater(length(variables('Alerts')), 0)",
+                  "limit": {
+                    "count": 6,
+                    "timeout": "PT6M"
+                  },
+                  "actions": {
+                    "Delay_before_read": {
+                      "type": "Wait",
+                      "runAfter": {},
+                      "inputs": {
+                        "interval": {
+                          "count": 20,
+                          "unit": "Second"
+                        }
+                      }
+                    },
+                    "List_incident_alerts": {
+                      "type": "Http",
+                      "runAfter": {
+                        "Delay_before_read": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "@{concat('https://management.azure.com', triggerBody()?['object']?['id'], '/alerts?api-version=2024-03-01')}",
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "https://management.azure.com/"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        }
+                      }
+                    },
+                    "Has_alert_now": {
+                      "type": "If",
+                      "runAfter": {
+                        "List_incident_alerts": [
+                          "Succeeded",
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "expression": {
+                        "greater": [
+                          "@length(coalesce(body('List_incident_alerts')?['value'], createArray()))",
+                          0
+                        ]
+                      },
+                      "actions": {
+                        "Get_alert_entity": {
+                          "type": "Http",
+                          "runAfter": {},
+                          "inputs": {
+                            "method": "GET",
+                            "uri": "@{concat('https://management.azure.com', first(split(toLower(triggerBody()?['object']?['id']), '/providers/microsoft.securityinsights/')), '/providers/Microsoft.SecurityInsights/entities/', first(coalesce(body('List_incident_alerts')?['value'], createArray()))?['properties']?['systemAlertId'], '?api-version=2024-01-01-preview')}",
+                            "authentication": {
+                              "type": "ManagedServiceIdentity",
+                              "audience": "https://management.azure.com/"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          }
+                        },
+                        "Set_alerts": {
+                          "type": "SetVariable",
+                          "runAfter": {
+                            "Get_alert_entity": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "name": "Alerts",
+                            "value": "@createArray(body('Get_alert_entity'))"
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "No_entities": {
+              "type": "If",
+              "runAfter": {
+                "Alerts_missing": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "expression": {
+                "equals": [
+                  "@length(variables('Entities'))",
+                  0
+                ]
+              },
+              "actions": {
+                "List_incident_entities": {
+                  "type": "Http",
+                  "runAfter": {},
+                  "inputs": {
+                    "method": "POST",
+                    "uri": "@{concat('https://management.azure.com', triggerBody()?['object']?['id'], '/entities?api-version=2024-03-01')}",
+                    "authentication": {
+                      "type": "ManagedServiceIdentity",
+                      "audience": "https://management.azure.com/"
+                    },
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 3,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT2M"
+                    }
+                  }
+                },
+                "Set_entities": {
+                  "type": "SetVariable",
+                  "runAfter": {
+                    "List_incident_entities": [
+                      "Succeeded",
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "inputs": {
+                    "name": "Entities",
+                    "value": "@coalesce(body('List_incident_entities')?['entities'], createArray())"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
         "Abstract_key_configured": {
           "type": "If",
-          "runAfter": {},
+          "runAfter": {
+            "Wait_for_alerts": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
           "expression": {
             "not": {
               "equals": [
@@ -51,171 +281,296 @@
             }
           },
           "actions": {
-            "Try": {
-              "type": "Scope",
-              "actions": {
-                "Compute_window": {
-                  "type": "Compose",
-                  "runAfter": {},
-                  "inputs": {
-                    "start_time": "@{addHours(utcNow(), mul(parameters('lookbackHours'), -1))}",
-                    "end_time": "@{utcNow()}"
-                  }
-                },
-                "Search_Abstract_events": {
-                  "type": "ApiConnection",
-                  "inputs": {
-                    "host": {
-                      "connection": {
-                        "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
-                      }
-                    },
-                    "method": "post",
-                    "path": "/v1/streamviewer/search",
-                    "headers": {
-                      "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
-                    },
-                    "retryPolicy": {
-                      "type": "exponential",
-                      "count": 3,
-                      "interval": "PT10S",
-                      "minimumInterval": "PT5S",
-                      "maximumInterval": "PT2M"
-                    },
-                    "body": {
-                      "page_size": 25,
-                      "selected_fields": [
-                        "id",
-                        "@@timestamp",
-                        "severity",
-                        "product",
-                        "vendor",
-                        "message",
-                        "source_ipv4",
-                        "dest_ipv4",
-                        "user_name"
-                      ],
-                      "start_time": "@{outputs('Compute_window')['start_time']}",
-                      "end_time": "@{outputs('Compute_window')['end_time']}"
-                    }
-                  },
-                  "runAfter": {
-                    "Compute_window": [
-                      "Succeeded"
-                    ]
-                  },
-                  "runtimeConfiguration": {
-                    "secureData": {
-                      "properties": [
-                        "inputs"
-                      ]
-                    }
-                  }
-                },
-                "Add_comment_to_incident": {
-                  "type": "ApiConnection",
-                  "inputs": {
-                    "host": {
-                      "connection": {
-                        "name": "@parameters('$connections')['azuresentinel']['connectionId']"
-                      }
-                    },
-                    "method": "post",
-                    "path": "/Incidents/Comment",
-                    "body": {
-                      "incidentArmId": "@triggerBody()?['object']?['id']",
-                      "message": "<h3>Abstract Security - Enrich Incident</h3><p>Abstract events from the last @{parameters('lookbackHours')} hours: <b>@{length(coalesce(body('Search_Abstract_events')?['events'], json('[]')))}</b> returned (at most 25). First matches:</p><pre>@{substring(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))), 0, min(2800, length(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))))))}</pre>"
-                    },
-                    "retryPolicy": {
-                      "type": "exponential",
-                      "count": 3,
-                      "interval": "PT10S",
-                      "minimumInterval": "PT5S",
-                      "maximumInterval": "PT2M"
-                    }
-                  },
-                  "runAfter": {
-                    "Search_Abstract_events": [
-                      "Succeeded"
-                    ]
-                  }
-                }
-              },
-              "runAfter": {}
+            "Filter_IPs": {
+              "type": "Query",
+              "runAfter": {},
+              "inputs": {
+                "from": "@coalesce(variables('Entities'), createArray())",
+                "where": "@and(equals(toLower(coalesce(item()?['kind'], '')), 'ip'), not(empty(coalesce(item()?['properties']?['address'], ''))), not(contains(coalesce(item()?['properties']?['address'], ''), ':')))"
+              }
             },
-            "Catch": {
-              "type": "Scope",
+            "Select_IPs": {
+              "type": "Select",
+              "runAfter": {
+                "Filter_IPs": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@body('Filter_IPs')",
+                "select": "@coalesce(item()?['properties']?['address'], '')"
+              }
+            },
+            "Filter_Accounts": {
+              "type": "Query",
+              "runAfter": {},
+              "inputs": {
+                "from": "@coalesce(variables('Entities'), createArray())",
+                "where": "@and(equals(toLower(coalesce(item()?['kind'], '')), 'account'), not(empty(coalesce(item()?['properties']?['accountName'], ''))))"
+              }
+            },
+            "Select_Accounts": {
+              "type": "Select",
+              "runAfter": {
+                "Filter_Accounts": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@body('Filter_Accounts')",
+                "select": "@if(empty(coalesce(item()?['properties']?['upnSuffix'], '')), coalesce(item()?['properties']?['accountName'], ''), concat(item()?['properties']?['accountName'], '@', item()?['properties']?['upnSuffix']))"
+              }
+            },
+            "Filter_Hosts": {
+              "type": "Query",
+              "runAfter": {},
+              "inputs": {
+                "from": "@coalesce(variables('Entities'), createArray())",
+                "where": "@and(equals(toLower(coalesce(item()?['kind'], '')), 'host'), not(empty(coalesce(item()?['properties']?['hostName'], ''))))"
+              }
+            },
+            "Select_Hosts": {
+              "type": "Select",
+              "runAfter": {
+                "Filter_Hosts": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@body('Filter_Hosts')",
+                "select": "@coalesce(item()?['properties']?['hostName'], '')"
+              }
+            },
+            "Entity_conditions": {
+              "type": "Compose",
+              "runAfter": {
+                "Select_IPs": [
+                  "Succeeded"
+                ],
+                "Select_Accounts": [
+                  "Succeeded"
+                ],
+                "Select_Hosts": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@union(if(empty(body('Select_IPs')), json('[]'), createArray(json(concat('{\"field\":\"source_ipv4\",\"field_type\":\"Ipv4\",\"field_operation\":\"IS_IN_LIST\",\"value\":\"', replace(replace(join(body('Select_IPs'), ','), '\\', '\\\\'), '\"', ''), '\"}')))), if(empty(body('Select_IPs')), json('[]'), createArray(json(concat('{\"field\":\"dest_ipv4\",\"field_type\":\"Ipv4\",\"field_operation\":\"IS_IN_LIST\",\"value\":\"', replace(replace(join(body('Select_IPs'), ','), '\\', '\\\\'), '\"', ''), '\"}')))), if(empty(body('Select_Accounts')), json('[]'), createArray(json(concat('{\"field\":\"user_name\",\"field_type\":\"String\",\"field_operation\":\"IS_IN_LIST\",\"value\":\"', replace(replace(join(body('Select_Accounts'), ','), '\\', '\\\\'), '\"', ''), '\"}')))), if(empty(body('Select_Hosts')), json('[]'), createArray(json(concat('{\"field\":\"host_name\",\"field_type\":\"String\",\"field_operation\":\"IS_IN_LIST\",\"value\":\"', replace(replace(join(body('Select_Hosts'), ','), '\\', '\\\\'), '\"', ''), '\"}')))))"
+            },
+            "Has_entities": {
+              "type": "If",
+              "runAfter": {
+                "Entity_conditions": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "greater": [
+                  "@length(outputs('Entity_conditions'))",
+                  0
+                ]
+              },
               "actions": {
-                "Failed_steps": {
-                  "type": "Query",
-                  "runAfter": {},
-                  "inputs": {
-                    "from": "@result('Try')",
-                    "where": "@and(not(equals(item()?['status'], 'Succeeded')), not(equals(item()?['status'], 'Skipped')))"
-                  }
-                },
-                "Failure_lines": {
-                  "type": "Select",
-                  "runAfter": {
-                    "Failed_steps": [
-                      "Succeeded"
-                    ]
-                  },
-                  "inputs": {
-                    "from": "@body('Failed_steps')",
-                    "select": "@concat(item()?['name'], ': ', item()?['status'], if(empty(string(coalesce(item()?['outputs']?['statusCode'], ''))), '', concat(' (HTTP ', string(item()?['outputs']?['statusCode']), ')')), if(empty(coalesce(item()?['code'], '')), '', concat(', ', item()?['code'])))"
-                  }
-                },
-                "Comment_failure": {
-                  "type": "ApiConnection",
-                  "inputs": {
-                    "host": {
-                      "connection": {
-                        "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                "Try": {
+                  "type": "Scope",
+                  "actions": {
+                    "Compute_window": {
+                      "type": "Compose",
+                      "runAfter": {},
+                      "inputs": {
+                        "start_time": "@{addHours(utcNow(), mul(parameters('lookbackHours'), -1))}",
+                        "end_time": "@{utcNow()}"
                       }
                     },
-                    "method": "post",
-                    "path": "/Incidents/Comment",
-                    "body": {
-                      "incidentArmId": "@triggerBody()?['object']?['id']",
-                      "message": "<p><b>Abstract Security - Enrich Incident</b> failed, so this incident was not updated by it.</p><p>@{join(body('Failure_lines'), '<br>')}</p><p>Calls that timed out or got HTTP 408, 429 or a server error were retried with exponential backoff, four tries in all; other errors are not retried. Open the Logic App's run history for the details; the API key is never shown there. Common causes: no key on the playbook's Abstract connection, or a wrong or expired one (HTTP 401: redeploy the solution with the key in Key Vault, or edit the API connection abstractsecurity-&lt;playbook&gt;), a wrong vendor account ID (HTTP 403 or 404), or the Abstract API busy (HTTP 429).</p>"
+                    "Search_Abstract_events": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['abstractsecurity']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/v1/streamviewer/search",
+                        "headers": {
+                          "x-as-vendor-account-id": "@parameters('abstractVendorAccountId')"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        },
+                        "body": {
+                          "page_size": 25,
+                          "selected_fields": [
+                            "id",
+                            "@@timestamp",
+                            "severity",
+                            "product",
+                            "vendor",
+                            "message",
+                            "source_ipv4",
+                            "dest_ipv4",
+                            "user_name",
+                            "host_name"
+                          ],
+                          "condition": {
+                            "operator": "OR",
+                            "conditions": "@outputs('Entity_conditions')",
+                            "groups": []
+                          },
+                          "start_time": "@{outputs('Compute_window')['start_time']}",
+                          "end_time": "@{outputs('Compute_window')['end_time']}"
+                        }
+                      },
+                      "runAfter": {
+                        "Compute_window": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      }
                     },
-                    "retryPolicy": {
-                      "type": "exponential",
-                      "count": 3,
-                      "interval": "PT10S",
-                      "minimumInterval": "PT5S",
-                      "maximumInterval": "PT2M"
+                    "Add_comment_to_incident": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/Incidents/Comment",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "message": "<h3>Abstract Security - Enrich Incident</h3><p>Abstract events from the last @{parameters('lookbackHours')} hours that share an entity with this incident (IP addresses: @{join(body('Select_IPs'), ', ')}; accounts: @{join(body('Select_Accounts'), ', ')}; hosts: @{join(body('Select_Hosts'), ', ')}): <b>@{length(coalesce(body('Search_Abstract_events')?['events'], json('[]')))}</b> returned (at most 25). The matches:</p><pre>@{substring(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))), 0, min(2800, length(string(coalesce(body('Search_Abstract_events')?['events'], json('[]'))))))}</pre>"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        }
+                      },
+                      "runAfter": {
+                        "Search_Abstract_events": [
+                          "Succeeded"
+                        ]
+                      }
                     }
                   },
-                  "runAfter": {
-                    "Failure_lines": [
-                      "Succeeded"
-                    ]
-                  }
+                  "runAfter": {}
                 },
-                "Fail_the_run": {
-                  "type": "Terminate",
-                  "runAfter": {
-                    "Comment_failure": [
-                      "Succeeded",
-                      "Failed"
-                    ]
-                  },
-                  "inputs": {
-                    "runStatus": "Failed",
-                    "runError": {
-                      "code": "AbstractCallFailed",
-                      "message": "Abstract Security - Enrich Incident: an Abstract call failed; see the incident comment."
+                "Catch": {
+                  "type": "Scope",
+                  "actions": {
+                    "Failed_steps": {
+                      "type": "Query",
+                      "runAfter": {},
+                      "inputs": {
+                        "from": "@result('Try')",
+                        "where": "@and(not(equals(item()?['status'], 'Succeeded')), not(equals(item()?['status'], 'Skipped')))"
+                      }
+                    },
+                    "Failure_lines": {
+                      "type": "Select",
+                      "runAfter": {
+                        "Failed_steps": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "from": "@body('Failed_steps')",
+                        "select": "@concat(item()?['name'], ': ', item()?['status'], if(empty(string(coalesce(item()?['outputs']?['statusCode'], ''))), '', concat(' (HTTP ', string(item()?['outputs']?['statusCode']), ')')), if(empty(coalesce(item()?['code'], '')), '', concat(', ', item()?['code'])))"
+                      }
+                    },
+                    "Comment_failure": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/Incidents/Comment",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "message": "<p><b>Abstract Security - Enrich Incident</b> failed, so this incident was not updated by it.</p><p>@{join(body('Failure_lines'), '<br>')}</p><p>Calls that timed out or got HTTP 408, 429 or a server error were retried with exponential backoff, four tries in all; other errors are not retried. Open the Logic App's run history for the details; the API key is never shown there. Common causes: no key on the playbook's Abstract connection, or a wrong or expired one (HTTP 401: redeploy the solution with the key in Key Vault, or edit the API connection abstractsecurity-&lt;playbook&gt;), a wrong vendor account ID (HTTP 403 or 404), or the Abstract API busy (HTTP 429).</p>"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        }
+                      },
+                      "runAfter": {
+                        "Failure_lines": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Fail_the_run": {
+                      "type": "Terminate",
+                      "runAfter": {
+                        "Comment_failure": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      },
+                      "inputs": {
+                        "runStatus": "Failed",
+                        "runError": {
+                          "code": "AbstractCallFailed",
+                          "message": "Abstract Security - Enrich Incident: an Abstract call failed; see the incident comment."
+                        }
+                      }
                     }
+                  },
+                  "runAfter": {
+                    "Try": [
+                      "Failed",
+                      "TimedOut"
+                    ]
                   }
                 }
               },
-              "runAfter": {
-                "Try": [
-                  "Failed",
-                  "TimedOut"
-                ]
+              "else": {
+                "actions": {
+                  "Comment_no_entities": {
+                    "type": "ApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connection": {
+                          "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                        }
+                      },
+                      "method": "post",
+                      "path": "/Incidents/Comment",
+                      "body": {
+                        "incidentArmId": "@triggerBody()?['object']?['id']",
+                        "message": "<p><b>Abstract Security - Enrich Incident</b>: this incident has no IP address, account or host entity, so there was nothing to search Abstract for. Map entities on the analytics rule to use this playbook. The playbook read the incident's alerts again for about two minutes when it started with none; a rule that maps nothing still has nothing to read.</p>"
+                      },
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 3,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT2M"
+                      }
+                    },
+                    "runAfter": {}
+                  }
+                }
               }
             }
           },
@@ -233,7 +588,7 @@
                   "path": "/Incidents/Comment",
                   "body": {
                     "incidentArmId": "@triggerBody()?['object']?['id']",
-                    "message": "<p><b>Abstract Security</b>: Enrich Incident ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so this incident was not enriched with Abstract events.</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key, or set keyVaultSecretUri to the Key Vault secret that holds the key (with keyVaultMode None, or in this playbook: Logic app &gt; Parameters); the playbook's managed identity needs Key Vault Secrets User on that secret.</p>"
+                    "message": "<p><b>Abstract Security</b>: Enrich Incident ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so this incident was not enriched with Abstract events.</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key: the deployment sets the key on this playbook's Abstract connection. Or set it yourself on the API connection abstractsecurity-&lt;playbook&gt; (Edit API connection, API key: Bearer and the key) and set keyVaultSecretUri under Logic app &gt; Parameters to the secret that holds it.</p>"
                   },
                   "retryPolicy": {
                     "type": "exponential",

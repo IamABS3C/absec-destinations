@@ -51,6 +51,16 @@ SI="https://management.azure.com/subscriptions/${SUBSCRIPTION_ID}/resourceGroups
 WORK="$(mktemp -d)"
 RESULTS="$WORK/results.jsonl"; : > "$RESULTS"
 
+# arm ARGS...: az rest with a token of its own. The container signs in while the identity's role assignment is still
+# propagating, so az's cached account list can lack the subscription. az rest looks the subscription of the URL up in that
+# list and fails with "Subscription '...' not found" before it sends anything, on every retry. A token asked for without a
+# subscription comes from the tenant-level account, and Azure then decides what the identity may do.
+arm() {
+  local token
+  token=$(az account get-access-token --query accessToken -o tsv) && [ -n "$token" ] || return 1
+  az rest --skip-authorization-header --headers "Authorization=Bearer $token" "$@"
+}
+
 # GET with retries: a role assignment made in the same deployment reaches the identity's token after minutes, so 401,
 # 403 and AuthorizationFailed are retried for up to RBAC_WAIT_MINUTES; throttling, server errors and dropped
 # connections are retried with exponential backoff (10, 20, 40, 60 s; 5 tries); anything else fails at once.
@@ -58,7 +68,7 @@ TRANSIENT='TooManyRequests|429|InternalServerError|ServiceUnavailable|GatewayTim
 get() {
   local url="$1" out="$2" deadline=$(( $(date +%s) + RBAC_WAIT_MINUTES * 60 )) tries=0 delay=10
   while true; do
-    if az rest --method get --url "$url" -o json > "$out" 2> "$WORK/err"; then return 0; fi
+    if arm --method get --url "$url" -o json > "$out" 2> "$WORK/err"; then return 0; fi
     if grep -qiE 'AuthorizationFailed|Forbidden|401|403|InvalidAuthenticationToken' "$WORK/err" && [ "$(date +%s)" -lt "$deadline" ]; then
       warn "not authorised yet (role assignment propagating), retrying in 30s"; sleep 30; continue
     fi
@@ -67,6 +77,25 @@ get() {
       warn "transient error (try $tries/5), retrying in ${delay}s"; sleep "$delay"; delay=$(( delay * 2 )); [ "$delay" -gt 60 ] && delay=60; continue
     fi
     cat "$WORK/err" >&2; return 1
+  done
+}
+
+# Runs $WORK/deployment.json as deployment $DEPLOYMENT and waits for it, through arm() for the same reason (az deployment
+# needs the cached subscription). The end state goes to $WORK/state; on failure the reason is in $WORK/err.
+deploy() {
+  local url="https://management.azure.com/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Resources/deployments/${DEPLOYMENT}?api-version=2022-09-01" misses=0
+  arm --method put --url "$url" --body "@$WORK/deployment.json" -o none 2> "$WORK/err" || return 1
+  while true; do
+    if arm --method get --url "$url" --query properties.provisioningState -o tsv > "$WORK/state" 2> "$WORK/err"; then
+      misses=0
+      case "$(cat "$WORK/state")" in
+        Succeeded) return 0 ;;
+        Failed|Canceled) arm --method get --url "$url" --query properties.error -o json > "$WORK/err" 2>&1 || true; return 1 ;;
+      esac
+    else
+      misses=$((misses + 1)); [ "$misses" -ge 5 ] && return 1
+    fi
+    sleep 10
   done
 }
 
@@ -106,23 +135,21 @@ PY
     record "$CID" "already-installed" "$PID" "$VERSION" "$DEPLOYMENT"; continue
   fi
   get "${SI}/contentProductPackages/${PID}?api-version=${API}" "$WORK/pkg.json" || die "cannot read package $PID"
-  python3 - "$WORK/pkg.json" "$WORK/template.json" "$WORK/params.json" "$WORKSPACE" "$WORKSPACE_REGION" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" <<'PY'
+  python3 - "$WORK/pkg.json" "$WORK/deployment.json" "$WORKSPACE" "$WORKSPACE_REGION" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" <<'PY'
 import json, sys
-pkg, tpl_out, prm_out, ws, region, rg, sub = sys.argv[1:8]
+pkg, out, ws, region, rg, sub = sys.argv[1:7]
 tpl = json.load(open(pkg))["properties"]["packagedContent"]
-json.dump(tpl, open(tpl_out, "w"))
 declared = {k.lower(): k for k in tpl.get("parameters") or {}}
 want = {"workspace": ws, "workspace-location": region, "location": region, "resourcegroupname": rg, "subscription": sub}
 params = {declared[k]: {"value": v} for k, v in want.items() if k in declared}
 for low, name in declared.items():
     if low.startswith("deploy"):
         params[name] = {"value": low not in ("deploycustomdetection", "deploydefenderworkbook")}
-json.dump(params, open(prm_out, "w"))
+json.dump({"properties": {"mode": "Incremental", "template": tpl, "parameters": params}}, open(out, "w"))
 PY
   log "Installing $PID $VERSION (installed: ${INSTALLED:-none}) as deployment $DEPLOYMENT"
   deadline=$(( $(date +%s) + RBAC_WAIT_MINUTES * 60 )); tries=0; delay=10
-  until az deployment group create -g "$RESOURCE_GROUP" -n "$DEPLOYMENT" --template-file "$WORK/template.json" \
-          --parameters "@$WORK/params.json" --query properties.provisioningState -o tsv > "$WORK/state" 2> "$WORK/err"; do
+  until deploy; do
     if grep -qiE 'AuthorizationFailed|Forbidden|LinkedAuthorizationFailed' "$WORK/err" && [ "$(date +%s)" -lt "$deadline" ]; then
       warn "deployment not authorised yet, retrying in 30s"; sleep 30; continue
     fi

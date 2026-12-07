@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.47.16.16243",
-      "templateHash": "16418904841232078241"
+      "templateHash": "17974446374722691099"
     }
   },
   "parameters": {
@@ -153,6 +153,26 @@
         "description": "A KQL condition over the Abstract stream selecting events that one of your additionalDataFlows stores. Those events are written by no ASIM dataflow and never go to the lake table, and with excludeAsimFromAbstractTable on they are also kept out of the Abstract table, so each is stored once, in the additionalDataFlows table. It must match exactly what that dataflow takes, or events are lost or stored twice. Empty (default) changes nothing. Set by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own."
       }
     },
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "",
+      "allowedValues": [
+        "",
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which events also go to the fallback table (the Abstract table, customTableName). whenNeeded: only events no ASIM dataflow, vendor table or lake takes. always: every event, as well as its other table. off: none; an event nothing else takes is dropped, and the table stays empty (it is still created, because content queries name it). Empty (default) keeps what excludeAsimFromAbstractTable says: on is whenNeeded, off is always, so a redeploy without this value changes nothing. Find: Logs, query the Abstract table. Default: empty. Example: whenNeeded."
+      }
+    },
+    "fallbackExcludeKql": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "A KQL condition over the Abstract stream selecting the events your additionalDataFlows store, used only to keep them out of the fallback table when fallbackTable is whenNeeded. Empty (default) uses asimExcludeKql. Set by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own."
+      }
+    },
     "lakeTableName": {
       "type": "string",
       "defaultValue": "",
@@ -163,8 +183,9 @@
     "lakeCategories": {
       "type": "array",
       "defaultValue": [],
+      "maxLength": 20,
       "metadata": {
-        "description": "ACS event categories to send to the lake table instead of the Abstract table, for example ['network', 'dns']. An event matches when its event.category contains one of them. Events an ASIM dataflow takes never go to the lake. Empty (default) turns the lake route off."
+        "description": "ACS event categories to send to the lake table instead of the Abstract table, for example ['network', 'dns']. An event matches when its event.category contains one of them. Events an ASIM dataflow takes never go to the lake. Empty (default) turns the lake route off. At most 20; each adds to the rule's transformation, which Azure caps at 15,360 characters."
       }
     },
     "lakeRetentionDays": {
@@ -182,7 +203,7 @@
       "minValue": 0,
       "maxValue": 4383,
       "metadata": {
-        "description": "Retention of the Abstract table in days. 0 (default) sends no retention, so an existing table keeps its retention and a new table uses the workspace default. A value shortens or lengthens the table's total retention; shortening deletes data older than the new value."
+        "description": "Retention of the Abstract table in days. 0 (default) sends no retention, so an existing table keeps its retention and a new table uses the workspace default. A value shortens or lengthens the table's total retention; shortening deletes data older than the new value. It cannot be below the workspace retention: with a new workspace a lower value is raised to workspaceRetentionDays."
       }
     },
     "customTablePlan": {
@@ -209,7 +230,7 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "Extra DCR dataflows on the Abstract stream, each {transformKql, outputStream}. They read the same Custom-<table> stream as the catch-all and do not change what the catch-all keeps. Empty (default) adds none. Azure allows at most 20 dataflows per DCR, counting the catch-all, the ASIM routes and the lake route. Used by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own."
+        "description": "Extra DCR dataflows on the Abstract stream, each {transformKql, outputStream}. They read the same Custom-<table> stream as the fallback dataflow and do not change what the fallback dataflow keeps. Empty (default) adds none. Azure allows at most 20 dataflows per DCR, counting the fallback dataflow, the ASIM routes and the lake route. Used by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own."
       }
     },
     "waitForStreams": {
@@ -1048,25 +1069,34 @@
     "useGeneratedSchema": "[empty(parameters('tableColumns'))]",
     "effectiveTableColumns": "[if(variables('useGeneratedSchema'), variables('generatedSchema').tableColumns, parameters('tableColumns'))]",
     "customTablePlanProperty": "[if(equals(parameters('customTablePlan'), 'Keep'), createObject(), createObject('plan', parameters('customTablePlan')))]",
-    "customTableRetentionProperty": "[if(greater(parameters('customTableRetentionDays'), 0), createObject('totalRetentionInDays', parameters('customTableRetentionDays')), createObject())]",
+    "customTableTotalRetention": "[if(parameters('createWorkspace'), max(parameters('customTableRetentionDays'), parameters('workspaceRetentionDays')), parameters('customTableRetentionDays'))]",
+    "customTableRetentionProperty": "[if(greater(parameters('customTableRetentionDays'), 0), createObject('totalRetentionInDays', variables('customTableTotalRetention')), createObject())]",
     "effectiveStreamColumns": "[if(variables('useGeneratedSchema'), variables('generatedSchema').streamColumns, parameters('tableColumns'))]",
     "effectiveTransformKql": "[if(variables('useGeneratedSchema'), variables('generatedSchema').transformKql, parameters('transformKql'))]",
     "asimRouteCatalog": "[variables('$fxv#1').routes]",
     "enabledAsimRoutes": "[if(and(and(parameters('enableAsim'), or(parameters('enableSentinel'), not(parameters('createWorkspace')))), variables('useGeneratedSchema')), filter(variables('asimRouteCatalog'), lambda('route', or(contains(parameters('asimSchemas'), '*'), contains(parameters('asimSchemas'), lambdaVariables('route').name)))), createArray())]",
     "lakeEnabled": "[and(and(not(empty(parameters('lakeTableName'))), not(empty(parameters('lakeCategories')))), variables('useGeneratedSchema'))]",
     "asimAny": "[if(empty(variables('enabledAsimRoutes')), 'false', format('({0})', join(map(variables('enabledAsimRoutes'), lambda('route', lambdaVariables('route').selectedFlag)), ' or ')))]",
-    "excludeAsim": "[and(parameters('excludeAsimFromAbstractTable'), not(empty(variables('enabledAsimRoutes'))))]",
+    "effectiveFallback": "[if(empty(parameters('fallbackTable')), if(parameters('excludeAsimFromAbstractTable'), 'whenNeeded', 'always'), parameters('fallbackTable'))]",
+    "storeOnce": "[equals(variables('effectiveFallback'), 'whenNeeded')]",
+    "excludeAsim": "[and(variables('storeOnce'), not(empty(variables('enabledAsimRoutes'))))]",
     "laneNotClause": "[if(empty(parameters('asimExcludeKql')), '', ' and not(_lane)')]",
-    "excludeLane": "[and(and(parameters('excludeAsimFromAbstractTable'), not(empty(parameters('asimExcludeKql')))), variables('useGeneratedSchema'))]",
+    "fallbackOwnSelection": "[and(not(empty(parameters('fallbackExcludeKql'))), not(equals(parameters('fallbackExcludeKql'), parameters('asimExcludeKql'))))]",
+    "excludeLane": "[and(and(variables('storeOnce'), or(not(empty(parameters('asimExcludeKql'))), variables('fallbackOwnSelection'))), variables('useGeneratedSchema'))]",
     "needsSelection": "[or(or(variables('excludeAsim'), variables('lakeEnabled')), variables('excludeLane'))]",
-    "selectionParts": "[concat(if(empty(parameters('asimExcludeKql')), createArray(), createArray(format('| extend _lane = ({0})', parameters('asimExcludeKql')))), if(empty(variables('enabledAsimRoutes')), createArray(), map(variables('enabledAsimRoutes'), lambda('route', lambdaVariables('route').selectionKql))), if(variables('lakeEnabled'), createArray('| extend _lake_category = tolower(tostring(event.category))', format('| extend _lake = ({0}) and not({1}){2}', join(map(parameters('lakeCategories'), lambda('c', format('_lake_category has ''{0}''', toLower(lambdaVariables('c'))))), ' or '), variables('asimAny'), variables('laneNotClause'))), createArray()))]",
-    "selectionColumns": "[concat(if(empty(parameters('asimExcludeKql')), createArray(), createArray('_lane')), if(empty(variables('enabledAsimRoutes')), createArray(), flatten(map(variables('enabledAsimRoutes'), lambda('route', concat(createArray(lambdaVariables('route').selectedFlag), lambdaVariables('route').tempColumns))))), if(variables('lakeEnabled'), createArray('_lake', '_lake_category'), createArray()))]",
+    "selectionParts": "[concat(if(empty(parameters('asimExcludeKql')), createArray(), createArray(format('| extend _lane = ({0})', parameters('asimExcludeKql')))), if(variables('fallbackOwnSelection'), createArray(format('| extend _fb = ({0})', parameters('fallbackExcludeKql'))), createArray()), if(empty(variables('enabledAsimRoutes')), createArray(), map(variables('enabledAsimRoutes'), lambda('route', lambdaVariables('route').selectionKql))), if(variables('lakeEnabled'), createArray('| extend _lake_category = tolower(tostring(event.category))', format('| extend _lake = ({0}) and not({1}){2}', join(map(parameters('lakeCategories'), lambda('c', format('_lake_category has ''{0}''', toLower(lambdaVariables('c'))))), ' or '), variables('asimAny'), variables('laneNotClause'))), createArray()))]",
+    "selectionColumns": "[concat(if(empty(parameters('asimExcludeKql')), createArray(), createArray('_lane')), if(variables('fallbackOwnSelection'), createArray('_fb'), createArray()), if(empty(variables('enabledAsimRoutes')), createArray(), flatten(map(variables('enabledAsimRoutes'), lambda('route', concat(createArray(lambdaVariables('route').selectedFlag), lambdaVariables('route').tempColumns))))), if(variables('lakeEnabled'), createArray('_lake', '_lake_category'), createArray()))]",
     "transformBody": "[substring(variables('effectiveTransformKql'), length('source\n'))]",
-    "catchAllDrop": "[join(concat(if(variables('excludeAsim'), createArray(variables('asimAny')), createArray()), if(variables('lakeEnabled'), createArray('_lake'), createArray()), if(variables('excludeLane'), createArray('_lane'), createArray())), ' or ')]",
+    "catchAllDrop": "[join(concat(if(variables('excludeAsim'), createArray(variables('asimAny')), createArray()), if(variables('lakeEnabled'), createArray('_lake'), createArray()), if(variables('excludeLane'), createArray(if(variables('fallbackOwnSelection'), '_fb', '_lane')), createArray())), ' or ')]",
     "catchAllTransformKql": "[if(variables('needsSelection'), format('source\n{0}\n| where not({1})\n| project-away {2}\n{3}', join(variables('selectionParts'), '\n'), variables('catchAllDrop'), join(variables('selectionColumns'), ', '), variables('transformBody')), variables('effectiveTransformKql'))]",
+    "transformLimit": 15360,
+    "checkedCatchAllTransformKql": "[if(greater(length(variables('catchAllTransformKql')), variables('transformLimit')), fail(format('The Abstract table''s transformation would be {0} characters; Azure allows {1}. Use fewer lakeCategories, ASIM schemas or vendor tables on this rule.', length(variables('catchAllTransformKql')), variables('transformLimit'))), variables('catchAllTransformKql'))]",
     "lakeTransformKql": "[format('source\n{0}\n| where _lake\n| project-away {1}\n{2}', join(variables('selectionParts'), '\n'), join(variables('selectionColumns'), ', '), variables('transformBody'))]",
     "lakeStreamName": "[format('Custom-{0}', parameters('lakeTableName'))]",
-    "lakeFlows": "[if(variables('lakeEnabled'), createArray(createObject('streams', createArray(variables('streamName')), 'destinations', createArray(variables('logAnalyticsDestinationName')), 'transformKql', variables('lakeTransformKql'), 'outputStream', variables('lakeStreamName'))), createArray())]",
+    "lakeFlows": "[if(variables('lakeEnabled'), createArray(createObject('streams', createArray(variables('streamName')), 'destinations', createArray(variables('logAnalyticsDestinationName')), 'transformKql', if(greater(length(variables('lakeTransformKql')), variables('transformLimit')), fail(format('The lake table''s transformation would be {0} characters; Azure allows {1}. Use fewer lakeCategories.', length(variables('lakeTransformKql')), variables('transformLimit'))), variables('lakeTransformKql')), 'outputStream', variables('lakeStreamName'))), createArray())]",
+    "fallbackFlows": "[if(equals(variables('effectiveFallback'), 'off'), createArray(), createArray(createObject('streams', createArray(variables('streamName')), 'destinations', createArray(variables('logAnalyticsDestinationName')), 'transformKql', variables('checkedCatchAllTransformKql'), 'outputStream', variables('streamName'))))]",
+    "allDataFlows": "[concat(variables('fallbackFlows'), variables('asimFlows'), variables('lakeFlows'), variables('extraFlows'))]",
+    "checkedDataFlows": "[if(empty(variables('allDataFlows')), fail('fallbackTable off leaves this Data Collection Rule with no dataflow, so nothing would be stored. Turn on ASIM schemas, a lake table or a vendor table, or use whenNeeded.'), variables('allDataFlows'))]",
     "streamName": "[format('Custom-{0}', parameters('customTableName'))]",
     "logAnalyticsDestinationName": "abstractSentinelWorkspace",
     "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
@@ -1189,7 +1219,7 @@
             }
           ]
         },
-        "dataFlows": "[concat(createArray(createObject('streams', createArray(variables('streamName')), 'destinations', createArray(variables('logAnalyticsDestinationName')), 'transformKql', variables('catchAllTransformKql'), 'outputStream', variables('streamName'))), variables('asimFlows'), variables('lakeFlows'), variables('extraFlows'))]"
+        "dataFlows": "[variables('checkedDataFlows')]"
       },
       "dependsOn": [
         "additionalTable",
@@ -1283,7 +1313,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.47.16.16243",
-              "templateHash": "15574763061020476429"
+              "templateHash": "12398275608953333814"
             }
           },
           "parameters": {
@@ -1330,7 +1360,7 @@
             }
           },
           "variables": {
-            "$fxv#0": "#!/usr/bin/env bash\n# =============================================================================\n#  Abstract Security - wait until a new workspace's Microsoft tables accept a Data Collection Rule\n#\n#  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as a user-assigned identity with Monitoring\n#  Contributor on the resource group, between Microsoft Sentinel's onboarding and the Data Collection Rules.\n#\n#  Why: on a workspace created in the same deployment, Microsoft's tables (CommonSecurityLog, SecurityEvent, Syslog,\n#  AWSCloudTrail, the ASim* tables) appear one to two minutes after Sentinel is switched on. A rule that writes to one\n#  of them before then fails with InvalidOutputTable (\"Table for output stream 'Microsoft-CommonSecurityLog' is not\n#  available\"). Creating the table explicitly does not help: the PUT succeeds and the rule is still refused for about\n#  a minute (measured 2026-12-04, round 3 probe). So the script asks the one service that decides: it creates a\n#  throwaway rule (no endpoint, an empty transformation per stream, nothing is ever sent to it) that writes to every\n#  stream the real rules write to, retries with backoff until Azure accepts it, and deletes it.\n#\n#  Rerunning is safe: on a workspace whose tables exist the first attempt succeeds.\n#\n#  Environment (set by the template):\n#    SUBSCRIPTION_ID, RESOURCE_GROUP  where the throwaway rule goes\n#    LOCATION                         the workspace's region (a rule must sit in its workspace's region)\n#    WORKSPACE_ID                     resource ID of the workspace\n#    STREAMS                          space-separated Microsoft-* output streams the real rules write to\n#    PROBE_NAME                       name of the throwaway rule (unique per deployment)\n#    MAX_MINUTES                      give up after this long (default 20)\n#    ARM_ENDPOINT                     the cloud's Resource Manager endpoint (environment().resourceManager)\n# =============================================================================\nset -euo pipefail\n\nlog()  { printf '==> %s\\n' \"$*\"; }\nwarn() { printf '    ! %s\\n' \"$*\"; }\ndie()  { printf '    X %s\\n' \"$*\" >&2; exit 1; }\n\n: \"${SUBSCRIPTION_ID:?SUBSCRIPTION_ID not set}\"\n: \"${RESOURCE_GROUP:?RESOURCE_GROUP not set}\"\n: \"${LOCATION:?LOCATION not set}\"\n: \"${WORKSPACE_ID:?WORKSPACE_ID not set}\"\n: \"${STREAMS:?STREAMS not set}\"\n: \"${PROBE_NAME:?PROBE_NAME not set}\"\n: \"${MAX_MINUTES:=20}\"\n: \"${ARM_ENDPOINT:?ARM_ENDPOINT not set}\"\n\nURL=\"${ARM_ENDPOINT%/}/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Insights/dataCollectionRules/${PROBE_NAME}?api-version=2023-03-11\"\nWORK=\"$(mktemp -d)\"\nSTART=$(date +%s)\nDEADLINE=$(( START + MAX_MINUTES * 60 ))\n\npython3 - \"$LOCATION\" \"$WORKSPACE_ID\" $STREAMS > \"$WORK/body.json\" <<'PY'\nimport json, sys\nlocation, workspace, streams = sys.argv[1], sys.argv[2], sys.argv[3:]\nprint(json.dumps({\"location\": location, \"tags\": {\"abstract-purpose\": \"table-readiness-probe\"}, \"properties\": {\n    \"description\": \"Abstract Security: temporary readiness probe, deleted by the deployment script that made it.\",\n    \"streamDeclarations\": {\"Custom-AbstractTableCheck\": {\"columns\": [{\"name\": \"TimeGenerated\", \"type\": \"datetime\"}]}},\n    \"destinations\": {\"logAnalytics\": [{\"workspaceResourceId\": workspace, \"name\": \"la\"}]},\n    \"dataFlows\": [{\"streams\": [\"Custom-AbstractTableCheck\"], \"destinations\": [\"la\"], \"transformKql\": \"source | where false\",\n                   \"outputStream\": s} for s in streams]}}))\nPY\n\nlog \"waiting for $(echo \"$STREAMS\" | wc -w | tr -d ' ') Microsoft table(s) to accept a Data Collection Rule (up to ${MAX_MINUTES} min)\"\nattempt=0; delay=10; last=\"\"\nwhile true; do\n  attempt=$((attempt + 1))\n  if az rest --method put --url \"$URL\" --body @\"$WORK/body.json\" -o none 2> \"$WORK/err\"; then\n    break\n  fi\n  last=$(grep -oE \"Table for output stream '[^']+'|AuthorizationFailed|InvalidAuthenticationToken|TooManyRequests|InternalServerError|ServiceUnavailable|Conflict\" \"$WORK/err\" | head -1 || true)\n  [ -z \"$last\" ] && last=$(tr '\\n' ' ' < \"$WORK/err\" | cut -c1-300)\n  if [ \"$(date +%s)\" -ge \"$DEADLINE\" ]; then\n    die \"the tables were still not accepted after ${MAX_MINUTES} min (attempt ${attempt}): ${last}\"\n  fi\n  # Retried: a table not yet available, the identity's role still propagating, throttling and transient server errors.\n  case \"$last\" in\n    \"Table for output stream\"*|AuthorizationFailed|InvalidAuthenticationToken|TooManyRequests|InternalServerError|ServiceUnavailable|Conflict) ;;\n    *) warn \"unexpected error (retrying): ${last}\" ;;\n  esac\n  warn \"attempt ${attempt}: ${last}; retrying in ${delay}s\"\n  sleep \"$delay\"\n  delay=$(( delay * 2 )); [ \"$delay\" -gt 60 ] && delay=60\ndone\nWAITED=$(( $(date +%s) - START ))\nlog \"accepted after ${WAITED}s (${attempt} attempt(s))\"\n\n# Delete the probe, with retries; a leftover probe stores nothing, but it is not left on purpose.\ndeleted=false\nfor i in 1 2 3 4 5; do\n  if az rest --method delete --url \"$URL\" -o none 2> \"$WORK/err\"; then deleted=true; break; fi\n  warn \"delete attempt ${i} failed, retrying in $(( i * 10 ))s\"; sleep $(( i * 10 ))\ndone\n\nprintf '{\"ready\": true, \"attempts\": %d, \"waitedSeconds\": %d, \"probeDeleted\": %s}' \"$attempt\" \"$WAITED\" \"$deleted\" \\\n  > \"${AZ_SCRIPTS_OUTPUT_PATH:-/dev/stdout}\"\n",
+            "$fxv#0": "#!/usr/bin/env bash\n# =============================================================================\n#  Abstract Security - wait until a new workspace's Microsoft tables accept a Data Collection Rule\n#\n#  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as a user-assigned identity with Monitoring\n#  Contributor on the resource group, between Microsoft Sentinel's onboarding and the Data Collection Rules.\n#\n#  Why: on a workspace created in the same deployment, Microsoft's tables (CommonSecurityLog, SecurityEvent, Syslog,\n#  AWSCloudTrail, the ASim* tables) appear one to two minutes after Sentinel is switched on. A rule that writes to one\n#  of them before then fails with InvalidOutputTable (\"Table for output stream 'Microsoft-CommonSecurityLog' is not\n#  available\"). Creating the table explicitly does not help: the PUT succeeds and the rule is still refused for about\n#  a minute (measured 2026-12-04, round 3 probe). So the script asks the one service that decides: it creates a\n#  throwaway rule (no endpoint, an empty transformation per stream, nothing is ever sent to it) that writes to every\n#  stream the real rules write to, retries with backoff until Azure accepts it, and deletes it.\n#\n#  Rerunning is safe: on a workspace whose tables exist the first attempt succeeds.\n#\n#  Environment (set by the template):\n#    SUBSCRIPTION_ID, RESOURCE_GROUP  where the throwaway rule goes\n#    LOCATION                         the workspace's region (a rule must sit in its workspace's region)\n#    WORKSPACE_ID                     resource ID of the workspace\n#    STREAMS                          space-separated Microsoft-* output streams the real rules write to\n#    PROBE_NAME                       name of the throwaway rule (unique per deployment)\n#    MAX_MINUTES                      give up after this long (default 20)\n#    ARM_ENDPOINT                     the cloud's Resource Manager endpoint (environment().resourceManager)\n# =============================================================================\nset -euo pipefail\n\nlog()  { printf '==> %s\\n' \"$*\"; }\nwarn() { printf '    ! %s\\n' \"$*\"; }\ndie()  { printf '    X %s\\n' \"$*\" >&2; exit 1; }\n\n: \"${SUBSCRIPTION_ID:?SUBSCRIPTION_ID not set}\"\n: \"${RESOURCE_GROUP:?RESOURCE_GROUP not set}\"\n: \"${LOCATION:?LOCATION not set}\"\n: \"${WORKSPACE_ID:?WORKSPACE_ID not set}\"\n: \"${STREAMS:?STREAMS not set}\"\n: \"${PROBE_NAME:?PROBE_NAME not set}\"\n: \"${MAX_MINUTES:=20}\"\n: \"${ARM_ENDPOINT:?ARM_ENDPOINT not set}\"\n\nURL=\"${ARM_ENDPOINT%/}/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Insights/dataCollectionRules/${PROBE_NAME}?api-version=2023-03-11\"\nWORK=\"$(mktemp -d)\"\nSTART=$(date +%s)\nDEADLINE=$(( START + MAX_MINUTES * 60 ))\n\npython3 - \"$LOCATION\" \"$WORKSPACE_ID\" $STREAMS > \"$WORK/body.json\" <<'PY'\nimport json, sys\nlocation, workspace, streams = sys.argv[1], sys.argv[2], sys.argv[3:]\nprint(json.dumps({\"location\": location, \"tags\": {\"abstract-purpose\": \"table-readiness-probe\"}, \"properties\": {\n    \"description\": \"Abstract Security: temporary readiness probe, deleted by the deployment script that made it.\",\n    \"streamDeclarations\": {\"Custom-AbstractTableCheck\": {\"columns\": [{\"name\": \"TimeGenerated\", \"type\": \"datetime\"}]}},\n    \"destinations\": {\"logAnalytics\": [{\"workspaceResourceId\": workspace, \"name\": \"la\"}]},\n    \"dataFlows\": [{\"streams\": [\"Custom-AbstractTableCheck\"], \"destinations\": [\"la\"], \"transformKql\": \"source | where false\",\n                   \"outputStream\": s} for s in streams]}}))\nPY\n\n# arm ARGS...: az rest with a token of its own. The container signs in while the identity's role assignment is still\n# propagating, so az's cached account list can lack the subscription. az rest looks the subscription of the URL up in that\n# list and fails with \"Subscription '...' not found\" before it sends anything, on every retry. A token asked for without a\n# subscription comes from the tenant-level account, and Azure then decides what the identity may do.\narm() {\n  local token\n  token=$(az account get-access-token --query accessToken -o tsv) && [ -n \"$token\" ] || return 1\n  az rest --skip-authorization-header --headers \"Authorization=Bearer $token\" \"$@\"\n}\n\nlog \"waiting for $(echo \"$STREAMS\" | wc -w | tr -d ' ') Microsoft table(s) to accept a Data Collection Rule (up to ${MAX_MINUTES} min)\"\nattempt=0; delay=10; last=\"\"\nwhile true; do\n  attempt=$((attempt + 1))\n  if arm --method put --url \"$URL\" --body @\"$WORK/body.json\" -o none 2> \"$WORK/err\"; then\n    break\n  fi\n  last=$(grep -oE \"Table for output stream '[^']+'|AuthorizationFailed|InvalidAuthenticationToken|TooManyRequests|InternalServerError|ServiceUnavailable|Conflict\" \"$WORK/err\" | head -1 || true)\n  [ -z \"$last\" ] && last=$(tr '\\n' ' ' < \"$WORK/err\" | cut -c1-300)\n  if [ \"$(date +%s)\" -ge \"$DEADLINE\" ]; then\n    die \"the tables were still not accepted after ${MAX_MINUTES} min (attempt ${attempt}): ${last}\"\n  fi\n  # Retried: a table not yet available, the identity's role still propagating, throttling and transient server errors.\n  case \"$last\" in\n    \"Table for output stream\"*|AuthorizationFailed|InvalidAuthenticationToken|TooManyRequests|InternalServerError|ServiceUnavailable|Conflict) ;;\n    *) warn \"unexpected error (retrying): ${last}\" ;;\n  esac\n  warn \"attempt ${attempt}: ${last}; retrying in ${delay}s\"\n  sleep \"$delay\"\n  delay=$(( delay * 2 )); [ \"$delay\" -gt 60 ] && delay=60\ndone\nWAITED=$(( $(date +%s) - START ))\nlog \"accepted after ${WAITED}s (${attempt} attempt(s))\"\n\n# Delete the probe, with retries; a leftover probe stores nothing, but it is not left on purpose.\ndeleted=false\nfor i in 1 2 3 4 5; do\n  if arm --method delete --url \"$URL\" -o none 2> \"$WORK/err\"; then deleted=true; break; fi\n  warn \"delete attempt ${i} failed, retrying in $(( i * 10 ))s\"; sleep $(( i * 10 ))\ndone\n\nprintf '{\"ready\": true, \"attempts\": %d, \"waitedSeconds\": %d, \"probeDeleted\": %s}' \"$attempt\" \"$WAITED\" \"$deleted\" \\\n  > \"${AZ_SCRIPTS_OUTPUT_PATH:-/dev/stdout}\"\n",
             "monitoringContributorRoleId": "749f88d5-cbae-40b8-bcfc-e573ddc772fa"
           },
           "resources": [
@@ -1468,7 +1498,11 @@
     },
     "dataFlowCount": {
       "type": "int",
-      "value": "[add(add(add(1, length(variables('asimFlows'))), length(variables('lakeFlows'))), length(variables('extraFlows')))]"
+      "value": "[add(add(add(length(variables('fallbackFlows')), length(variables('asimFlows'))), length(variables('lakeFlows'))), length(variables('extraFlows')))]"
+    },
+    "fallbackTable": {
+      "type": "string",
+      "value": "[variables('effectiveFallback')]"
     },
     "abstractSentinelOnboarding": {
       "type": "object",

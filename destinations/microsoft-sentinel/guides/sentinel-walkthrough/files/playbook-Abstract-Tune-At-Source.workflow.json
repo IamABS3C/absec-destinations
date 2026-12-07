@@ -36,9 +36,26 @@
         }
       },
       "actions": {
+        "Init_alerts": {
+          "type": "InitializeVariable",
+          "runAfter": {},
+          "inputs": {
+            "variables": [
+              {
+                "name": "Alerts",
+                "type": "array",
+                "value": "@coalesce(triggerBody()?['object']?['properties']?['Alerts'], createArray())"
+              }
+            ]
+          }
+        },
         "Read_classification": {
           "type": "Compose",
-          "runAfter": {},
+          "runAfter": {
+            "Init_alerts": [
+              "Succeeded"
+            ]
+          },
           "inputs": "@coalesce(triggerBody()?['object']?['properties']?['classification'], '')"
         },
         "Is_false_positive": {
@@ -65,10 +82,127 @@
             ]
           },
           "actions": {
+            "Wait_for_alerts": {
+              "type": "If",
+              "runAfter": {},
+              "expression": {
+                "equals": [
+                  "@length(variables('Alerts'))",
+                  0
+                ]
+              },
+              "actions": {
+                "Read_alerts_again": {
+                  "type": "Until",
+                  "runAfter": {},
+                  "expression": "@greater(length(variables('Alerts')), 0)",
+                  "limit": {
+                    "count": 6,
+                    "timeout": "PT6M"
+                  },
+                  "actions": {
+                    "Delay_before_read": {
+                      "type": "Wait",
+                      "runAfter": {},
+                      "inputs": {
+                        "interval": {
+                          "count": 20,
+                          "unit": "Second"
+                        }
+                      }
+                    },
+                    "List_incident_alerts": {
+                      "type": "Http",
+                      "runAfter": {
+                        "Delay_before_read": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "@{concat('https://management.azure.com', triggerBody()?['object']?['id'], '/alerts?api-version=2024-03-01')}",
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "https://management.azure.com/"
+                        },
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 3,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT2M"
+                        }
+                      }
+                    },
+                    "Has_alert_now": {
+                      "type": "If",
+                      "runAfter": {
+                        "List_incident_alerts": [
+                          "Succeeded",
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "expression": {
+                        "greater": [
+                          "@length(coalesce(body('List_incident_alerts')?['value'], createArray()))",
+                          0
+                        ]
+                      },
+                      "actions": {
+                        "Get_alert_entity": {
+                          "type": "Http",
+                          "runAfter": {},
+                          "inputs": {
+                            "method": "GET",
+                            "uri": "@{concat('https://management.azure.com', first(split(toLower(triggerBody()?['object']?['id']), '/providers/microsoft.securityinsights/')), '/providers/Microsoft.SecurityInsights/entities/', first(coalesce(body('List_incident_alerts')?['value'], createArray()))?['properties']?['systemAlertId'], '?api-version=2024-01-01-preview')}",
+                            "authentication": {
+                              "type": "ManagedServiceIdentity",
+                              "audience": "https://management.azure.com/"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT2M"
+                            }
+                          }
+                        },
+                        "Set_alerts": {
+                          "type": "SetVariable",
+                          "runAfter": {
+                            "Get_alert_entity": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "name": "Alerts",
+                            "value": "@createArray(body('Get_alert_entity'))"
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
             "Get_source_ip": {
               "type": "Compose",
-              "runAfter": {},
-              "inputs": "@first(coalesce(json(string(coalesce(first(coalesce(triggerBody()?['object']?['properties']?['Alerts'], createArray()))?['properties']?['additionalData']?['Custom Details'], '{}')))?['SrcIpAddr'], createArray('')))"
+              "runAfter": {
+                "Wait_for_alerts": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "inputs": "@first(coalesce(json(string(coalesce(first(coalesce(variables('Alerts'), createArray()))?['properties']?['additionalData']?['Custom Details'], '{}')))?['SrcIpAddr'], createArray('')))"
             },
             "Abstract_key_configured": {
               "type": "If",
@@ -506,7 +640,7 @@
                           "path": "/Incidents/Comment",
                           "body": {
                             "incidentArmId": "@triggerBody()?['object']?['id']",
-                            "message": "<p><b>Abstract Security - Tune at Source</b> ran (incident classified <b>@{outputs('Read_classification')}</b>), but found no <code>SrcIpAddr</code> custom detail to build a precise tuning filter. Map SrcIpAddr on the originating analytics rule, or tune in Abstract.</p>"
+                            "message": "<p><b>Abstract Security - Tune at Source</b> ran (incident classified <b>@{outputs('Read_classification')}</b>), but this incident's alerts carry no source address (no <code>SrcIpAddr</code> custom detail), so no tuning filter was created. The rules whose alerts carry one are Abstract Security - High or Critical event and Abstract Security - Repeated auth failures followed by success; the automation rule runs this playbook on their incidents alone. For other incidents, tune the rule in Abstract. The playbook read the incident's alerts again for about two minutes when it started with none; a rule that maps nothing still has nothing to read.</p>"
                           },
                           "retryPolicy": {
                             "type": "exponential",
@@ -536,7 +670,7 @@
                       "path": "/Incidents/Comment",
                       "body": {
                         "incidentArmId": "@triggerBody()?['object']?['id']",
-                        "message": "<p><b>Abstract Security</b>: Tune at Source ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no tuning filter was created in Abstract for this incident (classified <b>@{outputs('Read_classification')}</b>).</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key, or set keyVaultSecretUri to the Key Vault secret that holds the key (with keyVaultMode None, or in this playbook: Logic app &gt; Parameters); the playbook's managed identity needs Key Vault Secrets User on that secret.</p>"
+                        "message": "<p><b>Abstract Security</b>: Tune at Source ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no tuning filter was created in Abstract for this incident (classified <b>@{outputs('Read_classification')}</b>).</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key: the deployment sets the key on this playbook's Abstract connection. Or set it yourself on the API connection abstractsecurity-&lt;playbook&gt; (Edit API connection, API key: Bearer and the key) and set keyVaultSecretUri under Logic app &gt; Parameters to the secret that holds it.</p>"
                       },
                       "retryPolicy": {
                         "type": "exponential",

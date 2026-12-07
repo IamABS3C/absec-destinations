@@ -5,17 +5,29 @@
     "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Syslog (ISC BIND, Sophos XG, Veeam)"
   },
   "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
     "name": {
       "type": "string",
       "metadata": {
-        "description": "Name of the new Data Collection Rule. Default abstract-dcr-syslog-appliances. Abstract sends to it through its own Azure Sentinel Destination."
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-syslog-appliances, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
       },
       "defaultValue": "abstract-dcr-syslog-appliances"
     },
     "location": {
       "type": "string",
       "metadata": {
-        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
       },
       "defaultValue": "[resourceGroup().location]"
     },
@@ -23,41 +35,41 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Tags on the rule and the tables it creates."
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
       }
     },
     "mainRuleName": {
       "type": "string",
       "metadata": {
-        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
       },
       "defaultValue": "abstract-dcr"
     },
     "dataCollectionEndpointName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
       },
       "defaultValue": "abstract-dce"
     },
     "workspaceName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
       }
     },
     "principalId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
       }
     },
     "enableDcrErrorLogs": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Send the rule's ingestion errors to DCRLogErrors."
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
       }
     }
   },
@@ -368,13 +380,36 @@
         "type": "string"
       }
     ],
-    "flows": [
-      {
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n",
-        "outputStream": "Microsoft-Syslog"
-      }
-    ],
-    "tables": []
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-Syslog"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-Syslog"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-Syslog"
+        }
+      ]
+    }
   },
   "resources": [
     {

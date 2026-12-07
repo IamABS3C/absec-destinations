@@ -9,27 +9,27 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+        "description": "Lists the vendor tables Abstract fills in this workspace, by option name, for example [\"okta\",\"csl-cef\"]. The query then reads them too. We recommend the same list as the Abstract deployment's nativeVendors, because a vendor left out is missed. The default is none."
       }
     },
     "parserReadsAsim": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "True when Abstract also writes Microsoft's ASim tables in this workspace, so the parser reads them too."
+        "description": "Says whether Abstract also writes Microsoft's ASim tables in this workspace. We recommend matching the Abstract deployment's enableAsim, so that the parser reads exactly the tables it fills. The default is false."
       }
     },
     "workspace": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
       }
     },
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Region of the workspace. Default: the resource group's region."
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
       }
     }
   },
@@ -60,7 +60,7 @@
         "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'ASim_AbstractEvent')]",
         "contentId": "a747a581-030c-585b-b7fe-0d56a851727b",
         "kind": "Parser",
-        "version": "4.1.2",
+        "version": "4.2.0",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",
@@ -97,7 +97,7 @@
         "tags": [
           {
             "name": "description",
-            "value": "Identifies products and sources in Abstract events that are rare (fewer than 50 events in 14 days) and first seen in the last 3 days: a new integration, a changed route or a newly enabled logging source."
+            "value": "Identifies products and sources in Abstract events that are rare (fewer than 50 events in 14 days) and newly seen in the last 3 days: a new integration, a changed route or a newly enabled logging source. It reads the ASim_AbstractEvent parser."
           },
           {
             "name": "tactics",
@@ -119,7 +119,7 @@
         "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_RareProduct')]",
         "contentId": "b0622120-583b-52dd-ad91-584ac3d09df4",
         "kind": "HuntingQuery",
-        "version": "4.1.2",
+        "version": "4.2.0",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",

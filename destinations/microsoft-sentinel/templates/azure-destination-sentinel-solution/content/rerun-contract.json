@@ -1,0 +1,152 @@
+{
+ "description": "What a rerun of Abstract Security for Microsoft Sentinel does to what is already installed, per parameter and per item. Written by hand from lab evidence 550-599 (round 7). Read by the installer (abstract-sentinel, round 6): for every parameter marked 'pass current', it reads the current value from Azure and passes it, so a rerun keeps what the customer changed. The portal form does the same where it says 'form reads'. Deployments are incremental: they add and update, never delete.",
+ "rules": {
+  "set": "The deployment writes this value every run. A value changed in the portal is overwritten.",
+  "pass current": "The deployment writes this value every run, so the installer reads the current value and passes it.",
+  "keep when empty": "An empty value leaves what is there alone.",
+  "add only": "Turning it off leaves what an earlier run created. The installer's remove command deletes it."
+ },
+ "parameters": {
+  "enabledAnalyticsRules": {
+   "rule": "pass current",
+   "how": "GET {workspace}/providers/Microsoft.SecurityInsights/alertRules; pass the keys of the Abstract rules whose properties.enabled is true (ruleId to key in items.json analyticsRules).",
+   "form": "warns per rule it would turn off",
+   "evidence": "550-a4"
+  },
+  "enableAutomationRules": {
+   "rule": "pass current",
+   "how": "GET automationRules; true when any Abstract automation rule (items.json automationRules) has triggeringLogic.isEnabled true. One switch covers all three.",
+   "form": "warns",
+   "evidence": "550-a4"
+  },
+  "verdictConfidenceThreshold": {
+   "rule": "pass current",
+   "how": "GET Microsoft.Logic/workflows/Abstract-Verdict; properties.parameters.verdictConfidenceThreshold.value.",
+   "form": "pieces read it"
+  },
+  "verdictCloseBenign": {
+   "rule": "pass current",
+   "how": "as verdictConfidenceThreshold",
+   "form": "pieces read it"
+  },
+  "lookbackHours": {
+   "rule": "pass current",
+   "how": "Abstract-Enrich-Incident properties.parameters.lookbackHours.value",
+   "form": "pieces read it"
+  },
+  "keyVaultSecretUri": {
+   "rule": "pass current",
+   "how": "Abstract-Enrich-Incident properties.parameters.keyVaultSecretUri.value",
+   "form": "universal form (Later) and pieces read it",
+   "evidence": "570-b11"
+  },
+  "abstractVendorAccountId": {
+   "rule": "pass current",
+   "how": "properties.parameters.abstractVendorAccountId.value of a playbook",
+   "form": "pieces read it"
+  },
+  "keepAbstractConnections": {
+   "rule": "pass current",
+   "how": "true when Microsoft.Web/connections/abstractsecurity-Abstract-Enrich-Incident exists and no key is given (keyVaultMode None). With keyVaultMode Create or Existing the key is written from Key Vault every run.",
+   "form": "form reads",
+   "evidence": "550-a1"
+  },
+  "abstractApiKey": {
+   "rule": "keep when empty",
+   "how": "With keyVaultMode Create or Existing an empty key fails validation; give the key again, or use Existing with the secret already in the vault."
+  },
+  "automationRuleOrder": {
+   "rule": "pass current",
+   "how": "properties.order of the label automation rule, when the customer moved it."
+  },
+  "workspaceRetentionDays": {
+   "rule": "set",
+   "how": "Applied to a workspace this template creates (createWorkspace true); every table that follows the workspace default follows it. Pass the workspace's retentionInDays to keep it.",
+   "evidence": "550-a5"
+  },
+  "customTableRetentionDays": {
+   "rule": "keep when empty",
+   "how": "0 sends nothing and keeps the table's retention."
+  },
+  "customTablePlan": {
+   "rule": "keep when empty",
+   "how": "Keep sends nothing and keeps the table's plan."
+  },
+  "nativeVendors": {
+   "rule": "add only",
+   "how": "A vendor taken out loses its dataflow on the rule; its table stays."
+  },
+  "laneFamilies": {
+   "rule": "add only",
+   "how": "A family taken out keeps its rule abstract-dcr-<family>; remove it with the installer.",
+   "evidence": "550-a5"
+  },
+  "lakeTableName": {
+   "rule": "add only",
+   "how": "Empty removes the lake dataflow; the table stays.",
+   "evidence": "550-a5"
+  },
+  "asimSchemas": {
+   "rule": "set",
+   "how": "The rule's ASIM dataflows are replaced by this list; the ASim tables are Microsoft's and stay."
+  },
+  "keyVaultMode": {
+   "rule": "add only",
+   "how": "None leaves the vault and the secret; Create on a rerun reuses the vault of the same name (a soft-deleted vault of that name was re-created in the same group, evidence 550-a8)."
+  },
+  "deployHuntingQueries": {
+   "rule": "add only",
+   "evidence": "550-a5"
+  },
+  "deployWorkbooks": {
+   "rule": "add only",
+   "evidence": "550-a5"
+  },
+  "deployAnalyticsRules": {
+   "rule": "add only"
+  },
+  "deployAutomationRules": {
+   "rule": "add only"
+  },
+  "deployPlaybookAutomationRules": {
+   "rule": "add only"
+  },
+  "deployPlaybooks": {
+   "rule": "add only"
+  },
+  "deployParsers": {
+   "rule": "add only"
+  },
+  "deployDataConnectors": {
+   "rule": "add only"
+  },
+  "grantSentinelAutomationRole": {
+   "rule": "set",
+   "how": "One assignment with a fixed name; a rerun updates it. An assignment made by hand with another name makes it fail with RoleAssignmentExists: leave this off then."
+  },
+  "grantPlaybookResponder": {
+   "rule": "set",
+   "how": "Fixed names; a hand-made assignment of the same role fails with RoleAssignmentExists, so the form turns it off when it finds one."
+  },
+  "grantPlaybookSecretsUser": {
+   "rule": "set",
+   "how": "as grantPlaybookResponder"
+  },
+  "principalId": {
+   "rule": "set",
+   "how": "Monitoring Metrics Publisher on each rule with a fixed name; a hand-made assignment of the same role on the rule fails with RoleAssignmentExists (evidence 550-a3b)."
+  },
+  "_default": {
+   "rule": "set"
+  }
+ },
+ "items": {
+  "analyticsRule": "Updated in place under its fixed id. Its query, severity and settings are reset to the template's; enabled follows enabledAnalyticsRules (pass current to keep it). Edits made in the portal to the rule itself are overwritten: duplicate the rule to customise it.",
+  "automationRule": "Updated in place under its fixed id; on/off follows enableAutomationRules (pass current to keep it); order follows automationRuleOrder.",
+  "playbook": "Updated in place. Its parameters are set from the deployment (pass current). Its Abstract connection gets the key from Key Vault in the same write, or is left alone with keepAbstractConnections.",
+  "workbook": "Updated in place under its fixed id. Edits saved over it in the portal are overwritten: save a copy to customise it.",
+  "huntingQuery": "Updated in place under its fixed name.",
+  "table": "Never deleted. Columns are only added (Azure refuses a type change).",
+  "dataCollectionRule": "Its streams and dataflows are replaced by the template's; its immutable ID stays, so Abstract keeps sending."
+ }
+}

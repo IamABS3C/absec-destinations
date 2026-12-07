@@ -189,6 +189,27 @@ parameters:
     match exactly what that dataflow takes, or events are lost or stored twice. Empty (default) changes nothing. Set by
     the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.
   default: ''
+- name: fallbackTable
+  type: string
+  required: false
+  description: 'Which events also go to the fallback table (the Abstract table). whenNeeded: the events no ASIM
+    dataflow, vendor table or lake takes. always: every event, as well as its other table. off: none; an event nothing
+    else takes is dropped, and the table stays empty (it is still created, because content queries name it). Empty
+    (default) keeps what excludeAsimFromAbstractTable says: on is whenNeeded, off is always, so a redeploy without this
+    value changes nothing.'
+  default: ''
+  allowed:
+  - ''
+  - whenNeeded
+  - always
+  - 'off'
+- name: fallbackExcludeKql
+  type: string
+  required: false
+  description: A KQL condition over the Abstract stream selecting the events your additionalDataFlows store, used only
+    to keep them out of the fallback table when fallbackTable is whenNeeded. Empty (default) uses asimExcludeKql. Set by
+    the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.
+  default: ''
 - name: lakeTableName
   type: string
   required: false
@@ -267,8 +288,8 @@ parameters:
   type: array
   required: false
   description: Extra DCR dataflows on the Abstract stream, each {transformKql, outputStream}. They read the
-    same stream as the catch-all and do not change what it keeps. Azure allows at most 20 dataflows per DCR,
-    counting the catch-all, the ASIM routes and the lake route. Set by the Abstract Security for Microsoft
+    same stream as the fallback dataflow and do not change what it keeps. Azure allows at most 20 dataflows per DCR,
+    counting the fallback dataflow, the ASIM routes and the lake route. Set by the Abstract Security for Microsoft
     Sentinel solution; leave empty when deploying this template on its own.
   default: []
 - name: waitForStreams
@@ -288,6 +309,7 @@ outputs:
 - rbacAssigned
 - tableWaitSeconds
 - dataFlowCount
+- fallbackTable
 - abstractSentinelOnboarding
 verify:
 - check: The outputs carry the three values the Abstract destination needs (from ./deploy.sh; after a portal deploy, use the name shown under the resource group's Deployments)

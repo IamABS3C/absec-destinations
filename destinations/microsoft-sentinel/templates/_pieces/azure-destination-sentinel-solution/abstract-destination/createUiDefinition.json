@@ -16,14 +16,14 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Creates one Azure Sentinel Destination in Abstract for one Data Collection Rule. A deployment script reads the Abstract API key from Key Vault and calls the Abstract API. No routes are created."
+          "text": "Creates one Azure Sentinel Destination in Abstract for one Data Collection Rule. A deployment script reads the Abstract API key from Key Vault and calls the Abstract API. It creates no routes. A destination of the same name is updated in place. Azure Policy can block deployment scripts."
         }
       },
       {
         "name": "ruleName",
         "type": "Microsoft.Common.TextBox",
         "label": "Data Collection Rule",
-        "toolTip": "The rule Abstract sends to, in this resource group.",
+        "toolTip": "Names the Data Collection Rule Abstract sends to, in this resource group. The destination gets its immutable ID.",
         "defaultValue": "abstract-dcr",
         "constraints": {
           "required": true,
@@ -36,7 +36,7 @@
         "name": "dce",
         "type": "Microsoft.Common.TextBox",
         "label": "Data Collection Endpoint",
-        "toolTip": "The endpoint, in this resource group.",
+        "toolTip": "Names the Data Collection Endpoint the rule uses, in this resource group. The destination gets its URL.",
         "defaultValue": "abstract-dce",
         "constraints": {
           "required": true,
@@ -49,7 +49,7 @@
         "name": "destName",
         "type": "Microsoft.Common.TextBox",
         "label": "Destination name in Abstract",
-        "toolTip": "A destination of this name is updated in place, so keep it for reruns.",
+        "toolTip": "Names the destination in Abstract. A destination of this name is updated in place, so keep it for reruns. A new name creates a second one.",
         "defaultValue": "",
         "constraints": {
           "required": true,
@@ -68,7 +68,7 @@
             "name": "vendorAccount",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract vendor account ID",
-            "toolTip": "Selects your tenant in Abstract.",
+            "toolTip": "Takes your Abstract vendor account ID, which selects your tenant. The Abstract API refuses calls without it.",
             "defaultValue": "",
             "constraints": {
               "required": true,
@@ -81,7 +81,7 @@
             "name": "baseUrl",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract API address",
-            "toolTip": "Keep the default unless Abstract gives you another.",
+            "toolTip": "Sets the Abstract API address. Keep the default unless Abstract gives you another environment, so the calls reach your tenant.",
             "defaultValue": "https://api.abstractsecurity.app",
             "constraints": {
               "required": true,
@@ -94,7 +94,7 @@
             "name": "vault",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault with the Abstract API key",
-            "toolTip": "A vault in this resource group, with Azure RBAC permissions.",
+            "toolTip": "Names the vault, in this resource group, that holds the Abstract API key. It must use Azure RBAC, because an access-policy vault ignores the role the script needs.",
             "defaultValue": "",
             "constraints": {
               "required": true,
@@ -107,7 +107,7 @@
             "name": "secret",
             "type": "Microsoft.Common.TextBox",
             "label": "API key secret name",
-            "toolTip": "The secret that holds the Abstract API key.",
+            "toolTip": "Names the secret that holds the Abstract API key. The script identity gets Key Vault Secrets User on it alone.",
             "defaultValue": "abstract-api-key",
             "constraints": {
               "required": true,
@@ -126,7 +126,7 @@
             "name": "clientId",
             "type": "Microsoft.Common.TextBox",
             "label": "Application (client) ID",
-            "toolTip": "Of the app Abstract signs in as.",
+            "toolTip": "Takes the Application (client) ID of the app Abstract signs in as, not its Object ID.",
             "defaultValue": "",
             "constraints": {
               "required": true,
@@ -139,7 +139,7 @@
             "name": "secretVault",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault with the client secret (optional)",
-            "toolTip": "Empty: type the secret below instead.",
+            "toolTip": "Names the vault, in this resource group, that holds the app's client secret. Leave it empty to type the secret below instead.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -152,7 +152,7 @@
             "name": "secretName",
             "type": "Microsoft.Common.TextBox",
             "label": "Client secret name in that vault",
-            "toolTip": "The secret in that vault that holds the app's client secret.",
+            "toolTip": "Names the secret in that vault that holds the app's client secret. The script identity gets Key Vault Secrets User on it alone.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -168,7 +168,7 @@
               "password": "Client secret",
               "confirmPassword": "Confirm the client secret"
             },
-            "toolTip": "Only when the secret is not in Key Vault. It never appears in the deployment's history.",
+            "toolTip": "Takes the app's client secret when it is not in Key Vault. It never appears in the deployment's history.",
             "constraints": {
               "required": false,
               "regex": "^.{0,256}$",

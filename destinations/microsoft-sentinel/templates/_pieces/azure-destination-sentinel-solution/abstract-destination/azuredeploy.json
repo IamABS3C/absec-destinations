@@ -2,101 +2,101 @@
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
   "contentVersion": "1.0.0.0",
   "metadata": {
-    "description": "Creates the Azure Sentinel Destination in Abstract for one Data Collection Rule, through the Abstract API. No routes."
+    "description": "Creates the Azure Sentinel Destination in Abstract for one Data Collection Rule, through the Abstract API. It creates no routes."
   },
   "parameters": {
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Region for the deployment script. Default: the resource group's region."
+        "description": "Sets the region of the deployment script and its identity. Keep the default, the resource group's region, so that the script runs beside the rule."
       }
     },
     "dataCollectionRuleName": {
       "type": "string",
       "defaultValue": "abstract-dcr",
       "metadata": {
-        "description": "The Data Collection Rule Abstract sends to, in this resource group. Default abstract-dcr."
+        "description": "Names the Data Collection Rule Abstract sends to, in this resource group. The destination gets its immutable ID. Keep the default unless the rule has another name, so that the destination gets the right ID. The default is abstract-dcr."
       }
     },
     "dataCollectionEndpointName": {
       "type": "string",
       "defaultValue": "abstract-dce",
       "metadata": {
-        "description": "The Data Collection Endpoint, in this resource group. Default abstract-dce."
+        "description": "Names the Data Collection Endpoint the rule uses, in this resource group. The destination gets its URL. Keep the default unless the endpoint has another name, so that Abstract posts to the right URL. The default is abstract-dce."
       }
     },
     "destinationName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the destination in Abstract, for example sentinel-prod. A destination of that name is updated in place."
+        "description": "Names the destination in Abstract, for example sentinel-prod. A destination of that name is updated in place. We recommend the same name on every rerun, so that the same destination is updated. A new name creates a second destination."
       }
     },
     "abstractVendorAccountId": {
       "type": "string",
       "metadata": {
-        "description": "Your Abstract vendor account ID."
+        "description": "Takes your Abstract vendor account ID, which selects your tenant. The Abstract API refuses calls without it. We recommend copying it from your account settings in Abstract, so that the calls reach the right tenant."
       }
     },
     "abstractBaseUrl": {
       "type": "string",
       "defaultValue": "https://api.abstractsecurity.app",
       "metadata": {
-        "description": "The Abstract API address."
+        "description": "Sets the Abstract API address. Keep the default unless Abstract gives you another environment, so the calls reach your tenant."
       }
     },
     "abstractIntegrationId": {
       "type": "string",
       "defaultValue": "default.azure_sentinel_destination.0_1_1",
       "metadata": {
-        "description": "The Azure Sentinel Destination integration in Abstract. Keep the default."
+        "description": "Sets the Azure Sentinel Destination integration version for a new destination. Keep the pinned default, so a rerun is repeatable. An update never changes an existing destination's version."
       }
     },
     "abstractDestinationActive": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Create the destination switched on."
+        "description": "Sets whether a new destination starts switched on. Keep the default, true, so that data flows once you add a route. An existing destination keeps its state."
       }
     },
     "abstractClientId": {
       "type": "string",
       "metadata": {
-        "description": "Application (client) ID of the app Abstract signs in as."
+        "description": "Takes the Application (client) ID of the app Abstract signs in as. It is not the Object ID. We recommend copying it from Entra ID > App registrations > the app > Overview, so that it matches the app granted on the rule."
       }
     },
     "apiKeyVaultName": {
       "type": "string",
       "metadata": {
-        "description": "Key Vault in this resource group that holds the Abstract API key."
+        "description": "Names the Key Vault, in this resource group, that holds the Abstract API key. The script identity gets Key Vault Secrets User on that secret alone. The vault must use Azure RBAC. We recommend the vault the Abstract deployment made, so that one key serves the destinations and the playbooks."
       }
     },
     "apiKeySecretName": {
       "type": "string",
       "defaultValue": "abstract-api-key",
       "metadata": {
-        "description": "Name of that secret. Default abstract-api-key."
+        "description": "Names the secret that holds the Abstract API key. Keep the default, abstract-api-key, so that it matches the secret the Abstract deployment wrote."
       }
     },
     "clientSecretVaultName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Key Vault in this resource group that holds the app's client secret. Empty: give abstractClientSecret instead."
+        "description": "Names the Key Vault, in this resource group, that holds the app's client secret. Leave it empty to give abstractClientSecret instead. We recommend a vault, so that the secret is never typed by hand."
       }
     },
     "clientSecretName": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Name of the client secret in that vault."
+        "description": "Names the secret in that vault that holds the app's client secret. We recommend the name the app script used, abstract-sentinel-client-secret, so that the script finds it."
       }
     },
     "abstractClientSecret": {
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "The app's client secret, when it is not in Key Vault. Never written to the deployment's history."
+        "description": "Takes the app's client secret when it is not in Key Vault. It is a secure parameter and never appears in the deployment's history. We recommend the Key Vault option instead, so that the secret is never typed again."
       }
     }
   },
@@ -164,7 +164,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.47.16.16243",
-              "templateHash": "5751897664460146101"
+              "templateHash": "12015318704166745280"
             }
           },
           "parameters": {
@@ -203,7 +203,7 @@
               "type": "array",
               "defaultValue": [],
               "metadata": {
-                "description": "The lane family rules' destinations, the same shape."
+                "description": "The family rules' destinations, the same shape."
               }
             },
             "apiKeyVaultName": {

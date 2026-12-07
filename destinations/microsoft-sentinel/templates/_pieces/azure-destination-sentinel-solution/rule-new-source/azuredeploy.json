@@ -9,27 +9,27 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "The vendor tables Abstract fills, by option name, as for parserNativeVendors."
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
       }
     },
     "workspace": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
       }
     },
     "enableRule": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Turn the rule on now. Default false: installed off, to review first."
+        "description": "Turns the rule on. The default, false, installs it off so you can review it before it runs. A rerun of this template resets the rule's enabled state from this value, so a change made in Microsoft Sentinel > Analytics is overwritten. We recommend leaving it off until you have reviewed the rule, so that it raises no incidents by surprise."
       }
     },
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Region of the workspace. Default: the resource group's region."
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
       }
     }
   },
@@ -47,7 +47,7 @@
         "displayName": "Abstract Security - New source seen",
         "enabled": "[parameters('enableRule')]",
         "severity": "Informational",
-        "description": "Identifies sources (vendor and product) whose first Abstract event in 14 days arrived in the last hour: a new integration, a changed route or a newly enabled product. One alert per source; on a new workspace every source is new once.",
+        "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
         "query": "[replace(variables('ruleNewSource'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "P14D",
@@ -91,7 +91,7 @@
         "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6126efee-c110-5e32-9653-e66192fc6c77')]",
         "contentId": "6126efee-c110-5e32-9653-e66192fc6c77",
         "kind": "AnalyticsRule",
-        "version": "4.1.2",
+        "version": "4.2.0",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",

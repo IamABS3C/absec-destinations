@@ -21,7 +21,7 @@ param active bool
 @description('One entry per destination: name, tenant_id, client_id, data_collection_endpoint, data_collection_rule_id, log_stream_name.')
 param destinations array
 
-@description('The lane family rules\' destinations, the same shape.')
+@description('The family rules\' destinations, the same shape.')
 param familyDestinations array = []
 
 @description('Key Vault (in this resource group) and secret that hold the Abstract API key.')

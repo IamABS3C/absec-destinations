@@ -454,7 +454,10 @@ resource dcrErrorLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview'
 // script's runtime output); principalId takes the runtime SP object id.
 // ---------------------------------------------------------------------------
 resource metricsPublisherAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(dcr.id, 'abstract-app-metrics-publisher', monitoringMetricsPublisherRoleId)
+  // The principal is a runtime output, so it cannot seed the name; the app's display name stands in for it. The default
+  // app keeps the name earlier runs used, so their assignment is updated, not duplicated (RoleAssignmentExists). Another
+  // app gets its own name, so a rerun with a new app no longer fails with RoleAssignmentUpdateNotPermitted (round 7).
+  name: appDisplayName == 'Abstract-Sentinel-App' ? guid(dcr.id, 'abstract-app-metrics-publisher', monitoringMetricsPublisherRoleId) : guid(dcr.id, 'abstract-app-metrics-publisher', monitoringMetricsPublisherRoleId, appDisplayName)
   scope: dcr
   properties: {
     principalId: appScript.properties.outputs.spObjectId
@@ -464,7 +467,8 @@ resource metricsPublisherAssignment 'Microsoft.Authorization/roleAssignments@202
 }
 
 resource monitoringContributorAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (grantMonitoringContributor) {
-  name: guid(dcr.id, 'abstract-app-monitoring-contributor', monitoringContributorRoleId)
+  // Review finding 1.6: per app, as metricsPublisherAssignment above, so a rerun with another app is not refused.
+  name: appDisplayName == 'Abstract-Sentinel-App' ? guid(dcr.id, 'abstract-app-monitoring-contributor', monitoringContributorRoleId) : guid(dcr.id, 'abstract-app-monitoring-contributor', monitoringContributorRoleId, appDisplayName)
   scope: dcr
   properties: {
     principalId: appScript.properties.outputs.spObjectId

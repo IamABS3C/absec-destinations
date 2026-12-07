@@ -9,27 +9,27 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+        "description": "Lists the vendor tables Abstract fills in this workspace, by option name, for example [\"okta\",\"csl-cef\"]. The query then reads them too. We recommend the same list as the Abstract deployment's nativeVendors, because a vendor left out is missed. The default is none."
       }
     },
     "workspace": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
       }
     },
     "enableRule": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Turn the rule on now. Default false: installed off, to review first."
+        "description": "Turns the rule on. The default, false, installs it off so you can review it before it runs. A rerun of this template resets the rule's enabled state from this value, so a change made in Microsoft Sentinel > Analytics is overwritten. We recommend leaving it off until you have reviewed the rule, so that it raises no incidents by surprise."
       }
     },
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Region of the workspace. Default: the resource group's region."
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
       }
     }
   },
@@ -47,7 +47,7 @@
         "displayName": "Abstract Security - Repeated auth failures followed by success",
         "enabled": "[parameters('enableRule')]",
         "severity": "High",
-        "description": "Identifies a likely successful brute force or password spray: many failed authentication events followed by a success from the same source IP within a short window, in Abstract authentication events (ASim_AbstractEvent). Tune the EventResult terms to your products.",
+        "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs. It also reads OktaV2_CL and SecurityEvent (4624 and 4625) when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
         "query": "[replace(variables('ruleAuthFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT1H",
@@ -115,7 +115,7 @@
         "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
         "contentId": "7918c399-841e-5466-ade1-8dc5ac08a6c5",
         "kind": "AnalyticsRule",
-        "version": "4.1.2",
+        "version": "4.2.0",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",

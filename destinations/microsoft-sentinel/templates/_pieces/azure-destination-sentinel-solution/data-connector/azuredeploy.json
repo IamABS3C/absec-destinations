@@ -9,20 +9,20 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "The vendor tables Abstract fills in this workspace, by option name, so the query reads them too, for example [\"okta\",\"csl-cef\"]. Default: none."
+        "description": "Lists the vendor tables Abstract fills in this workspace, by option name, for example [\"okta\",\"csl-cef\"]. The query then reads them too. We recommend the same list as the Abstract deployment's nativeVendors, because a vendor left out is missed. The default is none."
       }
     },
     "workspace": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
       }
     },
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Region of the workspace. Default: the resource group's region."
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
       }
     }
   },
@@ -45,7 +45,7 @@
           "title": "Abstract Security",
           "publisher": "Abstract Security",
           "logo": "[variables('logo')]",
-          "descriptionMarkdown": "**Abstract Security** delivers normalized security events into Microsoft Sentinel through the Azure Monitor Logs Ingestion API. This solution deployed the Data Collection Endpoint, the Data Collection Rule and the tables. Events land in AbstractEventLogs_CL and, when the routes are on, in Microsoft's ASIM tables and the vendor tables you chose. The status below counts Abstract rows in all of them.",
+          "descriptionMarkdown": "**Abstract Security** sends normalized security events to Microsoft Sentinel through the Azure Monitor Logs Ingestion API. This solution created the Data Collection Endpoint, the Data Collection Rule and the tables. Events land in AbstractEventLogs_CL and, when those routes are on, in Microsoft's ASIM tables and the vendor tables you chose. The status below counts Abstract rows in all of them, and shows Connected while rows arrived in the last 3 days. This page collects nothing itself.",
           "graphQueriesTableName": "AbstractEventLogs_CL",
           "graphQueries": [
             {
@@ -109,15 +109,15 @@
           "instructionSteps": [
             {
               "title": "1. Azure side: done by this solution",
-              "description": "The deployment created the Data Collection Endpoint, the Data Collection Rule, AbstractEventLogs_CL and the routes you chose, and granted the Abstract app Monitoring Metrics Publisher on the Data Collection Rule. Its outputs list the three values Abstract needs."
+              "description": "The deployment created the Data Collection Endpoint, the Data Collection Rule, AbstractEventLogs_CL and the routes you chose. It granted the Abstract app Monitoring Metrics Publisher on the Data Collection Rule. The deployment's outputs list the three values Abstract needs: Resource groups > your group > Deployments > the deployment > Outputs."
             },
             {
               "title": "2. Configure the destination in Abstract",
-              "description": "In Abstract, add the **Azure Sentinel Destination** integration. Enter the app's Client ID, Client Secret and Tenant ID, then the deployment outputs: **Data Collection Rule ID** (dataCollectionRuleImmutableId), **Data Collection Endpoint** (dataCollectionEndpointUrl) and **Log Stream Name** (Custom-AbstractEventLogs_CL)."
+              "description": "In Abstract, add the **Azure Sentinel Destination** integration. Enter the app's Client ID, Client Secret and Tenant ID, then three deployment outputs: **Data Collection Rule ID** (dataCollectionRuleImmutableId), **Data Collection Endpoint** (dataCollectionEndpointUrl) and **Log Stream Name** (Custom-AbstractEventLogs_CL). With createAbstractDestination on, the deployment already created the destination, and this step is done."
             },
             {
               "title": "3. Route data and confirm",
-              "description": "Route a pipeline to the destination. The graph above starts within minutes; ASim tables take 10 to 20 minutes after the Data Collection Rule is created or changed."
+              "description": "Route a pipeline to the destination. The graph above starts within minutes. ASim tables take 10 to 20 minutes after the Data Collection Rule is created or changed. If nothing arrives, query DCRLogErrors for events Azure refused."
             }
           ]
         }
@@ -132,7 +132,7 @@
         "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/dataConnectorDefinitions', parameters('workspace'),'Microsoft.SecurityInsights','AbstractSecurityConnector')]",
         "contentId": "a05f654e-4beb-537f-bc76-a086be9a1df8",
         "kind": "DataConnector",
-        "version": "4.1.2",
+        "version": "4.2.0",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",

@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. Remove items with the installer's remove command, abstract-sentinel remove."
         }
       },
       {
@@ -25,14 +25,14 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+          "text": "Region: choose the region of your Microsoft Sentinel workspace. Azure refuses a Data Collection Rule or endpoint in another region."
         }
       },
       {
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -42,10 +42,39 @@
         }
       },
       {
+        "name": "mainNow",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[concat(resourceGroup().id, '/providers/Microsoft.Insights/dataCollectionRules/abstract-dcr?api-version=2023-03-11')]"
+        }
+      },
+      {
+        "name": "doubleRouteBlock",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Vendor already routed",
+        "toolTip": "The main rule or the family rule here already routes this vendor.",
+        "placeholder": "The main rule or the family rule already routes this vendor",
+        "visible": "[or(contains(string(coalesce(coalesce(basics('mainNow').properties, parse('{\"dataFlows\":\"\"}')).dataFlows, '')), 'Microsoft-ASimDhcpEventLogs'))]",
+        "constraints": {
+          "required": true,
+          "validations": [
+            {
+              "regex": "^.{0,0}$",
+              "message": "Nothing to type here."
+            },
+            {
+              "isValid": "[equals(1, 2)]",
+              "message": "abstract-dcr already routes this vendor. A second rule stores its events twice when Abstract sends to both. Use that rule, or remove the vendor from it before you deploy this one."
+            }
+          ]
+        }
+      },
+      {
         "name": "dce",
         "type": "Microsoft.Common.TextBox",
         "label": "Data Collection Endpoint",
-        "toolTip": "The endpoint the Abstract deployment created in this resource group.",
+        "toolTip": "Names the endpoint the Abstract deployment created in this resource group. The new rule receives on it. Keep abstract-dce unless that deployment used another name.",
         "defaultValue": "abstract-dce",
         "constraints": {
           "required": true,
@@ -58,7 +87,7 @@
         "name": "ruleName",
         "type": "Microsoft.Common.TextBox",
         "label": "Name of the new rule",
-        "toolTip": "Abstract sends to this rule through its own Azure Sentinel Destination.",
+        "toolTip": "Names the Data Collection Rule this template creates. Keep the name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination.",
         "defaultValue": "abstract-dcr-asim-dhcp",
         "constraints": {
           "required": true,
@@ -71,7 +100,7 @@
         "name": "principalId",
         "type": "Microsoft.Common.TextBox",
         "label": "Abstract app Object ID (optional)",
-        "toolTip": "The service principal Object ID of the app Abstract signs in as (Entra ID, Enterprise applications, the app, Object ID). It gets Monitoring Metrics Publisher on this rule only. Empty skips the grant.",
+        "toolTip": "Takes the Object ID of the app Abstract signs in as: Entra ID > Enterprise applications > the app > Object ID, not the client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nothing else. Empty skips the grant, and Abstract gets HTTP 403 until you grant it.",
         "defaultValue": "",
         "constraints": {
           "required": false,
@@ -84,8 +113,40 @@
         "name": "errors",
         "type": "Microsoft.Common.CheckBox",
         "label": "Send this rule's ingestion errors to DCRLogErrors",
-        "toolTip": "Recommended: the health rule Ingestion errors reads them.",
+        "toolTip": "Adds a diagnostic setting that writes the rule's refused events to DCRLogErrors. Keep it ticked, because Azure accepts events before it checks them and the health rule Ingestion errors reads that table. You pay for the error rows alone.",
         "defaultValue": true
+      },
+      {
+        "name": "fallback",
+        "type": "Microsoft.Common.DropDown",
+        "label": "Fallback table (AbstractEventLogs_CL)",
+        "toolTip": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped.",
+        "defaultValue": "When no vendor table takes the event (recommended)",
+        "constraints": {
+          "allowedValues": [
+            {
+              "label": "When no vendor table takes the event (recommended)",
+              "value": "whenNeeded"
+            },
+            {
+              "label": "Always, as well as the vendor table",
+              "value": "always"
+            },
+            {
+              "label": "Off: events no vendor table takes are not stored",
+              "value": "off"
+            }
+          ]
+        }
+      },
+      {
+        "name": "fallbackOff",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": "[equals(basics('fallback'), 'off')]",
+        "options": {
+          "icon": "Warning",
+          "text": "Off: an event of this rule that no vendor table takes is dropped and stored nowhere. Use When no vendor table takes the event to keep it in AbstractEventLogs_CL."
+        }
       }
     ],
     "steps": [],
@@ -95,7 +156,8 @@
       "dataCollectionEndpointName": "[basics('dce')]",
       "name": "[basics('ruleName')]",
       "principalId": "[basics('principalId')]",
-      "enableDcrErrorLogs": "[basics('errors')]"
+      "enableDcrErrorLogs": "[basics('errors')]",
+      "fallbackTable": "[basics('fallback')]"
     }
   }
 }

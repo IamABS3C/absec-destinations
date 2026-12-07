@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. Remove items with the installer's remove command, abstract-sentinel remove."
         }
       },
       {
@@ -25,14 +25,14 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Region: choose the region of your Microsoft Sentinel workspace."
+          "text": "Region: choose the region of your Microsoft Sentinel workspace. Azure refuses a Data Collection Rule or endpoint in another region."
         }
       },
       {
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "The Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -51,14 +51,31 @@
             "name": "enableRule",
             "type": "Microsoft.Common.CheckBox",
             "label": "Turn the rule on now",
-            "toolTip": "Off installs it disabled, to review first: Microsoft Sentinel, Analytics, the rule, Enable.",
+            "toolTip": "Turns the rule on as it installs. Leave it off to review the rule, then enable it under Microsoft Sentinel > Analytics. A rule that is on in the workspace now stays on: this form never turns a rule off.",
             "defaultValue": false
+          },
+          {
+            "name": "ruleNow",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(basics('workspace').id, '/providers/Microsoft.SecurityInsights/alertRules/8c0dfe7d-54e5-5356-8616-1709a3724040?api-version=2024-09-01')]"
+            }
+          },
+          {
+            "name": "ruleOnNow",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(coalesce(coalesce(steps('options').ruleNow.properties, parse('{\"enabled\":\"\"}')).enabled, bool('false')), true)]",
+            "options": {
+              "icon": "Info",
+              "text": "This rule is on in the workspace now, so it stays on."
+            }
           },
           {
             "name": "vendors",
             "type": "Microsoft.Common.DropDown",
             "label": "Vendor tables Abstract fills here",
-            "toolTip": "So the query also reads the vendor tables Abstract writes in this workspace. None reads AbstractEventLogs_CL and the ASim tables only.",
+            "toolTip": "Lists the vendor tables Abstract fills in this workspace, so the query reads them too. Pick the same vendors as the Abstract deployment, because one left out is missed. None reads AbstractEventLogs_CL and the ASim tables alone.",
             "multiselect": true,
             "selectAll": true,
             "defaultValue": [],
@@ -134,7 +151,7 @@
     "outputs": {
       "workspace": "[basics('workspace').name]",
       "location": "[location()]",
-      "enableRule": "[steps('options').enableRule]",
+      "enableRule": "[or(steps('options').enableRule, equals(coalesce(coalesce(steps('options').ruleNow.properties, parse('{\"enabled\":\"\"}')).enabled, bool('false')), true))]",
       "enabledNativeVendors": "[coalesce(steps('options').vendors, parse('[]'))]"
     }
   }

@@ -110,10 +110,23 @@ param excludeAsimFromAbstractTable bool = false
 @description('A KQL condition over the Abstract stream selecting events that one of your additionalDataFlows stores. Those events are written by no ASIM dataflow and never go to the lake table, and with excludeAsimFromAbstractTable on they are also kept out of the Abstract table, so each is stored once, in the additionalDataFlows table. It must match exactly what that dataflow takes, or events are lost or stored twice. Empty (default) changes nothing. Set by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.')
 param asimExcludeKql string = ''
 
+@description('Which events also go to the fallback table (the Abstract table, customTableName). whenNeeded: only events no ASIM dataflow, vendor table or lake takes. always: every event, as well as its other table. off: none; an event nothing else takes is dropped, and the table stays empty (it is still created, because content queries name it). Empty (default) keeps what excludeAsimFromAbstractTable says: on is whenNeeded, off is always, so a redeploy without this value changes nothing. Find: Logs, query the Abstract table. Default: empty. Example: whenNeeded.')
+@allowed([
+  ''
+  'whenNeeded'
+  'always'
+  'off'
+])
+param fallbackTable string = ''
+
+@description('A KQL condition over the Abstract stream selecting the events your additionalDataFlows store, used only to keep them out of the fallback table when fallbackTable is whenNeeded. Empty (default) uses asimExcludeKql. Set by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.')
+param fallbackExcludeKql string = ''
+
 @description('Name of a second custom table on the Auxiliary (lake-only) plan, for events nothing in Sentinel reads, for example AbstractLake_CL. Empty (default) turns the lake route off. Lake rows cost data lake ingestion and processing (about 0.15 USD per GB at eastus list price against 4.30 in the analytics tier) and are searchable with KQL in the data lake, but analytics rules, ASIM parsers and custom detections do not run on them.')
 param lakeTableName string = ''
 
-@description('ACS event categories to send to the lake table instead of the Abstract table, for example [\'network\', \'dns\']. An event matches when its event.category contains one of them. Events an ASIM dataflow takes never go to the lake. Empty (default) turns the lake route off.')
+@description('ACS event categories to send to the lake table instead of the Abstract table, for example [\'network\', \'dns\']. An event matches when its event.category contains one of them. Events an ASIM dataflow takes never go to the lake. Empty (default) turns the lake route off. At most 20; each adds to the rule\'s transformation, which Azure caps at 15,360 characters.')
+@maxLength(20)
 param lakeCategories array = []
 
 @description('Total retention of the lake table in days (30 to 4383).')
@@ -121,7 +134,7 @@ param lakeCategories array = []
 @maxValue(4383)
 param lakeRetentionDays int = 365
 
-@description('Retention of the Abstract table in days. 0 (default) sends no retention, so an existing table keeps its retention and a new table uses the workspace default. A value shortens or lengthens the table\'s total retention; shortening deletes data older than the new value.')
+@description('Retention of the Abstract table in days. 0 (default) sends no retention, so an existing table keeps its retention and a new table uses the workspace default. A value shortens or lengthens the table\'s total retention; shortening deletes data older than the new value. It cannot be below the workspace retention: with a new workspace a lower value is raised to workspaceRetentionDays.')
 @minValue(0)
 @maxValue(4383)
 param customTableRetentionDays int = 0
@@ -133,7 +146,7 @@ param customTablePlan string = 'Keep'
 @description('Extra tables to create before the Data Collection Rule, for dataflows passed in additionalDataFlows (for example a vendor table such as OktaV2_CL). Each item is {name, columns}, columns in Log Analytics table format. Empty (default) creates none. Used by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.')
 param additionalTables array = []
 
-@description('Extra DCR dataflows on the Abstract stream, each {transformKql, outputStream}. They read the same Custom-<table> stream as the catch-all and do not change what the catch-all keeps. Empty (default) adds none. Azure allows at most 20 dataflows per DCR, counting the catch-all, the ASIM routes and the lake route. Used by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.')
+@description('Extra DCR dataflows on the Abstract stream, each {transformKql, outputStream}. They read the same Custom-<table> stream as the fallback dataflow and do not change what the fallback dataflow keeps. Empty (default) adds none. Azure allows at most 20 dataflows per DCR, counting the fallback dataflow, the ASIM routes and the lake route. Used by the Abstract Security for Microsoft Sentinel solution; leave empty when deploying this template on its own.')
 param additionalDataFlows array = []
 
 @description('Microsoft-* output streams written by other Data Collection Rules of the same deployment (the Abstract Security for Microsoft Sentinel solution\'s lane family rules), so the new workspace\'s tables are waited for once, before any rule. Empty (default) waits only for this rule\'s own streams.')
@@ -177,7 +190,11 @@ var customTableArmColumns = [for col in effectiveTableColumns: {
 // customTablePlan 'Keep' sends no plan, so Azure keeps an existing table's plan (Analytics for a new table).
 var customTablePlanProperty = customTablePlan == 'Keep' ? {} : { plan: customTablePlan }
 // customTableRetentionDays 0 sends no retention, so a redeploy never shortens an existing table's retention.
-var customTableRetentionProperty = customTableRetentionDays > 0 ? { totalRetentionInDays: customTableRetentionDays } : {}
+// A table's total retention may not be below its interactive retention, which follows the workspace's. With a new workspace
+// the total is raised to the workspace retention (round 7, lab evidence 550-a5: 60 days on a 120-day workspace failed with
+// "The specified total retention 60 is smaller than the retention 120"). For an existing workspace the form checks it.
+var customTableTotalRetention = createWorkspace ? max(customTableRetentionDays, workspaceRetentionDays) : customTableRetentionDays
+var customTableRetentionProperty = customTableRetentionDays > 0 ? { totalRetentionInDays: customTableTotalRetention } : {}
 var effectiveStreamColumns = useGeneratedSchema ? generatedSchema.streamColumns : tableColumns
 var effectiveTransformKql = useGeneratedSchema ? generatedSchema.transformKql : transformKql
 
@@ -203,27 +220,38 @@ var asimFlows = [for route in enabledAsimRoutes: {
 // the ASIM routes take (when excludeAsimFromAbstractTable is on) and what the lake takes. Spliced in after `source`.
 var lakeEnabled = !empty(lakeTableName) && !empty(lakeCategories) && useGeneratedSchema
 var asimAny = empty(enabledAsimRoutes) ? 'false' : '(${join(map(enabledAsimRoutes, route => route.selectedFlag), ' or ')})'
-var excludeAsim = excludeAsimFromAbstractTable && !empty(enabledAsimRoutes)
+// The fallback table: whenNeeded keeps out what another table takes, always keeps everything, off writes nothing to it.
+// Empty fallbackTable keeps the earlier behaviour of excludeAsimFromAbstractTable (on: whenNeeded, off: always).
+var effectiveFallback = empty(fallbackTable) ? (excludeAsimFromAbstractTable ? 'whenNeeded' : 'always') : fallbackTable
+var storeOnce = effectiveFallback == 'whenNeeded'
+var excludeAsim = storeOnce && !empty(enabledAsimRoutes)
 // Events an additionalDataFlows lane stores (asimExcludeKql): no ASIM dataflow and no lake for them, and with store-once
 // on, no Abstract table either. Dropped explicitly, because an ASIM selection flag is false for an event no route maps.
-// The lane selection is computed once, as the _lane column, so the catch-all and lake transforms carry its text one time
+// The lane selection is computed once, as the _lane column, so the fallback dataflow and lake transforms carry its text one time
 // only (Azure caps a transformKql at 15,360 characters).
 var laneNotClause = empty(asimExcludeKql) ? '' : ' and not(_lane)'
 // Store-once keeps lane events out of the Abstract table whether or not an ASIM route is on.
-var excludeLane = excludeAsimFromAbstractTable && !empty(asimExcludeKql) && useGeneratedSchema
+// fallbackExcludeKql, when it differs from asimExcludeKql, is its own column (_fb): it only keeps events out of the
+// fallback table and never changes what the ASIM routes or the lake take.
+var fallbackOwnSelection = !empty(fallbackExcludeKql) && fallbackExcludeKql != asimExcludeKql
+var excludeLane = storeOnce && (!empty(asimExcludeKql) || fallbackOwnSelection) && useGeneratedSchema
 var needsSelection = excludeAsim || lakeEnabled || excludeLane
-var selectionParts = concat(empty(asimExcludeKql) ? [] : ['| extend _lane = (${asimExcludeKql})'], empty(enabledAsimRoutes) ? [] : map(enabledAsimRoutes, route => route.selectionKql), lakeEnabled ? [
+var selectionParts = concat(empty(asimExcludeKql) ? [] : ['| extend _lane = (${asimExcludeKql})'], fallbackOwnSelection ? ['| extend _fb = (${fallbackExcludeKql})'] : [], empty(enabledAsimRoutes) ? [] : map(enabledAsimRoutes, route => route.selectionKql), lakeEnabled ? [
   '| extend _lake_category = tolower(tostring(event.category))'
   '| extend _lake = (${join(map(lakeCategories, c => '_lake_category has \'${toLower(c)}\''), ' or ')}) and not(${asimAny})${laneNotClause}'
 ] : [])
-var selectionColumns = concat(empty(asimExcludeKql) ? [] : ['_lane'], empty(enabledAsimRoutes) ? [] : flatten(map(enabledAsimRoutes, route => concat([route.selectedFlag], route.tempColumns))), lakeEnabled ? [
+var selectionColumns = concat(empty(asimExcludeKql) ? [] : ['_lane'], fallbackOwnSelection ? ['_fb'] : [], empty(enabledAsimRoutes) ? [] : flatten(map(enabledAsimRoutes, route => concat([route.selectedFlag], route.tempColumns))), lakeEnabled ? [
   '_lake'
   '_lake_category'
 ] : [])
 var transformBody = substring(effectiveTransformKql, length('source\n'))
-// What the catch-all drops: what the ASIM routes take (store-once), the lake's events, and the lane events (store-once).
-var catchAllDrop = join(concat(excludeAsim ? [asimAny] : [], lakeEnabled ? ['_lake'] : [], excludeLane ? ['_lane'] : []), ' or ')
+// What the fallback dataflow drops: what the ASIM routes take (store-once), the lake's events, and the lane events (store-once).
+var catchAllDrop = join(concat(excludeAsim ? [asimAny] : [], lakeEnabled ? ['_lake'] : [], excludeLane ? [fallbackOwnSelection ? '_fb' : '_lane'] : []), ' or ')
 var catchAllTransformKql = needsSelection ? 'source\n${join(selectionParts, '\n')}\n| where not(${catchAllDrop})\n| project-away ${join(selectionColumns, ', ')}\n${transformBody}' : effectiveTransformKql
+// Azure refuses a dataflow whose transformation is longer than 15,360 characters (Azure Monitor service limits). Round 7:
+// the main flow and the lake flow grow with lakeCategories and the store-once selection, so check them here.
+var transformLimit = 15360
+var checkedCatchAllTransformKql = length(catchAllTransformKql) > transformLimit ? fail('The Abstract table\'s transformation would be ${length(catchAllTransformKql)} characters; Azure allows ${transformLimit}. Use fewer lakeCategories, ASIM schemas or vendor tables on this rule.') : catchAllTransformKql
 var lakeTransformKql = 'source\n${join(selectionParts, '\n')}\n| where _lake\n| project-away ${join(selectionColumns, ', ')}\n${transformBody}'
 var lakeStreamName = 'Custom-${lakeTableName}'
 var lakeFlows = lakeEnabled ? [
@@ -234,7 +262,7 @@ var lakeFlows = lakeEnabled ? [
     destinations: [
       logAnalyticsDestinationName
     ]
-    transformKql: lakeTransformKql
+    transformKql: length(lakeTransformKql) > transformLimit ? fail('The lake table\'s transformation would be ${length(lakeTransformKql)} characters; Azure allows ${transformLimit}. Use fewer lakeCategories.') : lakeTransformKql
     outputStream: lakeStreamName
   }
 ] : []
@@ -250,6 +278,23 @@ var extraFlows = [for flow in additionalDataFlows: {
   transformKql: flow.transformKql
   outputStream: flow.outputStream
 }]
+
+// The fallback dataflow, then every other route. fallbackTable off leaves the fallback dataflow out; a rule with no
+// dataflow at all is refused here, with words, instead of by Azure.
+var fallbackFlows = effectiveFallback == 'off' ? [] : [
+  {
+    streams: [
+      streamName
+    ]
+    destinations: [
+      logAnalyticsDestinationName
+    ]
+    transformKql: checkedCatchAllTransformKql
+    outputStream: streamName
+  }
+]
+var allDataFlows = concat(fallbackFlows, asimFlows, lakeFlows, extraFlows)
+var checkedDataFlows = empty(allDataFlows) ? fail('fallbackTable off leaves this Data Collection Rule with no dataflow, so nothing would be stored. Turn on ASIM schemas, a lake table or a vendor table, or use whenNeeded.') : allDataFlows
 
 // Stream name for a DCR-based custom table is always Custom-<table>.
 var streamName = 'Custom-${customTableName}'
@@ -396,18 +441,7 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2024-03-11' = {
         }
       ]
     }
-    dataFlows: concat([
-      {
-        streams: [
-          streamName
-        ]
-        destinations: [
-          logAnalyticsDestinationName
-        ]
-        transformKql: catchAllTransformKql
-        outputStream: streamName
-      }
-    ], asimFlows, lakeFlows, extraFlows)
+    dataFlows: checkedDataFlows
   }
   dependsOn: [
     customTable
@@ -473,7 +507,8 @@ output logStreamName string = streamName
 output rbacAssigned bool = !empty(principalId)
 #disable-next-line BCP318
 output tableWaitSeconds int = waitForTables ? tableWait.outputs.waitedSeconds : 0
-output dataFlowCount int = 1 + length(asimFlows) + length(lakeFlows) + length(extraFlows)
+output dataFlowCount int = length(fallbackFlows) + length(asimFlows) + length(lakeFlows) + length(extraFlows)
+output fallbackTable string = effectiveFallback
 
 output abstractSentinelOnboarding object = {
   azureMonitorDetails: {

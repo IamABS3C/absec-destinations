@@ -95,18 +95,19 @@ $script:ParameterGroups = @'
     "existingWorkspaceLocation", "tags", "principalId", "dataCollectionEndpointName", "dataCollectionRuleName",
     "customTablePlan", "customTableRetentionDays", "enableDcrErrorLogs", "deployDataPlane", "appMode",
     "appManagedIdentityResourceId", "appDisplayName", "appKeyVaultMode", "appKeyVaultName", "appSecretName"]},
-  {"group": "Routes and lane-family rules", "parameters": ["enableAsim", "asimSchemas", "excludeAsimFromAbstractTable",
+  {"group": "Routes and lane-family rules", "parameters": ["enableAsim", "asimSchemas", "excludeAsimFromAbstractTable", "fallbackTable",
     "lakeTableName", "lakeCategories", "lakeRetentionDays", "nativeVendors", "laneFamilies", "matchLaneKey", "oktaDomain",
     "excludeNativeVendorsFromAsim", "installContentHubSolutions"]},
   {"group": "Content", "parameters": ["deployContent", "deployDataConnectors", "deployParsers", "deployAnalyticsRules",
     "enabledAnalyticsRules", "deployHuntingQueries", "deployWorkbooks", "deployAutomationRules",
-    "enableAutomationRules"]},
+    "enableAutomationRules", "automationRuleOrder", "deployApiConnector"]},
   {"group": "Playbooks, Key Vault and playbook grants", "parameters": ["deployPlaybooks", "deployPlaybookAutomationRules",
     "abstractBaseUrl", "abstractVendorAccountId", "keyVaultSecretUri", "lookbackHours", "verdictConfidenceThreshold",
     "verdictCloseBenign", "keyVaultMode", "abstractApiKey",
     "keyVaultName", "keyVaultNameSuffix", "keyVaultSecretName", "grantPlaybookRoles", "grantPlaybookResponder",
     "grantPlaybookSecretsUser", "createAbstractDestination", "abstractDestinationName", "abstractDestinationActive",
-    "abstractIntegrationId", "abstractClientId", "abstractClientSecret", "abstractClientSecretUri"]}
+    "abstractIntegrationId", "abstractClientId", "abstractClientSecret", "abstractClientSecretUri",
+    "grantSentinelAutomationRole", "sentinelAutomationPrincipalId", "keepAbstractConnections", "keepAbstractConnectionsFor"]}
 ]
 '@ | ConvertFrom-Json
 

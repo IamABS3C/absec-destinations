@@ -5,17 +5,29 @@
     "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Cisco ASA, FortiGate and F5 ASM"
   },
   "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
     "name": {
       "type": "string",
       "metadata": {
-        "description": "Name of the new Data Collection Rule. Default abstract-dcr-csl-acs. Abstract sends to it through its own Azure Sentinel Destination."
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-csl-acs, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
       },
       "defaultValue": "abstract-dcr-csl-acs"
     },
     "location": {
       "type": "string",
       "metadata": {
-        "description": "Region of the workspace and the Data Collection Endpoint. Default: the resource group's region."
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
       },
       "defaultValue": "[resourceGroup().location]"
     },
@@ -23,41 +35,41 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Tags on the rule and the tables it creates."
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
       }
     },
     "mainRuleName": {
       "type": "string",
       "metadata": {
-        "description": "Name of your main Abstract Data Collection Rule, written as a tag on this rule. Default abstract-dcr."
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
       },
       "defaultValue": "abstract-dcr"
     },
     "dataCollectionEndpointName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Data Collection Endpoint the Abstract deployment created, in this resource group. Default abstract-dce."
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
       },
       "defaultValue": "abstract-dce"
     },
     "workspaceName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel workspace, in this resource group."
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
       }
     },
     "principalId": {
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Object ID of the Abstract app's service principal; empty skips the grant."
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
       }
     },
     "enableDcrErrorLogs": {
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Send the rule's ingestion errors to DCRLogErrors."
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
       }
     }
   },
@@ -368,13 +380,36 @@
         "type": "string"
       }
     ],
-    "flows": [
-      {
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
-        "outputStream": "Microsoft-CommonSecurityLog"
-      }
-    ],
-    "tables": []
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        }
+      ]
+    }
   },
   "resources": [
     {

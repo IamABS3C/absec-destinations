@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.47.16.16243",
-      "templateHash": "10724462555852345579"
+      "templateHash": "7160991347895044421"
     }
   },
   "parameters": {
@@ -1238,7 +1238,7 @@
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName'))]",
-      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-metrics-publisher', variables('monitoringMetricsPublisherRoleId'))]",
+      "name": "[if(equals(parameters('appDisplayName'), 'Abstract-Sentinel-App'), guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-metrics-publisher', variables('monitoringMetricsPublisherRoleId')), guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-metrics-publisher', variables('monitoringMetricsPublisherRoleId'), parameters('appDisplayName')))]",
       "properties": {
         "principalId": "[reference(resourceId('Microsoft.Resources/deploymentScripts', 'abstract-create-app'), '2023-08-01').outputs.spObjectId]",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
@@ -1254,7 +1254,7 @@
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName'))]",
-      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-monitoring-contributor', variables('monitoringContributorRoleId'))]",
+      "name": "[if(equals(parameters('appDisplayName'), 'Abstract-Sentinel-App'), guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-monitoring-contributor', variables('monitoringContributorRoleId')), guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dataCollectionRuleName')), 'abstract-app-monitoring-contributor', variables('monitoringContributorRoleId'), parameters('appDisplayName')))]",
       "properties": {
         "principalId": "[reference(resourceId('Microsoft.Resources/deploymentScripts', 'abstract-create-app'), '2023-08-01').outputs.spObjectId]",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringContributorRoleId'))]",
