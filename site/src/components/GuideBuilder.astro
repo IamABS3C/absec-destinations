@@ -8,7 +8,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const methods = [
   { id: 'portal', label: 'Deploy to Azure form', desc: 'Portal wizard with guided tabs and preflight checks.' },
   { id: 'installer', label: 'Guided installer', desc: 'abstract-sentinel PowerShell 7 menu and CLI tool.' },
-  { id: 'bicep', label: 'Bicep', desc: 'Infrastructure as code with main.bicep and Azure CLI.' },
+  { id: 'bicep', label: 'Infrastructure as code', desc: 'The Bicep source, main.bicep, with the Azure CLI.' },
   { id: 'manual', label: 'By hand', desc: 'Step-by-step portal and CLI setup for each resource.' },
 ];
 
@@ -17,7 +17,7 @@ const optionalSections = [
   { id: 'workbooks', label: 'Workbooks', defaultOn: true },
   { id: 'api-connector', label: 'Abstract API connector', defaultOn: false },
   { id: 'discovery', label: 'Discovery', defaultOn: false },
-  { id: 'source-coverage', label: 'Source coverage', defaultOn: false },
+  { id: 'source-coverage', label: 'Tables and routing', defaultOn: false },
   { id: 'troubleshooting', label: 'Troubleshooting', defaultOn: true },
 ];
 ---
@@ -129,7 +129,7 @@ const optionalSections = [
             <strong>Abstract app:</strong> provide the service principal <strong>Object ID</strong> (Enterprise applications &gt; Overview &gt; Object ID, not the Application client ID) so the deployment grants Monitoring Metrics Publisher on the Data Collection Rule.
           </li>
           <li>
-            <strong>Data collection:</strong> keep <code>abstract-dce</code>, <code>abstract-dcr</code>, and <code>enableDcrErrorLogs</code> enabled. Choose whether to enable <code>excludeAsimFromAbstractTable</code> to store each event once across ASIM or vendor tables.
+            <strong>Data collection:</strong> keep <code>abstract-dce</code>, <code>abstract-dcr</code>, and <code>enableDcrErrorLogs</code> enabled. Keep <strong>Fallback table (AbstractEventLogs_CL)</strong> on <strong>When needed</strong> to store each event once.
           </li>
           <li>
             <strong>ASIM, Data lake, and Vendor tables:</strong> turn on <code>enableAsim</code> or select vendor tables (such as <code>okta</code> or <code>csl-cef</code>) as needed. Leave analytics rules disabled at deploy time and enable the rules you want in <code>enabledAnalyticsRules</code>.
@@ -146,8 +146,14 @@ const optionalSections = [
           <code>abstract-sentinel</code> is one PowerShell 7.2+ tool with an interactive menu, full command-line flags, Azure CLI (<code>--engine cli</code>) or Az PowerShell (<code>--engine az</code>) engines, and built-in Sentinel Discovery.
         </p>
         <p class="guide-note">
-          <strong>Availability note:</strong> The one-line start scripts below publish into <code>destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/</code> in the next release. Until that publish arrives, use the current shell menus under <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/</code>.
+          <strong>Set the download address first.</strong> The one-line starts download from the release tag <code>abstract-sentinel-v1.1.0</code>, which is not published yet. Until it is, run the two lines for your shell first, in the same session, to download from the <code>main</code> branch.
         </p>
+        <p>Bash:</p>
+        <pre><code>{`RAW=https://raw.githubusercontent.com
+export ABSTRACT_SENTINEL_BASE="$RAW/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"`}</code></pre>
+        <p>PowerShell:</p>
+        <pre><code>{`$raw = 'https://raw.githubusercontent.com'
+$env:ABSTRACT_SENTINEL_BASE = "$raw/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"`}</code></pre>
         <h3>1. Start abstract-sentinel</h3>
         <p>In Azure Cloud Shell (Bash) or Linux/macOS (installs PowerShell 7.6.2 for the current user when missing):</p>
         <pre><code>curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash</code></pre>
@@ -166,7 +172,7 @@ abstract-sentinel diagnose --non-interactive</code></pre>
       </section>
 
       <section class="guide-section-block" data-method="bicep" hidden>
-        <h2>Method: Bicep</h2>
+        <h2>Method: Infrastructure as code (Bicep)</h2>
         <p>
           Clone the repository and deploy <code>main.bicep</code> in Incremental mode after reviewing <code>what-if</code> output.
         </p>
@@ -220,23 +226,29 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
       </section>
 
       <section class="guide-section-block" data-section="source-coverage" hidden>
-        <h2>Source coverage and routing options</h2>
+        <h2>Tables and routing options</h2>
         <p>
           Abstract normalizes events into the Abstract Common Schema (ACS) before sending them to the Data Collection Rule:
         </p>
         <ul>
-          <li><strong>Fallback table (<code>AbstractEventLogs_CL</code>):</strong> holds every ACS field for events not diverted by store-once rules.</li>
+          <li><strong>Fallback table (<code>AbstractEventLogs_CL</code>):</strong> holds every ACS field for the events no other table takes, or for every event, depending on <code>fallbackTable</code>.</li>
           <li><strong>Microsoft ASIM tables (<code>enableAsim</code>):</strong> maps activity events into eight normalized ASIM tables (<code>ASimAuthenticationEventLogs</code>, <code>ASimAuditEventLogs</code>, <code>ASimNetworkSessionLogs</code>, <code>ASimDnsActivityLogs</code>, <code>ASimWebSessionLogs</code>, <code>ASimProcessEventLogs</code>, <code>ASimFileEventLogs</code>, <code>ASimRegistryEventLogs</code>).</li>
           <li><strong>Vendor tables (<code>nativeVendors</code>):</strong> writes supported sources (such as Okta into <code>OktaV2_CL</code>, CEF into <code>CommonSecurityLog</code>, AWS CloudTrail into <code>AWSCloudTrail</code>) using Microsoft's connector schema. Past 20 dataflows, group vendor families into separate family DCRs with <code>laneFamilies</code>.</li>
-          <li><strong>Store each event once:</strong> enable <code>excludeAsimFromAbstractTable</code> (and keep <code>excludeNativeVendorsFromAsim=true</code>) so events stored in ASIM or vendor tables are not duplicated in <code>AbstractEventLogs_CL</code>.</li>
+          <li><strong>Store each event once:</strong> set <code>fallbackTable=whenNeeded</code> so events stored in ASIM or vendor tables are not duplicated in <code>AbstractEventLogs_CL</code>. The portal form and <code>abstract-sentinel</code> send it for a new setup; a Bicep or ARM deployment sets it itself.</li>
         </ul>
       </section>
 
       <section class="guide-section-block" data-section="workbooks" hidden>
         <h2>Workbooks</h2>
         <p>
-          Setting <code>deployWorkbooks=true</code> deploys the <strong>Abstract Security for Microsoft Sentinel</strong> workbook under <strong>Microsoft Sentinel &gt; Workbooks &gt; My workbooks</strong> (with eight tabs: overview, sources and coverage, data health, security activity, detections and response, cost and volume, compare workspaces, and how to use).
+          Setting <code>deployWorkbooks=true</code> (the default) installs four workbooks that link to each other, under <strong>Microsoft Sentinel &gt; Workbooks &gt; My workbooks</strong>. Each title starts with <strong>Abstract Security for Microsoft Sentinel</strong>:
         </p>
+        <ul>
+          <li><strong>Operations:</strong> whether Abstract data is arriving and healthy.</li>
+          <li><strong>Detection &amp; Response:</strong> rules with MITRE ATT&amp;CK, firing and silent rules, response times, and automation.</li>
+          <li><strong>Cost &amp; Value:</strong> billable volume, table plans, duplicate data, and commitment tiers.</li>
+          <li><strong>Discovery &amp; Assessment:</strong> inventory, SOC scorecard, portability, and source coverage. It works with or without Abstract data.</li>
+        </ul>
       </section>
 
       <section class="guide-section-block" data-section="playbooks" hidden>
@@ -258,11 +270,12 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
       <section class="guide-section-block" data-section="api-connector" hidden>
         <h2>Abstract API connector</h2>
         <p>
-          The <strong>Abstract Security API connector</strong> is the Logic Apps custom connector (<code>Microsoft.Web/customApis</code>) that the three playbooks (<code>Abstract-Enrich-Incident</code>, <code>Abstract-Verdict</code>, and <code>Abstract-Tune-At-Source</code>) call the Abstract API through.
+          The <strong>Abstract Security (API connector)</strong> data connector polls the Abstract API for insights, rules, volume, and response times, and writes them to <code>AbstractInsights_CL</code>, <code>AbstractRules_CL</code>, <code>AbstractVolume_CL</code>, and <code>AbstractMttx_CL</code>. Microsoft runs the poller, so there is nothing to host.
         </p>
         <ul>
-          <li><strong>Included with playbooks:</strong> deployed automatically when <code>deployPlaybooks=true</code>, or on its own from <code>_pieces/azure-destination-sentinel-solution/playbook-connector/azuredeploy.json</code> (inputs: <code>location</code> and <code>abstractBaseUrl</code>).</li>
-          <li><strong>Authentication:</strong> when <code>keyVaultMode</code> is <code>None</code> and <code>keyVaultSecretUri</code> is supplied, configure the Abstract API key on each playbook connection (<code>abstractsecurity-&lt;playbook&gt;</code>) and set <code>abstractVendorAccountId</code>.</li>
+          <li><strong>Install:</strong> included when <code>deployApiConnector=true</code> (the default), or on its own from <code>_pieces/azure-destination-sentinel-solution/api-connector/azuredeploy.json</code>.</li>
+          <li><strong>Connect:</strong> the tables stay empty until you open <strong>Microsoft Sentinel &gt; Data connectors &gt; Abstract Security (API connector)</strong>, enter your Abstract vendor account ID and API key, and select <strong>Connect</strong>.</li>
+          <li><strong>Not the playbooks' connector:</strong> the playbooks call Abstract through a separate Logic Apps custom connector, which <code>deployPlaybooks=true</code> installs.</li>
         </ul>
       </section>
 
@@ -272,8 +285,8 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
           Sentinel Discovery runs a non-modifying inventory of one Microsoft Sentinel workspace: tables and volumes, classic tables (<code>tableSubType == 'Classic'</code>), connectors, Data Collection Rules, agents, analytics rules, and settings.
         </p>
         <ul>
-          <li><strong>Portal or Azure CLI:</strong> deploy <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery</code> to write CSVs, an HTML report, and an optional inventory workbook to a storage account you own.</li>
-          <li><strong>Menu scripts:</strong> run <code>abstract-discovery-menu.sh</code> (Bash) or <code>abstract-discovery-menu.ps1</code> (PowerShell 7.2+) under <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/</code>.</li>
+          <li><strong>Deploy to Azure form:</strong> deploy <code>destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery</code> to write CSVs, an HTML report, and an optional inventory workbook to a storage account you own.</li>
+          <li><strong>Guided installer:</strong> run <code>abstract-sentinel --start discovery</code>, or <code>abstract-sentinel discovery inventory</code> and <code>abstract-sentinel discovery assessment</code>. The assessment includes the Source coverage queries: sources with no vendor connector, what is unparsed, and hosts that send no logs.</li>
         </ul>
       </section>
 
@@ -316,7 +329,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
     const methodLabels = {
       portal: 'Deploy to Azure form',
       installer: 'Guided installer (abstract-sentinel)',
-      bicep: 'Bicep',
+      bicep: 'Infrastructure as code',
       manual: 'By hand',
     };
     const sectionLabels = {
@@ -324,7 +337,7 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
       workbooks: 'Workbooks',
       'api-connector': 'Abstract API connector',
       discovery: 'Discovery',
-      'source-coverage': 'Source coverage',
+      'source-coverage': 'Tables and routing',
       troubleshooting: 'Troubleshooting',
     };
 
@@ -769,6 +782,11 @@ az ad sp show --id &lt;app-client-id&gt; --query id -o tsv</code></pre>
     .guide-body h2,
     .guide-body h3 {
       break-after: avoid;
+    }
+    .guide-body pre,
+    .guide-body pre code {
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere;
     }
     .guide-body pre,
     .guide-body table,

@@ -16,7 +16,7 @@ Deployment templates, step-by-step guides, and guided installers that set up the
 
 | Destination | What you deploy |
 |---|---|
-| <img src="shared/site-kit/icons/microsoft-sentinel.svg" width="28" height="28" alt=""><br>**[Microsoft Sentinel](destinations/microsoft-sentinel/README.md)** | One Azure deployment that prepares Microsoft Sentinel to receive Abstract data (a Data Collection Endpoint, the `AbstractEventLogs_CL` table, and a Data Collection Rule, in a new or existing workspace) and installs the Abstract content: a data connector page, the `ASim_AbstractEvent` parser, analytics rules installed disabled, hunting queries, a workbook, and playbooks. |
+| <img src="shared/site-kit/icons/microsoft-sentinel.svg" width="28" height="28" alt=""><br>**[Microsoft Sentinel](destinations/microsoft-sentinel/README.md)** | One Azure deployment that prepares Microsoft Sentinel to receive Abstract data (a Data Collection Endpoint, the `AbstractEventLogs_CL` table, and a Data Collection Rule, in a new or existing workspace) and installs the Abstract content: a data connector page, the `ASim_AbstractEvent` parser, analytics rules installed disabled, hunting queries, four workbooks, and playbooks. |
 | Sentinel Discovery | A non-modifying inventory of one Microsoft Sentinel workspace, written to a storage account you own or saved locally. |
 | <img src="shared/site-kit/icons/azure-event-hubs.svg" width="28" height="28" alt=""><br>**[Azure Event Hubs](destinations/azure-event-hubs/README.md)** | An Event Hubs namespace and one hub that Abstract delivers processed events into, with a Send SAS rule or an Azure RBAC grant. |
 
@@ -34,49 +34,31 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
 
 ## Quick start: Microsoft Sentinel
 
-1. Open **[Build your guide](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/build-guide/)** and pick one deployment method (Deploy to Azure form, `abstract-sentinel` installer, Bicep, or by hand) plus the optional sections you need, then print or save as PDF.
+1. Open **[Build your guide](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/build-guide/)** and pick one deployment method (Deploy to Azure form, `abstract-sentinel` installer, infrastructure as code, or by hand) plus the optional sections you need, then print or save as PDF.
 2. Deploy with **one Azure deployment** using the **Deploy to Azure** button above, Bicep (`main.bicep`), or the guided installer.
-3. For terminal deployments, use the current guided menu scripts (available now):
+3. For terminal deployments, use **`abstract-sentinel`**, one PowerShell 7 tool with an interactive menu, full command-line flags, Azure CLI or Az PowerShell support, and Sentinel Discovery built in.
 
-   Sentinel solution in Azure Cloud Shell (Bash) or any shell with the Azure CLI signed in:
-
-   ```bash
-   curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh && bash abstract-sentinel-menu.sh
-   ```
-
-   Sentinel solution in PowerShell 7.2 or later with the Azure CLI signed in:
-
-   ```powershell
-   Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1 -OutFile abstract-sentinel-menu.ps1; ./abstract-sentinel-menu.ps1
-   ```
-
-   Sentinel Discovery in Azure Cloud Shell (Bash) or PowerShell 7.2+:
-
-   ```bash
-   curl -fsSLO https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.sh && bash abstract-discovery-menu.sh
-   ```
-
-   ```powershell
-   Invoke-WebRequest https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-discovery/scripts/abstract-discovery-menu.ps1 -OutFile abstract-discovery-menu.ps1; ./abstract-discovery-menu.ps1
-   ```
-
-4. **`abstract-sentinel`** replaces both menus with one PowerShell 7 tool featuring an interactive menu, full command-line flags, Azure CLI or Az PowerShell support, and Sentinel Discovery built in.
-
-   > **Available after the next release.** Until `destinations/microsoft-sentinel/installer/` and `destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/` receive the next release, use the current menu scripts above.
+   > **Set the download address first.** The one-line starts download from the release tag `abstract-sentinel-v1.1.0`, which is not published yet. Until it is, the first two lines of each block below make it download from the `main` branch.
 
    In Azure Cloud Shell (Bash) or Linux/macOS (installs PowerShell 7 for the current user if missing):
 
    ```bash
+   RAW=https://raw.githubusercontent.com
+   export ABSTRACT_SENTINEL_BASE="$RAW/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"
    curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash
    ```
 
    In PowerShell 7.2 or later (Azure Cloud Shell PowerShell or local):
 
    ```powershell
+   $raw = 'https://raw.githubusercontent.com'
+   $env:ABSTRACT_SENTINEL_BASE = "$raw/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"
    irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
    ```
 
-5. To inspect a workspace before deploying, run **[Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/)** (via the portal button above or the Discovery menu scripts).
+   The earlier menu scripts (`abstract-sentinel-menu` and `abstract-discovery-menu`) hand every option over to `abstract-sentinel`.
+
+4. To inspect a workspace before deploying, run **[Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/)** (with the portal button above or `abstract-sentinel`).
 
 ## Documentation
 
@@ -86,8 +68,8 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
 | [Microsoft Sentinel](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/) | Overview, deploy methods, templates, presets, pieces, and workbooks |
 | [Build your guide](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/build-guide/) | Pick one method and optional sections, then save a tailored PDF |
 | [Guided installer](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/installer/) | `abstract-sentinel` PowerShell 7 menu, CLI flags, and Discovery |
-| [Setup walkthrough](https://iamabs3c.github.io/absec-destinations/sentinel-walkthrough/) | Every setup method step by step, with screenshots |
-| [Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/) | Non-modifying workspace inventory by form, CLI, script, or installer |
+| [Setup walkthrough](https://iamabs3c.github.io/absec-destinations/sentinel-walkthrough/) | The four setup methods step by step, with screenshots and ready-made PDFs |
+| [Sentinel Discovery](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/discovery/) | Non-modifying workspace inventory by form or installer, with the SOC assessment and Source coverage |
 | [Sentinel Troubleshooting](https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/troubleshooting/) | `DCRLogErrors`, `SentinelHealth`, HTTP 204 verification, classic tables, playbook roles, and fallback tables |
 | [Azure Event Hubs](https://iamabs3c.github.io/absec-destinations/azure-event-hubs/) | The Event Hub destination template, deploy methods, and troubleshooting |
 | [Planned destinations](https://iamabs3c.github.io/absec-destinations/coming-next/) | CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch |
@@ -97,7 +79,7 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
 ```
 destinations/
   microsoft-sentinel/
-    templates/    one folder per template (ARM, Bicep, portal forms, deploy.sh, README), plus _pieces and _modules
+    templates/    one folder per template (ARM, Bicep, portal forms, deploy.sh, README), plus _pieces, _modules and _cli
     guides/       the setup walkthrough, Sentinel Discovery, and two reference guides
     installer/    how to start the guided installer
   azure-event-hubs/
