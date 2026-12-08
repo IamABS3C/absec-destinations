@@ -3535,7 +3535,11 @@ function Invoke-AbsArmTableQuery {
         }
         if ($o -is [array] -and $o.Count -and $o[0] -isnot [psobject]) { $o -join ', ' } else { $o }
     }
+    # A filter that compares a field with text ([?(@.a.b == 'x')]) keeps only the rows whose field equals it; any other
+    # filter is taken as every element, as before.
+    $eq = [regex]::Match([string]$tr.tablePath, '^\$\.value\[\?\(@\.([\w.]+)\s*==\s*''([^'']*)''\)\]$')
     $rows = & $get $r.Json $tr.tablePath
+    if ($eq.Success) { $f = $eq.Groups[1].Value; $want = $eq.Groups[2].Value; $rows = @(@($r.Json.value) | Where-Object { [string](& $get $_ ('$.' + $f)) -eq $want }) }
     if ($rows -is [string]) { $rows = @() }
     return @(@($rows) | Where-Object { $null -ne $_ } | ForEach-Object { $row = $_; $h = [ordered]@{}; foreach ($c in $tr.columns) { $v = & $get $row $c.path; $h[$c.columnid] = if ($v -is [psobject] -and $v -isnot [string] -and $v -isnot [ValueType]) { $v | ConvertTo-Json -Depth 5 -Compress } else { $v } }; [pscustomobject]$h })
 }
