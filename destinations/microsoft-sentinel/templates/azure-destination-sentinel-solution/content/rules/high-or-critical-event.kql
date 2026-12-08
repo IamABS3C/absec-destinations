@@ -47,7 +47,7 @@ union isfuzzy=true
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = ProcessName, EventMessage = SyslogMessage, SrcIpAddr = HostIP,
             ActorUsername = "", AbstractInsightId = "", SourceTable = "Syslog", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
 // One alert per Abstract event: with ASIM on and store-once off an event is in AbstractEventLogs_CL and in its ASim table,
-// under the same id (round 7, review finding 9a). Rows with no Abstract id are never merged.
+// under the same id. Rows with no Abstract id are never merged.
 | extend _dedup = iff(isempty(AbstractInsightId), tostring(new_guid()), AbstractInsightId)
 | summarize arg_max(TimeGenerated, *) by _dedup
 | project TimeGenerated, AbstractSeverity, EventProduct, EventMessage, SrcIpAddr, ActorUsername, AbstractInsightId, SourceTable,
