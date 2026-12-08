@@ -9,7 +9,7 @@
   "parser": 1,
   "dataConnectors": 2,
   "tables": 40,
-  "dataCollectionRules": 4,
+  "dataCollectionRules": 3,
   "helperIdentities": 3
  },
  "items": {
@@ -856,22 +856,12 @@
   ],
   "dataCollectionRules": [
    {
-    "name": "Abstract-Api-DCR-<workspace name, first 47 characters>",
-    "input": "the API connector's streams; Connect does not use this rule",
-    "switch": "deployApiConnector, or the api-connector piece",
-    "flows": "one per Abstract API table, and one to ASimAlertEventLogs",
-    "leftover": {
-     "type": "Microsoft.Insights/dataCollectionRules",
-     "name": "[concat('Abstract-Api-DCR-', take(parameters('workspace'), 47))]"
-    },
-    "earlierVersion": "An earlier version named this rule Abstract-Api-DCR. A new install leaves that rule as it is."
-   },
-   {
     "name": "Microsoft-Sentinel-Abstract-Api-DCR-<first 12 characters of the workspace ID>",
     "input": "the API connector's poller",
     "switch": "Connect on the connector page; not the deployment",
     "flows": "one per Abstract API table, and one to ASimAlertEventLogs",
-    "leftover": "made by the portal, with the endpoint ASI-<workspace ID>; the installer's remove does not delete it"
+    "leftover": "made by the portal, with the endpoint ASI-<workspace ID>; the installer's remove does not delete it",
+    "earlierVersion": "An install made before this version also has the rule Abstract-Api-DCR-<workspace> (or Abstract-Api-DCR) and an endpoint named after the workspace. Connect never used them; they are harmless and can stay."
    },
    {
     "name": "<dataCollectionRuleName>, default abstract-dcr",
