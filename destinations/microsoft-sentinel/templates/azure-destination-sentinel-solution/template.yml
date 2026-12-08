@@ -49,7 +49,7 @@ permissions:
 - role: Microsoft Sentinel Automation Contributor
   where: The resource group, for the Azure Security Insights service principal (app id 98785600-1bb7-4fb9-b9fa-19afe2c8a360)
   why: 'Only with deployPlaybookAutomationRules: lets Sentinel automation rules run the playbooks. Grant it about
-    10 minutes before the deployment; the template does not grant it.'
+    10 minutes before the deployment, or let the deployment grant it with grantSentinelAutomationRole.'
 - role: Key Vault Secrets User and Microsoft Sentinel Responder
   where: The API-key secret (not the vault), and the workspace
   why: 'Each playbook''s managed identity, only with deployPlaybooks: update incidents (Responder). The Abstract API key
@@ -120,11 +120,11 @@ prerequisites:
   Firewall and Veeam App for the Syslog appliances, Microsoft''s Essentials solutions and Threat Intelligence (NEW)
   (content/content-hub-solutions.json, generated from the form''s VENDOR_SOLUTIONS and HUB_EXTRAS, each chosen from the
   vendor content inventory''s rule verdicts). The CEF sources, Cisco ASA/FortiGate/F5 ASM and Syslog appliances sets
-  installed in the lab with no data connector switched on (lab evidence 211). Only ids that are recorded install; skipped,
+  were installed in a test workspace with no data connector switched on. Only ids that are recorded install; skipped,
   never guessed, and listed in contentHubSkippedLanes: aws-vpcflow (AWS VPC Flow Logs is not in the Content hub catalog;
   its other solutions install), and asim-alert, asim-dhcp and asim-user-management, which have no vendor solution. A pure ARM resource cannot do the
   install: the catalog names a package by its contentId plus a hash of its version, so a template would have to pin a
-  version (lab evidence 204).'
+  version.'
 - 'One Abstract API key serves the destinations (createAbstractDestination), the playbooks and later automation: the
   secret keyVaultMode stores, output as abstractApiKeySecretUri for other automations to reuse.
   scripts/connect-abstract.sh creates or updates the main rule''s destination only; createAbstractDestination, or
@@ -152,9 +152,13 @@ prerequisites:
   family''s sources to it (the values are in laneDataCollectionRules). Events Abstract sends to a family rule that no
   lane selects are dropped there, and the main rule does not exclude a family''s vendors, so a source sent to both
   rules is stored twice.'
-- 'With deployPlaybookAutomationRules: grant Microsoft Sentinel Automation Contributor on this resource group to
-  Azure Security Insights (98785600-1bb7-4fb9-b9fa-19afe2c8a360, the same app in every tenant) about 10 minutes before,
-  or the deployment fails with "Missing required permissions for Microsoft Sentinel on the playbook resource".'
+- 'With deployPlaybookAutomationRules: Azure Security Insights (98785600-1bb7-4fb9-b9fa-19afe2c8a360, the same app in
+  every tenant) needs Microsoft Sentinel Automation Contributor on this resource group, granted about 10 minutes before
+  or by this deployment (grantSentinelAutomationRole). The portal form leaves the two playbook automation rules out
+  when it finds no such grant and you do not ask it to grant one. A deployment from the command line does what its
+  parameters say: without the role, the nested deployment abstract-sentinel-playbook-automation fails with "Missing
+  required permissions for Microsoft Sentinel on the playbook resource" and the deployment ends Failed, while
+  everything else it deploys, the playbooks included, is created. Grant the role and run it again to add the two rules.'
 parameters:
 - name: location
   type: string
@@ -592,8 +596,10 @@ parameters:
   description: 'Installs the automation rules Run ASTRO Verdict and Tune at source, on or off as enableAutomationRules
     says. It needs deployPlaybooks. Azure Security Insights (app 98785600-1bb7-4fb9-b9fa-19afe2c8a360) must also hold
     Microsoft Sentinel Automation Contributor on this resource group, granted about 10 minutes earlier. Leave it off
-    until that role is granted, because without it the deployment fails with Missing required permissions for
-    Microsoft Sentinel on the playbook resource. You check the grant under this group > Access control (IAM). The
+    until that role is granted, or grant it here with grantSentinelAutomationRole. The portal form leaves these two
+    rules out when the role is missing. From the command line, without the role these two rules fail with Missing
+    required permissions for Microsoft Sentinel on the playbook resource and the deployment ends Failed, while
+    everything else it deploys is created. You check the grant under this group > Access control (IAM). The
     default is false.'
   default: false
   example: true
@@ -779,7 +785,7 @@ parameters:
   description: 'Mixes text into the generated vault name (keyVaultMode Create with keyVaultName empty), so a redeploy
     gets a new name. Leave it empty, the default, to keep the name earlier runs generated, because the playbooks and
     destinations point at that vault. Purge protection keeps a deleted vault''s name for 7 days. A rerun in the same
-    resource group re-created a deleted vault under its old name in the lab. Set it, for example to 2, when Azure
+    resource group can re-create a deleted vault under its old name. Set it, for example to 2, when Azure
     refuses the generated name with VaultAlreadyExists. Deleted vaults are listed under Key vaults > Manage deleted
     vaults.'
   default: ''

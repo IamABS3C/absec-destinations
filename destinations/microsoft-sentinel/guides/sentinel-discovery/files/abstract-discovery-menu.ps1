@@ -19,7 +19,7 @@ $base = if ($env:ABSTRACT_SENTINEL_BASE) { $env:ABSTRACT_SENTINEL_BASE } else { 
 $i = [array]::IndexOf([string[]]@($args | ForEach-Object { "$_" }), '-TemplateBase')
 if ($i -ge 0 -and $i + 1 -lt $args.Count) { $base = [string]$args[$i + 1] }
 if (-not $base -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../../_cli/abstract-sentinel/manifest.json'))) { $base = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path }
-if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.1.0/destinations/microsoft-sentinel/templates' }
+if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.2.0/destinations/microsoft-sentinel/templates' }
 if (-not (Get-Module -ListAvailable -Name AbstractSentinel)) {
     $env:ABSTRACT_SENTINEL_BASE = $base
     $env:ABSTRACT_SENTINEL_NO_START = '1'

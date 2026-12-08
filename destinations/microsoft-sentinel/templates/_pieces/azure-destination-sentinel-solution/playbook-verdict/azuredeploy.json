@@ -664,7 +664,7 @@
         "parentId": "[resourceId('Microsoft.Web/customApis', 'Abstract-Security-API')]",
         "contentId": "02d74bbc-67a2-54b0-96af-3c883a31ceb2",
         "kind": "LogicAppsCustomConnector",
-        "version": "4.2.0",
+        "version": "4.2.1",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",
@@ -1219,7 +1219,7 @@
                                                 "path": "/Incidents/Comment",
                                                 "body": {
                                                   "incidentArmId": "@triggerBody()?['object']?['id']",
-                                                  "message": "<h3>Abstract Security - ASTRO Verdict</h3><p><b>Verdict:</b> @{body('Get_verdict')?['verdict']} &nbsp; <b>Confidence:</b> @{body('Get_verdict')?['confidence']}% (threshold @{parameters('verdictConfidenceThreshold')}%)</p><p>@{coalesce(body('Get_verdict')?['summary'], '')}</p><p><b>Recommended actions:</b></p><pre>@{string(coalesce(body('Get_verdict')?['recommended_actions'], json('[]')))}</pre><p><i>Events analyzed: @{coalesce(body('Get_verdict')?['total_events_analyzed'], 0)} \u00b7 IOCs enriched: @{coalesce(body('Get_verdict')?['iocs_enriched'], 0)} \u00b7 Abstract insight @{outputs('Get_Abstract_insight_id')}</i></p>"
+                                                  "message": "<h3>Abstract Security - ASTRO Verdict</h3><p><b>Verdict:</b> @{body('Get_verdict')?['verdict']} &nbsp; <b>Confidence:</b> @{body('Get_verdict')?['confidence']}% (threshold @{parameters('verdictConfidenceThreshold')}%)</p><p>@{coalesce(body('Get_verdict')?['summary'], '')}</p>@{if(empty(coalesce(body('Get_verdict')?['recommended_actions'], json('[]'))), '', concat('<p><b>Recommended actions:</b></p><pre>', string(body('Get_verdict')?['recommended_actions']), '</pre>'))}<p><i>Events analyzed: @{coalesce(body('Get_verdict')?['total_events_analyzed'], 0)} \u00b7 IOCs enriched: @{coalesce(body('Get_verdict')?['iocs_enriched'], 0)} \u00b7 Abstract insight @{outputs('Get_Abstract_insight_id')}</i></p>"
                                                 },
                                                 "retryPolicy": {
                                                   "type": "exponential",
@@ -1752,7 +1752,7 @@
         "parentId": "[resourceId('Microsoft.Logic/workflows', 'Abstract-Verdict')]",
         "contentId": "2a1b7c52-3c8d-5d9e-af21-b2c3d4e5f607",
         "kind": "Playbook",
-        "version": "4.2.0",
+        "version": "4.2.1",
         "source": {
           "kind": "Solution",
           "name": "Abstract Security for Microsoft Sentinel",
