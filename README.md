@@ -38,21 +38,15 @@ CrowdStrike, Palo Alto Cortex XSIAM, Splunk, Elastic, and OpenSearch are planned
 2. Deploy with **one Azure deployment** using the **Deploy to Azure** button above, Bicep (`main.bicep`), or the guided installer.
 3. For terminal deployments, use **`abstract-sentinel`**, one PowerShell 7 tool with an interactive menu, full command-line flags, Azure CLI or Az PowerShell support, and Sentinel Discovery built in.
 
-   > **Set the download address first.** The one-line starts download from the release tag `abstract-sentinel-v1.1.0`, which is not published yet. Until it is, the first two lines of each block below make it download from the `main` branch.
-
    In Azure Cloud Shell (Bash) or Linux/macOS (installs PowerShell 7 for the current user if missing):
 
    ```bash
-   RAW=https://raw.githubusercontent.com
-   export ABSTRACT_SENTINEL_BASE="$RAW/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"
    curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash
    ```
 
    In PowerShell 7.2 or later (Azure Cloud Shell PowerShell or local):
 
    ```powershell
-   $raw = 'https://raw.githubusercontent.com'
-   $env:ABSTRACT_SENTINEL_BASE = "$raw/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates"
    irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
    ```
 
