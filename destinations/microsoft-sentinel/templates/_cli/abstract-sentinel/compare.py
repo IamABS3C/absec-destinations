@@ -277,10 +277,13 @@ def coverage_html(c, e, v):
                "happens to these tables after 2026-09-14:</p><ul>" +
                "".join(f"<li><a href='{e(s['url'])}'>{e(s['who'])}</a> (page dated {e(s['page_date'])}, read {e(s['retrieved'])}) says "
                        f"{e(s['says'])}.</li>" for s in cl["microsoft_sources"]) + "</ul>" +
-               (table(["Table", "Plan", "Retention (days)"], [[e(str(x["table"])), e(str(x["plan"])), e(str(x["retention_days"]))] for x in cl["tables"]])
+               (table(["Table", "Plan", "Retention (days)"], [[e(str(x[k])) if x[k] is not None else "not stated" for k in ("table", "plan", "retention_days")]
+                                                               for x in cl["tables"]])
                 if cl["tables"] else f"<p>No classic custom table: all {cl['custom_tables_checked']['value']} custom tables here are fed through a "
                                      "data collection rule. <span class='lab measured'>Measured</span></p>"))
-    ctl = "".join(f"<li>{e(k)}: control returned {e(str(x['result']))}" + (" (the data it reads is absent, so the empty result is real)" if x["result"] == 0 else "")
+    ctl = "".join(f"<li>{e(k)}: " + ("the control could not run, so the empty result is unconfirmed" if x["result"] is None
+                                      else f"control returned {e(str(x['result']))}")
+                  + (" (the data it reads is absent, so the empty result is real)" if x["result"] == 0 else "")
                   + "</li>" for k, x in c.get("empty_controls", {}).items())
     return [
         "<h2>Source coverage</h2>",
@@ -302,6 +305,37 @@ def coverage_html(c, e, v):
         classic,
         ("<p class='small'>Empty results and their controls:</p><ul class='small'>" + ctl + "</ul>") if ctl else "",
     ]
+
+
+# The Phased plan's "Move first" counts, in words: (singular, plural, verb after the count or "").
+MOVE_FIRST_WORDS = {"custom_rules": ("custom rule", "custom rules", ""), "hunting_queries": ("hunting query", "hunting queries", ""),
+                    "automation_rules": ("automation rule", "automation rules", ""), "playbooks": ("playbook", "playbooks", ""),
+                    "microsoft_only_rules_that_stay": ("Microsoft-only rule", "Microsoft-only rules", "stay")}
+
+
+def move_first_words(m, e):
+    """A step's "Move first": its sentence as given, or its counts as words with the step's label as the report's badge,
+    e.g. "6 custom rules, 4 hunting queries and 3 automation rules Measured". The JSON keeps the dict."""
+    if not isinstance(m, dict):
+        return e(str(m))
+    parts = []
+    for k, n in m.items():
+        if k == "label":
+            continue
+        one, many, verb = MOVE_FIRST_WORDS.get(k, (k.replace("_", " "), k.replace("_", " "), ""))
+        if n is None:
+            txt = f"{many}: no data"
+        elif n == 0:
+            txt = f"no {many}"
+        else:
+            n = int(n) if float(n).is_integer() else n
+            txt = f"{n} {one if n == 1 else many}" + (f" {verb + ('s' if n == 1 else '')}" if verb else "")
+        parts.append(e(txt))
+    words = (", ".join(parts[:-1]) + " and " + parts[-1]) if len(parts) > 1 else "".join(parts) or "Nothing"
+    words = words[:1].upper() + words[1:]
+    lab = m.get("label") or ""
+    # The same badge v() puts after a labelled value.
+    return words + (f" <span class='lab {e(lab.split()[0].lower())}'>{e(lab)}</span>" if lab else "")
 
 
 def table(head, rows):
@@ -334,7 +368,7 @@ def page(a):
         "<h2>Scenarios</h2>", table(["Scenario", "GB a day, Analytics", "GB a day, Auxiliary", "USD a month", "Change", "What changes"],
                                     [[e(s["scenario"]), v(s["gb_a_day_analytics"]), v(s["gb_a_day_auxiliary"]), v(s["usd_a_month"]), v(s["change_vs_today"]), e(s["changes"])] for s in a["scenarios"]]),
         "<h3>Phased plan</h3>", table(["Step", "Do", "Volume it affects (GB a day)", "Move first"],
-                                      [[str(p["step"]), e(p["do"]), v(p["affects_gb_a_day"]), e(json.dumps(p["move_first"]) if isinstance(p["move_first"], dict) else p["move_first"])] for p in a["phased"]]),
+                                      [[str(p["step"]), e(p["do"]), v(p["affects_gb_a_day"]), move_first_words(p["move_first"], e)] for p in a["phased"]]),
         "<h2>Routing options per source family</h2>", table(["Family", "GB a day", "Analytics", "Basic", "Auxiliary", "Data lake", "Enabled rules reading it", "Gives up"],
             [[e(r["family"]), v(r["gb_a_day"]), v(r["usd_a_month"]["Vendor or ASIM table, Analytics"]), v(r["usd_a_month"]["Basic plan"]),
               v(r["usd_a_month"]["Auxiliary plan"]), v(r["usd_a_month"]["Data lake tier only"]), v(r["enabled_rules_reading_it"]), e(r["gives_up"] or "")] for r in a["routing"]]),
