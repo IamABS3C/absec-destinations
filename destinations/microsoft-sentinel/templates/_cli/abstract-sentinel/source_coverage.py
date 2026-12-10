@@ -469,7 +469,7 @@ def assess(rows: list[dict], rules: list[dict], searches: list[dict], installed:
     recommended = [c for c in out if not c["next_step"].startswith("Keep") or c["collection_gap"]][:3]
     return {"sources": out, "recommended_next_steps": [{"source": c["source"],
                                                         "do": c["collection_gap"]["next_step"] if c["next_step"].startswith("Keep") else c["next_step"],
-                                                        "why": f"{gb(c['gb_a_day']['value'])} GB a day, {c['unparsed_pct']['value']}% unparsed, "
+                                                        "why": f"{gb(c['gb_a_day']['value'])} GB a day, {'unparsed share: no data' if c['unparsed_pct']['value'] is None else str(c['unparsed_pct']['value']) + '% unparsed'}, "
                                                                f"{c['blast_radius']['users']} users and {c['blast_radius']['hosts']} hosts touched, "
                                                                f"{c['rules_reading_it']['value']} analytics rules read it",
                                                         "label": "Measured"} for c in recommended]}
