@@ -46,7 +46,10 @@ import source_coverage as sc  # noqa: E402  (the Source coverage tab's recogniti
 AZ = shutil.which("az") or "az"
 CATALOG = json.loads(CATALOG_FILE.read_text())
 FACTS = json.loads(FACTS_FILE.read_text())
-PARAMETER_SOURCES = ["Azure Retail Prices API, eastus", "entered by you", "entered by you", "time range"]
+# Where each model value comes from when the run is not given it, and the option that sets it.
+DEFAULT_SOURCES = {"PricePerGB": "Azure Retail Prices API, eastus, the report's default", "ReductionPct": "the report's default",
+                   "KeepPct": "the report's default", "TimeRange": "time range"}
+OPTIONS = {"PricePerGB": "--price-per-gb", "ReductionPct": "--reduction-pct", "KeepPct": "--keep-pct"}
 METHOD = {"unparsed": "CEF: user, action and outcome all empty. Syslog: every field is in the message text. Custom tables: "
                       "rows with a RawData value. Forwarded Windows events: parsed by the agent.",
           "value_score": "35 for volume (against the largest source), 35 for the unparsed share, 30 for users and hosts touched "
@@ -86,17 +89,29 @@ def arm_list(rid, path, api):
     return (json.loads(r.stdout).get("value", []), None) if r.returncode == 0 else ([], r.stderr.strip()[-300:])
 
 
+def model_values(overrides):
+    """The catalog's model values with the run's options over them. The catalog itself is never changed."""
+    return {**CATALOG["defaults"], **{k: v for k, v in (overrides or {}).items() if v not in (None, "")}}
+
+
+def parameters(overrides):
+    """What the report states it used: each model value and where it came from."""
+    given = {k for k, v in (overrides or {}).items() if v not in (None, "")}
+    return {k: {"value": v, "label": "Modelled", "source": "entered by you" if k in given else DEFAULT_SOURCES.get(k, "the report's default")}
+            for k, v in model_values(overrides).items()}
+
+
 def run_catalog(ws_id, rid, days, overrides):
     sub = rid.split("/")[2]
-    CATALOG["defaults"].update(overrides)
+    d = model_values(overrides)
     out = {}
     for e in CATALOG["entries"]:
         if e["engine"] == "la":
-            rows, err, _ = gate.la(ws_id, gate.fill(e["query"], days, rid, sub), days)
+            rows, err, _ = gate.la(ws_id, gate.fill(e["query"], days, rid, sub, d), days)
         elif e["engine"] == "arg":
-            rows, err = gate.arg(sub, gate.fill(e["query"], days, rid, sub))
+            rows, err = gate.arg(sub, gate.fill(e["query"], days, rid, sub, d))
         elif e["engine"] == "arm":
-            rows, err = gate.arm(rid, json.loads(gate.fill(json.dumps(e["query"]), days, rid, sub)))
+            rows, err = gate.arm(rid, json.loads(gate.fill(json.dumps(e["query"]), days, rid, sub, d)))
         else:
             continue
         out[e["id"]] = {"rows": rows or [], "error": err, "title": e["title"], "next_step": e["next_step"]}
@@ -192,8 +207,7 @@ def assess(rid, days, overrides):
     coverage = source_coverage(ws, rid, days, res, rules, searches, installed, hub_catalog, tables)
     return {
         "workspace": rid, "days": days, "generated_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "parameters": {k: {"value": v, "label": "Modelled", "source": src} for (k, v), src in zip(CATALOG["defaults"].items(),
-                       PARAMETER_SOURCES)},
+        "parameters": parameters(overrides),
         "comparison": roles, "scenarios": scen, "phased": phased, "routing": routing, "portability": port, "scorecard": score,
         "duplication": dup, "source_coverage": coverage,
         "microsoft_facts": FACTS["microsoft_facts"],
@@ -338,6 +352,20 @@ def move_first_words(m, e):
     return words + (f" <span class='lab {e(lab.split()[0].lower())}'>{e(lab)}</span>" if lab else "")
 
 
+def priced_at(p):
+    """The model values the scenarios used, each with where it came from, e.g. "Priced at USD 4.3 a GB into Analytics
+    (Azure Retail Prices API, eastus, the report's default), 30% reduction (...) and 20% of raw events kept (...)"."""
+    def e(s):
+        return html.escape(s, quote=False)
+
+    def one(k, fmt):
+        x = p.get(k) or {}
+        return f"{fmt.format(e(str(x.get('value', CATALOG['defaults'].get(k)))))} ({e(x.get('source') or DEFAULT_SOURCES[k])})"
+    return ("Priced at " + one("PricePerGB", "USD {} a GB into Analytics") + ", " + one("ReductionPct", "{}% reduction") + " and "
+            + one("KeepPct", "{}% of raw events kept") + ". Auxiliary is priced at the Azure retail rate in the query. "
+            "Change them with --price-per-gb, --reduction-pct and --keep-pct.")
+
+
 def table(head, rows):
     e = html.escape
     return ("<table><tr>" + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>" +
@@ -365,7 +393,7 @@ def page(a):
         table(["Role", "Measured or modelled"],
               [[e(role), "<br>".join(f"{e(r['measure'])}: {v(r)}" for r in a["comparison"] if r["role"] == role)]
                for role in ("Data pipeline", "Detections", "SIEM storage", "SOC automation")]),
-        "<h2>Scenarios</h2>", table(["Scenario", "GB a day, Analytics", "GB a day, Auxiliary", "USD a month", "Change", "What changes"],
+        "<h2>Scenarios</h2>", f"<p class='small'>{priced_at(a.get('parameters') or {})}</p>", table(["Scenario", "GB a day, Analytics", "GB a day, Auxiliary", "USD a month", "Change", "What changes"],
                                     [[e(s["scenario"]), v(s["gb_a_day_analytics"]), v(s["gb_a_day_auxiliary"]), v(s["usd_a_month"]), v(s["change_vs_today"]), e(s["changes"])] for s in a["scenarios"]]),
         "<h3>Phased plan</h3>", table(["Step", "Do", "Volume it affects (GB a day)", "Move first"],
                                       [[str(p["step"]), e(p["do"]), v(p["affects_gb_a_day"]), move_first_words(p["move_first"], e)] for p in a["phased"]]),
@@ -388,8 +416,12 @@ body{background:var(--bg);color:var(--fg);font-family:Barlow,system-ui,sans-seri
 h1,h2,h3{font-family:'Barlow Semi Condensed',Barlow,sans-serif}h2{border-bottom:2px solid var(--pink);padding-bottom:4px;margin-top:32px}
 header{display:flex;gap:14px 28px;align-items:center;flex-wrap:wrap;border-bottom:4px solid #FF216B;padding-bottom:14px}
 header .logo{height:40px;width:auto;max-width:100%;flex:0 0 auto;display:block}header .logo-dark{display:none}
+header .logo.logo-dark{height:21.2px;padding:8.6px 11.3px 10.2px 10px;box-sizing:content-box}
 header .titles{flex:1 1 320px;min-width:0}header h1{margin:0;overflow-wrap:anywhere}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) header .logo-light{display:none}:root:not([data-theme="light"]) header .logo-dark{display:block}}header p{margin:0;opacity:.7}
+:root[data-theme="dark"] header .logo-light{display:none}:root[data-theme="dark"] header .logo-dark{display:block}
+h2,h3,h4{break-after:avoid;page-break-after:avoid}.keep{break-inside:avoid;page-break-inside:avoid}
+@media print{table{display:table;overflow:visible}tr,.card{break-inside:avoid;page-break-inside:avoid}}
 table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{color:var(--deep)}.lab{font-family:'JetBrains Mono',monospace;font-size:11px;padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
 .lab.measured{color:var(--teal);border-color:var(--teal)}
@@ -401,15 +433,28 @@ th{color:var(--deep)}.lab{font-family:'JetBrains Mono',monospace;font-size:11px;
             f"<style>{css}</style></head><body>" + "\n".join(parts) + "</body></html>\n")
 
 
-def main():
+def _number(lo, hi):
+    """An option's value as a plain decimal string within [lo, hi]: it is written into the queries, so nothing else passes."""
+    def check(text):
+        if not re.fullmatch(r"\d{1,6}(\.\d{1,6})?", text or "") or not lo <= float(text) <= hi:
+            raise argparse.ArgumentTypeError(f"a number from {lo:g} to {hi:g}, such as {hi / 2:g} (got '{text}')")
+        return text
+    return check
+
+
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--workspace-resource", required=True)
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--out-dir", type=Path, default=Path("."))
-    ap.add_argument("--price-per-gb")
-    ap.add_argument("--reduction-pct")
-    ap.add_argument("--keep-pct")
-    a = ap.parse_args()
+    ap.add_argument("--price-per-gb", type=_number(0, 1000), help="USD a GB into Analytics (default 4.3)")
+    ap.add_argument("--reduction-pct", type=_number(0, 100), help="percent of volume removed before ingest (default 30)")
+    ap.add_argument("--keep-pct", type=_number(0, 100), help="percent of raw events kept in Sentinel in scenario 2 (default 20)")
+    return ap.parse_args(argv)
+
+
+def main():
+    a = parse_args()
     over = {k: v for k, v in {"PricePerGB": a.price_per_gb, "ReductionPct": a.reduction_pct, "KeepPct": a.keep_pct}.items() if v}
     result = assess(a.workspace_resource, a.days, over)
     a.out_dir.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-# Abstract Security for Microsoft Sentinel: install abstract-sentinel 1.2.1 and start it.
+# Abstract Security for Microsoft Sentinel: install abstract-sentinel 1.2.2 and start it.
 #
 #   irm <base>/_cli/abstract-sentinel/install.ps1 | iex                                       the menu
 #   & ([scriptblock]::Create((irm <base>/_cli/abstract-sentinel/install.ps1))) -Start discovery  the same tool, at Discovery
@@ -23,7 +23,7 @@ param([string]$Start = $env:ABSTRACT_SENTINEL_START)
         Write-Error "abstract-sentinel needs PowerShell 7.2 or later; this is $($PSVersionTable.PSVersion). In Azure Cloud Shell choose PowerShell, or install PowerShell 7: https://aka.ms/powershell"
         return
     }
-    $base = if ($env:ABSTRACT_SENTINEL_BASE) { $env:ABSTRACT_SENTINEL_BASE.TrimEnd('/') } else { 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.2.1/destinations/microsoft-sentinel/templates' }
+    $base = if ($env:ABSTRACT_SENTINEL_BASE) { $env:ABSTRACT_SENTINEL_BASE.TrimEnd('/') } else { 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.2.2/destinations/microsoft-sentinel/templates' }
     $isUrl = $base -match '^https?://'
     if ($isUrl -and $base -notmatch '^https://' -and $base -notmatch '^http://(127\.0\.0\.1|localhost)[:/]') { Write-Error "ABSTRACT_SENTINEL_BASE must be https:// (got $base)."; return }
     function Get-SourceFile([string]$Rel, [string]$To) {

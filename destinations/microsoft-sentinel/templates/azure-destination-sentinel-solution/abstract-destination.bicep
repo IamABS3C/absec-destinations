@@ -40,7 +40,7 @@ param clientSecret string = ''
 param rbacWaitMinutes int = 15
 param azCliVersion string = '2.75.0'
 
-@description('Runs the script on every deployment. Without it Azure treats a rerun of a deploymentScripts resource with the same name and properties as done, and an existing destination is never updated (measured 2026-12-03, lab evidence 210).')
+@description('Runs the script on every deployment. Without it Azure treats a rerun of a deploymentScripts resource with the same name and properties as done, and an existing destination is never updated (measured 2026-12-03).')
 param forceUpdateTag string = utcNow()
 
 var secretsUserRoleId = '4633458b-17de-408a-b874-0445c86b69e6'
