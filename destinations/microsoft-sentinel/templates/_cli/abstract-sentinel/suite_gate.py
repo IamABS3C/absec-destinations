@@ -23,8 +23,10 @@ CAT = json.loads(CAT_FILE.read_text())
 AZ = shutil.which("az") or "az"
 
 
-def fill(q, days, ws_rid, sub):
-    d = CAT["defaults"]
+def fill(q, days, ws_rid, sub, defaults=None):
+    """The catalog's placeholders filled in. defaults: the model values to use (price, reduction, keep); the catalog's
+    own when not given. compare.py passes the values the run was given, so they reach every query that names them."""
+    d = defaults or CAT["defaults"]
     for k, v in {"{TimeRange:start}": f"ago({days}d)", "{TimeRange:end}": "now()", "{TimeRange}": f"> ago({days}d)",
                  "{PricePerGB}": d["PricePerGB"], "{ReductionPct}": d["ReductionPct"], "{KeepPct}": d["KeepPct"],
                  "{Workspace}": ws_rid, "{Subscription}": f"/subscriptions/{sub}"}.items():

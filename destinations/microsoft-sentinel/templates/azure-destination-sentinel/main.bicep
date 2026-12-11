@@ -191,7 +191,7 @@ var customTableArmColumns = [for col in effectiveTableColumns: {
 var customTablePlanProperty = customTablePlan == 'Keep' ? {} : { plan: customTablePlan }
 // customTableRetentionDays 0 sends no retention, so a redeploy never shortens an existing table's retention.
 // A table's total retention may not be below its interactive retention, which follows the workspace's. With a new workspace
-// the total is raised to the workspace retention (round 7, lab evidence 550-a5: 60 days on a 120-day workspace failed with
+// the total is raised to the workspace retention (measured: 60 days on a 120-day workspace failed with
 // "The specified total retention 60 is smaller than the retention 120"). For an existing workspace the form checks it.
 var customTableTotalRetention = createWorkspace ? max(customTableRetentionDays, workspaceRetentionDays) : customTableRetentionDays
 var customTableRetentionProperty = customTableRetentionDays > 0 ? { totalRetentionInDays: customTableTotalRetention } : {}
@@ -248,8 +248,8 @@ var transformBody = substring(effectiveTransformKql, length('source\n'))
 // What the fallback dataflow drops: what the ASIM routes take (store-once), the lake's events, and the lane events (store-once).
 var catchAllDrop = join(concat(excludeAsim ? [asimAny] : [], lakeEnabled ? ['_lake'] : [], excludeLane ? [fallbackOwnSelection ? '_fb' : '_lane'] : []), ' or ')
 var catchAllTransformKql = needsSelection ? 'source\n${join(selectionParts, '\n')}\n| where not(${catchAllDrop})\n| project-away ${join(selectionColumns, ', ')}\n${transformBody}' : effectiveTransformKql
-// Azure refuses a dataflow whose transformation is longer than 15,360 characters (Azure Monitor service limits). Round 7:
-// the main flow and the lake flow grow with lakeCategories and the store-once selection, so check them here.
+// Azure refuses a dataflow whose transformation is longer than 15,360 characters (Azure Monitor service limits).
+// The main flow and the lake flow grow with lakeCategories and the store-once selection, so check them here.
 var transformLimit = 15360
 var checkedCatchAllTransformKql = length(catchAllTransformKql) > transformLimit ? fail('The Abstract table\'s transformation would be ${length(catchAllTransformKql)} characters; Azure allows ${transformLimit}. Use fewer lakeCategories, ASIM schemas or vendor tables on this rule.') : catchAllTransformKql
 var lakeTransformKql = 'source\n${join(selectionParts, '\n')}\n| where _lake\n| project-away ${join(selectionColumns, ', ')}\n${transformBody}'

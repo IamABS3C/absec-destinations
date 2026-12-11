@@ -1694,7 +1694,7 @@
           "provenance": "Not run",
           "verified": false,
           "source": "tools/sentinel-solution/cli/build_cli.py (the two starts) and tools/sentinel-solution/cli/src (90-cli.ps1, the menu and the commands)",
-          "why_unverified": "Run in the lab through cli/lab/run_lab.sh (evidence 300 to 349), not from this page.",
+          "why_unverified": "Run end to end with the installer in a test subscription, not from this page.",
           "done_when": "the Abstract Security banner shows, and under it the main menu, from 1. Setup checks to U. Update this tool."
         },
         "menu-powershell": {
@@ -1704,7 +1704,7 @@
           "provenance": "Not run",
           "verified": false,
           "source": "tools/sentinel-solution/cli/build_cli.py (the two starts) and tools/sentinel-solution/cli/src (90-cli.ps1, the menu and the commands)",
-          "why_unverified": "Run in the lab through cli/lab/run_lab.sh (evidence 300 to 349), not from this page.",
+          "why_unverified": "Run end to end with the installer in a test subscription, not from this page.",
           "done_when": "the Abstract Security banner shows, and under it the main menu, from 1. Setup checks to U. Update this tool."
         }
       },
@@ -3569,7 +3569,7 @@
         "customTablePlan",
         "customTableRetentionDays"
       ],
-      "advanced": "<p>customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with &quot;plan&quot;: &quot;Auxiliary&quot; added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.</p><p>The portal route differs from the template: all_fields.json has 73 keys and no id or type, and all_fields.transform.txt only sets TimeGenerated, so the portal-built table has no acs_id column and acs_type is not filled from type. The Azure CLI and PowerShell routes build the template&#x27;s exact 75 columns. To match the template after a portal build, load abstract-dcr.rule.json in component 4.</p><p>Changing the plan is allowed once a week per table (Microsoft Learn, logs-table-plans). Shortening retention deletes older data.</p><p>az table create accepts plan Analytics or Basic only; Auxiliary goes through az rest (component 8).</p><p>Sets the table plan of AbstractEventLogs_CL, for the whole table. Keep leaves an existing table&#x27;s plan alone and creates a new table on Analytics. Analytics runs analytics rules and this content. Basic is cheaper with limited queries. Auxiliary (data lake) is the cheapest, with no analytics rules or alerts. Keep the default, Keep, so a rerun never changes cost by accident. You see the current plan under the workspace &gt; Tables &gt; AbstractEventLogs_CL &gt; Plan.</p>",
+      "advanced": "<p>customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with &quot;plan&quot;: &quot;Auxiliary&quot; added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.</p><p>The portal route differs from the template: all_fields.json has 73 keys and no id or type, and all_fields.transform.txt only sets TimeGenerated, so the portal-built table has no acs_id column and acs_type is not filled from type. The Azure CLI and PowerShell routes build the template&#x27;s exact 75 columns. To match the template after a portal build, load abstract-dcr.rule.json in component 4.</p><p>Changing the plan is allowed once a week per table (Microsoft Learn, logs-table-plans). Shortening retention deletes older data.</p><p>az table create accepts plan Analytics or Basic only; Auxiliary goes through az rest (component 8).</p><p>Sets the table plan of AbstractEventLogs_CL, for the whole table. Keep leaves an existing table&#x27;s plan alone and creates a new table on Analytics. Analytics runs analytics rules and this content. Basic is cheaper with limited queries. Auxiliary (data lake) is the cheapest, with no analytics rules or alerts. Keep the default, Keep, so a rerun never changes cost by accident. You see the current plan under the workspace &gt; Tables &gt; AbstractEventLogs_CL &gt; Plan.</p>",
       "screenshot": {
         "path": "sentinel-manual/shots/table-basics.webp",
         "caption": "Create a custom log › Basics: table name, Analytics plan, the new rule abstract-dcr and the endpoint."
@@ -6006,7 +6006,7 @@
         "abstractBaseUrl",
         "grantPlaybookRoles"
       ],
-      "advanced": "<p>With the Abstract API key in Key Vault, also give each playbook's identity <b>Key Vault Secrets User</b> on that secret, and set the secret's URI, ending in <code>?api-version=7.4</code>, in place of <code>&lt;secret-uri-or-empty&gt;</code>. With it empty the playbooks still run and add an incident comment saying the key is not configured.</p><p>A new role can take a few minutes to apply. If Azure answers RoleAssignmentExists, the role is already there.</p><div class=\"tblwrap\"><table class=\"kv\"><thead><tr><th>Role</th><th>Who gets it</th><th>Where</th></tr></thead><tbody><tr><td>Microsoft Sentinel Automation Contributor</td><td>Azure Security Insights (Sentinel's own app)</td><td>The playbooks' resource group</td></tr><tr><td>Microsoft Sentinel Responder</td><td>Each playbook's managed identity</td><td>The workspace</td></tr><tr><td>Key Vault Secrets User</td><td>Each playbook's managed identity, when the Abstract API key is in Key Vault</td><td>That secret only</td></tr></tbody></table></div><p>lookbackHours is 24 in playbook-Abstract-Enrich-Incident.workflow.json (parameters.lookbackHours.value); enableAutomationRules: set .properties.triggeringLogic.isEnabled to true in the two automation files before the PUT. In the lab run the RunPlaybook automation rules were accepted right after the Azure Security Insights grant; keep the 10-minute wait anyway.</p><p>Without Microsoft Sentinel Automation Contributor for Azure Security Insights the automation rules fail with &#x27;Missing required permissions for Microsoft Sentinel on the playbook resource&#x27;. Allow about 10 minutes after granting it.</p><p>With no key (keyVaultSecretUri empty) the playbooks still run and add an incident comment saying the key is not configured; they still need Microsoft Sentinel Responder.</p><p>Azure refuses a second assignment of a role an identity already holds on a scope (RoleAssignmentExists): skip a grant that exists.</p><p>The connection body uses the public-cloud Key Vault audience https://vault.azure.net (the template derives it from environment()).</p><p>Learn still marks managed-identity authentication for the Microsoft Sentinel connector as preview.</p>",
+      "advanced": "<p>With the Abstract API key in Key Vault, also give each playbook's identity <b>Key Vault Secrets User</b> on that secret, and set the secret's URI, ending in <code>?api-version=7.4</code>, in place of <code>&lt;secret-uri-or-empty&gt;</code>. With it empty the playbooks still run and add an incident comment saying the key is not configured.</p><p>A new role can take a few minutes to apply. If Azure answers RoleAssignmentExists, the role is already there.</p><div class=\"tblwrap\"><table class=\"kv\"><thead><tr><th>Role</th><th>Who gets it</th><th>Where</th></tr></thead><tbody><tr><td>Microsoft Sentinel Automation Contributor</td><td>Azure Security Insights (Sentinel's own app)</td><td>The playbooks' resource group</td></tr><tr><td>Microsoft Sentinel Responder</td><td>Each playbook's managed identity</td><td>The workspace</td></tr><tr><td>Key Vault Secrets User</td><td>Each playbook's managed identity, when the Abstract API key is in Key Vault</td><td>That secret only</td></tr></tbody></table></div><p>lookbackHours is 24 in playbook-Abstract-Enrich-Incident.workflow.json (parameters.lookbackHours.value); enableAutomationRules: set .properties.triggeringLogic.isEnabled to true in the two automation files before the PUT. In a test run the RunPlaybook automation rules were accepted right after the Azure Security Insights grant; keep the 10-minute wait anyway.</p><p>Without Microsoft Sentinel Automation Contributor for Azure Security Insights the automation rules fail with &#x27;Missing required permissions for Microsoft Sentinel on the playbook resource&#x27;. Allow about 10 minutes after granting it.</p><p>With no key (keyVaultSecretUri empty) the playbooks still run and add an incident comment saying the key is not configured; they still need Microsoft Sentinel Responder.</p><p>Azure refuses a second assignment of a role an identity already holds on a scope (RoleAssignmentExists): skip a grant that exists.</p><p>The connection body uses the public-cloud Key Vault audience https://vault.azure.net (the template derives it from environment()).</p><p>Learn still marks managed-identity authentication for the Microsoft Sentinel connector as preview.</p>",
       "screenshots": [
         {
           "path": "sentinel-walkthrough-src/playbooks-logic-apps.webp",
@@ -6326,25 +6326,18 @@
           "source": "tools/sentinel-solution/cli/src (90-cli.ps1, the menu and the commands) (Install-AbsKey, Install-AbsDestination)",
           "verified": false,
           "why_unverified": "Written for the installer abstract-sentinel.",
-          "done_when": "the tool prints Created destination, and that the tenant, client ID, endpoint, rule ID and stream match.",
+          "done_when": "the tool prints Created destination for each rule, and that the tenant, client ID, endpoint, rule ID and stream match.",
           "clicks": [
             "On the main menu choose <b>8</b>, Abstract, then <b>Abstract API key in Key Vault</b>, then <b>Create</b>. Paste your Abstract API key when it asks. The key is not shown.",
             "Go back, choose <b>Microsoft Sentinel destination in Abstract</b>, then <b>Create</b>.",
-            "Read the preview: the destination's name, the endpoint, the rule ID and the stream. Confirm it.",
-            "With family rules, create one more destination in Abstract for each, by hand, from the values in the sheet: <b>Pipelines › Integrations › Available › Azure Sentinel Destination</b>."
+            "Read the preview: one destination for the main rule and, with family rules, one for each family rule, named as the template names them (<code>sentinel-&lt;workspace&gt;</code>, and <code>sentinel-&lt;workspace&gt;-cloud</code> for the cloud family rule). Each shows its name, the endpoint, its rule ID and the stream. Confirm it.",
+            "Run it again at any time: it updates the same destinations and makes no new ones. Destinations the template already made (createAbstractDestination) are updated too, not made again, and Remove leaves them."
           ],
           "paths": [
             [],
             [],
             [],
-            [
-              [
-                "Pipelines",
-                "Integrations",
-                "Available",
-                "Azure Sentinel Destination"
-              ]
-            ]
+            []
           ]
         },
         "menu-powershell": {
@@ -6353,25 +6346,18 @@
           "source": "tools/sentinel-solution/cli/src (90-cli.ps1, the menu and the commands) (Install-AbsKey, Install-AbsDestination)",
           "verified": false,
           "why_unverified": "Written for the installer abstract-sentinel.",
-          "done_when": "the tool prints Created destination, and that the tenant, client ID, endpoint, rule ID and stream match.",
+          "done_when": "the tool prints Created destination for each rule, and that the tenant, client ID, endpoint, rule ID and stream match.",
           "clicks": [
             "On the main menu choose <b>8</b>, Abstract, then <b>Abstract API key in Key Vault</b>, then <b>Create</b>. Paste your Abstract API key when it asks. The key is not shown.",
             "Go back, choose <b>Microsoft Sentinel destination in Abstract</b>, then <b>Create</b>.",
-            "Read the preview: the destination's name, the endpoint, the rule ID and the stream. Confirm it.",
-            "With family rules, create one more destination in Abstract for each, by hand, from the values in the sheet: <b>Pipelines › Integrations › Available › Azure Sentinel Destination</b>."
+            "Read the preview: one destination for the main rule and, with family rules, one for each family rule, named as the template names them (<code>sentinel-&lt;workspace&gt;</code>, and <code>sentinel-&lt;workspace&gt;-cloud</code> for the cloud family rule). Each shows its name, the endpoint, its rule ID and the stream. Confirm it.",
+            "Run it again at any time: it updates the same destinations and makes no new ones. Destinations the template already made (createAbstractDestination) are updated too, not made again, and Remove leaves them."
           ],
           "paths": [
             [],
             [],
             [],
-            [
-              [
-                "Pipelines",
-                "Integrations",
-                "Available",
-                "Azure Sentinel Destination"
-              ]
-            ]
+            []
           ]
         }
       },
@@ -6490,8 +6476,8 @@
       },
       "done_when": {
         "*": "<b>Validate</b> passes, and Abstract lists the destination under Pipelines › Integrations.",
-        "menu-cli": "the tool prints Created destination, and that the tenant, client ID, endpoint, rule ID and stream match.",
-        "menu-powershell": "the tool prints Created destination, and that the tenant, client ID, endpoint, rule ID and stream match."
+        "menu-cli": "the tool prints Created destination for each rule, and that the tenant, client ID, endpoint, rule ID and stream match.",
+        "menu-powershell": "the tool prints Created destination for each rule, and that the tenant, client ID, endpoint, rule ID and stream match."
       }
     },
     {
@@ -7486,7 +7472,7 @@
         "cli": "irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1, byte for byte",
-      "sha256": "71254469970f170b3df11a386766a47731aa276eb2ade836749d0598b7a27ca4",
+      "sha256": "4d536c654144e84e21fe88658cffeba66920aeb8bd0b6f33206d56e796a68292",
       "bytes": 1961,
       "shell_placeholders": [],
       "used_by": []
@@ -7499,7 +7485,7 @@
         "cli": "curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh, byte for byte",
-      "sha256": "8c228ace503d811289e2678fa2a74bedebb7308d81c3b0919a4b3bbcce2274db",
+      "sha256": "9d9e9f1be8bf18fa978f0fe6fdb281c41cac5bc1274cd006f012c5b17b4b791e",
       "bytes": 2082,
       "shell_placeholders": [],
       "used_by": []
@@ -7885,8 +7871,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "3c76cdfd6e95c66b5fc9c43aa6c16e62c96f6a062440d07b08d9212a070af530",
-      "bytes": 1714397,
+      "sha256": "6033ea6c404f7a3bf464628ad68e1e43cad398c00d1ef78e233b09649a97d0e0",
+      "bytes": 1714312,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -10026,9 +10012,9 @@
         "template-cli": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "template-powershell": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "bicep": "parameters file: \"customTablePlan\": {\"value\": ...}",
-        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
+        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
         "menu-cli": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2",
         "menu-powershell": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2"
       }
@@ -10045,9 +10031,9 @@
         "template-cli": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "template-powershell": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "bicep": "parameters file: \"customTablePlan\": {\"value\": ...}",
-        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
+        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
         "menu-cli": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2",
         "menu-powershell": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2"
       }
@@ -10064,9 +10050,9 @@
         "template-cli": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "template-powershell": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "bicep": "parameters file: \"customTablePlan\": {\"value\": ...}",
-        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
+        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
         "menu-cli": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2",
         "menu-powershell": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2"
       }
@@ -10083,9 +10069,9 @@
         "template-cli": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "template-powershell": "parameters file: \"customTablePlan\": {\"value\": ...}",
         "bicep": "parameters file: \"customTablePlan\": {\"value\": ...}",
-        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
-        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. The lab run proved Analytics with no retention.",
+        "manual-portal": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-cli": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
+        "manual-powershell": "step table: customTablePlan: Keep means send no plan (a new table is Analytics); for Basic change --plan, for Auxiliary use the az rest body with \"plan\": \"Auxiliary\" added. customTableRetentionDays: the commented update line. A test run proved Analytics with no retention.",
         "menu-cli": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2",
         "menu-powershell": "not asked by abstract-sentinel, which keeps the template default; set it with --param solution.<name>=<value> or a parameters file imported in section 2"
       }
@@ -10359,7 +10345,7 @@
     },
     {
       "where": "content_hub.aws-vpcflow.content_id",
-      "what": "No contentId recorded for 'AWS VPC Flow Logs' (build_forms.py: no Content hub package on the lab workspace)."
+      "what": "No contentId recorded for 'AWS VPC Flow Logs' (build_forms.py: no Content hub package for it in the catalog read)."
     },
     {
       "where": "content_hub.aws-vpcflow.gives",

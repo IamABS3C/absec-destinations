@@ -456,7 +456,7 @@ resource dcrErrorLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview'
 resource metricsPublisherAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   // The principal is a runtime output, so it cannot seed the name; the app's display name stands in for it. The default
   // app keeps the name earlier runs used, so their assignment is updated, not duplicated (RoleAssignmentExists). Another
-  // app gets its own name, so a rerun with a new app no longer fails with RoleAssignmentUpdateNotPermitted (round 7).
+  // app gets its own name, so a rerun with a new app no longer fails with RoleAssignmentUpdateNotPermitted.
   name: appDisplayName == 'Abstract-Sentinel-App' ? guid(dcr.id, 'abstract-app-metrics-publisher', monitoringMetricsPublisherRoleId) : guid(dcr.id, 'abstract-app-metrics-publisher', monitoringMetricsPublisherRoleId, appDisplayName)
   scope: dcr
   properties: {

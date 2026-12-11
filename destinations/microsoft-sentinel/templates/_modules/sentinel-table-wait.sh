@@ -9,7 +9,7 @@
 #  AWSCloudTrail, the ASim* tables) appear one to two minutes after Sentinel is switched on. A rule that writes to one
 #  of them before then fails with InvalidOutputTable ("Table for output stream 'Microsoft-CommonSecurityLog' is not
 #  available"). Creating the table explicitly does not help: the PUT succeeds and the rule is still refused for about
-#  a minute (measured 2026-12-04, round 3 probe). So the script asks the one service that decides: it creates a
+#  a minute (measured 2026-12-04). So the script asks the one service that decides: it creates a
 #  throwaway rule (no endpoint, an empty transformation per stream, nothing is ever sent to it) that writes to every
 #  stream the real rules write to, retries with backoff until Azure accepts it, and deletes it.
 #

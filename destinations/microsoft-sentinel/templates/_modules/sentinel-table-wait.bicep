@@ -3,7 +3,7 @@
 //
 //  Used between Microsoft Sentinel's onboarding and the Data Collection Rules, only when the workspace is created in
 //  the same deployment and a rule writes to a Microsoft-* stream. Without it the first deployment fails with
-//  InvalidOutputTable and succeeds on a retry (lab evidence 213).
+//  InvalidOutputTable and succeeds on a retry.
 //
 //  The script runs as a user-assigned identity made here with Monitoring Contributor on this resource group, which is
 //  what creating and deleting the throwaway rule needs. The identity and its role are kept for the next deployment;

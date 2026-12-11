@@ -83,7 +83,7 @@ module officer '../azure-access-key-vault-secrets-reader/main.bicep' = if (useVa
 
 resource appScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
   // A fixed name: the module's outputs read the script by it, and an interpolated name puts format() into the URI outputs
-  // (arm-ttk: URIs Should Be Properly Constructed). One app script per resource group, as before round 3.
+  // (arm-ttk: URIs Should Be Properly Constructed). One app script per resource group.
   name: 'abstract-create-app'
   location: location
   tags: tags

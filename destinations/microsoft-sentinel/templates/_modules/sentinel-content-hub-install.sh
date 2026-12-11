@@ -4,7 +4,7 @@
 #
 #  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as a user-assigned identity that holds Microsoft
 #  Sentinel Contributor on the resource group. For each Content hub solution id it does what the portal's Install
-#  button does (measured: the lab's hub-* deployments, evidence content-hub-install.json):
+#  button does (measured on the portal's own hub-* deployments):
 #
 #    1. finds the solution in the workspace's Content hub catalog (contentProductPackages, filtered by contentId);
 #    2. reads that package's packagedContent, the solution's own ARM template;
