@@ -36,7 +36,7 @@ az group create -n RESOURCE_GROUP -l LOCATION   # skip if it exists
 
 ## Prerequisites
 
-- A user-assigned managed identity granted Graph Application.ReadWrite.All with admin consent by a Global Administrator
+- A user-assigned managed identity granted Graph Application.ReadWrite.OwnedBy with admin consent by a Global Administrator
 - Keep that identity in a resource group only administrators can write to, and remove its Graph permission after onboarding
 - For an existing vault in another resource group, role-assignment rights there too
 - Deploy in Incremental mode only
@@ -52,7 +52,7 @@ Ingestion into the Abstract table is charged at the table's plan (Analytics by d
 | `location` | string | no | Azure region for the workspace, DCE, DCR, Key Vault and deployment script. |  |
 | `tags` | object | no | Tags applied to every created resource that supports tags. |  |
 | `tagsByResource` | object | no | Resource-specific tags, keyed by fully qualified Azure resource type. |  |
-| `managedIdentityResourceId` | string | yes | Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it Microsoft Graph Application.ReadWrite.All with admin consent; this template does not use AppRoleAssignment.ReadWrite.All. | `az identity list --query "[].{name:name,id:id}" -o table` |
+| `managedIdentityResourceId` | string | yes | Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it Microsoft Graph Application.ReadWrite.OwnedBy with admin consent; this template does not use AppRoleAssignment.ReadWrite.All. | `az identity list --query "[].{name:name,id:id}" -o table` |
 | `appDisplayName` | string | no | Display name for the Entra app registration created for Abstract. |  |
 | `secretValidityYears` | int | no | Client-secret validity in years when a Key Vault mode generates the secret. |  |
 | `secretReaderObjectId` | string | no | Optional user or group object ID granted Key Vault Secrets User when Key Vault is enabled. | `az ad user show --id <user-principal-name> --query id -o tsv` |
@@ -83,7 +83,7 @@ Ingestion into the Abstract table is charged at the table's plan (Analytics by d
 ## Permissions
 
 - **Owner, or Contributor plus User Access Administrator** on The resource group: Deployer: Create the role assignments.
-- **Microsoft Graph Application.ReadWrite.All, admin-consented once** on The Entra tenant: Provisioning identity (user-assigned): Creates the app and secret; it can add a credential to any app, so treat it as tier-0.
+- **Microsoft Graph Application.ReadWrite.OwnedBy, admin-consented once** on The Entra tenant: Provisioning identity (user-assigned): Creates the app and secret, and manages only the apps it creates or owns.
 - **Key Vault Secrets Officer** on The new vault, or your existing vault: Provisioning identity (user-assigned): Stores the client secret.
 - **Monitoring Metrics Publisher** on The DCR only: Abstract runtime app: All the Logs Ingestion API needs.
 

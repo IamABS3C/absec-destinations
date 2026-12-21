@@ -18,10 +18,10 @@ permissions:
 - role: Owner, or Contributor plus User Access Administrator
   where: The resource group
   why: 'Deployer: Create the role assignments.'
-- role: Microsoft Graph Application.ReadWrite.All, admin-consented once
+- role: Microsoft Graph Application.ReadWrite.OwnedBy, admin-consented once
   where: The Entra tenant
-  why: 'Provisioning identity (user-assigned): Creates the app and secret; it can add a credential to
-    any app, so treat it as tier-0.'
+  why: 'Provisioning identity (user-assigned): Creates the app and secret, and manages only the apps it
+    creates or owns.'
 - role: Key Vault Secrets Officer
   where: The new vault, or your existing vault
   why: 'Provisioning identity (user-assigned): Stores the client secret.'
@@ -46,7 +46,7 @@ never_touches:
   DCR
 - Any other DCR, DCE or diagnostic setting, unless it has the same name as one the template creates
 prerequisites:
-- A user-assigned managed identity granted Graph Application.ReadWrite.All with admin consent by a Global
+- A user-assigned managed identity granted Graph Application.ReadWrite.OwnedBy with admin consent by a Global
   Administrator
 - Keep that identity in a resource group only administrators can write to, and remove its Graph permission
   after onboarding
@@ -71,8 +71,8 @@ parameters:
 - name: managedIdentityResourceId
   type: string
   required: true
-  description: Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it
-    Microsoft Graph Application.ReadWrite.All with admin consent; this template does not use AppRoleAssignment.ReadWrite.All.
+  description: 'Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it Microsoft Graph
+    Application.ReadWrite.OwnedBy with admin consent; this template does not use AppRoleAssignment.ReadWrite.All.'
   find_it: az identity list --query "[].{name:name,id:id}" -o table
 - name: appDisplayName
   type: string

@@ -61,8 +61,15 @@ def die(msg):
     sys.exit(1)
 
 
-if not api.startswith("https://") or len(api) <= len("https://"):
-    die(f"abstractBaseUrl must be an https:// address (got '{api}'); the API key is sent with every call")
+# Security review H3: the API key goes to this address, so only an Abstract host is taken, the same check as the
+# template's: https://, a host of a-z 0-9 . and -, ending .abstractsecurity.app, and nothing after it but an optional /. Checked before any secret is read.
+_rest = api[len("https://"):] if api.startswith("https://") else ""
+_host = _rest.split("/", 1)[0]
+if (not api.startswith("https://") or not _host or _rest not in (_host, _host + "/")
+        or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789.-" for c in _host) or _host.startswith(".") or ".." in _host
+        or not _host.endswith(".abstractsecurity.app")):
+    die(f"abstractBaseUrl must be https:// and an Abstract host ending .abstractsecurity.app, "
+        f"with no path, port or query (got '{api}'); the API key is sent with every call")
 if not vendor:
     die("abstractVendorAccountId is required to create the Abstract destination")
 

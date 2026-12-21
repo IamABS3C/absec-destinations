@@ -1,9 +1,12 @@
 // Shared by the health rules (build_content.py puts it in front of each one). Every Abstract row in a time range, from
 // wherever the deployment stored it, with its source (vendor and product) and table: the main rule's tables and every
-// vendor table, including those a vendor family's own rule writes. Reads the tables directly and calls no workspace function
-// (Defender custom detections cannot call them). Ingested is when the row reached the workspace: the health rules judge
+// vendor table, including those a vendor family's own rule writes. Reads the tables directly and calls no workspace function.
+// Ingested is when the row reached the workspace: the health rules judge
 // arrival by it, so late or backfilled events neither hide a new source nor look like a silence. Category is the ACS
-// event.category of rows kept in AbstractEventLogs_CL (empty elsewhere). _nv is the deployment's vendor route list, bound once.
+// event.category of rows kept in AbstractEventLogs_CL (empty elsewhere), or dns or dhcp when the row is what the DNS or
+// DHCP route selects (a DNS question name; the dhcp protocol with a dhcp action), since those carry the network category.
+// _nv is the deployment's vendor route list, bound once.
+// A route the in-place tool adds is read under the name of the table it writes (abstract-sentinel inplace widens _nv).
 let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
 let _fdr = tostring(_nv) contains "crowdstrike-fdr-";
 let AbstractRows = (start: datetime, end: datetime) {
@@ -11,7 +14,10 @@ let AbstractRows = (start: datetime, end: datetime) {
         (AbstractEventLogs_CL
             | where TimeGenerated between (start .. end)
             | project TimeGenerated, Ingested = ingestion_time(), Vendor = tostring(vendor), Product = tostring(product),
-                SourceTable = "AbstractEventLogs_CL", Category = tolower(tostring(column_ifexists("event", dynamic(null)).category)),
+                SourceTable = "AbstractEventLogs_CL", Category = case(isnotempty(tostring(column_ifexists("dns", dynamic(null)).question.name)), "dns",
+                    tostring(column_ifexists("network", dynamic(null)).protocol) =~ "dhcp"
+                        and tolower(tostring(column_ifexists("action", ""))) startswith "dhcp", "dhcp",
+                    tolower(tostring(column_ifexists("event", dynamic(null)).category))),
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
         // FDR rows (crowdstrike-fdr, Microsoft's transformations) carry no AbstractEventId.
         (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,

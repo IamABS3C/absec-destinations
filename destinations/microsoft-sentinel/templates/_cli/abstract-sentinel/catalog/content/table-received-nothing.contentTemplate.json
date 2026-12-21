@@ -1,0 +1,117 @@
+{
+  "id": "table-received-nothing-template",
+  "item": "table-received-nothing",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-55524617-ba1e-57dd-b1df-26d92628f523?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "55524617-ba1e-57dd-b1df-26d92628f523",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Table received nothing",
+              "enabled": false,
+              "severity": "{severity}",
+              "description": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. It runs once a day. One alert per table, with the routes that write it. A route that selects nothing, a mapping that Azure refuses (see Ingestion errors), or a source that stopped can each leave a table empty. severity is set with --set. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Abstract Security - Table received nothing.\n// Each vendor table that an enabled route writes (the deployment's route list, filled in below) and that received no Abstract\n// row in the last day. build_content.py fills in the route-to-table list and one count per table from the route catalog\n// (native-lanes.generated.json and native-vendors.json); a table that does not exist yet counts as empty.\nlet _nv = dynamic({enabledNativeVendors});\nlet _now = now();\nlet lookback = 1d;\nlet routes = datatable(Route: string, TargetTable: string)[\"asa\", \"CommonSecurityLog\", \"asim-alert\", \"ASimAlertEventLogs\", \"asim-dhcp\", \"ASimDhcpEventLogs\", \"asim-user-management\", \"ASimUserManagementActivityLogs\", \"aws-cloudtrail\", \"AWSCloudTrail\", \"aws-vpcflow\", \"AWSVPCFlow\", \"cisco-umbrella-dns\", \"CiscoUmbrellaDNS_CL\", \"cisco-umbrella-firewall\", \"CiscoUmbrellaCloudFirewall_CL\", \"cisco-umbrella-web\", \"CiscoUmbrellaWebTraffic_CL\", \"crowdstrike-fdr-audit\", \"ASimAuditEventLogs\", \"crowdstrike-fdr-auth\", \"ASimAuthenticationEventLogs\", \"crowdstrike-fdr-dns\", \"ASimDnsActivityLogs\", \"crowdstrike-fdr-file\", \"ASimFileEventLogs\", \"crowdstrike-fdr-network\", \"ASimNetworkSessionLogs\", \"crowdstrike-fdr-other\", \"AbstractEventLogs_CL\", \"crowdstrike-fdr-process\", \"ASimProcessEventLogs\", \"crowdstrike-fdr-registry\", \"ASimRegistryEventLogs\", \"crowdstrike-fdr-user\", \"ASimUserManagementActivityLogs\", \"crowdstrike-hosts\", \"CrowdStrikeHostsV2_CL\", \"csl-acs\", \"CommonSecurityLog\", \"csl-cef\", \"CommonSecurityLog\", \"f5-asm\", \"CommonSecurityLog\", \"fortigate\", \"CommonSecurityLog\", \"fortigate-all\", \"CommonSecurityLog\", \"ftd\", \"CommonSecurityLog\", \"okta\", \"OktaV2_CL\", \"palo-syslog\", \"CommonSecurityLog\", \"sonicwall\", \"CommonSecurityLog\", \"syslog\", \"Syslog\", \"syslog-appliances\", \"Syslog\", \"syslog-vendors\", \"Syslog\", \"windows-securityevent\", \"SecurityEvent\", \"zscaler-nss-web\", \"CommonSecurityLog\"];\nlet counts = union isfuzzy=true\n    (datatable(TargetTable: string, Rows: long)[]),\n    (CommonSecurityLog | where TimeGenerated > _now - lookback | where CollectorHostName == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"CommonSecurityLog\"),\n    (ASimAlertEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimAlertEventLogs\"),\n    (ASimDhcpEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimDhcpEventLogs\"),\n    (ASimUserManagementActivityLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimUserManagementActivityLogs\"),\n    (AWSCloudTrail | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"AWSCloudTrail\"),\n    (AWSVPCFlow | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"AWSVPCFlow\"),\n    (CiscoUmbrellaDNS_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"CiscoUmbrellaDNS_CL\"),\n    (CiscoUmbrellaCloudFirewall_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"CiscoUmbrellaCloudFirewall_CL\"),\n    (CiscoUmbrellaWebTraffic_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"CiscoUmbrellaWebTraffic_CL\"),\n    (ASimAuditEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimAuditEventLogs\"),\n    (ASimAuthenticationEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimAuthenticationEventLogs\"),\n    (ASimDnsActivityLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimDnsActivityLogs\"),\n    (ASimFileEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimFileEventLogs\"),\n    (ASimNetworkSessionLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimNetworkSessionLogs\"),\n    (AbstractEventLogs_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"AbstractEventLogs_CL\"),\n    (ASimProcessEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimProcessEventLogs\"),\n    (ASimRegistryEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" | summarize Rows = count() | extend TargetTable = \"ASimRegistryEventLogs\"),\n    (CrowdStrikeHostsV2_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"CrowdStrikeHostsV2_CL\"),\n    (OktaV2_CL | where TimeGenerated > _now - lookback | summarize Rows = count() | extend TargetTable = \"OktaV2_CL\"),\n    (Syslog | where TimeGenerated > _now - lookback | where CollectorHostName == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"Syslog\"),\n    (SecurityEvent | where TimeGenerated > _now - lookback | where SourceSystem == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"SecurityEvent\");\nroutes\n| where set_has_element(_nv, Route)\n| summarize Routes = strcat_array(make_set(Route), \", \") by TargetTable\n| join kind=leftouter (counts | summarize Rows = sum(Rows) by TargetTable) on TargetTable\n| where coalesce(Rows, 0) == 0\n| extend SentinelScope_CF = \"\"\n| project TargetTable, Routes, SentinelScope_CF\n",
+              "queryFrequency": "P1D",
+              "queryPeriod": "P1D",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": false,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "AllEntities",
+                  "groupByEntities": [],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": []
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "TargetTable": "TargetTable",
+                "Routes": "Routes"
+              },
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "No Abstract rows in {{TargetTable}} for a day",
+                "alertDescriptionFormat": "The deployment routes {{Routes}} to {{TargetTable}}, and no Abstract row reached it in the last day."
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-55524617-ba1e-57dd-b1df-26d92628f523",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/55524617-ba1e-57dd-b1df-26d92628f523",
+              "contentId": "55524617-ba1e-57dd-b1df-26d92628f523",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "55524617-ba1e-57dd-b1df-26d92628f523",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Table received nothing",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "enabledNativeVendors": {
+      "default": [],
+      "description": "Every route in nativeVendors (main.bicep enabledNativeVendors)."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

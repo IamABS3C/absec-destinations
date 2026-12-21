@@ -1,8 +1,45 @@
 ---
 title: Palo Alto Cortex XSIAM
-description: Planned destination page for Palo Alto Cortex XSIAM. Not available yet.
+description: What Abstract delivers to Palo Alto Networks Cortex XSIAM today, and the XSIAM pieces this kit is adding.
 ---
 
-import PlannedDestination from '../../../components/PlannedDestination.astro';
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-<PlannedDestination name="Palo Alto Cortex XSIAM" dashboardTerm="Dashboards" />
+Abstract Security sends processed events to Palo Alto Networks Cortex XSIAM. This section separates what the Abstract
+platform does today from what this kit adds around it, and marks each kit piece Ready, In progress or Planned.
+
+## What the platform does today
+
+Abstract's documentation describes two destination integrations for Cortex XSIAM. Both are set up in the Abstract
+console under Pipelines, Integrations, and both are fed by routes from your source integrations.
+
+| Destination integration | What it sends | Where it lands in XSIAM |
+|---|---|---|
+| The routed XSIAM destination | Each event, routed by its vendor and product fields | The dataset XSIAM keeps for that vendor and product, so the vendor's marketplace content pack can parse and model it |
+| The HTTP log collector destination | Abstract Common Schema events as JSON | The one dataset named after the vendor and product set on the HTTP log collector |
+
+[Connect Abstract to XSIAM](/absec-destinations/cortex-xsiam/connect/) explains what each one needs and how to choose.
+
+## What this kit adds
+
+| Kit piece | Status | What it is |
+|---|---|---|
+| [Source families](/absec-destinations/cortex-xsiam/source-families/) | In progress | For each source family: the XSIAM dataset, the content pack and its rule files, and the record shape the rules expect. Read from public content; not yet checked on a tenant. |
+| [Assessment checks](/absec-destinations/cortex-xsiam/assessment/) | In progress | Read-only checks for an XSIAM tenant: arrival, parsing, data model coverage, detection content, timing and audit, each with its call or query and the permission it needs. Not yet run against a tenant. |
+| [XQL library](/absec-destinations/cortex-xsiam/xql/) | In progress | Every XQL query from the assessment, one file each, with its source and limits. |
+| [Local test collector](/absec-destinations/cortex-xsiam/simulator/) | In progress | A stand-in for an XSIAM HTTP log collector on your own computer, which checks what a sender puts on the wire against the documented request contract. |
+| [Dashboards and content](/absec-destinations/cortex-xsiam/dashboards/) | Planned | XSIAM dashboards, correlation rules and deployment templates for the Abstract datasets. |
+
+Everything in the kit for XSIAM lives in one folder, `destinations/cortex-xsiam/`: the catalogs, the XQL files, the
+test collector and the check that keeps them consistent.
+
+## Sections
+
+<CardGrid>
+  <LinkCard title="Connect Abstract to XSIAM" href="/absec-destinations/cortex-xsiam/connect/" description="The two destination integrations, the XSIAM credentials each needs, and how to choose." />
+  <LinkCard title="Source families" href="/absec-destinations/cortex-xsiam/source-families/" description="Dataset, content pack and record shape per source family." />
+  <LinkCard title="Assessment checks" href="/absec-destinations/cortex-xsiam/assessment/" description="Read-only checks with the call, query and permission each needs." />
+  <LinkCard title="XQL library" href="/absec-destinations/cortex-xsiam/xql/" description="Every assessment query as its own file." />
+  <LinkCard title="Local test collector" href="/absec-destinations/cortex-xsiam/simulator/" description="Check a sender against the HTTP log collector contract before it points at a tenant." />
+  <LinkCard title="Dashboards and content" href="/absec-destinations/cortex-xsiam/dashboards/" description="Planned dashboards, rules and templates." />
+</CardGrid>

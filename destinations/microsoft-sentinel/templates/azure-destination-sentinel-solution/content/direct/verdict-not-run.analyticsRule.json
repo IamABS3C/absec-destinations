@@ -1,0 +1,64 @@
+{
+  "id": "verdict-not-run",
+  "item": "verdict-not-run",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/eefcc398-d2dc-56f4-923d-7cb2a18125db?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - ASTRO verdict missing",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Incidents with no insight id, or with a finding id, are left out, because the playbook comments on them and adds no label. It reads SecurityIncident and SecurityAlert. Each incident is reported once, in the hour after its grace period ends. graceMinutes and severity are set with --set. Turn it on with the Verdict playbook and its automation rule; without them, or without an Abstract API key, every such incident is reported. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Abstract Security - ASTRO verdict missing.\n// Incidents the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict\n// automation rule runs on (catalog_build.py fills in their ids, the same list the automation rule names), whose alerts\n// carry an Abstract insight id the playbook accepts (the AbstractInsightId custom detail, 10 characters, the playbook's own\n// check), and that have no \"Abstract verdict\" label graceMinutes after they were created. Incidents with no insight id, or\n// with a finding id the verdict service does not take, are left out: the playbook only comments on those and never labels\n// them, so they would always look missed. Each incident is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string: it is parsed, then its \"Custom Details\" JSON string (lab evidence 601).\n// Settings: --set verdict-not-run.NAME=VALUE.\nlet graceMinutes = {graceMinutes};\nlet threatRules = dynamic([\"39247486-937c-5d06-bb48-49211a154781\", \"c0543ccb-b53d-5e56-917f-9210def2c413\", \"7918c399-841e-5466-ade1-8dc5ac08a6c5\"]);\nlet insightIdLength = 10;\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet withInsight = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where strlen(Id) == insightIdLength\n    | summarize AbstractInsightId = take_any(Id) by SystemAlertId;\nSecurityIncident\n| where TimeGenerated > _now - 2d\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| where CreatedTime between ((_cutoff - 1h) .. _cutoff)\n| mv-expand RuleId = RelatedAnalyticRuleIds to typeof(string)\n| where tostring(split(RuleId, \"/\")[-1]) in~ (threatRules)\n| summarize arg_max(TimeGenerated, Title, Labels, CreatedTime, Status, AlertIds) by IncidentNumber\n| where tostring(Labels) !contains \"Abstract verdict\"\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=inner withInsight on $left.AlertId == $right.SystemAlertId\n| summarize AbstractInsightId = take_any(AbstractInsightId) by IncidentNumber, Title, Status, CreatedTime\n| extend WaitedMinutes = round((_now - CreatedTime) / 1m), SentinelScope_CF = \"\"\n| project CreatedTime, IncidentNumber, Title, Status, WaitedMinutes, AbstractInsightId, SentinelScope_CF\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "P2D",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": false,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "AllEntities",
+          "groupByEntities": [],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "IncidentNumber": "IncidentNumber",
+        "Title": "Title",
+        "WaitedMinutes": "WaitedMinutes",
+        "AbstractInsightId": "AbstractInsightId"
+      },
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "No ASTRO verdict on incident {{IncidentNumber}}",
+        "alertDescriptionFormat": "Incident {{IncidentNumber}} ({{Title}}) has had no Abstract verdict label for {{WaitedMinutes}} minutes."
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "graceMinutes": {
+      "default": 60,
+      "description": "How many minutes an incident may wait for its ASTRO verdict."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

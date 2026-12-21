@@ -128,7 +128,8 @@
           "solution": null,
           "store_raw_events": false,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "okta",
@@ -149,7 +150,8 @@
           "solution": "Okta Single Sign-On",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "crowdstrike-hosts",
@@ -170,7 +172,8 @@
           "solution": "CrowdStrike Falcon Endpoint Protection",
           "store_raw_events": true,
           "catalog_default": false,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "crowdstrike-fdr",
@@ -205,7 +208,8 @@
           "solution": "CrowdStrike Falcon Endpoint Protection",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "aws-cloudtrail",
@@ -224,7 +228,8 @@
           "solution": "Amazon Web Services",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "aws-vpcflow",
@@ -243,7 +248,8 @@
           "solution": "AWS VPC Flow Logs",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "windows-securityevent",
@@ -262,7 +268,8 @@
           "solution": "Windows Security Events",
           "store_raw_events": true,
           "catalog_default": false,
-          "opt_in": "SecurityEvent rows are billed as Analytics data and feed the Windows Security Events rules, which can raise new incidents; the Defender for Servers Plan 2 allowance of 500 MB a day per server is documented for data the Azure Monitor Agent collects, so Abstract-delivered rows should be assumed to count in full."
+          "opt_in": "SecurityEvent rows are billed as Analytics data and feed the Windows Security Events rules, which can raise new incidents; the Defender for Servers Plan 2 allowance of 500 MB a day per server is documented for data the Azure Monitor Agent collects, so Abstract-delivered rows should be assumed to count in full.",
+          "status": null
         },
         {
           "value": "csl-cef",
@@ -281,7 +288,8 @@
           "solution": "Common Event Format",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "csl-acs",
@@ -300,7 +308,8 @@
           "solution": "Common Event Format",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "zscaler-nss-web",
@@ -319,7 +328,8 @@
           "solution": "Zscaler Internet Access",
           "store_raw_events": false,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "syslog",
@@ -338,7 +348,8 @@
           "solution": "Syslog",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "syslog-appliances",
@@ -357,7 +368,8 @@
           "solution": "ISC Bind, Sophos XG Firewall, Veeam App",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "cisco-umbrella",
@@ -384,7 +396,8 @@
           "solution": "Cisco Cloud Security",
           "store_raw_events": true,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "asim-dhcp",
@@ -403,7 +416,8 @@
           "solution": null,
           "store_raw_events": false,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "asim-user-management",
@@ -422,7 +436,8 @@
           "solution": null,
           "store_raw_events": false,
           "catalog_default": true,
-          "opt_in": null
+          "opt_in": null,
+          "status": null
         },
         {
           "value": "anything-else",
@@ -986,7 +1001,7 @@
       "default": false,
       "default_source": "the template guide leaves them out of a first deployment (arm.py CHECKPOINT deployPlaybooks false); the template default is true",
       "what": "Installs three Logic Apps, Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source, and the Abstract Security API custom connector they call.",
-      "detail": "Installs three Logic Apps, Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source, and the Abstract Security API custom connector they call. Each playbook gets a managed identity, a Microsoft Sentinel connection and an Abstract connection. With keyVaultMode Create or Existing, the Abstract connections get the API key from the stored secret through a Key Vault reference. An Existing vault must allow Azure Resource Manager for template deployment. With keyVaultSecretUri alone, set the key on each connection abstractsecurity-<playbook>. With neither, a run adds an incident comment and calls nothing. Each needs Microsoft Sentinel Responder, which grantPlaybookRoles grants. Keep it on if you plan to use them, so that they are ready to run. Logic Apps bill per action, and nothing runs until an incident or automation rule starts it. Turning it off later does not delete them. Remove them with the installer's remove command, abstract-sentinel remove. You find them under Automation > Active playbooks.",
+      "detail": "Installs three Logic Apps, Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source, and the Abstract Security API custom connector they call. Each playbook gets a managed identity, a Microsoft Sentinel connection and an Abstract connection. With abstractApiKey, the Abstract connections get the API key as a secure value in the same deployment, whether keyVaultMode stores it in Key Vault too or not. No vault needs Azure Resource Manager for template deployment. With keyVaultSecretUri alone, set the key on each connection abstractsecurity-<playbook>. With neither, a run adds an incident comment and calls nothing. Each needs Microsoft Sentinel Responder, which grantPlaybookRoles grants. Keep it on if you plan to use them, so that they are ready to run. Logic Apps bill per action, and nothing runs until an incident or automation rule starts it. Turning it off later does not delete them. Remove them with the installer's remove command, abstract-sentinel remove. You find them under Automation > Active playbooks.",
       "parameters": [
         "deployPlaybooks"
       ],
@@ -1000,8 +1015,8 @@
       "type": "single",
       "default": "None",
       "default_source": "template default",
-      "what": "Chooses where the playbooks' Abstract API key is stored.",
-      "detail": "Chooses where the playbooks' Abstract API key is stored. None stores nothing: give keyVaultSecretUri and set the key on each playbook connection yourself. With no URI, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer's remove command, abstract-sentinel remove. The default is None.",
+      "what": "Chooses whether the playbooks' Abstract API key is also stored in Key Vault.",
+      "detail": "Chooses whether the playbooks' Abstract API key is also stored in Key Vault. Either way the playbooks' connections get abstractApiKey as a secure value in this deployment; no vault needs Azure Resource Manager for template deployment, and a vault this deployment creates has it off. None stores nothing: give abstractApiKey to set it on the connections and nowhere else, or keyVaultSecretUri and set the key on each playbook connection yourself. With neither, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer's remove command, abstract-sentinel remove. The default is None.",
       "parameters": [
         "keyVaultMode"
       ],
@@ -1048,7 +1063,7 @@
       "default": "Existing",
       "default_source": "template default",
       "what": "Chooses where the Abstract app comes from.",
-      "detail": "Chooses where the Abstract app comes from. Existing, the default, uses principalId and creates nothing in Entra ID. CreateWithScript registers the app and its service principal, and with appKeyVaultMode Create or Existing stores a client secret in Key Vault. A deployment script does it, running as appManagedIdentityResourceId. That identity needs Microsoft Graph Application.ReadWrite.All with admin consent. Treat it as tier-0 and remove the permission after onboarding. We recommend Existing when you already have the app, because it needs no Graph permission. Azure Policy can block deployment scripts. The outputs abstractAppClientId and abstractClientSecretUri name what the script made.",
+      "detail": "Chooses where the Abstract app comes from. Existing, the default, uses principalId and creates nothing in Entra ID. CreateWithScript registers the app and its service principal, and with appKeyVaultMode Create or Existing stores a client secret in Key Vault. A deployment script does it, running as appManagedIdentityResourceId. That identity needs Microsoft Graph Application.ReadWrite.OwnedBy with admin consent, which lets it manage the apps it creates or owns and no others. Remove the permission after onboarding. The script reuses an existing app when its application ID is the one recorded on the Key Vault secret by an earlier run, and never otherwise. We recommend Existing when you already have the app, because it needs no Graph permission. Azure Policy can block deployment scripts. The outputs abstractAppClientId and abstractClientSecretUri name what the script made.",
       "parameters": [
         "appMode",
         "appManagedIdentityResourceId",
@@ -2216,7 +2231,7 @@
         "keyVaultSecretUri",
         "keyVaultName"
       ],
-      "advanced": "<p>Purge protection cannot be turned off, and a deleted vault keeps its name for the 7-day retention; deleting the resource group does not free it. Redeploying with the same generated name then fails with VaultAlreadyExists (keyVaultNameSuffix).</p><p>Never put the key on a command line or in a file that syncs; the steps read it from a prompt.</p><p>With keyVaultMode None the template stores nothing; the playbooks read keyVaultSecretUri, or run without the Abstract API.</p><p>Chooses where the playbooks&#x27; Abstract API key is stored. None stores nothing: give keyVaultSecretUri and set the key on each playbook connection yourself. With no URI, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer&#x27;s remove command, abstract-sentinel remove. The default is None.</p>",
+      "advanced": "<p>Purge protection cannot be turned off, and a deleted vault keeps its name for the 7-day retention; deleting the resource group does not free it. Redeploying with the same generated name then fails with VaultAlreadyExists (keyVaultNameSuffix).</p><p>Never put the key on a command line or in a file that syncs; the steps read it from a prompt.</p><p>With keyVaultMode None the template stores nothing; the playbooks read keyVaultSecretUri, or run without the Abstract API.</p><p>Chooses whether the playbooks&#x27; Abstract API key is also stored in Key Vault. Either way the playbooks&#x27; connections get abstractApiKey as a secure value in this deployment; no vault needs Azure Resource Manager for template deployment, and a vault this deployment creates has it off. None stores nothing: give abstractApiKey to set it on the connections and nowhere else, or keyVaultSecretUri and set the key on each playbook connection yourself. With neither, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer&#x27;s remove command, abstract-sentinel remove. The default is None.</p>",
       "downloads": [],
       "screenshots": [],
       "screenshot": null,
@@ -3202,7 +3217,7 @@
         "createAbstractDestination"
       ],
       "deploy_button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-solution%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-destination-sentinel-solution%2FcreateUiDefinition.json",
-      "advanced": "<p>Takes the Abstract API key. It is written as a Key Vault secret when keyVaultMode is Create or Existing, and required then. It is a secure parameter, so it never appears in the deployment&#x27;s inputs, outputs or history. A rerun with Create or Existing needs the key again and writes it as a new version of the secret. We recommend a key issued for this integration alone, so you can revoke it without breaking other tools. Anyone who can read the secret can call the Abstract API as your tenant. Abstract issues the key for your tenant. The default is empty.</p>",
+      "advanced": "<p>Takes the Abstract API key. It goes on each playbook&#x27;s Abstract connection as a secure value, and is written as a Key Vault secret when keyVaultMode is Create or Existing, and required then. It is a secure parameter, so it never appears in the deployment&#x27;s inputs, outputs or history. A rerun with Create or Existing needs the key again and writes it as a new version of the secret. We recommend a key issued for this integration alone, so you can revoke it without breaking other tools. Anyone who can read the secret can call the Abstract API as your tenant. Abstract issues the key for your tenant. The default is empty.</p>",
       "screenshots": [],
       "screenshot": null,
       "needs_by_method": {
@@ -3305,7 +3320,7 @@
           "caption": "Monitor, Data Collection Rules, abstract-dcr, Overview: the Immutable ID is the output dataCollectionRuleImmutableId."
         }
       ],
-      "advanced": "<p><code>workspaceName</code>: The workspace the content went into.</p><p><code>workspaceResourceId</code>: The workspace&#x27;s full Azure ID.</p><p><code>dataCollectionRuleImmutableId</code>: Data collection rule ID in the Abstract destination (starts with dcr-).</p><p><code>dataCollectionEndpointUrl</code>: Data collection endpoint in the Abstract destination (https://…ingest.monitor.azure.com).</p><p><code>logStreamName</code>: Log stream name in the Abstract destination: Custom-AbstractEventLogs_CL.</p><p><code>rbacAssigned</code>: true means the Abstract app got Monitoring Metrics Publisher on the rule. false means principalId was empty: grant the role yourself.</p><p><code>dataFlowCount</code>: Dataflows on the main rule. With the Check Point file: 2 (the catch-all and the csl-cef lane). Azure allows 20.</p><p><code>nativeVendorTables</code>: Vendor tables the template created. Empty for Check Point: CommonSecurityLog already exists.</p><p><code>laneDataCollectionRules</code>: One entry per lane-family rule. Empty for Check Point.</p><p><code>contentTemplateCount</code>: How many content items the package registered.</p><p><code>abstractDestination</code>: The four values Abstract needs, in one object: tenant_id, data_collection_endpoint, data_collection_rule_id, log_stream_name.</p><p><code>abstractApiKeySecretUri</code>: The Key Vault secret the playbooks read the Abstract API key from. Empty for Check Point.</p><p><code>abstractAppClientId</code>: With appMode CreateWithScript, the client ID of the app the script registered. Empty for Check Point.</p><p><code>abstractAppPrincipalId</code>: The service principal every Monitoring Metrics Publisher grant went to: principalId, or the created app&#x27;s.</p><p><code>abstractClientSecretUri</code>: With appMode CreateWithScript, the Key Vault secret holding the app&#x27;s client secret (the URI, never the value). Empty for Check Point.</p><p><code>contentHubSolutions</code>: With installContentHubSolutions, each Content hub solution installed or left alone. Empty for Check Point.</p><p><code>contentHubSkippedLanes</code>: With installContentHubSolutions, the selected vendor lanes that have no recorded Content hub solution. Empty for Check Point.</p><p><code>abstractDestinations</code>: With createAbstractDestination, each Abstract destination created or updated, with its configuration ID. Empty for Check Point.</p><p><code>abstractCommands</code>: The get-abstract-settings.sh and connect-abstract.sh commands for this deployment, ready to run in Cloud Shell.</p>",
+      "advanced": "<p><code>workspaceName</code>: The workspace the content went into.</p><p><code>workspaceResourceId</code>: The workspace&#x27;s full Azure ID.</p><p><code>dataCollectionRuleImmutableId</code>: Data collection rule ID in the Abstract destination (starts with dcr-).</p><p><code>dataCollectionEndpointUrl</code>: Data collection endpoint in the Abstract destination (https://…ingest.monitor.azure.com).</p><p><code>logStreamName</code>: Log stream name in the Abstract destination: Custom-AbstractEventLogs_CL.</p><p><code>rbacAssigned</code>: true means the Abstract app got Monitoring Metrics Publisher on the rule. false means principalId was empty: grant the role yourself.</p><p><code>dataFlowCount</code>: Dataflows on the main rule. With the Check Point file: 2 (the catch-all and the csl-cef lane). Azure allows 20.</p><p><code>nativeVendorTables</code>: Vendor tables the template created. Empty for Check Point: CommonSecurityLog already exists.</p><p><code>laneDataCollectionRules</code>: One entry per lane-family rule. Empty for Check Point.</p><p><code>contentTemplateCount</code>: How many content items the package registered.</p><p><code>abstractDestination</code>: The four values Abstract needs, in one object: tenant_id, data_collection_endpoint, data_collection_rule_id, log_stream_name.</p><p><code>abstractApiKeySecretUri</code>: The Key Vault secret the playbooks read the Abstract API key from. Empty for Check Point.</p><p><code>abstractAppClientId</code>: With appMode CreateWithScript, the client ID of the app the script registered. Empty for Check Point.</p><p><code>abstractAppPrincipalId</code>: The service principal every Monitoring Metrics Publisher grant went to: principalId, or the created app&#x27;s.</p><p><code>abstractClientSecretUri</code>: With appMode CreateWithScript, the Key Vault secret holding the app&#x27;s client secret (the URI, never the value). Empty for Check Point.</p><p><code>contentHubSolutions</code>: With installContentHubSolutions, each Content hub solution installed or left alone. Empty for Check Point.</p><p><code>contentHubSkippedLanes</code>: With installContentHubSolutions, the selected vendor lanes that have no recorded Content hub solution. Empty for Check Point.</p><p><code>abstractDestinations</code>: With createAbstractDestination, each Abstract destination created or updated, with its configuration ID. Empty for Check Point.</p><p><code>abstractCommands</code>: The get-abstract-settings.sh and connect-abstract.sh commands for this deployment, ready to run in Cloud Shell.</p><p><code>checkForUpdates</code>: The template release and its tag, and the command that lists updates (abstract-sentinel updates). Without abstract-sentinel installed, its one-line install is in the guide for that release tag. After the initial deployment, make changes with abstract-sentinel, not by running this template again.</p>",
       "downloads": [],
       "sets": [],
       "screenshot": {
@@ -7269,8 +7284,8 @@
         "cli": "Read by the saved-search body Abstract_DailyValueSummary.savedsearch.json"
       },
       "generated_from": "tools/sentinel_playbook/manual_steps.py build_downloads()",
-      "sha256": "21fe7b780be52864b721df74f5aa8a06327fca2fd2d175eaa749a3ad51bce76d",
-      "bytes": 1594,
+      "sha256": "04aa985d45063cf9440f6d1c5b8b8b0fd9cdcee5d4da28bcc21e38db0f674d60",
+      "bytes": 1922,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7284,8 +7299,8 @@
         "cli": "az rest --method put --url \"$ARM$WS_ID/savedSearches/Abstract_DailyValueSummary?api-version=2022-10-01\" --body @\"$DL/Abstract_DailyValueSummary.savedsearch.json\""
       },
       "generated_from": "tools/sentinel_playbook/manual_steps.py build_downloads()",
-      "sha256": "98d15e7898d5e000aa51493ebdb68ca32d1b0897d3e30e1cfc5b581316ef90bf",
-      "bytes": 2088,
+      "sha256": "8b43de9c6e4e126aae5778e1fa786993db5a0ab09a6637c660f9bc44e7d3ca4b",
+      "bytes": 2612,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7314,8 +7329,8 @@
         "cli": "az rest --method put --url \"$ARM$WS_ID/savedSearches/Abstract_HighRiskIdentities?api-version=2022-10-01\" --body @\"$DL/Abstract_HighRiskIdentities.savedsearch.json\""
       },
       "generated_from": "tools/sentinel_playbook/manual_steps.py build_downloads()",
-      "sha256": "ef2427b6eb53b3a723f9c1ab941e799b748f313a6c4a0a57e8152b2858ead4d8",
-      "bytes": 962,
+      "sha256": "e23dd250784b2f722f17974fcfde8fee28b974dda50da05a453a9ebc258887bc",
+      "bytes": 1101,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7344,8 +7359,8 @@
         "cli": "az rest --method put --url \"$ARM$WS_ID/savedSearches/Abstract_RareProduct?api-version=2022-10-01\" --body @\"$DL/Abstract_RareProduct.savedsearch.json\""
       },
       "generated_from": "tools/sentinel_playbook/manual_steps.py build_downloads()",
-      "sha256": "501a478ab5a2ee809cae9f96df8108a168a7eaeb341c7c599f327f33564740f7",
-      "bytes": 931,
+      "sha256": "e95684f2dbdcf5e4ba073685aef3807e75f1bc3388d4a97cbdb3f1b3b47f237b",
+      "bytes": 1070,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7362,8 +7377,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "edf3746bb6273a2491f059fc0866730a1506a129a6c3b240b6b9c3a6ab4498be",
-      "bytes": 7228,
+      "sha256": "e98d9216df3699b733e36603a737992a4849e5b2d732679f4dafedd4f76bec48",
+      "bytes": 7875,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7380,8 +7395,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "31258fc6b5952f004ba01476b622d98d22db75e369fc72ae0936acf86a0a84e4",
-      "bytes": 7923,
+      "sha256": "cb16fce5d2dd4738f8e394400115d7d09dec0d41254bc6313e21214e556e0a5f",
+      "bytes": 8602,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7472,8 +7487,8 @@
         "cli": "irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1, byte for byte",
-      "sha256": "4d536c654144e84e21fe88658cffeba66920aeb8bd0b6f33206d56e796a68292",
-      "bytes": 1961,
+      "sha256": "31ea5dc860e0cd1bde0631f58a37667f71f96cc7946a287fd0f6c7f3fe4d5680",
+      "bytes": 2837,
       "shell_placeholders": [],
       "used_by": []
     },
@@ -7485,8 +7500,8 @@
         "cli": "curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh, byte for byte",
-      "sha256": "9d9e9f1be8bf18fa978f0fe6fdb281c41cac5bc1274cd006f012c5b17b4b791e",
-      "bytes": 2082,
+      "sha256": "0b8007db040945c2815e86bd4f7003d3797723cf0a711244f5d20b1b9f90a701",
+      "bytes": 2993,
       "shell_placeholders": [],
       "used_by": []
     },
@@ -7871,8 +7886,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "6033ea6c404f7a3bf464628ad68e1e43cad398c00d1ef78e233b09649a97d0e0",
-      "bytes": 1714312,
+      "sha256": "055106beb8bec56fed6eda5a53f4367d0602ab4ee35647c554f3f4ccdadf877d",
+      "bytes": 1734894,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -7901,8 +7916,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "4202b94244a41055f0f599e5a4d5006df4181d6157ee3479135900ed7de4dfde",
-      "bytes": 435848,
+      "sha256": "b0356b91060ed293e6ff813a03651e24084e736b9a98158a0a11b4bd73d09da1",
+      "bytes": 431474,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -7974,8 +7989,8 @@
           "asim-dhcp"
         ]
       },
-      "sha256": "4cd2206036deccba5d5b6e5da0acfcb69c31b996c9e0834ad9abec9ef5de9c7e",
-      "bytes": 17604,
+      "sha256": "91d8707abf7f00f09d4024e6c29971e1d40740d5253cdb0012f434cc5053f83b",
+      "bytes": 17614,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8114,8 +8129,8 @@
           "csl-acs"
         ]
       },
-      "sha256": "18e6ddce66adc6f8980cef99d2fad0b9d9ed193b7fc3a001a23094512fabeb14",
-      "bytes": 21119,
+      "sha256": "3eb9d779ffc3400e01bedbaf6e59889cfc3748ed83768ce1ae969de6148275e1",
+      "bytes": 20985,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8174,8 +8189,8 @@
           "syslog-appliances"
         ]
       },
-      "sha256": "97c81a5a08fa4132fdf8f42fe5c3a3794a914366d27f9f2133777caec57e8222",
-      "bytes": 20825,
+      "sha256": "ba334247f186c86d9a2d8bbd38607143f93a5c6f05ad3a2ce7d3f0e482202cca",
+      "bytes": 20720,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8194,8 +8209,8 @@
           "syslog"
         ]
       },
-      "sha256": "a48be0c8fc38638a96e912260675df6446af81046f02349691a795120bb5b195",
-      "bytes": 20319,
+      "sha256": "d2ee8851a43eedc3a51104bd132c23e349d05165dab682042dbd9de16c020570",
+      "bytes": 20185,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8264,8 +8279,8 @@
         "cli": "az deployment group create ... --parameters @parameters.example.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/parameters.example.json, byte for byte",
-      "sha256": "257f69f687a704899c796ceb0088145428fb248de7e778d6d8fea302331eeb5e",
-      "bytes": 4605,
+      "sha256": "ac689d6de6bfc6992623c752c2c9d3a73e9b45773608be089300fd8c6e88a21c",
+      "bytes": 4565,
       "shell_placeholders": [],
       "used_by": [
         "template-parameters"
@@ -8297,8 +8312,8 @@
         "cli": "az rest --method put --url \"$RGP/Microsoft.Logic/workflows/Abstract-Enrich-Incident?api-version=2017-07-01\" --body @\"$(fill playbook-Abstract-Enrich-Incident.workflow.json)\""
       },
       "generated_from": "build_downloads()",
-      "sha256": "651b0d8a5c9965d8799aa4952c0572a7a20389f43b5448d346ecb1fa1ab6078c",
-      "bytes": 26622,
+      "sha256": "106cd72b300ce61530b93202d2a9670cce5d12bfd4d92648e89489ff6291824c",
+      "bytes": 26629,
       "shell_placeholders": [
         "__ABSTRACT_VENDOR_ACCOUNT_ID__",
         "__KEY_VAULT_SECRET_URI__",
@@ -8336,8 +8351,8 @@
         "cli": "az rest --method put --url \"$RGP/Microsoft.Logic/workflows/Abstract-Tune-At-Source?api-version=2017-07-01\" --body @\"$(fill playbook-Abstract-Tune-At-Source.workflow.json)\""
       },
       "generated_from": "build_downloads()",
-      "sha256": "2d875b1502ef90213e720e6a6a9eab8ee602c04e7868e426a420f53cd8bb5e3e",
-      "bytes": 32485,
+      "sha256": "a9bd3dce72e6bfd06dd776d47bb32d41f3788f8a2fcaf6cbfa7cd1788f9ccc28",
+      "bytes": 32492,
       "shell_placeholders": [
         "__ABSTRACT_VENDOR_ACCOUNT_ID__",
         "__KEY_VAULT_SECRET_URI__",
@@ -8375,8 +8390,8 @@
         "cli": "az rest --method put --url \"$RGP/Microsoft.Logic/workflows/Abstract-Verdict?api-version=2017-07-01\" --body @\"$(fill playbook-Abstract-Verdict.workflow.json)\""
       },
       "generated_from": "build_downloads()",
-      "sha256": "b6683144aee95aef18b6ad9afd151faaf9bac62c7a7906a29cecae08e3515bd2",
-      "bytes": 45057,
+      "sha256": "6bdc8c508c464d53724714250feab13c4e9a97b48dcc96da2aa807349c5b95b3",
+      "bytes": 45064,
       "shell_placeholders": [
         "__ABSTRACT_VENDOR_ACCOUNT_ID__",
         "__KEY_VAULT_SECRET_URI__",
@@ -8421,8 +8436,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "61164378a568d71fb9b49e702eea3cf6ab0d8d7b05640b9c852ee3961803f701",
-      "bytes": 9474,
+      "sha256": "66c1f1a26941f7d6660b5c48d466bd4b962134aadcc4ffb473b8cb5286baa787",
+      "bytes": 10231,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8442,8 +8457,8 @@
       "page_sets": {
         "properties.enabled": "'finding' in options.enabledAnalyticsRules"
       },
-      "sha256": "4b60cef6b4af22dd698b6cd73e16111b37857161256ac51350af68e00d180729",
-      "bytes": 4362,
+      "sha256": "a0c82875704eb6c0e0132e554e7fc29888c1a697b5a5fcbd4502bd40add86243",
+      "bytes": 4313,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8463,8 +8478,8 @@
       "page_sets": {
         "properties.enabled": "'high-or-critical' in options.enabledAnalyticsRules"
       },
-      "sha256": "ed656ac68b73876262aefc4681cb29ccc26df77cf677e3c69de705e55ff2999a",
-      "bytes": 7405,
+      "sha256": "f1156983113f5ddcec133a3636e400d3075de03d544a5133ba7ee2c74e6ca8b2",
+      "bytes": 7359,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8502,8 +8517,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "083a16fa992b8b8e9ac7db7b47b80c37b5005a4cf3d6b5e44f4d1ae51b5402c1",
-      "bytes": 9069,
+      "sha256": "78a282b0715111bcf9befb9cfeeb12ad801ef22f991e97bc8c206a3b489be615",
+      "bytes": 9641,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8523,8 +8538,8 @@
       "page_sets": {
         "properties.enabled": "'repeated-auth-failures' in options.enabledAnalyticsRules"
       },
-      "sha256": "5da897c3aeccd4aebe0017b60760b5fc78f82512e168d2dba423fa7a5288a60f",
-      "bytes": 6612,
+      "sha256": "18e7b4cfe2f204d057872b7974b8ea398a8ee088aa67edf503af73d9e5f7b5a9",
+      "bytes": 10431,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8553,8 +8568,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-csl.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-csl"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "655d40a5d0ddc25c5a641ab3068b53ca5ac58456b9b9025276604c7fcc8c53e1",
-      "bytes": 27451,
+      "sha256": "52274c6f9d8f01d438e5d144bdf1bff2926fd614764c2b167db546f617f77936",
+      "bytes": 27384,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -8598,8 +8613,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-syslog.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-syslog"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "77b2bee72898e92cc0bd253bf19b39660ee005ea25114baf15faf510dec3d6cb",
-      "bytes": 17323,
+      "sha256": "dfaa20e794cd7c60cd4c42c9e0fac8ffe018d1485f6275338a6c02c177a1a5e0",
+      "bytes": 17218,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -9179,16 +9194,16 @@
         "option": "csl-acs",
         "family": "csl",
         "outputStream": "Microsoft-CommonSecurityLog",
-        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n"
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| where not(_raw matches regex @'CEF:\\s?\\d+\\|')\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'fortinet' and _p == 'fortigate', 'fortinet', _v == 'f5 networks' and _p == 'big-ip' and tolower(tostring(event.module)) == 'asm', 'f5asm', '')\n| where _lane != ''\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action))\n| extend _asaSev = extract(@'%ASA-(\\d)-\\d+', 1, _raw), _asaId = extract(@'%ASA-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane == 'asa', 'Cisco', _lane == 'fortinet', 'Fortinet', 'F5'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'fortinet', 'Fortigate', 'ASM'),\n    DeviceEventClassID = case(_lane == 'asa', _asaId, isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message) and _lane != 'asa', message, _lane == 'asa', _asaId, tostring(action)),\n    LogSeverity = case(_lane == 'asa', _asaSev, isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, message),\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    SourceTranslatedAddress = tostring(source.nat.ipv4),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = tostring(destination.nat.ipv4),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    CommunicationDirection = case(_lane == 'asa', '', _dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n"
       },
       {
         "name": "syslog",
         "option": "syslog",
         "family": "syslog",
         "outputStream": "Microsoft-Syslog",
-        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('linux', 'nutanix', 'infoblox') and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('linux', 'nutanix', 'infoblox') and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where tolower(vendor) in ('linux', 'nutanix', 'infoblox')\n| extend _raw = tostring(event.original)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n"
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('linux', 'nutanix', 'infoblox') and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('linux', 'nutanix', 'infoblox') and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where tolower(vendor) in ('linux', 'nutanix', 'infoblox')\n| extend _raw = tostring(event.original)\n| where isnotempty(_raw) and not(_raw matches regex @'CEF:\\s?\\d+\\|')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n"
       },
       {
         "name": "aws-cloudtrail",
@@ -9220,7 +9235,7 @@
         "family": "main",
         "outputStream": "Microsoft-ASimDhcpEventLogs",
         "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert') and tostring(network.protocol) =~ 'dhcp' and tolower(tostring(action)) startswith 'dhcp' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert') and tostring(network.protocol) =~ 'dhcp' and tolower(tostring(action)) startswith 'dhcp' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| where tostring(network.protocol) =~ 'dhcp' and tolower(tostring(action)) startswith 'dhcp'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action)), _raw = tostring(event.original)\n| extend _text = case(isnotempty(message), message, extract(@'dhcpd\\[\\d+\\]:\\s+(.*)$', 1, _raw))\n| extend _fail = _action == 'dhcpnak' or _text has 'no free leases'\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = _time,\n    EventEndTime = _time,\n    EventType = case(_action in ('dhcprelease', 'dhcpexpire'), 'Release', 'Assign'),\n    EventResult = iif(_fail, 'Failure', 'Success'),\n    EventSeverity = iif(_fail, 'Low', 'Informational'),\n    EventOriginalType = tostring(action),\n    EventMessage = _text,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchema = 'Dhcp',\n    EventSchemaVersion = '0.1',\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    DvcHostname = host_name,\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, source_address),\n    SrcMacAddr = tostring(source.mac),\n    SrcHostname = extract(@' from [0-9a-fA-F:]{17} \\(([^)]+)\\)', 1, _text),\n    DvcInterface = extract(@' via (\\S+)', 1, _text),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractDataset', tostring(data_stream.dataset))\n"
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert') and tostring(network.protocol) =~ 'dhcp' and tolower(tostring(action)) startswith 'dhcp' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) !in ('finding', 'alert')\n| where tostring(network.protocol) =~ 'dhcp' and tolower(tostring(action)) startswith 'dhcp'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _action = tolower(tostring(action)), _raw = tostring(event.original)\n| extend _text = case(isnotempty(message), message, extract(@'dhcpd\\[\\d+\\]:\\s+(.*)$', 1, _raw))\n| extend _fail = _action == 'dhcpnak' or _text has 'no free leases'\n| project\n    TimeGenerated = _time,\n    EventCount = iif(isnull(aggregation_count) or aggregation_count < 1, toint(1), toint(aggregation_count)),\n    EventStartTime = _time,\n    EventEndTime = _time,\n    EventType = case(_action in ('dhcprelease', 'dhcpexpire'), 'Release', 'Assign'),\n    EventResult = iif(_fail, 'Failure', 'Success'),\n    EventSeverity = iif(_fail, 'Low', 'Informational'),\n    EventOriginalType = tostring(action),\n    EventMessage = _text,\n    EventProduct = product,\n    EventVendor = vendor,\n    EventSchema = 'DhcpEvent',\n    EventSchemaVersion = '0.1',\n    DvcIpAddr = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    DvcHostname = host_name,\n    SrcIpAddr = case(isnotempty(source_ipv4), source_ipv4, source_address),\n    SrcMacAddr = tostring(source.mac),\n    SrcHostname = extract(@' from [0-9a-fA-F:]{17} \\(([^)]+)\\)', 1, _text),\n    DvcInterface = extract(@' via (\\S+)', 1, _text),\n    AdditionalFields = pack('AbstractEventId', tostring(['id']), 'AbstractDataset', tostring(data_stream.dataset))\n"
       },
       {
         "name": "asim-user-management",
@@ -9344,8 +9359,8 @@
         "family": "syslog",
         "familyOnly": true,
         "outputStream": "Microsoft-Syslog",
-        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
-        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and tostring(event.original) !contains 'CEF:0|' and tostring(event.original) !contains 'CEF:1|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and _raw !contains 'CEF:0|' and _raw !contains 'CEF:1|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n"
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication')) and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where ((tolower(vendor) == 'isc' and tolower(product) == 'bind dns') or (tolower(vendor) == 'sophos' and tolower(product) == 'xg firewall') or (tolower(vendor) == 'veeam' and tolower(product) == 'veeam backup & replication'))\n| extend _raw = tostring(event.original)\n| extend _raw = replace(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s+(<\\d{1,3}>)\\s*', @'\\2\\1 ', _raw)\n| where isnotempty(_raw) and not(_raw matches regex @'CEF:\\s?\\d+\\|')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n"
       },
       {
         "name": "cisco-umbrella-web",
@@ -9375,6 +9390,7 @@
         "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Origin_IDs'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Identities'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['Identity_Types'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['Direction'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Protocol'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Packet_Size'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['Source_IP'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Source_Port'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['Destination_IP'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Destination_Port'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Data_Center'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Rule_ID'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['FQDNS'] = tostring(''), ['Destination_List_IDs'] = tostring(''), ['First_Packet_Timestamp'] = tostring(''), ['Last_Packet_Timestamp'] = tostring(''), ['Packets_Sent'] = tostring(''), ['Packets_Received'] = tostring(''), ['Bytes_Sent'] = tostring(''), ['Bytes_Received'] = tostring(''), ['FW_Event_ID'] = tostring(''), ['Destination_Country'] = tostring(''), ['AWS_Region'] = tostring(''), ['App_ID'] = tostring(''), ['Private_App_ID'] = tostring(''), ['Private_Flow'] = tostring(''), ['Posture_ID'] = tostring(''), ['CASI_Category_IDs'] = parse_json('null'), ['Traffic_Source'] = tostring(''), ['Content_Category_IDs'] = tostring(''), ['Content_Category_List_IDs'] = tostring(''), ['Organization_ID'] = tostring(''), ['Egress_IP'] = tostring(''), ['Egress'] = tostring(''), ['Event_Correlation_ID'] = tostring(''), ['Destination_SGT_Origin_ID'] = tostring(''), ['Fw_Block_Reason'] = tostring('');\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , OriginIds = ['Origin_IDs'] , IdentityType = ['Identity_Types'] , PacketSize = ['Packet_Size'] , SourceIp = ['Source_IP'] , SourcePort = ['Source_Port'] , DestinationIp = ['Destination_IP'] , DestinationPort = ['Destination_Port'] , DataCenter = ['Data_Center'] , RuleId = ['Rule_ID'] , Fqdns = ['FQDNS'] , DestinationListIds = ['Destination_List_IDs'] , FirstPacketTimestamp = ['First_Packet_Timestamp'] , LastPacketTimestamp = ['Last_Packet_Timestamp'] , PacketsSent = ['Packets_Sent'] , PacketsReceived = ['Packets_Received'] , BytesSent = ['Bytes_Sent'] , BytesReceived = ['Bytes_Received'] , FwEventId = ['FW_Event_ID'] , DestinationCountry = ['Destination_Country'] , AwsRegion = ['AWS_Region'] , AppId = ['App_ID'] , PrivateAppGroupId = ['Private_App_ID'] , PrivateFlow = ['Private_Flow'] , PostureId = ['Posture_ID'] , CasiCategoryIds = ['CASI_Category_IDs'] , TrafficSource = ['Traffic_Source'] , ContentCategoryIds = ['Content_Category_IDs'] , ContentCategoryListIds = ['Content_Category_List_IDs'] , OrganizationId = ['Organization_ID'] , EgressIp = ['Egress_IP'] , EventCorrelationId = ['Event_Correlation_ID'] , DestinationSgtOriginId = ['Destination_SGT_Origin_ID'] , FwBlockReason = ['Fw_Block_Reason'] | project TimeGenerated , Timestamp , OriginIds , Identities , IdentityType , Direction , Protocol , PacketSize , SourceIp , SourcePort , DestinationIp , DestinationPort , DataCenter , RuleId , Action , Fqdns , DestinationListIds , FirstPacketTimestamp , LastPacketTimestamp , PacketsSent , PacketsReceived , BytesSent , BytesReceived , FwEventId , DestinationCountry , AwsRegion , AppId , PrivateAppGroupId , PrivateFlow , PostureId , CasiCategoryIds , TrafficSource , ContentCategoryIds , ContentCategoryListIds , OrganizationId , EgressIp , Egress , EventCorrelationId , DestinationSgtOriginId , FwBlockReason"
       }
     ],
+    "switchLanes": {},
     "routes": [
       {
         "name": "AuditEvent",

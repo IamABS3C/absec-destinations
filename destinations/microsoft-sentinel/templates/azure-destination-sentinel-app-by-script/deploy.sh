@@ -2,8 +2,8 @@
 # Preview with what-if, then deploy with --yes. Parameters come from parameters.example.json
 # (copy it and edit, or pass --parameters key=value after the scope arguments).
 # Replace managedIdentityResourceId first: it must be a user-assigned identity that already holds
-# Microsoft Graph Application.ReadWrite.All with admin consent. Treat it as tier-0 and remove the
-# permission once the deployment has finished.
+# Microsoft Graph Application.ReadWrite.OwnedBy with admin consent. Remove the permission once the
+# deployment has finished.
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE=what-if; ARGS=()

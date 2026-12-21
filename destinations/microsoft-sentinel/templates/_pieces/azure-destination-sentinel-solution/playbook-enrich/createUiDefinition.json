@@ -64,7 +64,7 @@
             "name": "secretUri",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault secret URI of the Abstract API key (optional)",
-            "toolTip": "Takes the URI of the secret that holds the key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group with Azure Resource Manager for template deployment on; the deployment then sets the key on the playbook's Abstract connection from it. Empty keeps the URI the installed playbook has, or, on a new install, leaves the key for later.",
+            "toolTip": "Takes the URI of the secret that holds the key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group. When you type no key below, the deployment reads it from this secret, which needs Azure Resource Manager for template deployment on that vault. Empty keeps the URI the installed playbook has, or, on a new install, leaves the key for later.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -72,6 +72,15 @@
               "validationMessage": "Paste the secret's URI, or leave it empty."
             },
             "visible": true
+          },
+          {
+            "name": "kvTemplateDeploymentWarning",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(not(empty(coalesce(steps('options').secretUri, ''))), empty(coalesce(steps('options').apiKey, '')))]",
+            "options": {
+              "icon": "Warning",
+              "text": "With a secret URI and no key typed below, the deployment reads the key from the vault through a Key Vault reference. That needs Azure Resource Manager for template deployment on the vault, and with it on, anyone with Contributor on this resource group can deploy a template that reads the key. Type the key below instead to leave template deployment off; the key still stays in your vault, and the deployment passes it to the connection as a secure value."
+            }
           },
           {
             "name": "pbNow",
@@ -128,8 +137,8 @@
             "defaultValue": "https://api.abstractsecurity.app",
             "constraints": {
               "required": true,
-              "regex": "^https://[^\\s]+$",
-              "validationMessage": "Use an https:// address."
+              "regex": "^https://([a-z0-9-]+\\.)+abstractsecurity\\.app/?$",
+              "validationMessage": "An Abstract address: https:// and a host ending .abstractsecurity.app, in lower case, with no path or port. The API key is sent there."
             },
             "visible": true
           }
@@ -141,10 +150,10 @@
       "workspaceLocation": "[basics('workspace').location]",
       "location": "[location()]",
       "abstractVendorAccountId": "[if(empty(coalesce(steps('options').vendorAccount, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"abstractVendorAccountId\":{\"value\":\"\"}}}')).parameters, parse('{\"abstractVendorAccountId\":{\"value\":\"\"}}')).abstractVendorAccountId, parse('{\"value\":\"\"}')).value, ''), steps('options').vendorAccount)]",
-      "keyVaultSecretUri": "[if(empty(coalesce(steps('options').secretUri, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), steps('options').secretUri)]",
       "abstractApiKey": "[coalesce(steps('options').apiKey, '')]",
+      "keyVaultSecretUri": "[if(not(empty(coalesce(steps('options').secretUri, ''))), steps('options').secretUri, if(and(equals(coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), 'key-on-connection'), and(empty(coalesce(steps('options').apiKey, '')), empty(coalesce(steps('options').connNow.name, '')))), '', coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, '')))]",
       "lookbackHours": "[if(empty(string(coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"lookbackHours\":{\"value\":\"\"}}}')).parameters, parse('{\"lookbackHours\":{\"value\":\"\"}}')).lookbackHours, parse('{\"value\":\"\"}')).value, ''))), 24, coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"lookbackHours\":{\"value\":\"\"}}}')).parameters, parse('{\"lookbackHours\":{\"value\":\"\"}}')).lookbackHours, parse('{\"value\":\"\"}')).value, ''))]",
-      "keepAbstractConnections": "[and(empty(coalesce(steps('options').apiKey, '')), empty(if(empty(coalesce(steps('options').secretUri, '')), coalesce(coalesce(coalesce(coalesce(steps('options').pbNow.properties, parse('{\"parameters\":{\"keyVaultSecretUri\":{\"value\":\"\"}}}')).parameters, parse('{\"keyVaultSecretUri\":{\"value\":\"\"}}')).keyVaultSecretUri, parse('{\"value\":\"\"}')).value, ''), steps('options').secretUri)), not(empty(coalesce(steps('options').connNow.name, ''))))]",
+      "keepAbstractConnections": "[and(empty(coalesce(steps('options').apiKey, '')), empty(coalesce(steps('options').secretUri, '')), not(empty(coalesce(steps('options').connNow.name, ''))))]",
       "grantPlaybookRoles": "[steps('options').grantRoles]",
       "abstractBaseUrl": "[steps('options').baseUrl]"
     }

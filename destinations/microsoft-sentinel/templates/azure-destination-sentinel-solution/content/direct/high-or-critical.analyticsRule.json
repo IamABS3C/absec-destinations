@@ -1,0 +1,75 @@
+{
+  "id": "high-or-critical",
+  "item": "high-or-critical",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c0543ccb-b53d-5e56-917f-9210def2c413?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - High or critical finding (Abstract table)",
+      "enabled": "{enabled}",
+      "severity": "High",
+      "description": "Identifies Abstract findings of high or critical severity stored in AbstractEventLogs_CL, the rows whose ACS type is finding. That is where findings are when the asim-alert route is off, or when the Abstract table keeps a copy. It is optional and not installed by default. It runs every hour over the last hour and raises one alert per finding. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Turn it on when Abstract findings do not reach ASimAlertEventLogs, and turn on the Finding rule or this one, not both. Other high-severity events are left to Microsoft's and the vendors' own content. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Abstract Security - High or critical finding (Abstract table).\n// One alert per Abstract finding of high or critical severity that is stored in AbstractEventLogs_CL: the rows whose ACS\n// type is \"finding\". That is where findings are when the asim-alert route is off, or when store-once is off and the\n// Abstract table keeps a copy. With the asim-alert route on, the rule \"Abstract Security - Finding\" raises findings from\n// ASimAlertEventLogs: turn on one of the two for findings, not both, or one finding raises two incidents.\n// Other high-severity events (vendor alerts, syslog levels, ASIM rows) are left to Microsoft's and the vendors' own content.\n// Reads the table directly and calls no workspace function.\n// SentinelScope_CF is projected so that, with Sentinel scoping (row-level RBAC) on, alerts keep their rows' scope.\nlet lookback = 1h;\nAbstractEventLogs_CL\n| where TimeGenerated > ago(lookback)\n| where tolower(tostring(column_ifexists(\"acs_type\", \"\"))) == \"finding\"\n| extend AbstractSeverity = tolower(coalesce(severity, tostring(event.severity)))\n| where AbstractSeverity in (\"high\", \"critical\")\n| summarize arg_max(TimeGenerated, *) by AbstractInsightId = tostring(acs_id)\n| project TimeGenerated, AbstractSeverity, EventProduct = product, EventMessage = message,\n    SrcIpAddr = coalesce(source_ipv4, source_ipv6, source_address), ActorUsername = coalesce(user_name, user_id),\n    AbstractInsightId, SourceTable = \"AbstractEventLogs_CL\", SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "PT1H",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": true,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "Selected",
+          "groupByEntities": [
+            "IP",
+            "Account"
+          ],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "AbstractInsightId": "AbstractInsightId",
+        "AbstractSeverity": "AbstractSeverity",
+        "EventProduct": "EventProduct",
+        "SrcIpAddr": "SrcIpAddr"
+      },
+      "entityMappings": [
+        {
+          "entityType": "IP",
+          "fieldMappings": [
+            {
+              "identifier": "Address",
+              "columnName": "SrcIpAddr"
+            }
+          ]
+        },
+        {
+          "entityType": "Account",
+          "fieldMappings": [
+            {
+              "identifier": "FullName",
+              "columnName": "ActorUsername"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    }
+  }
+}

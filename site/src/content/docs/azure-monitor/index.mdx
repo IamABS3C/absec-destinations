@@ -1,0 +1,17 @@
+---
+title: Azure Monitor and diagnostics
+description: Which Azure logs reach Abstract, through which path, and which template sets each one up.
+---
+
+Azure Monitor cannot send diagnostic data straight to a third party, so Azure logs reach Abstract through an Event Hub in your subscription: the [foundation Event Hub](/absec-destinations/azure-event-hubs/foundation/). Flow logs are the exception; they are written to storage and Abstract reads them there.
+
+| Logs | Path | Template | Status |
+|---|---|---|---|
+| Activity Log, one subscription | Subscription diagnostic setting to the Event Hub | [Activity Log](/absec-destinations/azure-monitor/activity-log/) | <span class="wiki-badge ready">Ready</span> |
+| Activity Log, every subscription | Policy at a management group | [Logs by policy](/absec-destinations/azure-policy/all-logs/) | <span class="wiki-badge ready">Ready</span> |
+| Resource logs (Key Vault, NSG, Front Door, AKS and others) | Policy at a management group, one assignment per region | [Logs by policy](/absec-destinations/azure-policy/all-logs/), see [Resource logs](/absec-destinations/azure-monitor/resource-logs/) | <span class="wiki-badge in-progress">In progress</span> |
+| Entra ID sign-in and audit logs | Tenant diagnostic setting | [Entra ID logs](/absec-destinations/microsoft-365/entra-id-logs/) | <span class="wiki-badge ready">Ready</span> |
+| Virtual network flow logs | Network Watcher to Blob Storage, queue and Event Grid | [Virtual network flow logs](/absec-destinations/azure-monitor/vnet-flow-logs/) | <span class="wiki-badge ready">Ready</span> |
+| Event Hub health | Azure Monitor alert rules | [Health alerts](/absec-destinations/azure-event-hubs/health-alerts/) | <span class="wiki-badge ready">Ready</span> |
+
+Start with the Activity Log on one subscription to prove the path, then move to the policy for the estate.

@@ -1,0 +1,167 @@
+{
+  "id": "finding-severity-raised-template",
+  "item": "finding-severity-raised",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-7309f18b-001c-5cac-92da-e84bb7741456?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "7309f18b-001c-5cac-92da-e84bb7741456",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Finding severity raised",
+              "enabled": false,
+              "severity": "{severity}",
+              "description": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. The earlier highest severity is the comparison, so an entity already at its highest severity does not alert again. It reads ASimAlertEventLogs directly. One alert per rule and entity, with the earlier and later severity as custom details and the finding's MITRE ATT&CK tactics and techniques. lookbackHours and severity are set with --set. A rising severity on the same entity often marks an attack moving forward. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Finding severity raised.\n// One Abstract rule whose findings on one account or host reached, in the last hour (judged by ingestion time), a higher\n// severity than any earlier finding of that rule on that entity within the lookback. The earlier maximum is the\n// comparison: Low, High and then another High is not a rise, so an entity already at its highest severity alerts once.\n// A finding with no account and no host is left out, because there is no entity to compare. Settings: --set\n// finding-severity-raised.NAME=VALUE.\nlet lookbackHours = {lookbackHours};\nlet _now = now();\nlet _recent = _now - 1h;\nlet findings = materialize(AbstractFindings(_now - lookbackHours * 1h, _now)\n    | where isnotempty(RuleName)\n    | extend EntityType = iff(isnotempty(Username), \"Account\", \"Host\"), Entity = tolower(coalesce(Username, DvcHostname))\n    | where isnotempty(Entity));\nlet prior = findings\n    | where Ingested <= _recent\n    | summarize PriorMax = max(SeverityRank), PriorFindings = count() by RuleName, EntityType, Entity;\nfindings\n| where Ingested > _recent\n| join kind=inner prior on RuleName, EntityType, Entity\n| where SeverityRank > PriorMax\n| summarize arg_max(SeverityRank, TimeGenerated, EventSeverity, AbstractInsightId, Tactics, Techniques, Username, AccountName,\n    UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF), NewFindings = count(), PriorMax = take_any(PriorMax),\n    PriorFindings = take_any(PriorFindings) by RuleName, EntityType, Entity\n| extend FromSeverity = tostring(_sevName[PriorMax]), ToSeverity = EventSeverity, Findings = PriorFindings + NewFindings\n| project TimeGenerated, RuleName, EntityType, Entity, FromSeverity, ToSeverity, Findings, AbstractInsightId, Tactics, Techniques,\n    Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF\n",
+              "queryFrequency": "PT1H",
+              "queryPeriod": "PT{lookbackHours}H",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": true,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "Selected",
+                  "groupByEntities": [
+                    "Account",
+                    "Host"
+                  ],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": []
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "AbstractInsightId": "AbstractInsightId",
+                "RuleName": "RuleName",
+                "FromSeverity": "FromSeverity",
+                "ToSeverity": "ToSeverity",
+                "Findings": "Findings",
+                "Techniques": "Techniques"
+              },
+              "entityMappings": [
+                {
+                  "entityType": "Account",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "Username"
+                    },
+                    {
+                      "identifier": "Name",
+                      "columnName": "AccountName"
+                    },
+                    {
+                      "identifier": "UPNSuffix",
+                      "columnName": "UPNSuffix"
+                    }
+                  ]
+                },
+                {
+                  "entityType": "Host",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "DvcHostname"
+                    },
+                    {
+                      "identifier": "HostName",
+                      "columnName": "HostName"
+                    },
+                    {
+                      "identifier": "DnsDomain",
+                      "columnName": "DnsDomain"
+                    }
+                  ]
+                }
+              ],
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "Abstract finding raised to {{ToSeverity}}: {{RuleName}}",
+                "alertDescriptionFormat": "{{RuleName}} on {{Entity}} rose to {{ToSeverity}} within the lookback. The earlier severity is in the custom details.",
+                "alertTacticsColumnName": "Tactics",
+                "alertDynamicProperties": [
+                  {
+                    "alertProperty": "Techniques",
+                    "value": "Techniques"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-7309f18b-001c-5cac-92da-e84bb7741456",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/7309f18b-001c-5cac-92da-e84bb7741456",
+              "contentId": "7309f18b-001c-5cac-92da-e84bb7741456",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "7309f18b-001c-5cac-92da-e84bb7741456",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Finding severity raised",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "lookbackHours": {
+      "default": 24,
+      "description": "How many hours back the rule looks for the earlier, lower severity."
+    },
+    "severity": {
+      "default": "Medium",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

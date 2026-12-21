@@ -13,7 +13,7 @@
 //    2. Vendor-native lanes (nativeVendors): for each listed lane the DCR
 //       also runs Microsoft's own connector transformation over the vendor's
 //       raw record (event.original) into the vendor's Sentinel table, which is
-//       created if missing. First vendor: okta (OktaV2_CL).
+//       created if missing.
 //    3. The Sentinel content package: contentPackages + contentTemplates +
 //       metadata, and the live content behind switches (data connector tile,
 //       parser, analytics rules, hunting queries, workbooks, playbooks,
@@ -47,8 +47,13 @@ param workspaceRetentionDays int = 90
 @description('Gives the region of an existing workspace when it differs from location. The Data Collection Endpoint and Rule are created in this region, because Azure fails the deployment when they sit outside the workspace\'s region. Leave it empty for a new workspace, or when the workspace is in location. You find it under Log Analytics workspaces > the workspace > Overview > Location, for example eastus2. The default is empty.')
 param existingWorkspaceLocation string = ''
 
-@description('Adds tags, as names and values, to every resource this deployment creates that supports tags. We recommend the tags your policy requires, such as owner or cost centre, so that Azure Policy does not deny the deployment. An existing workspace keeps its own tags. Your required tags are listed under Policy > Assignments on this subscription. For example {"owner": "secops"}. The default is none.')
+@description('Adds tags, as names and values, to every resource this deployment creates that supports tags. We recommend the tags your policy requires, such as owner or cost centre, so that Azure Policy does not deny the deployment. An existing workspace keeps its own tags. Every resource it creates that takes tags also gets abstract-sentinel-release, the release of this template. Your required tags are listed under Policy > Assignments on this subscription. For example {"owner": "secops"}. The default is none.')
 param tags object = {}
+
+// The kit release, stamped as the tag abstract-sentinel-release on every resource this deployment creates that takes
+// tags, so abstract-sentinel can tell which release deployed what. Written by tools/sentinel-solution/cli/build_cli.py.
+var release = loadJsonContent('content/release.json')
+var releaseTags = union(tags, { '${release.tagName}': release.release })
 
 // ---------------------------------------------------------------------------
 // Abstract app
@@ -56,14 +61,14 @@ param tags object = {}
 @description('Takes the Object ID of the service principal Abstract signs in as. The deployment grants it Monitoring Metrics Publisher on the Data Collection Rule and nowhere else, which is all the Logs Ingestion API needs. We recommend copying it from Entra ID > Enterprise applications > the app > Overview > Object ID, so it is exact. Do not paste the Application (client) ID: that fails with PrincipalNotFound or grants nothing. Left empty, the grant is skipped and Abstract gets HTTP 403 until you grant the role yourself. The default is empty.')
 param principalId string = ''
 
-@description('Chooses where the Abstract app comes from. Existing, the default, uses principalId and creates nothing in Entra ID. CreateWithScript registers the app and its service principal, and with appKeyVaultMode Create or Existing stores a client secret in Key Vault. A deployment script does it, running as appManagedIdentityResourceId. That identity needs Microsoft Graph Application.ReadWrite.All with admin consent. Treat it as tier-0 and remove the permission after onboarding. We recommend Existing when you already have the app, because it needs no Graph permission. Azure Policy can block deployment scripts. The outputs abstractAppClientId and abstractClientSecretUri name what the script made.')
+@description('Chooses where the Abstract app comes from. Existing, the default, uses principalId and creates nothing in Entra ID. CreateWithScript registers the app and its service principal, and with appKeyVaultMode Create or Existing stores a client secret in Key Vault. A deployment script does it, running as appManagedIdentityResourceId. That identity needs Microsoft Graph Application.ReadWrite.OwnedBy with admin consent, which lets it manage the apps it creates or owns and no others. Remove the permission after onboarding. The script reuses an existing app when its application ID is the one recorded on the Key Vault secret by an earlier run, and never otherwise. We recommend Existing when you already have the app, because it needs no Graph permission. Azure Policy can block deployment scripts. The outputs abstractAppClientId and abstractClientSecretUri name what the script made.')
 @allowed([
   'Existing'
   'CreateWithScript'
 ])
 param appMode string = 'Existing'
 
-@description('Takes the resource ID of the user-assigned managed identity the app-creation script runs as. It is required with appMode CreateWithScript and ignored otherwise. It creates nothing itself. The identity must already hold Microsoft Graph Application.ReadWrite.All with admin consent, or the script stops. We recommend an identity kept for this job, so you can remove its permission after onboarding. Copy it from Managed Identities > the identity > Properties > Resource ID, for example /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ManagedIdentity/userAssignedIdentities/abstract-app-creator.')
+@description('Takes the resource ID of the user-assigned managed identity the app-creation script runs as. It is required with appMode CreateWithScript and ignored otherwise. It creates nothing itself. The identity must already hold Microsoft Graph Application.ReadWrite.OwnedBy with admin consent, or the script stops. We recommend an identity kept for this job, so you can remove its permission after onboarding. Copy it from Managed Identities > the identity > Properties > Resource ID, for example /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ManagedIdentity/userAssignedIdentities/abstract-app-creator.')
 param appManagedIdentityResourceId string = ''
 
 @description('Names the app registration that appMode CreateWithScript creates. A rerun finds the app again by this name: an app of that name that the script created (tag abstract:sentinel-destination) is reused. An app of that name that the script did not create stops the deployment. Keep the default, Abstract-Sentinel-App, unless your naming standard says otherwise, because changing it on a rerun registers a second app. It is ignored with appMode Existing. You find it under Microsoft Entra ID > App registrations.')
@@ -198,7 +203,7 @@ param deployContent bool = true
 // ---------------------------------------------------------------------------
 // Playbooks
 // ---------------------------------------------------------------------------
-@description('Installs three Logic Apps, Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source, and the Abstract Security API custom connector they call. Each playbook gets a managed identity, a Microsoft Sentinel connection and an Abstract connection. With keyVaultMode Create or Existing, the Abstract connections get the API key from the stored secret through a Key Vault reference. An Existing vault must allow Azure Resource Manager for template deployment. With keyVaultSecretUri alone, set the key on each connection abstractsecurity-<playbook>. With neither, a run adds an incident comment and calls nothing. Each needs Microsoft Sentinel Responder, which grantPlaybookRoles grants. Keep it on if you plan to use them, so that they are ready to run. Logic Apps bill per action, and nothing runs until an incident or automation rule starts it. Turning it off later does not delete them. Remove them with the installer\'s remove command, abstract-sentinel remove. You find them under Automation > Active playbooks.')
+@description('Installs three Logic Apps, Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source, and the Abstract Security API custom connector they call. Each playbook gets a managed identity, a Microsoft Sentinel connection and an Abstract connection. With abstractApiKey, the Abstract connections get the API key as a secure value in the same deployment, whether keyVaultMode stores it in Key Vault too or not. No vault needs Azure Resource Manager for template deployment. With keyVaultSecretUri alone, set the key on each connection abstractsecurity-<playbook>. With neither, a run adds an incident comment and calls nothing. Each needs Microsoft Sentinel Responder, which grantPlaybookRoles grants. Keep it on if you plan to use them, so that they are ready to run. Logic Apps bill per action, and nothing runs until an incident or automation rule starts it. Turning it off later does not delete them. Remove them with the installer\'s remove command, abstract-sentinel remove. You find them under Automation > Active playbooks.')
 param deployPlaybooks bool = true
 
 @description('Installs the automation rules Run ASTRO Verdict and Tune at source, on or off as enableAutomationRules says. It needs deployPlaybooks. Azure Security Insights (app 98785600-1bb7-4fb9-b9fa-19afe2c8a360) must also hold Microsoft Sentinel Automation Contributor on this resource group, granted about 10 minutes earlier. Leave it off until that role is granted, or grant it here with grantSentinelAutomationRole. The portal form leaves these two rules out when the role is missing. From the command line, without the role these two rules fail with Missing required permissions for Microsoft Sentinel on the playbook resource and the deployment ends Failed, while everything else it deploys is created. You check the grant under this group > Access control (IAM). The default is false.')
@@ -218,19 +223,19 @@ param sentinelAutomationPrincipalId string = ''
 @maxValue(998)
 param automationRuleOrder int = 900
 
-@description('Leaves each playbook\'s existing Abstract connection, and the API key on it, as it is. Use it on a rerun with keyVaultMode None, when the key was set on the connections by hand, so the rerun does not write the connections again without a key. To keep some of them and not others, use keepAbstractConnectionsFor, which the portal form fills in. With keyVaultMode Create or Existing it is ignored: the deployment writes the key from Key Vault. On a new install, keep it off, because the playbooks need the connections created. The default is false.')
+@description('Leaves each playbook\'s existing Abstract connection, and the API key on it, as it is. Use it on a rerun that gives no abstractApiKey, when the key was set on the connections by hand, so the rerun does not write the connections again without a key. To keep some of them and not others, use keepAbstractConnectionsFor, which the portal form fills in. With abstractApiKey it is ignored: the deployment writes the key it was given. On a new install, keep it off, because the playbooks need the connections created. The default is false.')
 param keepAbstractConnections bool = false
 
-@description('Names the playbooks whose existing Abstract connection, and the API key on it, is left as it is: any of Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source. The portal form fills it with the connections it finds, one by one, so a playbook installed earlier keeps its key and one installed now gets a connection. With keyVaultMode Create or Existing it is ignored, because the deployment writes the key from Key Vault. The default is none.')
+@description('Names the playbooks whose existing Abstract connection, and the API key on it, is left as it is: any of Abstract-Enrich-Incident, Abstract-Verdict and Abstract-Tune-At-Source. The portal form fills it with the connections it finds, one by one, so a playbook installed earlier keeps its key and one installed now gets a connection. With abstractApiKey it is ignored, because the deployment writes the key it was given. The default is none.')
 param keepAbstractConnectionsFor array = []
 
-@description('Sets the Abstract API base URL the playbooks call. It sets a parameter on each playbook and on the Abstract Security API connector. Keep the default, https://api.abstractsecurity.app, unless Abstract gives you another environment, so the calls reach your tenant. A wrong URL makes every playbook call fail.')
+@description('Sets the Abstract API base URL the playbooks call. It sets a parameter on each playbook and on the Abstract Security API connector. Keep the default, https://api.abstractsecurity.app, unless Abstract gives you another address, so the calls reach your tenant. The API key is sent to this address, so it must be an Abstract host: https:// and a host ending .abstractsecurity.app, with no path, port or query. Anything else stops the deployment before it creates anything.')
 param abstractBaseUrl string = 'https://api.abstractsecurity.app'
 
 @description('Takes your Abstract vendor account ID. The playbooks send it as x-as-vendor-account-id, which selects your tenant in Abstract. It sets a parameter on each playbook, under Logic app > Parameters. We recommend filling it in now, so the playbooks work from the start. Left empty, set it later in each playbook\'s parameters. Until then the playbooks\' Abstract calls fail. You find it in your account settings in Abstract, or ask Abstract, for example AbCdEf1234.')
 param abstractVendorAccountId string = ''
 
-@description('Takes the URI of the Key Vault secret that holds the Abstract API key, with ?api-version. It is used with keyVaultMode None. Create and Existing use the secret they store and ignore it. The deployment cannot read the key from this URI, so set the key on each playbook connection abstractsecurity-<playbook> as Bearer <key>, or runs fail with 401. Empty, the playbooks call nothing and add an incident comment that no key is set. We recommend keyVaultMode Create or Existing instead, so the connections get the key without a manual step. Copy the Secret Identifier from Key vaults > the vault > Secrets > the secret, then add ?api-version=7.4, for example https://myvault.vault.azure.net/secrets/abstract-api-key?api-version=7.4.')
+@description('Takes the URI of the Key Vault secret that holds the Abstract API key, with ?api-version. It is used with keyVaultMode None. Create and Existing use the secret they store and ignore it. The deployment does not read the key from this URI, so give abstractApiKey too, or set the key on each playbook connection abstractsecurity-<playbook> as Bearer <key>, or runs fail with 401. Empty with abstractApiKey, the playbooks get key-on-connection here, which tells them the key is set. Empty with neither, the playbooks call nothing and add an incident comment that no key is set. We recommend giving abstractApiKey, so the connections get the key without a manual step. Copy the Secret Identifier from Key vaults > the vault > Secrets > the secret, then add ?api-version=7.4, for example https://myvault.vault.azure.net/secrets/abstract-api-key?api-version=7.4.')
 param keyVaultSecretUri string = ''
 
 @description('Sets the lowest ASTRO confidence, 1 to 100, at which the Abstract-Verdict playbook records the verdict on the incident and acts on it. It raises severity on malicious and, with verdictCloseBenign, closes benign or false positive. Below it the playbook comments that no verdict was recorded. A confidence of 0 is never acted on. Keep the default, 80, until you have reviewed the verdicts for a while, so that weak verdicts change nothing. You can change it later under Logic app Abstract-Verdict > Parameters.')
@@ -247,7 +252,7 @@ param lookbackHours int = 24
 // ---------------------------------------------------------------------------
 // Abstract API key: stored by this deployment, and the playbooks' roles
 // ---------------------------------------------------------------------------
-@description('Chooses where the playbooks\' Abstract API key is stored. None stores nothing: give keyVaultSecretUri and set the key on each playbook connection yourself. With no URI, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer\'s remove command, abstract-sentinel remove. The default is None.')
+@description('Chooses whether the playbooks\' Abstract API key is also stored in Key Vault. Either way the playbooks\' connections get abstractApiKey as a secure value in this deployment; no vault needs Azure Resource Manager for template deployment, and a vault this deployment creates has it off. None stores nothing: give abstractApiKey to set it on the connections and nowhere else, or keyVaultSecretUri and set the key on each playbook connection yourself. With neither, a run comments that the key is missing and calls nothing. Create makes a new vault here with Azure RBAC, 7-day soft delete, purge protection, public access and no network rules, and writes abstractApiKey into it. Existing writes it into keyVaultName, a vault in this resource group that uses Azure RBAC. Create and Existing ignore keyVaultSecretUri. We recommend Create for a new install, so the key sits in a vault made for it. A rerun with Create reopens a vault you locked down, so once it exists, rerun with Existing. A rerun never deletes the vault, and None on a rerun leaves it in place. Remove it with the installer\'s remove command, abstract-sentinel remove. The default is None.')
 @allowed([
   'None'
   'Create'
@@ -255,7 +260,7 @@ param lookbackHours int = 24
 ])
 param keyVaultMode string = 'None'
 
-@description('Takes the Abstract API key. It is written as a Key Vault secret when keyVaultMode is Create or Existing, and required then. It is a secure parameter, so it never appears in the deployment\'s inputs, outputs or history. A rerun with Create or Existing needs the key again and writes it as a new version of the secret. We recommend a key issued for this integration alone, so you can revoke it without breaking other tools. Anyone who can read the secret can call the Abstract API as your tenant. Abstract issues the key for your tenant. The default is empty.')
+@description('Takes the Abstract API key. It goes on each playbook\'s Abstract connection as a secure value, and is written as a Key Vault secret when keyVaultMode is Create or Existing, and required then. It is a secure parameter, so it never appears in the deployment\'s inputs, outputs or history. A rerun with Create or Existing needs the key again and writes it as a new version of the secret. We recommend a key issued for this integration alone, so you can revoke it without breaking other tools. Anyone who can read the secret can call the Abstract API as your tenant. Abstract issues the key for your tenant. The default is empty.')
 @secure()
 param abstractApiKey string = ''
 
@@ -423,12 +428,14 @@ var apiKeyGiven = !storeApiKey || !empty(abstractApiKey) || fail('keyVaultMode $
 // uri() before any format(): arm-ttk's URIs Should Be Properly Constructed. The base ends in '/', or uri() appends the
 // relative part straight onto the host name.
 var storedApiKeySecretUri = uri('https://${checkedApiKeyVaultName}${environment().suffixes.keyvaultDns}/', 'secrets/${keyVaultSecretName}?api-version=7.4')
-var playbookSecretUri = storeApiKey ? storedApiKeySecretUri : keyVaultSecretUri
+// The playbooks call Abstract only when this is set (they never read the secret): with a key given and nothing stored,
+// key-on-connection says the key is on the connection.
+var playbookSecretUri = storeApiKey ? storedApiKeySecretUri : (empty(keyVaultSecretUri) && !empty(abstractApiKey) ? 'key-on-connection' : keyVaultSecretUri)
 var grantPlaybooks = grantPlaybookRoles && deployContent && deployPlaybooks && (grantPlaybookResponder || (storeApiKey && grantPlaybookSecretsUser))
 
 // The Abstract app. CreateWithScript: the app-script module registers it and its service principal gets every grant.
 var createApp = appMode == 'CreateWithScript'
-var checkedCreateApp = createApp && empty(appManagedIdentityResourceId) ? fail('appMode CreateWithScript needs appManagedIdentityResourceId: the user-assigned identity that holds Microsoft Graph Application.ReadWrite.All.') : createApp
+var checkedCreateApp = createApp && empty(appManagedIdentityResourceId) ? fail('appMode CreateWithScript needs appManagedIdentityResourceId: the user-assigned identity that holds Microsoft Graph Application.ReadWrite.OwnedBy.') : createApp
 #disable-next-line BCP318
 var effectivePrincipalId = checkedCreateApp ? appCreate.outputs.servicePrincipalObjectId : principalId
 #disable-next-line BCP318
@@ -457,6 +464,13 @@ var clientUriParts = split(replace(abstractClientSecretUri, 'https://', ''), '/'
 #disable-next-line BCP318
 var clientSecretVault = createApp ? (appKeyVaultMode == 'None' ? '' : appCreate.outputs.keyVaultName) : (empty(abstractClientSecret) && !empty(abstractClientSecretUri) ? split(clientUriParts[0], '.')[0] : '')
 var clientSecretNameForDest = createApp ? appSecretName : (length(clientUriParts) > 2 ? clientUriParts[2] : '')
+// Security review H3: the playbooks' connector and the destination script send the API key to this address, so only an
+// Abstract host is taken: https://, a host of a-z 0-9 . and -, ending .abstractsecurity.app, and nothing after it but an
+// optional /. A port, a user, a path, a query or a fragment all fail the check.
+var baseUrlRest = skip(abstractBaseUrl, 8)
+var baseUrlHost = first(split(baseUrlRest, '/'))
+var baseUrlOk = take(abstractBaseUrl, 8) == 'https://' && empty(filter(map(range(0, length(baseUrlRest)), i => substring(baseUrlRest, i, 1)), c => !contains('abcdefghijklmnopqrstuvwxyz0123456789.-/', c))) && (baseUrlRest == baseUrlHost || baseUrlRest == '${baseUrlHost}/') && !startsWith(baseUrlHost, '.') && !contains(baseUrlHost, '..') && endsWith(baseUrlHost, '.abstractsecurity.app')
+var checkedAbstractBaseUrl = baseUrlOk ? abstractBaseUrl : fail('abstractBaseUrl must be https:// and an Abstract host ending .abstractsecurity.app, with no path, port or query, for example https://api.abstractsecurity.app. The API key is sent there.')
 var destinationProblems = filter([
   !deployDataPlane ? 'deployDataPlane true (the destinations need the rule this deployment makes)' : ''
   !storeApiKey ? 'keyVaultMode Create or Existing with abstractApiKey (the destinations use the key the playbooks use)' : ''
@@ -465,7 +479,6 @@ var destinationProblems = filter([
   !createApp && empty(abstractClientId) ? 'abstractClientId (the existing app\'s Application (client) ID)' : ''
   createApp && appKeyVaultMode == 'None' ? 'appKeyVaultMode Create or Existing (the client secret must be in Key Vault)' : ''
   !createApp && empty(abstractClientSecret) && empty(abstractClientSecretUri) ? 'abstractClientSecret or abstractClientSecretUri' : ''
-  !startsWith(abstractBaseUrl, 'https://') ? 'abstractBaseUrl starting with https://' : ''
 ], x => !empty(x))
 var checkedCreateDestination = createAbstractDestination && !empty(destinationProblems) ? fail('createAbstractDestination needs: ${join(destinationProblems, '; ')}.') : createAbstractDestination
 
@@ -476,7 +489,7 @@ module appCreate 'app-script.bicep' = if (checkedCreateApp) {
   name: 'abstract-sentinel-app'
   params: {
     location: location
-    tags: tags
+    tags: releaseTags
     managedIdentityResourceId: appManagedIdentityResourceId
     appDisplayName: appDisplayName
     keyVaultMode: appKeyVaultMode
@@ -492,7 +505,7 @@ module dataPlane '../azure-destination-sentinel/main.bicep' = if (deployDataPlan
   name: 'abstract-sentinel-data-plane'
   params: {
     location: location
-    tags: tags
+    tags: releaseTags
     createWorkspace: createWorkspace
     workspaceName: workspaceName
     workspaceRetentionDays: workspaceRetentionDays
@@ -532,7 +545,7 @@ module familyDcr 'family-dcr.bicep' = [for (plan, k) in familyPlan: if (deployDa
   params: {
     name: '${dataCollectionRuleName}-${plan.family}'
     location: workspaceLocation
-    tags: tags
+    tags: releaseTags
     family: plan.family
     mainRuleName: dataCollectionRuleName
     dataCollectionEndpointName: dataCollectionEndpointName
@@ -554,7 +567,7 @@ module content 'content/content.json' = if (deployContent) {
     workspace: targetWorkspaceName
     workspaceLocation: workspaceLocation
     location: location
-    abstractBaseUrl: abstractBaseUrl
+    abstractBaseUrl: checkedAbstractBaseUrl
     abstractVendorAccountId: abstractVendorAccountId
     keyVaultSecretUri: playbookSecretUri
     lookbackHours: lookbackHours
@@ -572,11 +585,11 @@ module content 'content/content.json' = if (deployContent) {
     automationRuleOrder: automationRuleOrder
     // Measured: the key goes on each playbook's Abstract connection in the same write that creates it,
     // so a rerun never leaves the connections without a key, and a failure later in the deployment cannot either.
-    // Review finding 1.1: read from Key Vault only when playbooks install, so a vault without template deployment never
-    // fails a deployment that installs no playbook.
-    abstractApiKey: storeApiKey && deployPlaybooks ? apiKeyVault.getSecret(keyVaultSecretName) : ''
-    keepAbstractConnections: !storeApiKey && keepAbstractConnections
-    keepAbstractConnectionsFor: storeApiKey ? [] : keepAbstractConnectionsFor
+    // Security review H3: the key is passed as the secure parameter it came in as, never read back from Key Vault with
+    // a Key Vault reference, so no vault needs template deployment on and a Contributor cannot pull the key out through one.
+    abstractApiKey: deployPlaybooks ? abstractApiKey : ''
+    keepAbstractConnections: empty(abstractApiKey) && keepAbstractConnections
+    keepAbstractConnectionsFor: empty(abstractApiKey) ? keepAbstractConnectionsFor : []
     enableAutomationRules: enableAutomationRules
     parserReadsAsim: parserReadsAsim
     parserNativeVendors: parserNativeVendors
@@ -595,7 +608,7 @@ module content 'content/content.json' = if (deployContent) {
 resource apiKeyVaultNew 'Microsoft.KeyVault/vaults@2026-02-01' = if (keyVaultMode == 'Create') {
   name: checkedApiKeyVaultName
   location: location
-  tags: tags
+  tags: releaseTags
   properties: {
     sku: {
       family: 'A'
@@ -609,8 +622,9 @@ resource apiKeyVaultNew 'Microsoft.KeyVault/vaults@2026-02-01' = if (keyVaultMod
     // Learn (key-vault/general/secure-key-vault) recommends it. It cannot be turned off once on.
     enablePurgeProtection: true
     publicNetworkAccess: 'Enabled'
-    // The playbooks' connections take the key through a Key Vault reference (the content module's abstractApiKey), which needs it.
-    enabledForTemplateDeployment: true
+    // Security review H3: off. With it on, anyone who can deploy a template in this subscription can read the key through
+    // a Key Vault reference. The connections get the key as a secure parameter instead.
+    enabledForTemplateDeployment: false
   }
 }
 
@@ -621,6 +635,7 @@ resource apiKeyVault 'Microsoft.KeyVault/vaults@2026-02-01' existing = {
 resource apiKeySecret 'Microsoft.KeyVault/vaults/secrets@2026-02-01' = if (storeApiKey && apiKeyGiven) {
   parent: apiKeyVault
   name: keyVaultSecretName
+  tags: releaseTags
   properties: {
     value: abstractApiKey
     contentType: 'Abstract API key'
@@ -646,8 +661,6 @@ module playbookGrants 'playbook-grants.bicep' = if (grantPlaybooks) {
   ]
 }
 
-// The playbooks' Abstract connections get the stored key through a Key Vault reference, after the content made them.
-// An Existing vault needs "Azure Resource Manager for template deployment" on (Key vault > Access configuration).
 // The Sentinel automation role, opt-in, and the playbook automation rules in their own template.
 // Microsoft Sentinel Automation Contributor, for Azure Security Insights, on this resource group (where the playbooks are).
 var sentinelAutomationContributorRoleId = 'f4c81013-99ee-4d62-a7ee-b3f1f648599a'
@@ -689,7 +702,7 @@ module contentHub 'content-hub.bicep' = if (installHub) {
   name: 'abstract-sentinel-content-hub'
   params: {
     location: workspaceLocation
-    tags: tags
+    tags: releaseTags
     workspaceName: targetWorkspaceName
     workspaceLocation: workspaceLocation
     contentIds: hubContentIds
@@ -707,9 +720,9 @@ module abstractDestinations 'abstract-destination.bicep' = if (checkedCreateDest
   name: 'abstract-sentinel-destination'
   params: {
     location: workspaceLocation
-    tags: tags
+    tags: releaseTags
     seed: uniqueString(resourceGroup().id, targetWorkspaceName)
-    apiUrl: abstractBaseUrl
+    apiUrl: checkedAbstractBaseUrl
     vendorAccountId: abstractVendorAccountId
     integrationId: abstractIntegrationId
     active: abstractDestinationActive
@@ -828,8 +841,17 @@ output abstractDestinations array = checkedCreateDestination ? abstractDestinati
 var commandClient = createApp ? '--client-id ${appClientId}' : !empty(abstractClientId) ? '--client-id ${abstractClientId}' : (empty(principalId) ? '--app-name YOUR_ABSTRACT_APP_NAME' : '--client-id "$(az ad sp show --id ${principalId} --query appId -o tsv)"')
 var commandSecret = !empty(appClientSecretUri) ? ' --client-secret-uri ${appClientSecretUri}' : (!empty(abstractClientSecretUri) ? ' --client-secret-uri ${abstractClientSecretUri}' : '')
 var commandApiKey = !empty(playbookSecretUri) ? ' --api-key-uri ${split(playbookSecretUri, '?')[0]}' : ''
+// How to stay current: the release this template is and its tag, the abstract-sentinel command that lists what a newer
+// release brings (the installed tool knows its own source, so no address is written here), where the install line is when
+// the tool is not installed, and why later changes go through it.
+output checkForUpdates object = {
+  release: release.release
+  tag: release.tag
+  update: release.update
+  note: release.note
+}
 output abstractCommands object = {
   getAbstractSettings: './scripts/get-abstract-settings.sh --resource-group ${resourceGroup().name} --deployment ${deployment().name} ${commandClient}'
-  connectAbstract: './scripts/connect-abstract.sh --resource-group ${resourceGroup().name} --deployment ${deployment().name} --name "${destinationBaseName}" --vendor-account ${empty(abstractVendorAccountId) ? 'YOUR_VENDOR_ACCOUNT_ID' : abstractVendorAccountId} --api ${abstractBaseUrl} ${commandClient}${commandSecret}${commandApiKey}'
+  connectAbstract: './scripts/connect-abstract.sh --resource-group ${resourceGroup().name} --deployment ${deployment().name} --name "${destinationBaseName}" --vendor-account ${empty(abstractVendorAccountId) ? 'YOUR_VENDOR_ACCOUNT_ID' : abstractVendorAccountId} --api ${checkedAbstractBaseUrl} ${commandClient}${commandSecret}${commandApiKey}'
   connectAbstractNote: '${empty(commandSecret) ? 'Before you run it, set AZURE_CLIENT_SECRET in the shell (the client secret is in no Key Vault this deployment knows). ' : ''}${empty(commandApiKey) ? 'Before you run it, set ABSTRACT_API_KEY in the shell (this deployment stored no Abstract API key). ' : ''}${empty(abstractVendorAccountId) ? 'Replace YOUR_VENDOR_ACCOUNT_ID with your Abstract vendor account ID. ' : ''}connect-abstract.sh covers the main rule and no family rule; createAbstractDestination covers every rule.'
 }
