@@ -12,6 +12,8 @@ AbstractRows(_now - 1d, _now)
 | where array_length(Tables) == 1 and tostring(Tables[0]) == "AbstractEventLogs_CL"
 | extend Categories = strcat_array(Categories, ", ")
 | extend LikelyAsimTable = case(
+    Categories has "dns", "ASimDnsActivityLogs",
+    Categories has "dhcp", "ASimDhcpEventLogs",
     Categories has "authentication", "ASimAuthenticationEventLogs",
     Categories has "network", "ASimNetworkSessionLogs",
     Categories has "web", "ASimWebSessionLogs",

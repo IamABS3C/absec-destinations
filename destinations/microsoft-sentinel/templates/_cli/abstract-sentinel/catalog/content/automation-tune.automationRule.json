@@ -1,0 +1,72 @@
+{
+  "id": "automation-tune",
+  "item": "automation-tune",
+  "kind": "automationRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Tune at source on closed Abstract incidents",
+      "order": "{order}",
+      "triggeringLogic": {
+        "isEnabled": "{enabled}",
+        "triggersOn": "Incidents",
+        "triggersWhen": "Updated",
+        "conditions": [
+          {
+            "conditionType": "Property",
+            "conditionProperties": {
+              "propertyName": "IncidentRelatedAnalyticRuleIds",
+              "operator": "Contains",
+              "propertyValues": "{ruleIds}"
+            }
+          },
+          {
+            "conditionType": "PropertyChanged",
+            "conditionProperties": {
+              "propertyName": "IncidentStatus",
+              "changeType": "ChangedTo",
+              "operator": "Equals",
+              "propertyValues": [
+                "Closed"
+              ]
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "order": 1,
+          "actionType": "RunPlaybook",
+          "actionConfiguration": {
+            "logicAppResourceId": "/subscriptions/{subscriptionId}/resourceGroups/{playbookResourceGroup}/providers/Microsoft.Logic/workflows/Abstract-Tune-At-Source",
+            "tenantId": "{tenantId}"
+          }
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "order": {
+      "default": 902,
+      "description": "The automation rule's order: the template's automationRuleOrder (900 by default) + 2."
+    },
+    "enabled": {
+      "default": false,
+      "description": "true to install the automation rule turned on (the template's enableAutomationRules)."
+    },
+    "ruleIds": {
+      "default": [
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c0543ccb-b53d-5e56-917f-9210def2c413",
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/7918c399-841e-5466-ade1-8dc5ac08a6c5"
+      ],
+      "installed": true,
+      "description": "The analytics rules whose incidents start the playbook (high-or-critical, repeated-auth-failures (retired)); the tool keeps the ones installed in the workspace and leaves the automation rule out when none is."
+    },
+    "playbookResourceGroup": {
+      "default": "{resourceGroup}",
+      "description": "The resource group of the Abstract-Tune-At-Source playbook: the template's resource group, which is the workspace's unless the template ran in another one."
+    }
+  }
+}

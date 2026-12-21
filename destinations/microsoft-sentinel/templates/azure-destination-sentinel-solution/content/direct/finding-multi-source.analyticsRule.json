@@ -1,0 +1,121 @@
+{
+  "id": "finding-multi-source",
+  "item": "finding-multi-source",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/0a20c889-9dbd-5442-85a5-2b5b3e0108f9?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Findings from several sources on one entity",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. A finding with no dataset does not count as a source, and findings from sources already counted do not alert again. It reads ASimAlertEventLogs directly, so it needs asim-alert in nativeVendors. One alert per account or host, with the sources, the new sources, rules and techniques as custom details, the findings' MITRE ATT&CK tactics and techniques, and the account or host mapped as an entity. lookbackHours, minSources, minSeverity and severity are set with --set. Several products agreeing about one entity is a stronger signal than any single finding. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Findings from several sources on one entity.\n// An account or host that Abstract findings from at least minSources sources (the finding's dataset) named within the\n// lookback, reported in the hour a finding from a source new to that entity arrives (judged by ingestion time). A finding\n// with no dataset is not counted as a source, and further findings from sources already counted do not alert again.\n// Settings: --set finding-multi-source.NAME=VALUE.\nlet lookbackHours = {lookbackHours};\nlet minSources = {minSources};\nlet minSeverity = \"{minSeverity}\";\nlet _now = now();\nlet _recent = _now - 1h;\nlet findings = materialize(AbstractFindings(_now - lookbackHours * 1h, _now)\n    | where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0) and Dataset != \"unknown\");\nunion\n    (findings | where isnotempty(Username) | extend EntityType = \"Account\", Entity = tolower(Username)),\n    (findings | where isnotempty(DvcHostname) | extend EntityType = \"Host\", Entity = tolower(DvcHostname))\n| summarize Before = make_set_if(Dataset, Ingested <= _recent, 50), New = make_set_if(Dataset, Ingested > _recent, 50),\n    All = make_set(Dataset, 50), Findings = dcount(AbstractInsightId), Rules = strcat_array(make_set(RuleName, 10), \", \"),\n    TacticList = make_set(Tactics, 50), TechniqueList = make_set(Techniques, 50),\n    AbstractInsightId = take_anyif(AbstractInsightId, Ingested > _recent), LastSeen = max(TimeGenerated),\n    Username = take_any(Username), AccountName = take_any(AccountName), UPNSuffix = take_any(UPNSuffix),\n    DvcHostname = take_any(DvcHostname), HostName = take_any(HostName), DnsDomain = take_any(DnsDomain),\n    SentinelScope_CF = take_any(SentinelScope_CF) by EntityType, Entity\n| extend NewSources = set_difference(New, Before)\n| where array_length(All) >= minSources and array_length(NewSources) > 0\n| extend Sources = array_length(All), SourceList = strcat_array(All, \", \"), NewSourceList = strcat_array(NewSources, \", \"),\n    Tactics = strcat_array(set_union(extract_all(@\"([A-Za-z]+)\", strcat_array(TacticList, \",\")), dynamic([])), \",\"),\n    Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", strcat_array(TechniqueList, \",\")), dynamic([])), \",\")\n| extend Username = iff(EntityType == \"Account\", Username, \"\"), AccountName = iff(EntityType == \"Account\", AccountName, \"\"),\n    UPNSuffix = iff(EntityType == \"Account\", UPNSuffix, \"\"), DvcHostname = iff(EntityType == \"Host\", DvcHostname, \"\"),\n    HostName = iff(EntityType == \"Host\", HostName, \"\"), DnsDomain = iff(EntityType == \"Host\", DnsDomain, \"\")\n| project LastSeen, EntityType, Entity, Sources, SourceList, NewSourceList, Findings, Rules, Tactics, Techniques,\n    AbstractInsightId, Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "PT{lookbackHours}H",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": true,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "Selected",
+          "groupByEntities": [
+            "Account",
+            "Host"
+          ],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "AbstractInsightId": "AbstractInsightId",
+        "Sources": "Sources",
+        "SourceList": "SourceList",
+        "NewSources": "NewSourceList",
+        "Findings": "Findings",
+        "Rules": "Rules",
+        "Techniques": "Techniques"
+      },
+      "entityMappings": [
+        {
+          "entityType": "Account",
+          "fieldMappings": [
+            {
+              "identifier": "FullName",
+              "columnName": "Username"
+            },
+            {
+              "identifier": "Name",
+              "columnName": "AccountName"
+            },
+            {
+              "identifier": "UPNSuffix",
+              "columnName": "UPNSuffix"
+            }
+          ]
+        },
+        {
+          "entityType": "Host",
+          "fieldMappings": [
+            {
+              "identifier": "FullName",
+              "columnName": "DvcHostname"
+            },
+            {
+              "identifier": "HostName",
+              "columnName": "HostName"
+            },
+            {
+              "identifier": "DnsDomain",
+              "columnName": "DnsDomain"
+            }
+          ]
+        }
+      ],
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "Abstract findings from {{Sources}} sources on {{Entity}}",
+        "alertDescriptionFormat": "{{Findings}} findings on {{Entity}} from {{SourceList}}. The rules are in the custom details.",
+        "alertTacticsColumnName": "Tactics",
+        "alertDynamicProperties": [
+          {
+            "alertProperty": "Techniques",
+            "value": "Techniques"
+          }
+        ]
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "lookbackHours": {
+      "default": 24,
+      "description": "How many hours of findings the rule compares."
+    },
+    "minSeverity": {
+      "default": "Informational",
+      "description": "The lowest finding severity the rule reads. Findings below it are left out."
+    },
+    "minSources": {
+      "default": 2,
+      "description": "How many different Abstract sources must report findings on the account or host."
+    },
+    "severity": {
+      "default": "High",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

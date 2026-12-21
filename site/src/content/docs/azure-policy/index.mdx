@@ -1,0 +1,26 @@
+---
+title: Azure Policy for onboarding at scale
+description: Onboarding many subscriptions and tenants to Abstract with Azure Policy, ARM templates and automation.
+---
+
+:::note
+This section is being designed. The two policy templates below are ready to deploy; the pages marked planned name what the design will add, so nothing moves when it lands.
+:::
+
+One subscription can be onboarded by hand. An estate needs every subscription, today's and each one created later, onboarded the same way and kept that way. Azure Policy does that: assigned at a management group, a `DeployIfNotExists` policy creates the setting on every subscription in scope and puts it back if someone removes it.
+
+<div class="wiki-cards">
+  <a class="wiki-card" href="/absec-destinations/azure-policy/all-logs/"><span class="wiki-badge ready">Ready</span><strong>Logs by policy</strong><span class="what">Activity Log, resource logs, Azure SQL auditing and Defender for Cloud export, for every subscription in a management group.</span></a>
+  <a class="wiki-card" href="/absec-destinations/azure-policy/app-registrations-logic-app/"><span class="wiki-badge ready">Ready</span><strong>App registrations by Logic App</strong><span class="what">An app per new or tagged subscription, created by one Logic App with one identity to audit.</span></a>
+  <a class="wiki-card" href="/absec-destinations/azure-policy/app-registrations-policy/"><span class="wiki-badge ready">Ready</span><strong>App registrations by policy</strong><span class="what">An app per tagged subscription, created by a script the policy deploys.</span></a>
+  <a class="wiki-card" href="/absec-destinations/azure-policy/new-subscriptions/"><span class="wiki-badge planned">Planned</span><strong>New subscriptions</strong><span class="what">Each new subscription onboarded end to end without anyone running a template.</span></a>
+  <a class="wiki-card" href="/absec-destinations/azure-policy/multi-tenant/"><span class="wiki-badge planned">Planned</span><strong>Several tenants</strong><span class="what">Subscriptions in several Entra tenants, with Azure Lighthouse.</span></a>
+</div>
+
+## What policy cannot do
+
+- **Create Entra objects.** Policy works on Azure resources, so an app registration needs a script or a Logic App. Both templates above do that, each its own way.
+- **Create Event Hubs.** The hubs must exist before the policy points at them: deploy the [foundation Event Hub](/absec-destinations/azure-event-hubs/foundation/) in each region with resources.
+- **Manage Entra ID logs.** They are one tenant-level setting: [Entra ID logs](/absec-destinations/microsoft-365/entra-id-logs/).
+
+Try any assignment with `effect` set to `AuditIfNotExists`, or `enforcementMode` set to `DoNotEnforce`, to see what would be onboarded before it changes anything.

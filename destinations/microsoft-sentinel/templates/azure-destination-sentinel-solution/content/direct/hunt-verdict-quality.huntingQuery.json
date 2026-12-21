@@ -1,0 +1,28 @@
+{
+  "id": "hunt-verdict-quality",
+  "item": "hunt-verdict-quality",
+  "kind": "huntingQuery",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_VerdictQuality?api-version=2022-10-01",
+  "apiVersion": "2022-10-01",
+  "body": {
+    "properties": {
+      "etag": "*",
+      "displayName": "Abstract Security - ASTRO verdict against the analyst's classification",
+      "category": "Hunting Queries",
+      "version": 2,
+      "query": "// Abstract Security - ASTRO verdict against the analyst's classification.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\" over the last lookbackDays days, per verdict\n// and the classification the analyst closed the incident with, with the minutes from the incident's creation to the\n// verdict label. The label's own time is not stored, so the first incident row that carries it stands in for it (an\n// upper bound). Use it to judge whether verdicts agree with analysts often enough to close on them\n// (verdictConfidenceThreshold). Open incidents show as \"not closed\". lookbackDays comes from --set\n// hunt-verdict-quality.NAME=VALUE.\nlet lookbackDays = {lookbackDays};\nlet _now = now();\nSecurityIncident\n| where TimeGenerated > _now - lookbackDays * 1d\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict)\n| summarize FirstLabelled = min(TimeGenerated), arg_max(TimeGenerated, Classification, Status, CreatedTime) by IncidentNumber, Verdict\n| extend MinutesToVerdict = (FirstLabelled - CreatedTime) / 1m,\n    Classification = iff(Status == \"Closed\", coalesce(Classification, \"Undetermined\"), \"not closed\")\n| summarize Incidents = dcount(IncidentNumber), P50MinutesToVerdict = round(percentile(MinutesToVerdict, 50), 1),\n    P95MinutesToVerdict = round(percentile(MinutesToVerdict, 95), 1) by Verdict, Classification\n| order by Verdict asc, Incidents desc\n",
+      "tags": [
+        {
+          "name": "description",
+          "value": "Identifies, per ASTRO verdict and the classification analysts closed the incident with, how many incidents there were in the last 30 days and how many minutes the verdict took (median and 95th percentile)."
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "lookbackDays": {
+      "default": 30,
+      "description": "How many days of incidents the query reads."
+    }
+  }
+}

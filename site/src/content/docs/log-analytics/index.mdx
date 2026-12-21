@@ -1,0 +1,18 @@
+---
+title: Log Analytics, data lake and Azure Data Explorer
+description: The workspace, table plans and data lake the Sentinel solution uses. Azure Data Explorer is planned.
+---
+
+Microsoft Sentinel stores its data in a Log Analytics workspace. The Abstract solution writes into that workspace's tables, and each table has a plan that sets what it costs and what can run on it.
+
+| Plan | What runs on it | Used by the solution for |
+|---|---|---|
+| Analytics | Analytics rules, workbooks, hunting, every query | `AbstractEventLogs_CL` by default, the vendor and ASIM tables |
+| Basic | Limited queries, cheaper | `AbstractEventLogs_CL` when you choose it |
+| Auxiliary (data lake) | No analytics rules or alerts, the cheapest | The [data lake table](/absec-destinations/log-analytics/data-lake/) |
+
+The setting `customTablePlan` sets the plan of `AbstractEventLogs_CL`. Its default, `Keep`, leaves an existing table's plan alone and creates a new table on Analytics, so running the template again never changes cost by accident. Every table the solution writes is on [Reference: tables](/absec-destinations/reference/tables/).
+
+## Azure Data Explorer
+
+Planned. No kit template sends Abstract data to Azure Data Explorer yet: [Azure Data Explorer](/absec-destinations/log-analytics/azure-data-explorer/).

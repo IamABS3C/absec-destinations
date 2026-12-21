@@ -1,0 +1,64 @@
+---
+title: Local test collector
+description: A stand-in for a Cortex XSIAM HTTP log collector on your own computer, which checks what a sender puts on the wire.
+---
+
+The kit has no XSIAM tenant to test against yet, so the request side of a sender is tested locally.
+The kit's test collector, `destinations/cortex-xsiam/simulator/http_collector_stub.py`, answers one question: would the
+documented HTTP log collector contract accept what this sender sends? It needs Python 3.10 or later and nothing else.
+
+## What it checks
+
+Each rule comes from Palo Alto Networks'
+[HTTP log collector page](https://cortex-docs.paloaltonetworks.com/cortex-xsiam/configure-cortex-xsiam/cortex-xsiam-data-sources/vendor-specific-data-sources-and-connectors/http-log-collector/set-up-an-http-log-collector-to-receive-logs),
+retrieved 2026-12-20.
+
+| Rule | Answer when broken | Basis |
+|---|---|---|
+| `POST /logs/v1/event` | 404 | Documented |
+| `Authorization` header holds the collector's key itself, with no `Bearer` scheme | 401 | Documented |
+| Request up to 10 MiB | 413 | Documented |
+| Records match the collector's Log Format (JSON, Raw, CEF or LEEF) | 500 with the documented error body | Documented |
+| Gzip or no compression | 500 when the body is not valid gzip | Documented |
+| Decompressed body up to 10 MiB | 413, stopping at the limit instead of expanding the rest | The limit on decompressed size is inferred |
+| A `Content-Length` header that is a number | 411 when missing, 400 when not a number | The stub's choice, so it never reads an unbounded body |
+| Record up to 5 MB | 413 | The limit is documented; the status is the stub's choice |
+| A CEF or LEEF line starts with `CEF:` or `LEEF:` | 500 | The stub's reading of the format rule |
+| `Content-Type` is `application/json` for JSON, `text/plain` for text | Reported, still accepted | Documented values |
+| Over 400 requests per second | 429, on demand with `--fault-every N` to test a sender's retry | Documented limit |
+
+Success is `200 {"error": "false"}`, as documented. The URL, the key and the declared length are checked before any
+of the body is read, so a request without the key, or one declaring more than 10 MiB, is answered without reading it.
+
+## What it cannot prove
+
+It does not parse, model or store records the way XSIAM does. A record it accepts can still fail XSIAM's parsing rules
+or leave the data model empty. Whether a source normalizes shows on a tenant; the
+[assessment checks](/absec-destinations/cortex-xsiam/assessment/) `x-parse-errors` and `x-xdm` are how to see it there.
+
+## Run it
+
+```bash
+cd destinations/cortex-xsiam/simulator
+printf '%s' 'a-local-test-key' > key.txt
+python3 -I http_collector_stub.py --key-file key.txt --format json --log run.jsonl
+# in another terminal: send the vendor-published example body from the Palo Alto Networks page
+COLLECTOR=127.0.0.1:8780   # where the stub listens: this computer, port 8780
+curl -s -X POST "http://$COLLECTOR/logs/v1/event" \
+  -H 'Authorization: a-local-test-key' -H 'Content-Type: application/json' \
+  --data-binary @fixtures/panw-http-collector-example.txt
+```
+
+The stub binds to `127.0.0.1`. It never writes the key, and `run.jsonl` holds one summary line per request (status,
+sizes, record count, record shapes and any problem found), never the records.
+
+## Tests
+
+`test_http_collector_stub.py` runs every rule above over three public fixtures: the example body from the Palo Alto
+Networks page, a Cisco Duo authentication record from the public demisto/content repository (MIT licence), and the
+Zscaler web log CEF format shown on a Palo Alto Networks page. `fixtures/SOURCES.md` names each source and every change
+made. Run them with the repository's test suite (`python -m pytest destinations/cortex-xsiam`).
+
+## Status
+
+In progress. Built and tested on public samples. Its answers have not yet been compared with a tenant's.

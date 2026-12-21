@@ -1,37 +1,70 @@
-# Builds the site from site/ and deploys it to GitHub Pages, then checks the live site and every raw template URL.
+# The Pages workflow of the destinations repository (IamABS3C/absec-destinations): scripts/publish-destinations.sh publishes
+# this file there as .github/workflows/pages.yml (tools/templates/homes.json "frame"), through the same pull request as the
+# tool it runs. It is kept here, beside that tool, so tools/templates/tests/test_pages_channel.py can check it. Change it
+# here; a change made in that repository is replaced by the next publish.
+# Builds the site, adds the kit tree and every released abstract-sentinel version (one that install.sh on main has named, never a
+# bare tag; destinations/_channel/build_pages_channel.py, which refuses to drop or change a released version the live site
+# already serves), deploys, then checks the live site.
 name: pages
 on:
   push:
-    branches: [main]
+    branches: [main]           # not on tags: the github-pages environment deploys from main only
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read            # a private repository: configure-pages reads the Pages site through the API
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # main's full history (which versions its install.sh named) and every tag to rebuild them from
+      # A re-run of an older run checks out its older commit, whose history has not named the newer releases yet: its site
+      # would drop their downloads and move latest back. Build only the commit main is now.
+      - name: Build only the current main
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          built=$(git rev-parse HEAD)
+          now=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" --jq .object.sha)
+          echo "building $built; main is $now"
+          [ "$built" = "$now" ] || { echo "::error::this run is for $built but main is now $now. A re-run of an older run would deploy an older site and drop newer downloads; run the workflow on main instead."; exit 1; }
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: npm, cache-dependency-path: site/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
       - run: npm ci --ignore-scripts
         working-directory: site
       - run: npm run build
         working-directory: site
-      - uses: actions/configure-pages@v5
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Assemble the Pages channel (kit tree, every released version, index.json, latest.json)
+        run: python3 destinations/_channel/build_pages_channel.py --repo . --site site/dist --out _site --site-url "${{ steps.pages.outputs.base_url }}/"
       - uses: actions/upload-pages-artifact@v3
-        with: { path: site/dist }
+        with: { path: _site }
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read         # the read of main below
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # The same check again: a re-run of the deploy job alone deploys the artifact its run built, from that run's commit.
+      - name: Deploy only the current main
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          now=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" --jq .object.sha)
+          echo "the artifact was built from ${{ github.sha }}; main is $now"
+          [ "${{ github.sha }}" = "$now" ] || { echo "::error::this artifact is from ${{ github.sha }} but main is now $now; nothing deployed. Run the workflow on main instead."; exit 1; }
       - id: deployment
         uses: actions/deploy-pages@v4
   live:
@@ -47,5 +80,18 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://iamabs3c.github.io/absec-destinations/$p")
             echo "$code /absec-destinations/$p"; [ "$code" = 200 ] || exit 1
           done
-      - name: Every raw template URL returns 200 with CORS
+      - name: The channel answers with CORS, and latest.json names a version folder that exists
+        run: |
+          set -e
+          site=https://iamabs3c.github.io/absec-destinations
+          for p in destinations/catalog.json dl/sentinel/index.json dl/sentinel/latest.json; do
+            h=$(curl -s -D - -o /dev/null -H 'Origin: https://portal.azure.com' "$site/$p")
+            echo "$h" | head -1
+            echo "$h" | grep -q '^HTTP/2 200' || { echo "not 200: $p"; exit 1; }
+            echo "$h" | grep -qi '^access-control-allow-origin: \*' || { echo "no CORS: $p"; exit 1; }
+          done
+          base=$(curl -fsS "$site/dl/sentinel/latest.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["base"])')
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$base/_cli/abstract-sentinel/manifest.json")
+          echo "$code $base/_cli/abstract-sentinel/manifest.json"; [ "$code" = 200 ]
+      - name: Every raw template URL returns 200 with CORS (until the repository is private)
         run: python3 shared/site-kit/ci/check_tree.py --repo IamABS3C/absec-destinations --online

@@ -1,0 +1,90 @@
+{
+  "id": "hunt-finding-raw-events-template",
+  "item": "hunt-finding-raw-events",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. Hunting query over Abstract Security data. It costs nothing until someone runs it.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+            "apiVersion": "2022-10-01",
+            "name": "{workspace}/Abstract_FindingRawEvents",
+            "dependsOn": [
+              "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/ASim_AbstractEvent"
+            ],
+            "properties": {
+              "etag": "*",
+              "displayName": "Abstract Security - Raw events behind each finding",
+              "category": "Hunting Queries",
+              "version": 2,
+              "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Raw events behind each finding.\n// The stored Abstract events behind each Abstract finding: the finding's related event ids (AbstractRelatedEvents, a list\n// of ids or of objects with an id) matched to AbstractEventLogs_CL (id or acs_id) and the ASim tables (AbstractEventId).\n// lookbackHours comes from --set hunt-finding-raw-events.NAME=VALUE.\nlet lookbackHours = {lookbackHours};\nlet _now = now();\nlet related = AbstractFindings(_now - lookbackHours * 1h, _now)\n    | mv-expand Related = RelatedEvents\n    | extend EventId = iff(isnotempty(tostring(Related.id)), tostring(Related.id), tostring(Related))\n    | where isnotempty(EventId)\n    | project FindingTime = TimeGenerated, AbstractInsightId, AlertName, RuleName, EventSeverity, EventId;\nlet stored = union isfuzzy=true\n    (AbstractEventLogs_CL\n        | where TimeGenerated > _now - lookbackHours * 1h - 1d\n        | extend EventId = coalesce(tostring(column_ifexists(\"id\", \"\")), tostring(column_ifexists(\"acs_id\", \"\")))\n        | project EventTime = TimeGenerated, EventId, StoredIn = \"AbstractEventLogs_CL\", Vendor = tostring(column_ifexists(\"vendor\", \"\")),\n            Product = tostring(column_ifexists(\"product\", \"\"))),\n    (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,\n        ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimDhcpEventLogs,\n        ASimUserManagementActivityLogs\n        | where TimeGenerated > _now - lookbackHours * 1h - 1d\n        | where isnotnull(AdditionalFields.AbstractEventId)\n        | project EventTime = TimeGenerated, EventId = tostring(AdditionalFields.AbstractEventId), StoredIn = Type,\n            Vendor = tostring(EventVendor), Product = tostring(EventProduct));\nrelated\n| join kind=leftouter stored on EventId\n| extend StoredIn = iff(isempty(StoredIn), \"not found in the workspace\", StoredIn)\n| project FindingTime, AbstractInsightId, AlertName, RuleName, EventSeverity, EventId, StoredIn, EventTime, Vendor, Product\n| order by FindingTime desc\n",
+              "tags": [
+                {
+                  "name": "description",
+                  "value": "Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. It reads the finding's related event ids from ASimAlertEventLogs and finds those events by their Abstract event id in AbstractEventLogs_CL and the ASim tables."
+                }
+              ]
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/HuntingQuery-c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_FindingRawEvents",
+              "contentId": "c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97",
+              "kind": "HuntingQuery",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97",
+      "contentKind": "HuntingQuery",
+      "displayName": "Abstract Security - Raw events behind each finding",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "lookbackHours": {
+      "default": 24,
+      "description": "How many hours of findings and events the query reads."
+    }
+  }
+}

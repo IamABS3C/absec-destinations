@@ -1,0 +1,16 @@
+---
+// The status of one wiki page: its badge and what is on it today. Read from src/wiki/status.generated.json, which
+// python -m tools.wiki generate writes from wiki.yml, so a page's status is set in one place.
+import status from '../wiki/status.generated.json';
+
+interface Props { slug: string }
+type Entry = { label: string; section: string; status: string; statusLabel: string; today: string; made: string };
+const entry = (status as Record<string, Entry>)[Astro.props.slug];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+if (!entry) throw new Error(`wiki.yml has no page ${JSON.stringify(Astro.props.slug)}: add it with a status`);
+---
+<div class:list={['wiki-strip', entry.status]} data-wiki-status={entry.status}>
+  <span class:list={['wiki-badge', entry.status]}>{entry.statusLabel}</span>
+  <span class="wiki-today">{entry.today}</span>
+  <a class="wiki-all" href={`${base}/status/`}>Wiki status</a>
+</div>

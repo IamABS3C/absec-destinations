@@ -68,12 +68,15 @@ abstract-sentinel playbooks test --playbook Abstract-Enrich-Incident --yes
 | `playbooks` | `status \| install \| update \| remove \| test` | Key Vault, the custom connector the playbooks call Abstract through, Logic App playbooks, and playbook automation rules |
 | `abstract` | `status \| install \| update \| remove \| fields` | Abstract API key in Key Vault and the Azure Sentinel destination in Abstract |
 | `discovery` | `status \| inventory \| assessment \| compare \| export \| deploy \| report \| install \| update \| remove` | Sentinel inventory run here or inside Azure, SOC assessment queries (Source coverage included), the assessment and comparison report, one export, and the inventory workbook |
+| `inplace` | `assess \| check \| discover \| routes \| plan \| apply \| verify \| rules \| content \| rollback \| report \| tables \| health` | Changes the routes on the Abstract Data Collection Rule and the Abstract content with no template and no deployment. See [Change in place](/absec-destinations/microsoft-sentinel/change-in-place/) |
+| `assess` | — | The same as `inplace assess`: reads your permissions, the rule, the tables, the sources and the content, and lists each issue with its fix. Changes nothing |
 | `diagnose` | — | Checks installed resources, 24-hour table row counts, `DCRLogErrors`, `SentinelHealth`, and recent playbook runs |
 | `routing` | — | Shows which events go to which table under the fallback table choice, with the measured effect on volume |
 | `versions` | — | Compares what is installed with the latest version, per item |
+| `updates` | — | Checks this tool against the newest release, each installed template item against that release's templates, and then runs `inplace check`. Changes nothing |
 | `browse` | `KIND` | Pick lists of what exists in Azure, such as workspaces, Data Collection Rules, and Key Vaults |
 | `bundle` | — | Zips the logs, the settings (no secrets), and the deployments' operations |
-| `remove` | `--items a,b` | Deletes the items you name, after a preview |
+| `remove` | `--items a,b` | Deletes the items you name, after a preview. See [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/) |
 | `uninstall` | `[--tables]` | Deletes the content; the workspace, tables, endpoint, and rules stay unless you confirm each table by name |
 | `reports` | — | Lists run logs, JSON records, and HTML summaries in `--report-dir` (default `./abstract-sentinel-reports`) |
 | `update` | `[--check]` | Checks `manifest.json` for a newer tool version |
@@ -86,7 +89,7 @@ abstract-sentinel playbooks test --playbook Abstract-Enrich-Incident --yes
 - `--what-if` — preview Azure Resource Manager changes and stop before making any change.
 - `--yes` — confirm changes after previewing.
 - `--non-interactive` — never prompt; exits with code `5` if a change is requested without `--yes`.
-- `--choice dataplane|content|dataplane-content|everything` — preset scope for the solution.
+- `--choice resources|content|resources-content|everything` — what the full template deploys when it is installed with `--incremental`, and what `settings export-arm` writes: the Azure resources, the content, or both. The default install is two deployment stacks and takes no `--choice`: install `intake` for the resources, `content` for the content, or `solution` for both.
 - `--vendors a,b`, `--families a,b`, `--asim all|a,b` — routing options.
 - `--fallback-table whenNeeded|always|off` — which events also go to `AbstractEventLogs_CL` (`whenNeeded` for a new setup; `--store-once` means the same).
 - `--lake-table NAME_CL`, `--lake-categories a,b` — Auxiliary-plan lake table routing.
@@ -102,5 +105,7 @@ abstract-sentinel playbooks test --playbook Abstract-Enrich-Incident --yes
 ## Earlier menu scripts
 
 `abstract-sentinel-menu.sh`, `abstract-sentinel-menu.ps1`, `abstract-discovery-menu.sh`, and `abstract-discovery-menu.ps1` still work for anyone with a saved command: each one installs `abstract-sentinel` when it is missing and hands every option over to it. For a new setup, use the one-line starts.
+
+To take out what the installer set up, or the installer itself, see [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/).
 
 For a step-by-step printable guide tailored to your method and optional features, open [Build your guide](/absec-destinations/microsoft-sentinel/build-guide/).

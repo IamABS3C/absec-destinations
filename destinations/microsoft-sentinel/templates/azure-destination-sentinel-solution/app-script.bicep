@@ -6,8 +6,9 @@
 //  template's own workspace, endpoint and rule (main.bicep's data plane builds those and gives this app the role).
 //
 //  PREREQUISITE (cannot be bootstrapped inside ARM): a user-assigned managed identity that a Global Administrator has
-//  granted the Microsoft Graph application permission Application.ReadWrite.All, with admin consent. It can add
-//  credentials to any app in the tenant, so treat it as tier-0 and remove the permission after onboarding.
+//  granted the Microsoft Graph application permission Application.ReadWrite.OwnedBy, with admin consent. It can create an
+//  app and its service principal and manage only the apps it owns (security review H4); remove the permission after
+//  onboarding. The script reuses an existing app only when its appId is the one the vault secret records.
 //
 //  The client secret is generated only when a Key Vault is used, goes straight into the vault, and is never output.
 // =============================================================================

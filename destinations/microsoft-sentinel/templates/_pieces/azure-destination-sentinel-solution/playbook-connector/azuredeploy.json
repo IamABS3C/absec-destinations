@@ -75,7 +75,7 @@
                 "brandColor": "#FF216B",
                 "apiType": "Rest",
                 "backendService": {
-                  "serviceUrl": "[parameters('abstractBaseUrl')]"
+                  "serviceUrl": "[if(and(equals(take(parameters('abstractBaseUrl'), 8), 'https://'), empty(filter(map(range(0, length(skip(parameters('abstractBaseUrl'), 8))), lambda('i', substring(skip(parameters('abstractBaseUrl'), 8), lambdaVariables('i'), 1))), lambda('c', not(contains('abcdefghijklmnopqrstuvwxyz0123456789.-/', lambdaVariables('c')))))), or(equals(skip(parameters('abstractBaseUrl'), 8), first(split(skip(parameters('abstractBaseUrl'), 8), '/'))), equals(skip(skip(parameters('abstractBaseUrl'), 8), length(first(split(skip(parameters('abstractBaseUrl'), 8), '/')))), '/')), not(startsWith(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '.')), not(contains(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '..')), endsWith(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '.abstractsecurity.app')), parameters('abstractBaseUrl'), fail('abstractBaseUrl must be https:// and an Abstract host ending .abstractsecurity.app, with no path, port or query, for example https://api.abstractsecurity.app. The API key is sent there.'))]"
                 },
                 "swagger": {
                   "swagger": "2.0",

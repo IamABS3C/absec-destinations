@@ -1,0 +1,36 @@
+{
+  "id": "hunt-high-risk-identities",
+  "item": "hunt-high-risk-identities",
+  "kind": "huntingQuery",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_HighRiskIdentities?api-version=2022-10-01",
+  "apiVersion": "2022-10-01",
+  "body": {
+    "properties": {
+      "etag": "*",
+      "displayName": "Abstract Security - Accounts and hosts with the most finding risk",
+      "category": "Hunting Queries",
+      "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Accounts and hosts with the most finding risk.\n// Accounts and hosts ranked by the severity of the Abstract findings on them: Risk is the sum of each finding's severity\n// rank (Informational 0, Low 1, Medium 2, High 3), counted once per finding, over the findings of the last lookbackDays\n// days from at least minSources different sources (the finding's dataset). Findings with no dataset do not count as a\n// source. It reads the findings the asim-alert route stores in ASimAlertEventLogs, so every source that produces Abstract\n// findings counts, whatever table its events went to. lookbackDays, minRisk and minSources come from --set\n// hunt-high-risk-identities.NAME=VALUE.\nlet lookbackDays = {lookbackDays};\nlet minRisk = {minRisk};\nlet minSources = {minSources};\nlet _now = now();\nlet findings = materialize(AbstractFindings(_now - lookbackDays * 1d, _now) | summarize arg_max(Ingested, *) by AbstractInsightId);\nunion\n    (findings | where isnotempty(Username) | extend EntityType = \"Account\", Entity = tolower(Username)),\n    (findings | where isnotempty(DvcHostname) | extend EntityType = \"Host\", Entity = tolower(DvcHostname))\n| summarize Risk = sum(SeverityRank), Findings = dcount(AbstractInsightId), High = countif(SeverityRank == 3),\n    Sources = make_set_if(Dataset, Dataset != \"unknown\", 20), Rules = make_set(RuleName, 10),\n    Techniques = make_set_if(Techniques, isnotempty(Techniques), 20), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by EntityType, Entity\n| where Risk >= minRisk and array_length(Sources) >= minSources\n| extend Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", strcat_array(Techniques, \",\")), dynamic([])), \", \")\n| project EntityType, Entity, Risk, Findings, High, Sources, Rules, Techniques, FirstSeen, LastSeen\n| order by Risk desc\n",
+      "version": 2,
+      "tags": [
+        {
+          "name": "description",
+          "value": "Identifies accounts and hosts ranked by the severity of the Abstract findings on them over the last 7 days, the sum of each finding's severity rank, when findings from at least two sources (the finding's dataset) name them."
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "lookbackDays": {
+      "default": 7,
+      "description": "How many days of findings the query reads."
+    },
+    "minRisk": {
+      "default": 10,
+      "description": "The lowest summed finding severity (Informational 0 to High 3 per finding) listed."
+    },
+    "minSources": {
+      "default": 2,
+      "description": "How many different Abstract sources must report findings on the account or host."
+    }
+  }
+}

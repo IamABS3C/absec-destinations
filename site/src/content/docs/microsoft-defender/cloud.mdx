@@ -1,0 +1,19 @@
+---
+title: Defender for Cloud
+description: Continuous export of Defender for Cloud alerts and recommendations to the Abstract Event Hub.
+---
+
+Defender for Cloud sends alerts and recommendations out through **continuous export**, a setting per subscription. Azure Policy can set it on every subscription in a management group with the built-in policy `cdfcce10-4578-4ecd-9703-530938e4abcb`.
+
+## What the kit sets up today
+
+- The [management-group policy template](/absec-destinations/azure-policy/all-logs/) assigns that policy when `enableDefenderExport` is on. `defenderExportedDataTypes` picks the data types (recommendations and alerts by default) and `defenderAlertSeverities` the alert severities.
+- The [foundation Event Hub](/absec-destinations/azure-event-hubs/foundation/), with `mdc` in `hubSources`, creates the hub-level Send rule `abstract-mdc-send` the export needs and outputs it as `defenderForCloudSendRuleId`. Continuous export wants a rule on the hub itself, not on the namespace.
+
+## Set in Microsoft's portal
+
+Turning on the Defender plans for each subscription. Export sends what the enabled plans produce.
+
+## In progress
+
+A page for a single subscription without the policy, and a check that the export arrives. Microsoft's reference: [continuous export with Azure Policy](https://learn.microsoft.com/azure/defender-for-cloud/continuous-export-azure-policy).

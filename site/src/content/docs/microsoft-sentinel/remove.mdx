@@ -1,0 +1,138 @@
+---
+title: Remove and roll back
+description: What each abstract-sentinel remove command deletes and what it keeps, how to put back a change made in place, and how to take the tool off a computer.
+---
+
+Nothing is removed unless you run one of the commands on this page. An install never deletes: an item you turn off stays in Azure and is listed as kept.
+
+Each command shows a preview of what it deletes and what it keeps, then asks. `--what-if` stops after the preview. `--non-interactive` without `--yes` stops with exit code 5.
+
+## Which command to use
+
+| You want to | Command |
+|---|---|
+| Delete the items you name | `abstract-sentinel remove --items a,b` |
+| Delete items of one section | `abstract-sentinel content remove --items a,b` (also `identity`, `workspace`, `intake`, `playbooks`, `abstract`) |
+| Delete the content and keep the data | `abstract-sentinel uninstall` |
+| Also drop tables, one at a time | `abstract-sentinel uninstall --tables` |
+| Put back the routes as they were before a change in place | `abstract-sentinel inplace rollback` |
+| Delete content that was installed in place | `abstract-sentinel inplace content remove --items a,b` |
+| Delete a Sentinel Discovery run inside Azure | `abstract-sentinel discovery remove` |
+
+`abstract-sentinel list items` prints every item id. `abstract-sentinel status --items a,b` shows what is installed before you remove it.
+
+## Delete named items
+
+```powershell
+abstract-sentinel remove --items rules,workbook --what-if
+abstract-sentinel remove --items rules,workbook
+```
+
+For an item a template installed, the tool reads the item's deployment record and builds the preview from it:
+
+- **Delete**: the resources the item owns, then the deployment record (the history entry, not a resource).
+- **Keep**: what the item shares with other items, and data. A Data Collection Endpoint that another rule still uses is kept and named with the rules that use it. Remove those items, then remove this one again.
+- **Abstract destinations**: one that the deployment created is deleted, by the id the deployment recorded and while it still has the recorded name. One that the deployment updated was there before and stays.
+
+A change made to these items in Azure, such as an edited query, tuning or a renamed workbook, is lost with them.
+
+The order you name the items in does not matter. What uses a thing goes before the thing: the Abstract destination and API keys, the automation rules, the playbooks, the connector they call, the content items, the vendor and family rules, data intake, the app and identity, the Key Vault, Microsoft Sentinel, the workspace, and the resource group last. Inside one item, resource types are deleted in this order:
+
+1. `Microsoft.SecurityInsights/automationRules`
+2. `Microsoft.SecurityInsights/metadata`
+3. `Microsoft.SecurityInsights/alertRules`
+4. `Microsoft.Logic/workflows`
+5. `Microsoft.Web/connections`
+6. `Microsoft.Web/customApis`
+7. `Microsoft.Resources/deploymentScripts`
+8. `Microsoft.Authorization/roleAssignments`
+9. `Microsoft.Insights/dataCollectionRules`
+10. `Microsoft.Insights/dataCollectionEndpoints`
+
+### What the tool does not delete
+
+- **A resource it did not create.** The resource group, the workspace, the Key Vault and the managed identity are deleted when they carry the tag `abstract-created-by=abstract-sentinel-cli`, which the tool sets on what it creates. Without the tag they stay, and the tool says so. The Entra app is checked the same way, by its own tags.
+- **Microsoft Sentinel on your workspace.** The tool turns Sentinel off on a workspace it created, never on one that was there before.
+- **Tables.** No remove command drops a table. `uninstall --tables` offers each one.
+
+A Key Vault the tool created is deleted and then purged. When the purge does not go through, the tool says so.
+
+:::note
+Microsoft Sentinel holds the id of an analytics rule for a while after the rule is deleted. An install soon after a remove can fail for that reason. Wait, then run the same install again.
+:::
+
+## Delete the content and keep the data
+
+```powershell
+abstract-sentinel uninstall
+```
+
+This is for an install made as deployment stacks, which is how the full template is installed unless you pass `--incremental`. It deletes the content stack `abstract-sentinel-content-stack` and the resources that stack holds. It keeps the data stack `abstract-sentinel-data` and everything in it: the workspace tables, the endpoint and the rules. To delete the endpoint and the rules, run `abstract-sentinel intake remove`.
+
+When the resource group has no content stack, the command says there is nothing to uninstall. For an install made with `--incremental`, or item by item, use `remove --items`.
+
+```powershell
+abstract-sentinel uninstall --tables
+```
+
+After the content, `--tables` goes through the Abstract tables that exist in the workspace: `AbstractEventLogs_CL`, the API connector's `AbstractInsights_CL`, `AbstractRules_CL`, `AbstractVolume_CL` and `AbstractMttx_CL`, the custom tables of the vendors in your settings, and the lake table. A table is dropped when you type its name. Press Enter and it is kept. With `--non-interactive` every table is kept.
+
+:::caution
+Dropping a table deletes every row in it, including rows that another connector wrote to the same table.
+:::
+
+## Put back a change made in place
+
+`abstract-sentinel inplace apply` saves the Data Collection Rule before it changes it, as `dcr-backup-<rule name>-<UTC time>.json` in the report folder under `inplace`.
+
+```powershell
+abstract-sentinel inplace rollback
+abstract-sentinel inplace rollback dcr-backup-abstract-dcr-20261215T140000Z.json
+```
+
+With no file, the command lists the backups of this rule with the time each was saved, its dataflow count and its routes. Number 1 is the rule before any change. It then asks you to type the rule's name, writes the backup's dataflows back, reads the rule again and says whether it now matches the backup. `--yes` skips the question.
+
+- A backup of a different rule is refused and nothing changes.
+- If someone changed the rule after you chose the backup, nothing is written. Run the command again.
+- Rollback puts back the rule's dataflows. It does not put back content, a table's plan or retention, or the Sentinel health setting. `inplace content`, `inplace tables set` and `inplace health on` each save what was there before the change, as JSON in the same folder.
+
+In Azure Cloud Shell without storage, files are deleted when the session ends, and that includes the backups. Keep the report folder in `clouddrive`, or download each backup when the tool prints its path.
+
+## Delete content installed in place
+
+```powershell
+abstract-sentinel inplace content list
+abstract-sentinel inplace content remove --items finding-lag,hunt-table-health
+```
+
+`content remove` deletes the items this tool created in this workspace and no others. It records each item it creates, by full Azure resource id, in `.abstract-router.json` in the report folder under `inplace`. An item it did not create is kept, with a message, and you can delete it in the portal. Before it deletes, it asks you to type `remove` and the number of items, and it saves each item to a `content-backup-<UTC time>` folder.
+
+If that record is lost, for example with a Cloud Shell session that had no storage, the tool can no longer tell which items it created and keeps all of them.
+
+## Delete a Sentinel Discovery run inside Azure
+
+```powershell
+abstract-sentinel discovery remove
+abstract-sentinel discovery remove --items inventory-workbook
+```
+
+`discovery remove` deletes the run's role assignments and deployment records outside the resource group, then the resource group with its storage account and every report in it. It refuses a group that is not a Discovery group: one with no Discovery identity, or one that also holds other resources. It asks you to type the group's name. With `--items` it removes one item, `discovery-azure` or `inventory-workbook`.
+
+## Take the tool off a computer
+
+The tool has no command that removes itself. The installer writes these files for the current user, and deleting them removes it:
+
+| What | Where |
+|---|---|
+| The module, one folder per version | `~/.local/share/powershell/Modules/AbstractSentinel` on Linux, macOS and Azure Cloud Shell. `Documents\PowerShell\Modules\AbstractSentinel` on Windows. When your `PSModulePath` has a folder under your home folder, the installer uses that folder instead. |
+| The start script and the download cache | `~/.abstract-sentinel`, or the folder in `ABSTRACT_SENTINEL_HOME` |
+| The `abstract-sentinel` command | `~/.local/bin/abstract-sentinel` on Linux, macOS and Azure Cloud Shell. Windows has no such file: the command is the module's alias. |
+| PowerShell, when the Bash one-line start had to download it | `~/.local/powershell/7.6.2`, and the link `~/.local/bin/pwsh` |
+
+The installer prints the module folder when it installs: `Installed abstract-sentinel <version> in <folder>`.
+
+The report folder (`./abstract-sentinel-reports` unless you passed `--report-dir`) and the settings file (`./abstract-sentinel.settings.json`) are yours. The report folder holds the backups that `inplace rollback` needs, so keep it for as long as you may want to roll back.
+
+Removing the tool from a computer changes nothing in Azure.
+
+Every flag is on the [command-line reference](/absec-destinations/cli/).

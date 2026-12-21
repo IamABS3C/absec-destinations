@@ -1,0 +1,67 @@
+{
+  "id": "stored-twice",
+  "item": "stored-twice",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/3abf8429-d62d-5147-bfc6-88420c0fb37c?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Event stored in two tables",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. It reads nothing unless the deployment stores each event once (the parser reads the ASim tables), because without that setting both copies are expected. One alert per pair of tables, with the count and an example id. minEvents and severity are set with --set. Each duplicate is ingestion paid twice. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Abstract Security - Event stored in two tables.\n// Abstract events whose id is in AbstractEventLogs_CL and in an ASim table or SecurityEvent, ingested in the last hour.\n// Reads nothing unless the deployment stores each event once (the parser reads the ASim tables, filled in below), because\n// otherwise both copies are expected. Settings: --set stored-twice.NAME=VALUE.\nlet storeOnce = {parserReadsAsim};\nlet minEvents = {minEvents};\nlet _now = now();\nlet lookback = 1h;\nunion isfuzzy=true\n    (AbstractEventLogs_CL\n        | where storeOnce and ingestion_time() > _now - lookback\n        | project Id = coalesce(tostring(column_ifexists(\"id\", \"\")), tostring(column_ifexists(\"acs_id\", \"\"))), Tbl = \"AbstractEventLogs_CL\"),\n    (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,\n        ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,\n        ASimDhcpEventLogs, ASimUserManagementActivityLogs\n        | where storeOnce and ingestion_time() > _now - lookback\n        | where isnotnull(AdditionalFields.AbstractEventId)\n        | project Id = tostring(AdditionalFields.AbstractEventId), Tbl = Type),\n    (SecurityEvent\n        | where storeOnce and ingestion_time() > _now - lookback and SourceSystem == \"Abstract\"\n        | project Id = tostring(EventOriginId), Tbl = \"SecurityEvent\")\n| where isnotempty(Id)\n| summarize Tables = make_set(Tbl) by Id\n| where array_length(Tables) > 1\n| extend Tables = strcat_array(array_sort_asc(Tables), \" and \")\n| summarize Events = count(), ExampleId = take_any(Id) by Tables\n| where Events >= minEvents\n| extend SentinelScope_CF = \"\"\n| project Tables, Events, ExampleId, SentinelScope_CF\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "PT1H",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": false,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "AllEntities",
+          "groupByEntities": [],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "Tables": "Tables",
+        "Events": "Events",
+        "ExampleId": "ExampleId"
+      },
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "Abstract events stored twice: {{Tables}}",
+        "alertDescriptionFormat": "{{Events}} Abstract events in the last hour are in both {{Tables}}. Example id: {{ExampleId}}."
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "minEvents": {
+      "default": 1,
+      "description": "How many events stored twice in an hour raise an alert."
+    },
+    "parserReadsAsim": {
+      "default": false,
+      "description": "true when the deployment stores events once and the parser reads the ASim tables (main.bicep parserReadsAsim)."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

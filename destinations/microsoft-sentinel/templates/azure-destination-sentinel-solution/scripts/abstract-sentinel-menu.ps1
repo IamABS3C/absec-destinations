@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Every parameter this script took still works. It installs abstract-sentinel for this user when it is not installed
-    (each file checked against the sha256 in the published manifest), then hands every parameter over unchanged.
+    (install.ps1 checked against the sha256 built into this menu, and each file against the published manifest), then hands every parameter over unchanged.
     The one-line start of the new tool: irm <public templates address>/_cli/abstract-sentinel/install.ps1 | iex
     Help for the new commands: abstract-sentinel help.
 
@@ -19,12 +19,21 @@ $base = if ($env:ABSTRACT_SENTINEL_BASE) { $env:ABSTRACT_SENTINEL_BASE } else { 
 $i = [array]::IndexOf([string[]]@($args | ForEach-Object { "$_" }), '-TemplateBase')
 if ($i -ge 0 -and $i + 1 -lt $args.Count) { $base = [string]$args[$i + 1] }
 if (-not $base -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../../_cli/abstract-sentinel/manifest.json'))) { $base = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path }
-if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.2.2/destinations/microsoft-sentinel/templates' }
+if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.3.0/destinations/microsoft-sentinel/templates' }
 if (-not (Get-Module -ListAvailable -Name AbstractSentinel)) {
     $env:ABSTRACT_SENTINEL_BASE = $base
     $env:ABSTRACT_SENTINEL_NO_START = '1'
-    $src = if ($base -match '^https?://') { Invoke-RestMethod -Uri "$base/_cli/abstract-sentinel/install.ps1" } else { Get-Content -Raw -LiteralPath (Join-Path $base '_cli/abstract-sentinel/install.ps1') }
-    & ([scriptblock]::Create($src))
+    # install.ps1 runs only when it has the sha256 built into this menu (security review B2): the file is fetched once,
+    # hashed as bytes, and that same file is what runs.
+    $want = 'c098b2c5a22bff4dba142c4329a1aa8d1938009cd260bf18c29624c821fba9ca'
+    $file = Join-Path ([IO.Path]::GetTempPath()) ("abstract-sentinel-install-" + [guid]::NewGuid() + '.ps1')
+    try {
+        if ($base -match '^https?://') { Invoke-WebRequest -Uri "$base/_cli/abstract-sentinel/install.ps1" -OutFile $file -UseBasicParsing }
+        else { Copy-Item -LiteralPath (Join-Path $base '_cli/abstract-sentinel/install.ps1') -Destination $file }
+        $got = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($got -ne $want) { throw "install.ps1 from $base does not match the sha256 this menu carries ($want, got $got). Nothing was run. Use the menu from the same release as the templates." }
+        & ([scriptblock]::Create((Get-Content -Raw -LiteralPath $file)))
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
     Remove-Item Env:ABSTRACT_SENTINEL_NO_START
 }
 Import-Module AbstractSentinel -ErrorAction Stop

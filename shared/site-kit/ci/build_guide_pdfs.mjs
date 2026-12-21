@@ -3,7 +3,7 @@
 // using Playwright Chromium print-to-PDF and writes them into --out.
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -73,7 +73,13 @@ function serveDist(distDir, base) {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
       let relPath = urlPath;
       if (base && relPath.startsWith(base)) relPath = relPath.slice(base.length) || '/';
-      let filePath = join(distDir, relPath.replace(/^\/+/, ''));
+      const root = resolve(distDir);
+      let filePath = resolve(root, '.' + (relPath.startsWith('/') ? relPath : '/' + relPath));
+      if (filePath !== root && !filePath.startsWith(root + sep)) {   // never serve outside dist
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
       if (existsSync(filePath) && statSync(filePath).isDirectory()) {
         filePath = join(filePath, 'index.html');
       }

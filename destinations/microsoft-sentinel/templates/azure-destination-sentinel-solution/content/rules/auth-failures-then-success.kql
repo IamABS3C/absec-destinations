@@ -1,10 +1,21 @@
 // Abstract Security - Repeated auth failures followed by success.
-// Reads the tables directly and calls no workspace function (Defender custom detections cannot call them).
+// Reads the tables directly and calls no workspace function.
 // Authentication events are in ASimAuthenticationEventLogs when the ASIM dataflows are on, and in the
 // Abstract table otherwise (or in both, when the one-copy option is off); one row per Abstract event id.
+// Sign-ins that a route stores in Syslog are read from the rows Abstract wrote there (CollectorHostName 'Abstract'), whichever
+// route wrote them, so a store-once deployment that moves them out of the Abstract table still counts them:
+//  - Cisco ISE: ISE's own category, CISE_Passed_Authentications (success) or CISE_Failed_Attempts (failure), from the first
+//    part of each message (part 0), read from ProcessName or from the start of SyslogMessage. The account is User-Name (or
+//    UserName). The source is the client: Remote-Address, else the guest portal's IpAddress, else an IPv4
+//    Calling-Station-ID, else the network device that asked (Device IP Address), the field Microsoft's ASIM parser for
+//    Cisco ISE maps first. A part with no account or no source is not a sign-in the rule can pair, and is left out.
+//  - OpenSSH (sshd): "Accepted <method> for <user> from <address>" and "Failed <method> for [invalid user] <user> from
+//    <address>", the formats Microsoft's ASIM parser for sshd reads.
 // When the deployment stores a vendor's events only in that vendor's table (excludeNativeVendorsFromAsim), that table is read too,
-// and so are the sign-ins a vendor family's own rule writes: the FDR route's ASim rows (no AbstractEventId) and SecurityEvent
-// logons (4624 success, 4625 failure) with SourceSystem 'Abstract'.
+// and so are the sign-ins a vendor family's own rule writes: the FDR route's ASim rows (no AbstractEventId), AWS console
+// sign-ins the aws-cloudtrail route writes (ConsoleLogin, its result in responseElements.ConsoleLogin, the account its IAM
+// user name or else its ARN, the source sourceIPAddress), SecurityEvent logons (4624 success, 4625 failure) with
+// SourceSystem 'Abstract', and Okta sign-ins.
 let lookback = 1h;
 let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
 let auth = union isfuzzy=true
@@ -22,17 +33,47 @@ let auth = union isfuzzy=true
         | where isnotnull(AdditionalFields.AbstractEventId) or (set_has_element(_nv, 'crowdstrike-fdr-auth') and EventProduct == "Falcon Data Replicator")
         | project TimeGenerated, AbstractEventId = coalesce(tostring(AdditionalFields.AbstractEventId), tostring(column_ifexists("EventOriginalUid", ""))), SrcIpAddr,
             ActorUsername = TargetUsername, EventProduct, EventResult, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
-    (OktaV2_CL
-        | where set_has_element(_nv, 'okta')
+    (Syslog
         | where TimeGenerated > ago(lookback)
-        | where EventOriginalType has_any ("user.session.start", "user.authentication")
-        | project TimeGenerated, AbstractEventId = EventOriginalUid, SrcIpAddr, ActorUsername, EventProduct = "Okta", EventResult, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        | where CollectorHostName == "Abstract"
+        | extend _line = iff(ProcessName startswith "CISE_" or ProcessName == "sshd", strcat(ProcessName, " ", SyslogMessage), SyslogMessage)
+        | extend _ise = extract(@"^(CISE_Passed_Authentications|CISE_Failed_Attempts)\s+(\d+)\s+\d+\s+0\s", 1, _line),
+            _iseId = extract(@"^CISE_\w+\s+(\d+)\s", 1, _line),
+            _ssh = extract(@"^sshd(?:\[\d+\])?:?\s+(Accepted|Failed)\s", 1, _line)
+        | where isnotempty(_ise) or isnotempty(_ssh)
+        | extend SrcIpAddr = iff(isnotempty(_ise),
+                coalesce(extract(@",\s*Remote-Address=([^,\s]+)", 1, _line), extract(@",\s*IpAddress=([^,\s]+)", 1, _line),
+                    extract(@",\s*Calling-Station-ID=(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?:,|$)", 1, _line),
+                    extract(@",\s*Device IP Address=([^,\s]+)", 1, _line)),
+                extract(@"\sfrom\s+(\S+)\s+port\s", 1, _line)),
+            ActorUsername = iff(isnotempty(_ise),
+                coalesce(extract(@",\s*User-Name=([^,]+)", 1, _line), extract(@",\s*UserName=([^,]+)", 1, _line)),
+                extract(@"\s(?:Accepted|Failed)\s+\S+\s+for\s+(?:invalid user\s+)?(\S+)\s+from\s", 1, _line))
+        | where isnotempty(SrcIpAddr) and isnotempty(ActorUsername)
+        | project TimeGenerated, AbstractEventId = iff(isnotempty(_ise), strcat("cisco-ise:", Computer, ":", _iseId), ""), SrcIpAddr,
+            ActorUsername, EventProduct = iff(isnotempty(_ise), "Cisco ISE", "OpenSSH"),
+            EventResult = iff(_ise == "CISE_Passed_Authentications" or _ssh == "Accepted", "Success", "Failure"),
+            SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (AWSCloudTrail
+        | where set_has_element(_nv, 'aws-cloudtrail')
+        | where TimeGenerated > ago(lookback)
+        | where EventName == "ConsoleLogin"
+        | extend _login = tostring(parse_json(ResponseElements).ConsoleLogin)
+        | where _login in ("Success", "Failure")
+        | project TimeGenerated, AbstractEventId = tostring(AwsEventId), SrcIpAddr = SourceIpAddress,
+            ActorUsername = coalesce(UserIdentityUserName, UserIdentityArn), EventProduct = "AWS console", EventResult = _login,
+            SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
     (SecurityEvent
         | where set_has_element(_nv, 'windows-securityevent')
         | where TimeGenerated > ago(lookback)
         | where SourceSystem == "Abstract" and EventID in (4624, 4625)
         | project TimeGenerated, AbstractEventId = EventOriginId, SrcIpAddr = IpAddress, ActorUsername = TargetUserName, EventProduct = "Windows",
-            EventResult = iff(EventID == 4625, "Failure", "Success"), SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
+            EventResult = iff(EventID == 4625, "Failure", "Success"), SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+    (OktaV2_CL
+        | where set_has_element(_nv, 'okta')
+        | where TimeGenerated > ago(lookback)
+        | where EventOriginalType has_any ("user.session.start", "user.authentication")
+        | project TimeGenerated, AbstractEventId = EventOriginalUid, SrcIpAddr, ActorUsername, EventProduct = "Okta", EventResult, SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
     | extend _key = iff(isempty(AbstractEventId), strcat(tostring(TimeGenerated), SrcIpAddr, ActorUsername, EventResult), AbstractEventId)
     | summarize arg_max(TimeGenerated, *) by _key;
 let failures = auth

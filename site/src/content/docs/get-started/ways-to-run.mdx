@@ -1,0 +1,37 @@
+---
+title: Ways to run it
+description: Azure Cloud Shell, the command line on your own computer, and the Deploy to Azure forms, side by side.
+---
+
+Every part of the kit can be run three ways. They deploy the same templates, so you can mix them: a form for one piece, the command line for the next.
+
+| | Azure Cloud Shell | Your own command line | Deploy to Azure form |
+|---|---|---|---|
+| **What you need** | A browser and an Azure sign-in | Azure CLI or Az PowerShell, PowerShell 7.2 or later for `abstract-sentinel` | A browser and an Azure sign-in |
+| **Good for** | A one-off setup with nothing installed | Repeat runs, saved settings files, pipelines | Seeing every option on tabs, with checks before you deploy |
+| **Previews** | `--what-if` on every change | `--what-if` on every change | The form's review tab |
+| **Where your files go** | Keep reports in `clouddrive`, or they go with the session | A folder you choose | Nothing is saved on your side |
+
+## Azure Cloud Shell
+
+Open [shell.azure.com](https://shell.azure.com) in Bash and start the guided installer. When PowerShell 7.2 or later is missing, the script installs it for your user and checks its checksum.
+
+```bash
+curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash
+```
+
+## Your own command line
+
+With PowerShell 7.2 or later on Windows, macOS or Linux, signed in to Azure with `az login` or `Connect-AzAccount`:
+
+```powershell
+irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
+```
+
+Templates without the installer deploy with the Azure CLI or Azure PowerShell from their folder; each README gives the command. Every command `abstract-sentinel` takes is on the [command-line reference](/absec-destinations/cli/).
+
+## Deploy to Azure forms
+
+Each template with a portal form has a **Deploy to Azure** button on its page. The form opens in the Azure portal with the template loaded and asks for each setting on tabs. For Microsoft Sentinel, the preset buttons on [Deploy methods](/absec-destinations/microsoft-sentinel/deploy/) open the form with a starting point already chosen.
+
+A few templates have no form, because Azure cannot run them from the portal: the [Microsoft 365 and Graph apps](/absec-destinations/microsoft-365/graph-and-m365-apps/) (Microsoft Graph Bicep extension) and [Entra ID logs](/absec-destinations/microsoft-365/entra-id-logs/) (tenant scope). Their pages say so and give the command.

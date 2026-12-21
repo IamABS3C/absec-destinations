@@ -35,7 +35,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Key Vault secret URI of the Abstract API key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group with Azure Resource Manager for template deployment on: the deployment sets the key on the playbook's Abstract connection from it. Empty: the playbook adds an incident comment that no key is set and calls nothing."
+        "description": "Key Vault secret URI of the Abstract API key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group. With abstractApiKey given, the deployment sets that key on the playbook's Abstract connection and never reads the vault. Without it, the deployment reads the key from this secret through a Key Vault reference, which needs Azure Resource Manager for template deployment on the vault: anyone with Contributor here can then read the key through a deployment. With keepAbstractConnections and no abstractApiKey, the existing connection keeps its key and the vault is not read. Empty with abstractApiKey: the playbook records key-on-connection, which tells it the key is set. Empty with neither: the playbook adds an incident comment that no key is set and calls nothing."
       }
     },
     "location": {
@@ -62,7 +62,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Grant the playbook's managed identity Microsoft Sentinel Responder on the workspace and, with keyVaultSecretUri, Key Vault Secrets User on that secret. Needs Owner or User Access Administrator here. Turn it off when the identity already holds them."
+        "description": "Grant the playbook's managed identity Microsoft Sentinel Responder on the workspace and, with keyVaultSecretUri, Key Vault Secrets User on that secret (not when the existing connection is kept, because nothing reads the vault then). Needs Owner or User Access Administrator here. Turn it off when the identity already holds them."
       }
     }
   },
@@ -108,7 +108,7 @@
                 "brandColor": "#FF216B",
                 "apiType": "Rest",
                 "backendService": {
-                  "serviceUrl": "[parameters('abstractBaseUrl')]"
+                  "serviceUrl": "[if(and(equals(take(parameters('abstractBaseUrl'), 8), 'https://'), empty(filter(map(range(0, length(skip(parameters('abstractBaseUrl'), 8))), lambda('i', substring(skip(parameters('abstractBaseUrl'), 8), lambdaVariables('i'), 1))), lambda('c', not(contains('abcdefghijklmnopqrstuvwxyz0123456789.-/', lambdaVariables('c')))))), or(equals(skip(parameters('abstractBaseUrl'), 8), first(split(skip(parameters('abstractBaseUrl'), 8), '/'))), equals(skip(skip(parameters('abstractBaseUrl'), 8), length(first(split(skip(parameters('abstractBaseUrl'), 8), '/')))), '/')), not(startsWith(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '.')), not(contains(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '..')), endsWith(first(split(skip(parameters('abstractBaseUrl'), 8), '/')), '.abstractsecurity.app')), parameters('abstractBaseUrl'), fail('abstractBaseUrl must be https:// and an Abstract host ending .abstractsecurity.app, with no path, port or query, for example https://api.abstractsecurity.app. The API key is sent there.'))]"
                 },
                 "swagger": {
                   "swagger": "2.0",
@@ -1437,7 +1437,7 @@
                                   "path": "/Incidents/Comment",
                                   "body": {
                                     "incidentArmId": "@triggerBody()?['object']?['id']",
-                                    "message": "<p><b>Abstract Security</b>: Tune at Source ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no tuning filter was created in Abstract for this incident (classified <b>@{outputs('Read_classification')}</b>).</p><p>To configure it, redeploy the solution with keyVaultMode Create or Existing and the Abstract API key: the deployment sets the key on this playbook's Abstract connection. Or set it yourself on the API connection abstractsecurity-&lt;playbook&gt; (Edit API connection, API key: Bearer and the key) and set keyVaultSecretUri under Logic app &gt; Parameters to the secret that holds it.</p>"
+                                    "message": "<p><b>Abstract Security</b>: Tune at Source ran, but the Abstract API key is not configured (the playbook's keyVaultSecretUri is empty), so no tuning filter was created in Abstract for this incident (classified <b>@{outputs('Read_classification')}</b>).</p><p>To configure it, redeploy the solution with the Abstract API key (abstractApiKey), kept in Key Vault or not: the deployment sets the key on this playbook's Abstract connection. Or set it yourself on the API connection abstractsecurity-&lt;playbook&gt; (Edit API connection, API key: Bearer and the key) and set keyVaultSecretUri under Logic app &gt; Parameters to the secret that holds it.</p>"
                                   },
                                   "retryPolicy": {
                                     "type": "exponential",
@@ -1505,14 +1505,14 @@
             "value": "[parameters('abstractVendorAccountId')]"
           },
           "keyVaultSecretUri": {
-            "value": "[parameters('keyVaultSecretUri')]"
+            "value": "[if(and(empty(parameters('keyVaultSecretUri')), not(empty(parameters('abstractApiKey')))), 'key-on-connection', parameters('keyVaultSecretUri'))]"
           },
           "location": {
             "value": "[parameters('location')]"
           },
-          "abstractApiKey": "[if(variables('playbookKeyGiven'), createObject('reference', createObject('keyVault', createObject('id', resourceId('Microsoft.KeyVault/vaults', variables('playbookKeyVaultName'))), 'secretName', variables('playbookKeySecretName'))), createObject('value', parameters('abstractApiKey')))]",
+          "abstractApiKey": "[if(not(empty(parameters('abstractApiKey'))), createObject('value', parameters('abstractApiKey')), if(and(variables('playbookKeyGiven'), not(and(or(parameters('keepAbstractConnections'), contains(parameters('keepAbstractConnectionsFor'), 'Abstract-Tune-At-Source')), empty(parameters('abstractApiKey'))))), createObject('reference', createObject('keyVault', createObject('id', resourceId('Microsoft.KeyVault/vaults', variables('playbookKeyVaultName'))), 'secretName', variables('playbookKeySecretName'))), createObject('value', '')))]",
           "keepAbstractConnection": {
-            "value": "[and(or(parameters('keepAbstractConnections'), contains(parameters('keepAbstractConnectionsFor'), 'Abstract-Tune-At-Source')), not(variables('playbookKeyGiven')), empty(parameters('abstractApiKey')))]"
+            "value": "[and(or(parameters('keepAbstractConnections'), contains(parameters('keepAbstractConnectionsFor'), 'Abstract-Tune-At-Source')), empty(parameters('abstractApiKey')))]"
           }
         }
       },
@@ -1577,7 +1577,7 @@
             "value": true
           },
           "grantSecretsUser": {
-            "value": "[variables('playbookKeyGiven')]"
+            "value": "[and(variables('playbookKeyGiven'), not(and(or(parameters('keepAbstractConnections'), contains(parameters('keepAbstractConnectionsFor'), 'Abstract-Tune-At-Source')), empty(parameters('abstractApiKey')))))]"
           },
           "playbooks": {
             "value": "[createArray(createObject('name', 'Abstract-Tune-At-Source', 'principalId', reference(resourceId('Microsoft.Resources/deployments', 'abstract-playbook-tune'), '2021-04-01').outputs.principalId.value))]"
@@ -1685,8 +1685,8 @@
     }
   ],
   "variables": {
-    "playbookKeyGiven": "[not(empty(parameters('keyVaultSecretUri')))]",
-    "playbookKeyVaultName": "[if(empty(parameters('keyVaultSecretUri')), 'unused-key-vault', first(split(last(split(parameters('keyVaultSecretUri'), '://')), '.')))]",
-    "playbookKeySecretName": "[if(empty(parameters('keyVaultSecretUri')), 'unused-secret', first(split(first(split(last(split(parameters('keyVaultSecretUri'), '/secrets/')), '?')), '/')))]"
+    "playbookKeyGiven": "[startsWith(parameters('keyVaultSecretUri'), 'https://')]",
+    "playbookKeyVaultName": "[if(not(startsWith(parameters('keyVaultSecretUri'), 'https://')), 'unused-key-vault', first(split(last(split(parameters('keyVaultSecretUri'), '://')), '.')))]",
+    "playbookKeySecretName": "[if(not(startsWith(parameters('keyVaultSecretUri'), 'https://')), 'unused-secret', first(split(first(split(last(split(parameters('keyVaultSecretUri'), '/secrets/')), '?')), '/')))]"
   }
 }

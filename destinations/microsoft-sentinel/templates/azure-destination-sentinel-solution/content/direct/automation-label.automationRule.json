@@ -1,0 +1,60 @@
+{
+  "id": "automation-label",
+  "item": "automation-label",
+  "kind": "automationRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Label Abstract incidents",
+      "order": "{order}",
+      "triggeringLogic": {
+        "isEnabled": "{enabled}",
+        "triggersOn": "Incidents",
+        "triggersWhen": "Created",
+        "conditions": [
+          {
+            "conditionType": "Property",
+            "conditionProperties": {
+              "propertyName": "IncidentRelatedAnalyticRuleIds",
+              "operator": "Contains",
+              "propertyValues": "{ruleIds}"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "order": 1,
+          "actionType": "ModifyProperties",
+          "actionConfiguration": {
+            "labels": [
+              {
+                "labelName": "Abstract Security"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "order": {
+      "default": 900,
+      "description": "The automation rule's order: the template's automationRuleOrder (900 by default) + 0."
+    },
+    "enabled": {
+      "default": false,
+      "description": "true to install the automation rule turned on (the template's enableAutomationRules)."
+    },
+    "ruleIds": {
+      "default": [
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/39247486-937c-5d06-bb48-49211a154781",
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/0a20c889-9dbd-5442-85a5-2b5b3e0108f9",
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/7309f18b-001c-5cac-92da-e84bb7741456"
+      ],
+      "description": "The resource ids of the installed rules among finding, finding-multi-source, finding-severity-raised, high-or-critical. With none installed, leave this automation rule out."
+    }
+  }
+}

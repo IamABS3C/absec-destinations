@@ -3,8 +3,10 @@
 #  Abstract Security - Sentinel destination identity, hardened deploymentScript
 #
 #  Runs inside Microsoft.Resources/deploymentScripts (AzureCLI) as the
-#  user-assigned provisioning identity. Tenant bootstrap grants the required
-#  Microsoft Graph application permissions with admin consent.
+#  user-assigned provisioning identity. Tenant bootstrap grants it Microsoft Graph
+#  Application.ReadWrite.OwnedBy with admin consent: enough to create the app and
+#  its service principal and to manage the apps it owns, and nothing else
+#  (security review H4; Application.ReadWrite.All also works but is tier-0).
 #
 #  Replaces the original 16-line inline script in
 #  templates/destinations/sentinel-destination-with-app.bicep. Same job, but it
@@ -77,11 +79,127 @@ retry() {
 TENANT_ID=$(retry az account show --query tenantId -o tsv) || die "cannot read tenant - is the script identity attached?"
 ok "tenant $TENANT_ID"
 
+# vault_records APP_ID [EXPIRES]: does the vault secret record APP_ID (and, when given, this run's expiry)? Prints yes, no
+# (SecretNotFound, or a secret recording something else) or unknown (any other failure, most often a 403 that is still
+# propagating). Only yes and no are answers; unknown never leads to a delete.
+vault_records() {
+  local want="$1" expires="${2:-}" got err attempt
+  for attempt in 1 2 3; do
+    if got=$(az keyvault secret show --vault-name "$KV_NAME" --name "$SECRET_NAME" \
+               --query '{expires:attributes.expires, appId:tags.appId}' -o json 2>/tmp/kv-check.err); then
+      python3 - "$got" "$want" "$expires" <<'PY'
+import datetime, json, re, sys
+got, want, expires = json.loads(sys.argv[1] or "{}") or {}, sys.argv[2], sys.argv[3]
+def when(ts):
+    ts = re.sub(r"(\.\d{6})\d+", r"\1", str(ts or "")).replace("Z", "+00:00")
+    try:
+        return datetime.datetime.fromisoformat(ts).replace(microsecond=0)
+    except ValueError:
+        return None
+same = got.get("appId") == want and (not expires or (when(expires) is not None and when(got.get("expires")) == when(expires)))
+print("yes" if same else "no")
+PY
+      return 0
+    fi
+    err=$(cat /tmp/kv-check.err)
+    if printf '%s' "$err" | grep -q 'SecretNotFound'; then echo no; return 0; fi
+    sleep 10
+  done
+  echo unknown
+}
+
+# An app this run registers is removed again if the run fails before the vault records it (Devin Review, PR #132): the
+# next run reuses only the app the vault records, so an app left behind would block every rerun. Three things must all
+# hold before the app is deleted, and a name or the marker tag is never one of them:
+#   - its id is the one `az ad app create` returned to this run;
+#   - Entra says it was created after this run started (five minutes of clock tolerance): `az ad app create` updates
+#     an app that already has the name and returns that app's id, so the id alone does not prove this run made it;
+#   - the vault answers that it does not record the app. With KEY_VAULT_MODE None nothing records an app, and the next
+#     run refuses any app that has the name, so the app of a failed run is removed too.
+# Anything unclear leaves the app in place and prints the command that removes it. A run that is killed outright never
+# reaches this; the refusal further down then says how to remove the app by hand.
+RUN_START=$(date -u +%s)
+CREATED_APP_ID=""
+created_in_this_run() {
+  local at
+  at=$(az ad app show --id "$1" --query createdDateTime -o tsv 2>/dev/null) || return 1
+  python3 - "$at" "$RUN_START" <<'PY'
+import datetime, re, sys
+ts = re.sub(r"(\.\d{6})\d+", r"\1", sys.argv[1].strip()).replace("Z", "+00:00")
+try:
+    made = datetime.datetime.fromisoformat(ts)
+except ValueError:
+    sys.exit(1)
+if made.tzinfo is None:
+    made = made.replace(tzinfo=datetime.timezone.utc)
+sys.exit(0 if made.timestamp() >= int(sys.argv[2]) - 300 else 1)
+PY
+}
+remove_created_app() {
+  local rc=$?
+  [ "$rc" -eq 0 ] && return 0
+  [ -n "$CREATED_APP_ID" ] || return 0
+  local by_hand="If it is left over from this run, remove it before the next run: az ad app delete --id $CREATED_APP_ID"
+  if ! created_in_this_run "$CREATED_APP_ID"; then
+    warn "left app $CREATED_APP_ID in place: Entra did not confirm that this run created it. $by_hand"
+    return 0
+  fi
+  if [ "$KEY_VAULT_MODE" != "None" ]; then
+    case "$(vault_records "$CREATED_APP_ID")" in
+      yes) warn "kept app $CREATED_APP_ID: the vault secret records it, so the next run reuses it"; return 0 ;;
+      no) ;;
+      *) warn "left app $CREATED_APP_ID in place: $KV_NAME could not be read to tell whether it records the app. $by_hand"
+         return 0 ;;
+    esac
+  fi
+  if az ad app delete --id "$CREATED_APP_ID" -o none 2>/tmp/app-delete.err; then
+    warn "removed app $CREATED_APP_ID: this run registered it and stopped before recording it, so the next run registers a new one"
+  else
+    warn "could not remove app $CREATED_APP_ID, which this run registered: $(head -c 300 /tmp/app-delete.err). Remove it before the next run: az ad app delete --id $CREATED_APP_ID"
+  fi
+  return 0
+}
+trap remove_created_app EXIT
+
+# --- What an earlier run recorded -------------------------------------------
+# The vault secret this script writes carries the app id it was minted for (tag
+# appId). That tag is the only record of the app this deployment made, so it is
+# read before any app is looked at. Only a SecretNotFound answer means "absent".
+# Any other failure (most often a 403 while the Key Vault role assignment made
+# moments ago propagates) is retried, then fatal - treating it as absent would
+# mint a secret that the vault then refuses, leaving a live credential nobody
+# captured.
+SHOW="{}" ; FOUND=false ; RECORDED_APP_ID=""
+if [ "$KEY_VAULT_MODE" != "None" ]; then
+  log "Reading what $KV_NAME records for '$SECRET_NAME'"
+  SHOW_ERR=""
+  for attempt in 1 2 3 4 5 6; do
+    if SHOW=$(az keyvault secret show --vault-name "$KV_NAME" --name "$SECRET_NAME" \
+               --query '{expires:attributes.expires, appId:tags.appId}' -o json 2>/tmp/kv-show.err); then
+      FOUND=true; break
+    fi
+    SHOW_ERR=$(cat /tmp/kv-show.err)
+    if printf '%s' "$SHOW_ERR" | grep -q 'SecretNotFound'; then break; fi
+    warn "Key Vault read failed (attempt $attempt/6), retrying in 20s"
+    sleep 20
+  done
+  if [ "$FOUND" != true ] && ! printf '%s' "$SHOW_ERR" | grep -q 'SecretNotFound'; then
+    die "cannot read $KV_NAME: ${SHOW_ERR:-unknown error} - is Key Vault Secrets Officer granted to the script identity, and does the vault use RBAC authorization?"
+  fi
+  if [ "$FOUND" = true ]; then
+    RECORDED_APP_ID=$(printf '%s' "$SHOW" | python3 -c "import json, sys; print((json.load(sys.stdin) or {}).get('appId') or '')")
+    ok "the vault secret records app ${RECORDED_APP_ID:-(none)}"
+  else
+    SHOW="{}"
+    ok "no secret in the vault yet, so no app is recorded"
+  fi
+fi
+
 # --- App registration -------------------------------------------------------
 # The display name is the idempotency key, but a name proves nothing: any app in
-# the tenant can carry it, and this identity can add credentials to any app. So
-# an existing app is reused only when exactly one has the name and it carries the
-# marker tag this template writes.
+# the tenant can carry it, and so can the marker tag (any user who may register
+# apps can set both). So an existing app is reused only when exactly one has the
+# name and its appId is the one the vault secret records (security review H4).
 MARKER="abstract:sentinel-destination"
 log "Ensuring app registration '$APP_NAME'"
 # A Graph permission granted to the identity in the same deployment can take a few
@@ -94,7 +212,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
   MATCHES=""
   [ "$attempt" -lt 10 ] && { warn "cannot list app registrations yet (attempt $attempt/10), retrying in 30s"; sleep 30; }
 done
-[ -n "$MATCHES" ] || die "cannot list app registrations - does the script identity hold Application.ReadWrite.All (or, for an app it owns, Application.ReadWrite.OwnedBy) with admin consent? $(head -c 300 /tmp/app-list.err)"
+[ -n "$MATCHES" ] || die "cannot list app registrations - does the script identity hold Microsoft Graph Application.ReadWrite.OwnedBy with admin consent? $(head -c 300 /tmp/app-list.err)"
 read -r MATCH_COUNT APP_ID MARKED <<<"$(printf '%s' "$MATCHES" | python3 -c "
 import json, sys
 apps = json.load(sys.stdin) or []
@@ -103,13 +221,17 @@ print(len(apps), first.get('appId') or '-', 'yes' if '$MARKER' in (first.get('ta
 if [ "$MATCH_COUNT" -gt 1 ]; then
   die "$MATCH_COUNT app registrations are named '$APP_NAME' - choose a unique appDisplayName"
 elif [ "$MATCH_COUNT" -eq 1 ]; then
-  if [ "$MARKED" != yes ]; then
-    die "an app named '$APP_NAME' ($APP_ID) exists but was not created by this template, so it will not be reused or given a credential. Choose another appDisplayName, or, if an earlier version of this template created it, mark it: az rest --method PATCH --url \"https://graph.microsoft.com/v1.0/applications(appId='$APP_ID')\" --body '{\"tags\":[\"$MARKER\"]}'"
+  if [ "$KEY_VAULT_MODE" = "None" ]; then
+    die "an app named '$APP_NAME' ($APP_ID) exists. With appKeyVaultMode None this deployment keeps no record of the app it made, so it will not reuse an app found by name (marker tag: $MARKED). Choose another appDisplayName, or use appMode Existing with that app's object ID, or rerun with appKeyVaultMode Create or Existing and the vault that holds its secret. If an earlier run of this deployment registered the app and then failed or was stopped, remove the app (az ad app delete --id $APP_ID) and run again."
   fi
-  ok "reusing existing app $APP_ID"
+  if [ -z "$RECORDED_APP_ID" ] || [ "$RECORDED_APP_ID" != "$APP_ID" ]; then
+    die "an app named '$APP_NAME' ($APP_ID) is not the app this deployment recorded: the vault secret $SECRET_NAME in $KV_NAME records ${RECORDED_APP_ID:-no app}. A name and a marker tag (here: $MARKED) are not proof, so the app will not be reused or given a credential. Choose another appDisplayName, or use appMode Existing with that app's object ID. If an earlier run of this deployment registered the app and was stopped before it stored the secret, remove the app (az ad app delete --id $APP_ID) and run again."
+  fi
+  ok "reusing app $APP_ID: the vault secret records it"
 else
   APP_ID=$(az ad app create --display-name "$APP_NAME" --sign-in-audience AzureADMyOrg --query appId -o tsv) \
-    || die "app creation failed - does the script identity hold Application.ReadWrite.All with admin consent?"
+    || die "app creation failed - does the script identity hold Microsoft Graph Application.ReadWrite.OwnedBy with admin consent?"
+  [ -n "$APP_ID" ] && CREATED_APP_ID="$APP_ID"
   ok "created app $APP_ID"
   sleep 15   # directory replication before the tag and the SP create
   retry az rest --method PATCH --url "https://graph.microsoft.com/v1.0/applications(appId='${APP_ID}')" \
@@ -183,27 +305,10 @@ if [ "$KEY_VAULT_MODE" = "None" ]; then
 else
   log "Checking for a usable secret in $KV_NAME"
   NEED_SECRET=true
-  # The existing secret is always read, even for a forced rotation, so a same-named
-  # secret that belongs to another app is never overwritten.
+  # The existing secret was read before the app was chosen (What an earlier run
+  # recorded), even for a forced rotation, so a same-named secret that belongs to
+  # another app is never overwritten.
   if true; then
-    # Only a SecretNotFound answer means "absent". Any other failure (most often a
-    # 403 while the Key Vault role assignment made moments ago propagates) is
-    # retried, then fatal - treating it as absent would mint a secret that the
-    # vault then refuses, leaving a live credential nobody captured.
-    SHOW="{}" ; SHOW_ERR="" ; FOUND=false
-    for attempt in 1 2 3 4 5 6; do
-      if SHOW=$(az keyvault secret show --vault-name "$KV_NAME" --name "$SECRET_NAME" \
-                 --query '{expires:attributes.expires, appId:tags.appId}' -o json 2>/tmp/kv-show.err); then
-        FOUND=true; break
-      fi
-      SHOW_ERR=$(cat /tmp/kv-show.err)
-      if printf '%s' "$SHOW_ERR" | grep -q 'SecretNotFound'; then break; fi
-      warn "Key Vault read failed (attempt $attempt/6), retrying in 20s"
-      sleep 20
-    done
-    if [ "$FOUND" != true ] && ! printf '%s' "$SHOW_ERR" | grep -q 'SecretNotFound'; then
-      die "cannot read $KV_NAME: ${SHOW_ERR:-unknown error} - is Key Vault Secrets Officer granted to the script identity, and does the vault use RBAC authorization?"
-    fi
     if [ "$FOUND" = true ]; then
       # A vault secret is only a stored copy of a client secret. Reuse it only when
       # it was stored for this app and the app still holds a matching credential;
@@ -256,7 +361,7 @@ PY
     BEFORE=$(az ad app credential list --id "$APP_ID" --query "[].keyId" -o tsv 2>/dev/null | sort || true)
     SECRET=$(az ad app credential reset --id "$APP_ID" --append \
       --display-name "$SECRET_NAME" --years "$SECRET_YEARS" --query password -o tsv) \
-      || die "secret generation failed"
+      || die "secret generation failed - with Application.ReadWrite.OwnedBy the identity can add a credential only to an app it owns. An app an earlier version registered under Application.ReadWrite.All may not be owned by it: add the identity as an owner of app $APP_ID (az ad app owner add), or grant Application.ReadWrite.All for this one run and remove it after, or use appMode Existing"
     [ -z "$SECRET" ] && die "secret generation returned empty"
     END=$(python3 -c "
 import datetime
@@ -276,6 +381,12 @@ print((datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=36
       sleep 20
     done
     unset SECRET
+    if [ "$STORED" != true ] && [ "$(vault_records "$APP_ID" "$END")" = yes ]; then
+      # A write can commit and still report an error (a timeout on the reply). A secret that records this app with this
+      # run's expiry is the one just written, so nothing is undone.
+      warn "the Key Vault write reported an error, but $KV_NAME holds this run's secret for app $APP_ID - keeping it"
+      STORED=true
+    fi
     if [ "$STORED" != true ]; then
       # Never leave a live credential that exists nowhere but in Entra - but delete
       # only a key that is provably the new one. The credential list can lag, and

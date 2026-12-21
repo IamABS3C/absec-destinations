@@ -1,0 +1,166 @@
+{
+  "id": "tuned-source-returned-template",
+  "item": "tuned-source-returned",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-84a91e4a-ea84-577c-a36d-b30dc37c829e?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "84a91e4a-ea84-577c-a36d-b30dc37c829e",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Closed finding returned",
+              "enabled": false,
+              "severity": "{severity}",
+              "description": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Findings are matched to incidents through the AbstractInsightId custom detail, and alerts that carry a SrcIpAddr custom detail are matched by address. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. historyDays and severity are set with --set. An alert usually means the tuning filter was not attached to the rule in Abstract, or the activity changed and the false positive is now a real one. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Closed finding returned.\n// An Abstract rule that raised a finding on an account, host or address whose incident was closed as a false or benign\n// positive (or that the Tune at source playbook labelled \"Abstract tuning filter created\"), and that raised a new finding on\n// the same entity in the last hour, after the close (judged by ingestion time). Findings are matched to incidents through\n// the AbstractInsightId custom detail every finding rule carries. A second leg does the same for alerts that carry a\n// SrcIpAddr custom detail (the address Tune at source builds its filter from). Either way, the close or the filter did not\n// stop the rule: attach the tuning filter to the rule in Abstract, or reopen the case if the activity changed.\n// SecurityAlert.ExtendedProperties is a string: it is parsed, then its \"Custom Details\" JSON string (lab evidence 601).\n// Everything is read within historyDays, the rule's lookback. Settings: --set tuned-source-returned.NAME=VALUE.\nlet historyDays = {historyDays};\nlet _now = now();\nlet _start = _now - historyDays * 1d;\nlet _recent = _now - 1h;\nlet alertDetails = SecurityAlert\n    | where TimeGenerated > _start\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | project AlertTime = TimeGenerated, SystemAlertId, AlertName, InsightIds = Details.AbstractInsightId, SrcIps = Details.SrcIpAddr;\nlet closed = materialize(SecurityIncident\n    | where TimeGenerated > _start\n    | summarize arg_max(TimeGenerated, Status, Classification, Labels, AlertIds, ClosedTime) by IncidentNumber\n    | extend Tuned = tostring(Labels) contains \"Abstract tuning filter created\"\n    | where Tuned or (Status == \"Closed\" and Classification in (\"FalsePositive\", \"BenignPositive\"))\n    | extend ClosedAt = coalesce(ClosedTime, TimeGenerated),\n        Action = iff(Tuned, \"Tune at source made a filter\", strcat(\"Closed as \", Classification))\n    | mv-expand AlertId = AlertIds to typeof(string)\n    | join kind=inner alertDetails on $left.AlertId == $right.SystemAlertId);\nlet findings = materialize(AbstractFindings(_start, _now)\n    | extend Entity = tolower(coalesce(Username, DvcHostname, DvcIpAddr))\n    | where isnotempty(Entity) and isnotempty(RuleName));\nlet closedFindings = closed\n    | mv-expand Id = InsightIds to typeof(string)\n    | where isnotempty(Id)\n    | join kind=inner (findings | summarize arg_max(Ingested, RuleName, Entity) by AbstractInsightId) on $left.Id == $right.AbstractInsightId\n    | summarize ClosedAt = min(ClosedAt), ClosedIncidents = make_set(IncidentNumber, 10), Action = take_any(Action) by RuleName, Entity;\nlet closedAddresses = closed\n    | mv-expand SrcIpAddr = SrcIps to typeof(string)\n    | where isnotempty(SrcIpAddr)\n    | summarize ClosedAt = min(ClosedAt), ClosedIncidents = make_set(IncidentNumber, 10), Action = take_any(Action) by SrcIpAddr;\nunion\n    (findings\n    | where Ingested > _recent\n    | join kind=inner closedFindings on RuleName, Entity\n    | where Ingested > ClosedAt\n    | summarize arg_max(Ingested, TimeGenerated, AbstractInsightId, Username, AccountName, UPNSuffix, DvcHostname, HostName,\n        DnsDomain, DvcIpAddr, SentinelScope_CF), Returned = dcount(AbstractInsightId), ClosedAt = take_any(ClosedAt),\n        ClosedIncidents = take_any(ClosedIncidents), Action = take_any(Action) by RuleName, Entity\n    | extend Matched = \"finding\", SrcIpAddr = \"\", AlertNames = RuleName),\n    (alertDetails\n    | where AlertTime > _recent\n    | mv-expand SrcIpAddr = SrcIps to typeof(string)\n    | where isnotempty(SrcIpAddr)\n    | join kind=inner closedAddresses on SrcIpAddr\n    | where AlertTime > ClosedAt\n    | summarize TimeGenerated = max(AlertTime), Returned = dcount(SystemAlertId), AlertNames = strcat_array(make_set(AlertName, 10), \", \"),\n        ClosedAt = take_any(ClosedAt), ClosedIncidents = take_any(ClosedIncidents), Action = take_any(Action) by SrcIpAddr\n    | extend Matched = \"source address\", Entity = SrcIpAddr, RuleName = \"\", AbstractInsightId = \"\", SentinelScope_CF = \"\")\n| extend ClosedIncidents = strcat_array(ClosedIncidents, \", \")\n| project TimeGenerated, Matched, RuleName, Entity, Returned, AlertNames, Action, ClosedAt, ClosedIncidents, AbstractInsightId,\n    SrcIpAddr, Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, DvcIpAddr, SentinelScope_CF\n",
+              "queryFrequency": "PT1H",
+              "queryPeriod": "P{historyDays}D",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": false,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "AllEntities",
+                  "groupByEntities": [],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": []
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "RuleName": "RuleName",
+                "Returned": "Returned",
+                "Action": "Action",
+                "ClosedIncidents": "ClosedIncidents",
+                "Matched": "Matched",
+                "TunedSourceIp": "SrcIpAddr"
+              },
+              "entityMappings": [
+                {
+                  "entityType": "Account",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "Username"
+                    },
+                    {
+                      "identifier": "Name",
+                      "columnName": "AccountName"
+                    },
+                    {
+                      "identifier": "UPNSuffix",
+                      "columnName": "UPNSuffix"
+                    }
+                  ]
+                },
+                {
+                  "entityType": "Host",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "DvcHostname"
+                    },
+                    {
+                      "identifier": "HostName",
+                      "columnName": "HostName"
+                    },
+                    {
+                      "identifier": "DnsDomain",
+                      "columnName": "DnsDomain"
+                    }
+                  ]
+                },
+                {
+                  "entityType": "IP",
+                  "fieldMappings": [
+                    {
+                      "identifier": "Address",
+                      "columnName": "SrcIpAddr"
+                    }
+                  ]
+                }
+              ],
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "Closed Abstract finding returned on {{Entity}}",
+                "alertDescriptionFormat": "{{Returned}} new findings or alerts on {{Entity}} after it was closed ({{Action}}). Attach the tuning filter to the rule in Abstract."
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-84a91e4a-ea84-577c-a36d-b30dc37c829e",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/84a91e4a-ea84-577c-a36d-b30dc37c829e",
+              "contentId": "84a91e4a-ea84-577c-a36d-b30dc37c829e",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "84a91e4a-ea84-577c-a36d-b30dc37c829e",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Closed finding returned",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "historyDays": {
+      "default": 7,
+      "description": "How many days back the rule reads closed and tuned incidents."
+    },
+    "severity": {
+      "default": "Medium",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

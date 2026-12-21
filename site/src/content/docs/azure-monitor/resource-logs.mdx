@@ -1,0 +1,18 @@
+---
+title: Resource logs
+description: Resource logs reach the Abstract Event Hub through the management-group policy.
+---
+
+Resource logs are what each Azure resource emits about itself: Key Vault access, network security group events, Front Door, AKS, Cosmos DB and about 140 other resource types. Each one needs a diagnostic setting, so the kit sets them with Azure Policy rather than resource by resource.
+
+## What the kit sets up today
+
+The [management-group policy template](/absec-destinations/azure-policy/all-logs/) assigns Microsoft's built-in resource-log initiative, one assignment per region, when `enableResourceLogs` is on:
+
+- `categoryGroup` picks `allLogs` (everything the resource emits) or `audit` (the control-plane and data-access subset).
+- `regions` takes one entry per region that holds resources. Azure Monitor requires the Event Hub to be in the same region as the resource it monitors, so each region needs its own hub.
+- `resourceTypeList` limits the initiative to some resource types; empty means every supported type.
+
+## In progress
+
+A page per common resource type, with the categories that matter for security and how to check they arrive.

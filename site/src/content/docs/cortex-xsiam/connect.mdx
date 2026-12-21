@@ -1,0 +1,81 @@
+---
+title: Connect Abstract to XSIAM
+description: The two Abstract destination integrations for Cortex XSIAM, what each sends, the XSIAM credential each needs, and how to choose.
+---
+
+Abstract delivers to Cortex XSIAM through a destination integration, set up in the Abstract console under Pipelines,
+Integrations. Search for XSIAM; destinations carry the Event Destination tag. After you save a destination, add a route
+from each source integration to it. This page follows Abstract's own documentation for both integrations; the kit has no
+template or installer for this step, and screenshots are still to come.
+
+## Two destination integrations
+
+| | The routed XSIAM destination | The HTTP log collector destination |
+|---|---|---|
+| What it sends | Each event, routed to the XSIAM dataset for its vendor and product | Abstract Common Schema events as JSON |
+| Where it lands | `<vendor>_<product>_raw`, one dataset per source, where the vendor's marketplace content pack parses and models it | The dataset named after the vendor and product set on the collector, one per collector |
+| XSIAM side | One XSIAM data source built for third-party pipelines, with one token | An HTTP log collector with its own API key |
+| Content packs | Install the pack for each vendor you route; without it the events land in the raw dataset and no rule runs | No vendor pack reads Abstract Common Schema records; mapping their fields to the XSIAM data model needs your own modeling rule |
+
+Both carry a tenant hostname, a batch size and an optional gzip setting. Abstract's documentation recommends a poll
+interval of 300 seconds for both.
+
+## The routed XSIAM destination
+
+In XSIAM, open Settings, Data Sources, choose Add Data Source and connect the data source XSIAM provides for third-party
+pipelines. Name it, keep the default vendor and product (the destination sends its own per event, and the defaults apply
+when an event has none), save, and copy the token. XSIAM shows the token once.
+
+In Abstract, give the destination:
+
+- the XSIAM tenant hostname alone, without `https://` or a path (for example `yourtenant.xdr.us.paloaltonetworks.com`);
+  the destination adds the `api-` prefix and the ingestion path itself;
+- the token from the XSIAM data source;
+- a maximum batch size from 1 to 10 MB (1 MB by default) and gzip compression (on by default);
+- whether to forward sources the destination has no dedicated mapping for. When on (the default), they arrive in
+  `<vendor>_<product>_raw` datasets named from their vendor and product; when off, they are not sent;
+- whether to split AWS sources that share `amazon_aws_raw` (WAF, ELB, CloudFront, GuardDuty and others) into their own
+  datasets such as `aws_waf_raw` and `aws_elb_raw`. Off by default. Their packs must be installed for the split events
+  to be parsed.
+
+XSIAM allows one instance of this data source per tenant, with one token. A second Abstract destination of this kind
+therefore uses the same token. An Abstract destination cannot be copied, and the token reads back masked, so whoever
+holds the token enters it on each new destination. Regenerating the token in XSIAM stops every destination that uses it.
+
+Validation checks that the hostname answers and the token is accepted.
+
+## The HTTP log collector destination
+
+In XSIAM, open Settings, Data Sources, choose Add Data Source, then HTTP, and connect. Name the collector (Abstract's
+documentation suggests including ACS in the name), set the Log Format to JSON, set the vendor and product, save, and copy
+the API key. Set the collector's compression to match the destination's compression setting.
+
+In Abstract, give the destination the tenant hostname, the collector's API key, the payload size, and whether to
+compress with gzip.
+
+The collector takes up to 10 MiB per request (1 MiB is recommended), 5 MB per record and up to 80,000 events per
+second, according to Palo Alto Networks'
+[HTTP log collector page](https://cortex-docs.paloaltonetworks.com/cortex-xsiam/configure-cortex-xsiam/cortex-xsiam-data-sources/vendor-specific-data-sources-and-connectors/http-log-collector/set-up-an-http-log-collector-to-receive-logs).
+The [local test collector](/absec-destinations/cortex-xsiam/simulator/) applies those limits on your own computer.
+
+## Which to choose
+
+- To have XSIAM's own content packs parse and model each vendor's events into the data model XSIAM's analytics read,
+  use the routed XSIAM destination and install the pack for each vendor. The
+  [source families](/absec-destinations/cortex-xsiam/source-families/) page lists the dataset, pack and record shape
+  each family needs.
+- To query Abstract's normalized fields in XSIAM, in one dataset per collector, use the HTTP log collector destination
+  and plan a modeling rule for the fields your rules read.
+- A source can feed both, through two routes. Each route counts toward XSIAM ingest, so size both before you add the
+  second.
+
+## Three credentials, three jobs
+
+| Credential | Made in XSIAM as | Used for |
+|---|---|---|
+| Data source token | The third-party pipeline data source | Sending events through the routed XSIAM destination |
+| Collector API key | An HTTP log collector | Sending events through the HTTP log collector destination |
+| Public API key, read-only | XSIAM's API key settings, with the read permissions the assessment lists | The [assessment checks](/absec-destinations/cortex-xsiam/assessment/) and the [XQL library](/absec-destinations/cortex-xsiam/xql/) |
+
+The two sending credentials ingest and cannot read. The assessment needs its own read-only key; no check asks for a
+permission that edits.
