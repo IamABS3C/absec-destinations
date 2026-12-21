@@ -1,0 +1,62 @@
+{
+  "id": "automation-verdict",
+  "item": "automation-verdict",
+  "kind": "automationRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
+      "order": "{order}",
+      "triggeringLogic": {
+        "isEnabled": "{enabled}",
+        "triggersOn": "Incidents",
+        "triggersWhen": "Created",
+        "conditions": [
+          {
+            "conditionType": "Property",
+            "conditionProperties": {
+              "propertyName": "IncidentRelatedAnalyticRuleIds",
+              "operator": "Contains",
+              "propertyValues": "{ruleIds}"
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "order": 1,
+          "actionType": "RunPlaybook",
+          "actionConfiguration": {
+            "logicAppResourceId": "/subscriptions/{subscriptionId}/resourceGroups/{playbookResourceGroup}/providers/Microsoft.Logic/workflows/Abstract-Verdict",
+            "tenantId": "{tenantId}"
+          }
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "order": {
+      "default": 901,
+      "description": "The automation rule's order: the template's automationRuleOrder (900 by default) + 1."
+    },
+    "enabled": {
+      "default": false,
+      "description": "true to install the automation rule turned on (the template's enableAutomationRules)."
+    },
+    "ruleIds": {
+      "default": [
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/39247486-937c-5d06-bb48-49211a154781",
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c0543ccb-b53d-5e56-917f-9210def2c413",
+        "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/7918c399-841e-5466-ade1-8dc5ac08a6c5"
+      ],
+      "installed": true,
+      "description": "The analytics rules whose incidents start the playbook (finding, high-or-critical, repeated-auth-failures (retired)); the tool keeps the ones installed in the workspace and leaves the automation rule out when none is."
+    },
+    "playbookResourceGroup": {
+      "default": "{resourceGroup}",
+      "description": "The resource group of the Abstract-Verdict playbook: the template's resource group, which is the workspace's unless the template ran in another one."
+    }
+  }
+}

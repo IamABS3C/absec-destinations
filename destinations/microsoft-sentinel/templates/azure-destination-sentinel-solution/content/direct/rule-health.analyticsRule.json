@@ -1,0 +1,75 @@
+{
+  "id": "rule-health",
+  "item": "rule-health",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c6f0aa40-be74-5ccb-a773-b868c0e73d94?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Abstract analytics rule failing or changed",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised maxAlerts (150 by default) alerts or more in one run, or that someone deleted, turned on or off, or whose query was changed, in the last hour. It reads SentinelHealth and SentinelAudit, which need Sentinel's health and audit monitoring. One alert per rule and problem, with who made a change, and the rule mapped as an Azure resource. maxAlerts and severity are set with --set. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Abstract Security - Abstract analytics rule failing or changed.\n// The Abstract analytics rules (catalog_build.py fills in their ids) in the last hour, from Sentinel's health and audit\n// tables:\n//  - SentinelHealth: a run that did not succeed, a rule Sentinel turned off after repeated failures (\"AUTO DISABLED\"), or\n//    a run that raised maxAlerts alerts or more (Sentinel raises at most 150 alerts per run, so alerts past it are lost);\n//  - SentinelAudit: a rule deleted, or a change to its query or its enabled state, with who made it.\n// Both tables need Sentinel's health and audit monitoring; the empty datatables keep the rule valid without them.\n// Settings: --set rule-health.NAME=VALUE.\nlet abstractRules = dynamic([\"39247486-937c-5d06-bb48-49211a154781\", \"0a20c889-9dbd-5442-85a5-2b5b3e0108f9\", \"7309f18b-001c-5cac-92da-e84bb7741456\", \"fb1bca66-a598-54fc-b772-bdbfdcd0cf2f\", \"84a91e4a-ea84-577c-a36d-b30dc37c829e\", \"6680682b-da30-5a9c-9d66-1ff2b3208d1f\", \"eefcc398-d2dc-56f4-923d-7cb2a18125db\", \"982de175-ff77-5c32-8d7c-f78abfac0c00\", \"c6f0aa40-be74-5ccb-a773-b868c0e73d94\", \"a8979ebf-506b-5961-8d6a-14d6c6d04cbb\", \"6126efee-c110-5e32-9653-e66192fc6c77\", \"8c0dfe7d-54e5-5356-8616-1709a3724040\", \"55524617-ba1e-57dd-b1df-26d92628f523\", \"3abf8429-d62d-5147-bfc6-88420c0fb37c\", \"ff99ebc5-d373-5a1b-8794-50292846aa2a\", \"b775509c-d3e4-53a3-87df-2fecdd3fe4bc\", \"c0543ccb-b53d-5e56-917f-9210def2c413\", \"7918c399-841e-5466-ade1-8dc5ac08a6c5\"]);\nlet maxAlerts = {maxAlerts};\nlet _now = now();\nlet lookback = 1h;\nunion\n    (union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string, Description: string, Reason: string, ExtendedProperties: dynamic)[])\n    | where TimeGenerated between ((_now - lookback) .. _now)\n    | where SentinelResourceType =~ \"Analytics rule\"\n    | extend RuleId = tostring(split(SentinelResourceId, \"/\")[-1]), Alerts = toint(ExtendedProperties.AlertsGeneratedAmount)\n    | where RuleId in~ (abstractRules)\n    | extend Problem = case(SentinelResourceName has \"AUTO DISABLED\" or Description has \"AUTO DISABLED\", \"turned off by Sentinel\",\n        Status != \"Success\", strcat(\"run \", tolower(Status)), Alerts >= maxAlerts, \"alert limit reached\", \"\")\n    | where isnotempty(Problem)\n    | summarize Events = count(), LastSeen = max(TimeGenerated), Detail = take_any(coalesce(Reason, Description)), Alerts = max(Alerts)\n        by Rule = SentinelResourceName, RuleId, ResourceId = SentinelResourceId, Problem\n    | extend Source = \"Sentinel health\", Caller = \"\"),\n    (union isfuzzy=true SentinelAudit,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceName: string, SentinelResourceId: string,\n            Status: string, Description: string, ExtendedProperties: dynamic)[])\n    | where TimeGenerated between ((_now - lookback) .. _now)\n    | where OperationName startswith \"Microsoft.SecurityInsights/alertRules/\"\n    | extend RuleId = tostring(split(SentinelResourceId, \"/\")[-1]), Changed = tostring(ExtendedProperties.ResourceDiffMemberNames)\n    | where RuleId in~ (abstractRules)\n    | extend Problem = case(OperationName endswith \"/Delete\", \"deleted\", Changed has \"enabled\", \"turned on or off\",\n        Changed has \"query\", \"query changed\", \"\")\n    | where isnotempty(Problem)\n    | summarize Events = count(), LastSeen = max(TimeGenerated), Detail = take_any(Changed), Caller = take_any(tostring(ExtendedProperties.CallerName))\n        by Rule = SentinelResourceName, RuleId, ResourceId = SentinelResourceId, Problem\n    | extend Source = \"Sentinel audit\", Alerts = int(null))\n| extend SentinelScope_CF = \"\"\n| project LastSeen, Rule, Problem, Source, Events, Alerts, Detail, Caller, RuleId, ResourceId, SentinelScope_CF\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "PT1H",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": false,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "AllEntities",
+          "groupByEntities": [],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "Rule": "Rule",
+        "Problem": "Problem",
+        "Source": "Source",
+        "Caller": "Caller"
+      },
+      "entityMappings": [
+        {
+          "entityType": "AzureResource",
+          "fieldMappings": [
+            {
+              "identifier": "ResourceId",
+              "columnName": "ResourceId"
+            }
+          ]
+        }
+      ],
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "Abstract analytics rule {{Problem}}: {{Rule}}",
+        "alertDescriptionFormat": "{{Rule}}: {{Problem}} ({{Source}}). Detail: {{Detail}}"
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "maxAlerts": {
+      "default": 150,
+      "description": "How many alerts from one run of an Abstract rule raise an alert. Sentinel raises at most 150 alerts per run."
+    },
+    "severity": {
+      "default": "Medium",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

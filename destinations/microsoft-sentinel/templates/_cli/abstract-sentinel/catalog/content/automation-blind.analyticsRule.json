@@ -1,0 +1,81 @@
+{
+  "id": "automation-blind",
+  "item": "automation-blind",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/982de175-ff77-5c32-8d7c-f78abfac0c00?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Automation blind spot",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. It runs once a day. playbooks, lookbackDays and severity are set with --set. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Abstract Security - Abstract automation blind spot.\n// The places the rule \"Abstract Security - Playbook failed\" reads can be empty because nothing failed or because nothing is\n// recorded. This rule reports the second case, over the last lookbackDays days:\n//  - Sentinel health shows an Abstract playbook triggered, and Logic App run history (AzureDiagnostics) has no run of it:\n//    the playbook's diagnostic setting is off, so its failures are never seen;\n//  - incidents carry the \"Abstract Security\" label (added by the Abstract label automation rule), and Sentinel health has\n//    no automation rule rows at all: Sentinel health monitoring is off, so automation and trigger failures are never seen.\n// Settings: --set automation-blind.NAME=VALUE.\nlet playbooks = dynamic({playbooks});\nlet lookbackDays = {lookbackDays};\nlet _now = now();\nlet _start = _now - lookbackDays * 1d;\nlet health = materialize(union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string)[])\n    | where TimeGenerated > _start);\nlet runs = union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, resource_workflowName_s: string, Resource: string)[])\n    | where TimeGenerated > _start\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\"\n    | summarize Runs = count() by Key = tolower(coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource));\nlet labelled = toscalar(SecurityIncident\n    | where TimeGenerated > _start\n    | where tostring(Labels) contains \"Abstract Security\"\n    | summarize dcount(IncidentNumber));\nlet automationRows = toscalar(health | where SentinelResourceType == \"Automation rule\" | count);\nunion\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status == \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Triggered = count(), LastSeen = max(TimeGenerated), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Key = tolower(Playbook)\n    | join kind=leftouter runs on Key\n    | where coalesce(Runs, 0) == 0\n    | extend Problem = \"no Logic App run history\", Detail = strcat(\"Sentinel triggered \", Playbook, \" \", Triggered,\n        \" times and AzureDiagnostics holds no run of it: turn on the playbook's diagnostic setting (WorkflowRuntime) to this workspace.\")),\n    (print Labelled = labelled, Rows = automationRows\n    | where Labelled > 0 and Rows == 0\n    | extend Problem = \"no Sentinel health rows\", Playbook = \"\", LastSeen = _now, ResourceId = \"\", Detail = strcat(Labelled,\n        \" incidents carry the Abstract Security label and Sentinel health has no automation rule rows: turn on Sentinel health monitoring for automation.\"))\n| extend SentinelScope_CF = \"\"\n| project LastSeen, Problem, Playbook, Detail, ResourceId, SentinelScope_CF\n",
+      "queryFrequency": "P1D",
+      "queryPeriod": "P{lookbackDays}D",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": false,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "AllEntities",
+          "groupByEntities": [],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "Problem": "Problem",
+        "Playbook": "Playbook"
+      },
+      "entityMappings": [
+        {
+          "entityType": "AzureResource",
+          "fieldMappings": [
+            {
+              "identifier": "ResourceId",
+              "columnName": "ResourceId"
+            }
+          ]
+        }
+      ],
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "Abstract automation is not recorded: {{Problem}}",
+        "alertDescriptionFormat": "{{Detail}}"
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "lookbackDays": {
+      "default": 1,
+      "description": "How many days of health rows, run history and incidents the rule reads."
+    },
+    "playbooks": {
+      "default": [
+        "Abstract-Enrich-Incident",
+        "Abstract-Verdict",
+        "Abstract-Tune-At-Source"
+      ],
+      "description": "The Logic App names the rule checks for run history."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

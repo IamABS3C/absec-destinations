@@ -1,0 +1,113 @@
+{
+  "id": "finding-no-incident",
+  "item": "finding-no-incident",
+  "kind": "analyticsRule",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/fb1bca66-a598-54fc-b772-bdbfdcd0cf2f?api-version=2023-02-01-preview",
+  "apiVersion": "2023-02-01-preview",
+  "body": {
+    "kind": "Scheduled",
+    "location": "{location}",
+    "properties": {
+      "displayName": "Abstract Security - Finding with no incident",
+      "enabled": "{enabled}",
+      "severity": "{severity}",
+      "description": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Each finding is reported once, in the hour after its grace period ends, with its account, host and IP mapped as entities. graceMinutes, minSeverity and severity are set with --set. An alert means the Finding rule is off, failing, or suppressed for that finding, so findings are reaching Sentinel without anyone working them. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+      "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Finding with no incident.\n// Abstract findings that arrived more than graceMinutes ago and that no incident holds: no alert carrying the finding's\n// AbstractInsightId custom detail is in an incident. Each finding is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string column: it is parsed first, then its \"Custom Details\" entry, which is itself a\n// JSON string ({\"AbstractInsightId\":[\"...\"]}, lab evidence 601). The Kusto language service reports an index on the string\n// itself as an error (KS147), so both conversions are needed. With the Finding rule off, every finding is reported: that is the signal.\n// Settings: --set finding-no-incident.NAME=VALUE.\nlet graceMinutes = {graceMinutes};\nlet minSeverity = \"{minSeverity}\";\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet inIncident = SecurityIncident\n    | where TimeGenerated > _now - 2d\n    | mv-expand AlertId = AlertIds to typeof(string)\n    | distinct AlertId;\nlet handled = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where isnotempty(Id)\n    | join kind=inner inIncident on $left.SystemAlertId == $right.AlertId\n    | distinct Id;\nAbstractFindings(_now - 2d, _now)\n| where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0)\n| where Ingested between ((_cutoff - 1h) .. _cutoff)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| join kind=leftanti handled on $left.AbstractInsightId == $right.Id\n| extend WaitedMinutes = round((_now - Ingested) / 1m)\n| project TimeGenerated, AbstractInsightId, AlertName, RuleName, EventSeverity, WaitedMinutes, Username, AccountName, UPNSuffix,\n    DvcHostname, HostName, DnsDomain, DvcIpAddr, SentinelScope_CF\n",
+      "queryFrequency": "PT1H",
+      "queryPeriod": "P2D",
+      "triggerOperator": "GreaterThan",
+      "triggerThreshold": 0,
+      "suppressionDuration": "PT1H",
+      "suppressionEnabled": false,
+      "tactics": [],
+      "incidentConfiguration": {
+        "createIncident": true,
+        "groupingConfiguration": {
+          "enabled": false,
+          "reopenClosedIncident": false,
+          "lookbackDuration": "PT5H",
+          "matchingMethod": "AllEntities",
+          "groupByEntities": [],
+          "groupByAlertDetails": [],
+          "groupByCustomDetails": []
+        }
+      },
+      "eventGroupingSettings": {
+        "aggregationKind": "AlertPerResult"
+      },
+      "customDetails": {
+        "AbstractInsightId": "AbstractInsightId",
+        "RuleName": "RuleName",
+        "EventSeverity": "EventSeverity",
+        "WaitedMinutes": "WaitedMinutes"
+      },
+      "entityMappings": [
+        {
+          "entityType": "Account",
+          "fieldMappings": [
+            {
+              "identifier": "FullName",
+              "columnName": "Username"
+            },
+            {
+              "identifier": "Name",
+              "columnName": "AccountName"
+            },
+            {
+              "identifier": "UPNSuffix",
+              "columnName": "UPNSuffix"
+            }
+          ]
+        },
+        {
+          "entityType": "Host",
+          "fieldMappings": [
+            {
+              "identifier": "FullName",
+              "columnName": "DvcHostname"
+            },
+            {
+              "identifier": "HostName",
+              "columnName": "HostName"
+            },
+            {
+              "identifier": "DnsDomain",
+              "columnName": "DnsDomain"
+            }
+          ]
+        },
+        {
+          "entityType": "IP",
+          "fieldMappings": [
+            {
+              "identifier": "Address",
+              "columnName": "DvcIpAddr"
+            }
+          ]
+        }
+      ],
+      "alertDetailsOverride": {
+        "alertDisplayNameFormat": "Abstract finding with no incident: {{AlertName}}",
+        "alertDescriptionFormat": "Finding {{AbstractInsightId}} ({{EventSeverity}}) arrived {{WaitedMinutes}} minutes ago and no incident holds it."
+      }
+    }
+  },
+  "parameters": {
+    "enabled": {
+      "default": false,
+      "description": "true to install the rule turned on, false to install it off (--set <id>.enabled=...)."
+    },
+    "graceMinutes": {
+      "default": 60,
+      "description": "How many minutes a finding may wait for its incident before the rule reports it."
+    },
+    "minSeverity": {
+      "default": "Medium",
+      "description": "The lowest finding severity the rule checks."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

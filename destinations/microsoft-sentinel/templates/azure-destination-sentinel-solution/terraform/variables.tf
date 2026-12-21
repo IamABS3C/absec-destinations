@@ -265,7 +265,11 @@ variable "keepAbstractConnectionsFor" {
 variable "abstractBaseUrl" {
   type        = string
   default     = "https://api.abstractsecurity.app"
-  description = "Abstract API base URL the playbooks call. Change it only for a non-production Abstract environment. Find it: the address of your Abstract API, as given by Abstract. Default: https://api.abstractsecurity.app. Example: https://api.abstractsecurity.app."
+  description = "Abstract API base URL the playbooks call. Change it only when Abstract gives you another address. The API key is sent there, so only an Abstract host is accepted: https:// and a host ending .abstractsecurity.app, with no path or port. Find it: the address of your Abstract API, as given by Abstract. Default: https://api.abstractsecurity.app. Example: https://api.abstractsecurity.app."
+  validation {
+    condition     = can(regex("^https://([a-z0-9-]+\\.)+abstractsecurity\\.app/?$", var.abstractBaseUrl))
+    error_message = "abstractBaseUrl must be https:// and an Abstract host ending .abstractsecurity.app, with no path or port. The API key is sent there."
+  }
 }
 
 variable "abstractVendorAccountId" {
@@ -376,7 +380,7 @@ variable "deployContent" {
 variable "appMode" {
   type        = string
   default     = "Existing"
-  description = "Where the Abstract app comes from. Existing (the default) uses principalId: an app you registered, or one Abstract gave you; nothing is created in Microsoft Entra ID. CreateWithScript registers the app, its service principal and, with appKeyVaultMode Create or Existing, a client secret stored in Key Vault, by a deployment script that runs as the user-assigned identity appManagedIdentityResourceId (the script of the azure-destination-sentinel-app-by-script template, nested here); the new service principal then gets every Monitoring Metrics Publisher grant principalId would, and principalId is ignored. CreateWithScript needs that identity to hold the Microsoft Graph application permission Application.ReadWrite.All with admin consent, which a Global Administrator grants once and which lets it add credentials to any app (treat it as tier-0 and remove the permission after onboarding), and deployment scripts need Microsoft.ContainerInstance and a storage account in this resource group, which Azure Policy can block. Find the result: outputs abstractAppClientId and abstractClientSecretUri; Microsoft Entra ID > App registrations > appDisplayName. Default: Existing. Example: CreateWithScript."
+  description = "Where the Abstract app comes from. Existing (the default) uses principalId: an app you registered, or one Abstract gave you; nothing is created in Microsoft Entra ID. CreateWithScript registers the app, its service principal and, with appKeyVaultMode Create or Existing, a client secret stored in Key Vault, by a deployment script that runs as the user-assigned identity appManagedIdentityResourceId (the script of the azure-destination-sentinel-app-by-script template, nested here); the new service principal then gets every Monitoring Metrics Publisher grant principalId would, and principalId is ignored. CreateWithScript needs that identity to hold the Microsoft Graph application permission Application.ReadWrite.OwnedBy with admin consent, which a Global Administrator grants once and which lets it manage only the apps it creates or owns (remove the permission after onboarding), and deployment scripts need Microsoft.ContainerInstance and a storage account in this resource group, which Azure Policy can block. Find the result: outputs abstractAppClientId and abstractClientSecretUri; Microsoft Entra ID > App registrations > appDisplayName. Default: Existing. Example: CreateWithScript."
 
   validation {
     condition     = contains(["Existing", "CreateWithScript"], var.appMode)
@@ -387,7 +391,7 @@ variable "appMode" {
 variable "appManagedIdentityResourceId" {
   type        = string
   default     = ""
-  description = "Resource ID of the user-assigned managed identity the app-creation script runs as. Used only when appMode is CreateWithScript, and required then. It must already hold the Microsoft Graph application permission Application.ReadWrite.All with admin consent. Find it: Azure portal > Managed Identities > the identity > Properties > Resource ID. Default: empty. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ManagedIdentity/userAssignedIdentities/abstract-app-creator."
+  description = "Resource ID of the user-assigned managed identity the app-creation script runs as. Used only when appMode is CreateWithScript, and required then. It must already hold the Microsoft Graph application permission Application.ReadWrite.OwnedBy with admin consent. Find it: Azure portal > Managed Identities > the identity > Properties > Resource ID. Default: empty. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ManagedIdentity/userAssignedIdentities/abstract-app-creator."
 }
 
 variable "appDisplayName" {

@@ -1,0 +1,1348 @@
+{
+ "about": "Every kind of change abstract-sentinel can make: the REST type it calls, the Azure actions it needs and where, the smallest built-in role that carries them, the Microsoft Learn page, the by-hand page and the other approach to try when Azure refuses. The source of catalog/permissions.json, of the in-place tool's permission checks and refusal messages, and of the wiki page Permissions for each change. A row's linked list holds a right Azure also checks on a resource the change links to, such as the workspace a rule sends to or the data collection endpoint it names: the action, where it is needed, the built-in roles that carry it and the ones that do not, and whether the lab measured that Azure asks for it. Roles were checked against Azure's built-in role definitions (tools/sentinel-solution/inplace/fixtures/builtin-roles.json) and the Learn page named; a row with confirmed false is not confirmed on Microsoft Learn and is printed as such.",
+ "afterGrant": {
+  "learn": "https://learn.microsoft.com/azure/role-based-access-control/troubleshooting#azure-role-assignments",
+  "learnSays": "Microsoft says a role assignment can take up to 10 minutes to take effect, and that signing out and signing in again forces a refresh.",
+  "measured": "Measured in the lab on 21 December 2026: after signing out and in again a new role worked within one to three minutes (3 of 3 grants); with a sign-in from before the grant it took more than 20 minutes (2 of 2), and Azure's own permissions answer listed the new role while Azure still refused.",
+  "text": "If the role was granted a short while ago: sign out with az account clear (it signs every account out of this Azure CLI), sign in again with az login, wait a minute or two and run this again. Signing in again without signing out can keep the sign-in from before the grant, and with it Azure goes on refusing and the check before a change can answer from before the grant too."
+ },
+ "changes": [
+  {
+   "anchor": "the-same-change-in-the-azure-portal-by-hand",
+   "api": "2024-03-11",
+   "carriedBy": [
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "routes",
+   "label": "Routes on the rule (apply, roll back, remove)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/data-collection/data-collection-rule-create-edit#permissions",
+   "linked": [
+    {
+     "actions": [
+      "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
+     ],
+     "carriedBy": [
+      "Monitoring Contributor",
+      "Log Analytics Contributor",
+      "Contributor"
+     ],
+     "confirmed": false,
+     "label": "Rule save: right on the linked workspace",
+     "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac",
+     "measured": true,
+     "notCarriedBy": [
+      "Log Analytics Reader",
+      "Microsoft Sentinel Contributor"
+     ],
+     "note": "Measured in the lab on 21 December 2026. An account with Monitoring Contributor on the rule and nothing else could connect, assess the rule and plan; Azure refused its save of the rule with LinkedAuthorizationFailed and named this action on the workspace. Log Analytics Reader on the workspace did not lift the refusal; Monitoring Contributor on the workspace did. Microsoft Learn does not state this for a Data Collection Rule: it says this action reads the workspace keys and lets a user use the workspace as a destination.",
+     "on": "the workspace the rule sends to",
+     "ops": [
+      "write"
+     ],
+     "role": "Monitoring Contributor",
+     "scope": "workspace"
+    },
+    {
+     "actions": [
+      "Microsoft.Insights/dataCollectionEndpoints/write"
+     ],
+     "carriedBy": [
+      "Monitoring Contributor",
+      "Contributor"
+     ],
+     "confirmed": false,
+     "label": "Rule save: right on the linked endpoint",
+     "learn": "https://learn.microsoft.com/azure/azure-monitor/data-collection/data-collection-rule-create-edit#permissions",
+     "measured": true,
+     "notCarriedBy": [
+      "Log Analytics Contributor",
+      "Log Analytics Reader",
+      "Microsoft Sentinel Contributor"
+     ],
+     "note": "Measured in the lab on 21 December 2026. Once the account held the right on the workspace, Azure refused the same save with LinkedAuthorizationFailed and named this action on the data collection endpoint the rule names. Microsoft Learn's page for creating and editing a rule does not state it. A rule that names no endpoint has no such check.",
+     "on": "the data collection endpoint the rule names",
+     "ops": [
+      "write"
+     ],
+     "role": "Monitoring Contributor",
+     "scope": "endpoint"
+    }
+   ],
+   "methods": [
+    "put"
+   ],
+   "note": "Microsoft Learn names Monitoring Contributor on an existing Data Collection Rule for creating or editing it, and names no right on the workspace or on the data collection endpoint. Azure asked for more in the lab on 21 December 2026: the save of the rule also needs the linked rights of this row.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: a route change is one write of the rule. By hand, Cloud Shell writes the same rule with the same rights, the linked ones included."
+   },
+   "path": "/providers/microsoft\\.insights/datacollectionrules/[^/]+$",
+   "read": [
+    "Microsoft.Insights/dataCollectionRules/read"
+   ],
+   "role": "Monitoring Contributor",
+   "scope": "rule",
+   "side": "inplace",
+   "smallest": {
+    "measured": true,
+    "note": "Measured in the lab on 21 December 2026 with an account holding these three assignments and nothing else: it assessed, planned and saved the rule, verified the routes, took them out and rolled back. With Monitoring Contributor on the rule alone, and then on the rule and the workspace, Apply stopped before the change with exit code 5. Monitoring Contributor on the workspace also carries the hunting queries and the parser, so that account's Apply updated them and left Abstract's analytics rules. Inferred from the role definitions, not run: that one assignment of Monitoring Contributor on a resource group that holds the rule, the workspace and the endpoint is enough.",
+    "text": "Monitoring Contributor on the Data Collection Rule, on the workspace it sends to and on the data collection endpoint it names."
+   },
+   "step": "",
+   "type": "Microsoft.Insights/dataCollectionRules",
+   "wiki": "microsoft-sentinel/firewall-logs-to-commonsecuritylog",
+   "without": "Plan shows no for this row and says that Apply would stop. Apply and Roll back stop before the backup and the write, with exit code 5. Assess raises a high issue.",
+   "write": [
+    "Microsoft.Insights/dataCollectionRules/write"
+   ]
+  },
+  {
+   "anchor": "what-is-harder-by-hand",
+   "api": "2024-09-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "reader-analytics-rules",
+   "label": "Reader update: Abstract analytics rules",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [
+    "put"
+   ],
+   "note": "A reader is an Abstract rule, saved search, parser or workbook that reads a table for the routes it was installed with; after a route change its route list is widened so it sees the moved sources.",
+   "other": {
+    "auto": false,
+    "command": "abstract-sentinel inplace readers --yes",
+    "text": "The routes are applied without it. Someone who can read the rule and holds Microsoft Sentinel Contributor finishes this part later."
+   },
+   "path": "/providers/microsoft\\.securityinsights/alertrules/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/alertRules/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.SecurityInsights/alertRules",
+   "wiki": "microsoft-sentinel/firewall-logs-to-commonsecuritylog",
+   "without": "Apply changes the routes, leaves these readers as they are, lists them and exits with the code for a part left (4 from the in-place tool, 7 from abstract-sentinel). Those rules do not see the moved sources until the readers command runs.",
+   "write": [
+    "Microsoft.SecurityInsights/alertRules/write"
+   ]
+  },
+  {
+   "anchor": "what-is-harder-by-hand",
+   "api": "2020-08-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Log Analytics Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "reader-saved-searches",
+   "label": "Reader update: saved searches and the parser",
+   "learn": "https://learn.microsoft.com/azure/role-based-access-control/permissions/monitor#microsoftoperationalinsights",
+   "methods": [
+    "put"
+   ],
+   "note": "A reader is an Abstract rule, saved search, parser or workbook that reads a table for the routes it was installed with; after a route change its route list is widened so it sees the moved sources.",
+   "other": {
+    "auto": false,
+    "command": "abstract-sentinel inplace readers --yes",
+    "text": "The routes are applied without it. Someone who can read the rule and holds Microsoft Sentinel Contributor finishes this part later."
+   },
+   "path": "/providers/microsoft\\.operationalinsights/workspaces/[^/]+/savedsearches/[^/]+$",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+   "wiki": "microsoft-sentinel/firewall-logs-to-commonsecuritylog",
+   "without": "Apply changes the routes, leaves these readers as they are, lists them and exits with the code for a part left (4 from the in-place tool, 7 from abstract-sentinel). The parser and saved searches do not see the moved sources until the readers command runs.",
+   "write": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/write"
+   ]
+  },
+  {
+   "api": "2022-04-01",
+   "carriedBy": [
+    "Workbook Contributor",
+    "Microsoft Sentinel Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "reader-workbooks",
+   "label": "Reader update: Abstract workbooks",
+   "learn": "https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/monitor#workbook-contributor",
+   "methods": [
+    "put"
+   ],
+   "note": "Microsoft Sentinel Contributor carries the same action in Azure's role definition. A reader is an Abstract rule, saved search, parser or workbook that reads a table for the routes it was installed with; after a route change its route list is widened so it sees the moved sources.",
+   "other": {
+    "auto": false,
+    "command": "abstract-sentinel inplace readers --yes",
+    "text": "The routes are applied without it. Someone who can read the rule and holds Workbook Contributor on the workspace's resource group finishes this part later."
+   },
+   "path": "/providers/microsoft\\.insights/workbooks/[^/]+$",
+   "read": [
+    "Microsoft.Insights/workbooks/read"
+   ],
+   "role": "Workbook Contributor",
+   "scope": "wsgroup",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.Insights/workbooks",
+   "wiki": "microsoft-sentinel/workbooks",
+   "without": "Apply changes the routes, leaves these workbooks as they are, lists them and exits with the code for a part left (4 from the in-place tool, 7 from abstract-sentinel). The workbooks do not show the moved sources until the readers command runs.",
+   "write": [
+    "Microsoft.Insights/workbooks/write"
+   ]
+  },
+  {
+   "api": "2024-09-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "gallery-rule",
+   "label": "A Microsoft gallery rule from its template",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [
+    "put"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. In the portal, Analytics, Rule templates, Create rule needs the same right."
+   },
+   "path": "/providers/microsoft\\.securityinsights/alertrules/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/alertRuleTemplates/read",
+    "Microsoft.SecurityInsights/alertRules/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "use-rules",
+   "type": "Microsoft.SecurityInsights/alertRules",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "The rules step lists the templates and stops before it creates a rule.",
+   "write": [
+    "Microsoft.SecurityInsights/alertRules/write"
+   ]
+  },
+  {
+   "api": "2023-02-01-preview",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/alertRules/delete"
+   ],
+   "id": "analytics-rule",
+   "kinds": [
+    "analyticsRule"
+   ],
+   "label": "Abstract analytics rule",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step creates the same rule in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.securityinsights/alertrules/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/alertRules/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "content-rules",
+   "type": "Microsoft.SecurityInsights/alertRules",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/alertRules/write"
+   ]
+  },
+  {
+   "api": "2022-10-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Log Analytics Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/delete"
+   ],
+   "id": "hunting-query",
+   "kinds": [
+    "huntingQuery"
+   ],
+   "label": "Abstract hunting query",
+   "learn": "https://learn.microsoft.com/azure/role-based-access-control/permissions/monitor#microsoftoperationalinsights",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step saves the same query in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.operationalinsights/workspaces/[^/]+/savedsearches/[^/]+$",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "content-hunting",
+   "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/write"
+   ]
+  },
+  {
+   "api": "2022-10-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Log Analytics Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/delete"
+   ],
+   "id": "parser",
+   "kinds": [
+    "parser"
+   ],
+   "label": "The parser ASim_AbstractEvent",
+   "learn": "https://learn.microsoft.com/azure/role-based-access-control/permissions/monitor#microsoftoperationalinsights",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step saves the same function in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.operationalinsights/workspaces/[^/]+/savedsearches/[^/]+$",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "content-parser",
+   "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.OperationalInsights/workspaces/savedSearches/write"
+   ]
+  },
+  {
+   "api": "2022-04-01",
+   "carriedBy": [
+    "Workbook Contributor",
+    "Microsoft Sentinel Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.Insights/workbooks/delete"
+   ],
+   "id": "workbook",
+   "kinds": [
+    "workbook"
+   ],
+   "label": "Abstract workbook",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "note": "Beside a Microsoft Sentinel role, which reads the data the workbook shows.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step saves the same workbook in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.insights/workbooks/[^/]+$",
+   "read": [
+    "Microsoft.Insights/workbooks/read"
+   ],
+   "role": "Workbook Contributor",
+   "scope": "wsgroup",
+   "side": "inplace",
+   "step": "content-workbook",
+   "type": "Microsoft.Insights/workbooks",
+   "wiki": "microsoft-sentinel/workbooks",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.Insights/workbooks/write"
+   ]
+  },
+  {
+   "api": "2023-02-01-preview",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/automationRules/delete"
+   ],
+   "id": "automation-rule",
+   "kinds": [
+    "automationRule"
+   ],
+   "label": "Abstract automation rule",
+   "learn": "https://learn.microsoft.com/azure/sentinel/automation/run-playbooks#prerequisites",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "note": "A rule that runs a playbook also needs Microsoft Sentinel's own account to hold Microsoft Sentinel Automation Contributor on the playbook's resource group, granted by an Owner or a User Access Administrator.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step creates the label rule in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.securityinsights/automationrules/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/automationRules/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "content-automation",
+   "type": "Microsoft.SecurityInsights/automationRules",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/automationRules/write"
+   ]
+  },
+  {
+   "api": "2024-09-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/contentPackages/delete"
+   ],
+   "id": "package-record",
+   "kinds": [
+    "contentPackage"
+   ],
+   "label": "The Abstract package record in Content hub",
+   "learn": "https://learn.microsoft.com/azure/sentinel/sentinel-solutions-deploy",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "note": "Microsoft Learn asks for this role at the resource group for Content hub installs.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None. The content works without the record: it is what Content hub lists."
+   },
+   "path": "/providers/microsoft\\.securityinsights/contentpackages/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/contentPackages/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.SecurityInsights/contentPackages",
+   "wiki": "",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/contentPackages/write"
+   ]
+  },
+  {
+   "api": "2023-04-01-preview",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/contentTemplates/delete"
+   ],
+   "id": "content-template",
+   "kinds": [
+    "contentTemplate"
+   ],
+   "label": "The Content hub template of an item",
+   "learn": "https://learn.microsoft.com/azure/sentinel/sentinel-solutions-deploy",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None. The item works without it: the template is what Content hub lists for the item."
+   },
+   "path": "/providers/microsoft\\.securityinsights/contenttemplates/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/contentTemplates/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.SecurityInsights/contentTemplates",
+   "wiki": "",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/contentTemplates/write"
+   ]
+  },
+  {
+   "api": "2023-04-01-preview",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/metadata/delete"
+   ],
+   "id": "content-metadata",
+   "kinds": [
+    "metadata"
+   ],
+   "label": "The metadata of an item",
+   "learn": "https://learn.microsoft.com/azure/sentinel/sentinel-solutions-deploy",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None. The item works without it: the metadata ties the item to the Abstract package in Content hub."
+   },
+   "path": "/providers/microsoft\\.securityinsights/metadata/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/metadata/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.SecurityInsights/metadata",
+   "wiki": "",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/metadata/write"
+   ]
+  },
+  {
+   "api": "2022-09-01-preview",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.SecurityInsights/dataConnectorDefinitions/delete"
+   ],
+   "id": "connector-page",
+   "kinds": [
+    "dataConnector"
+   ],
+   "label": "The Abstract data connector page",
+   "learn": "https://learn.microsoft.com/azure/sentinel/data-connector-ui-definitions-reference",
+   "methods": [
+    "put",
+    "delete"
+   ],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. Data arrives without the page: it is what Data connectors shows for Abstract."
+   },
+   "path": "/providers/microsoft\\.securityinsights/dataconnectordefinitions/[^/]+$",
+   "read": [
+    "Microsoft.SecurityInsights/dataConnectorDefinitions/read"
+   ],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "content-connector",
+   "type": "Microsoft.SecurityInsights/dataConnectorDefinitions",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Content install stops before the write and names this row.",
+   "write": [
+    "Microsoft.SecurityInsights/dataConnectorDefinitions/write"
+   ]
+  },
+  {
+   "api": "the item's own",
+   "carriedBy": [],
+   "confirmed": true,
+   "covers": [
+    "analytics-rule",
+    "hunting-query",
+    "parser",
+    "workbook",
+    "automation-rule",
+    "package-record",
+    "content-template",
+    "content-metadata",
+    "connector-page"
+   ],
+   "delete": [],
+   "id": "content-remove",
+   "label": "Removing a content item this tool created",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. In the portal, deleting the item needs the same right."
+   },
+   "path": "",
+   "read": [],
+   "role": "The role of the item's own row",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "the item's own type",
+   "wiki": "",
+   "without": "Content remove stops before any delete and names the item's row.",
+   "write": []
+  },
+  {
+   "api": "2022-10-01",
+   "carriedBy": [
+    "Log Analytics Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "table-settings",
+   "label": "A table's plan or retention",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/data-retention-configure#permissions-required",
+   "methods": [
+    "patch"
+   ],
+   "note": "Microsoft Learn also names Microsoft.OperationalInsights/workspaces/write for this change; whether Azure asks for it on a table update was not tested. Microsoft Sentinel Contributor does not carry the table action.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. In the portal, Tables, Manage table needs the same right."
+   },
+   "path": "/providers/microsoft\\.operationalinsights/workspaces/[^/]+/tables/[^/]+$",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/tables/read"
+   ],
+   "role": "Log Analytics Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.OperationalInsights/workspaces/tables",
+   "wiki": "",
+   "without": "Tables set stops before the change and names this row. Listing the tables still works with read access.",
+   "write": [
+    "Microsoft.OperationalInsights/workspaces/tables/write"
+   ]
+  },
+  {
+   "api": "2021-05-01-preview",
+   "carriedBy": [
+    "Log Analytics Contributor",
+    "Monitoring Contributor",
+    "Contributor"
+   ],
+   "confirmed": false,
+   "delete": [],
+   "id": "sentinel-health",
+   "label": "Microsoft Sentinel health and audit turned on",
+   "learn": "https://learn.microsoft.com/azure/sentinel/enable-monitoring",
+   "methods": [
+    "put"
+   ],
+   "note": "Microsoft's page for this setting names no role. The two roles carry the action in Azure's role definitions; Microsoft Sentinel Contributor does not.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. In the portal, Microsoft Sentinel, Settings, Auditing and health monitoring needs the same right."
+   },
+   "path": "/providers/microsoft\\.securityinsights/settings/sentinelhealth/providers/microsoft\\.insights/diagnosticsettings/[^/]+$",
+   "read": [
+    "Microsoft.Insights/diagnosticSettings/read"
+   ],
+   "role": "Log Analytics Contributor or Monitoring Contributor",
+   "scope": "workspace",
+   "side": "inplace",
+   "step": "",
+   "type": "Microsoft.Insights/diagnosticSettings",
+   "wiki": "microsoft-sentinel/troubleshooting",
+   "without": "Health on stops before the change and names this row. Health show still works with read access.",
+   "write": [
+    "Microsoft.Insights/diagnosticSettings/write"
+   ]
+  },
+  {
+   "api": "2021-05-01-preview",
+   "carriedBy": [
+    "Monitoring Contributor",
+    "Log Analytics Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "rule-error-logging",
+   "label": "Error logging of the rule (DCRLogErrors)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/fundamentals/roles-permissions-security#built-in-monitoring-roles",
+   "linked": [
+    {
+     "actions": [
+      "Microsoft.OperationalInsights/workspaces/sharedKeys/action"
+     ],
+     "carriedBy": [
+      "Monitoring Contributor",
+      "Log Analytics Contributor",
+      "Contributor"
+     ],
+     "confirmed": false,
+     "label": "Error logging: right on the linked workspace",
+     "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac",
+     "measured": false,
+     "notCarriedBy": [
+      "Log Analytics Reader",
+      "Microsoft Sentinel Contributor"
+     ],
+     "note": "Not measured in the lab. On 21 December 2026 errors on exited 0 for an account with Monitoring Contributor on the rule and nothing else, on a rule whose error logging was already on, so no setting was written. Microsoft Learn says this action lets a user use the workspace as a destination for diagnostic settings, which is why Azure is likely to ask for it; Learn does not say the setting is refused without it.",
+     "on": "the workspace the setting sends to",
+     "ops": [
+      "write"
+     ],
+     "role": "Monitoring Contributor",
+     "scope": "workspace"
+    }
+   ],
+   "methods": [
+    "put"
+   ],
+   "note": "Microsoft Learn lists creating and editing diagnostic settings under Monitoring Contributor. The setting sends to the workspace by its id, so Azure may also ask for the linked right of this row; that is not measured.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: the walkthrough step adds the same diagnostic setting in the portal, with the same right."
+   },
+   "path": "/providers/microsoft\\.insights/datacollectionrules/[^/]+/providers/microsoft\\.insights/diagnosticsettings/[^/]+$",
+   "read": [
+    "Microsoft.Insights/diagnosticSettings/read"
+   ],
+   "role": "Monitoring Contributor",
+   "scope": "rule",
+   "side": "inplace",
+   "smallest": {
+    "measured": false,
+    "note": "Not measured: whether Azure asks for the right on the workspace, and that this combination completes the change, have not been run in the lab.",
+    "text": "Monitoring Contributor on the Data Collection Rule and on the workspace the setting sends to."
+   },
+   "step": "rule-errors",
+   "type": "Microsoft.Insights/diagnosticSettings",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "Errors on stops before the change and names this row. Assess still says whether error logging is on.",
+   "write": [
+    "Microsoft.Insights/diagnosticSettings/write"
+   ]
+  },
+  {
+   "api": "2022-10-01",
+   "carriedBy": [
+    "Log Analytics Reader",
+    "Reader",
+    "Monitoring Contributor",
+    "Log Analytics Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "workspace-read",
+   "label": "Read the workspace (its id, retention and region)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac",
+   "methods": [],
+   "note": "Whether Microsoft Sentinel Reader or Contributor can read the workspace itself was not tested; their role definitions carry workspaces/*/read, which names what is below the workspace.",
+   "other": {
+    "auto": true,
+    "command": "",
+    "text": "The tool goes on with the rule alone: connect, assess the rule and plan. Each workspace step is listed as skipped. Apply and Roll back also need the linked rights of Routes on the rule."
+   },
+   "path": "",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/read"
+   ],
+   "role": "Log Analytics Reader",
+   "scope": "workspace",
+   "side": "read",
+   "step": "",
+   "type": "Microsoft.OperationalInsights/workspaces",
+   "wiki": "",
+   "without": "Connect, Assess (the rule) and Plan work with the rule alone. Apply and Roll back also need the linked rights on the workspace and on the data collection endpoint. Not checked: that a route's table exists, rows arriving, the readers, content, tables and Sentinel health.",
+   "write": []
+  },
+  {
+   "api": "v1",
+   "carriedBy": [
+    "Log Analytics Reader",
+    "Microsoft Sentinel Reader",
+    "Reader",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "workspace-query",
+   "label": "Query the workspace (discover, verify, rows per table)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. The same queries run in Logs in the portal for someone who can read the workspace."
+   },
+   "path": "",
+   "read": [
+    "Microsoft.OperationalInsights/workspaces/query/read"
+   ],
+   "role": "Log Analytics Reader",
+   "scope": "workspace",
+   "side": "read",
+   "step": "",
+   "type": "Microsoft.OperationalInsights/workspaces/query",
+   "wiki": "",
+   "without": "Discover and Verify cannot run. Plan, Apply and Roll back do not need it.",
+   "write": []
+  },
+  {
+   "api": "2022-04-01",
+   "carriedBy": [
+    "Reader",
+    "Monitoring Contributor",
+    "Microsoft Sentinel Reader",
+    "Log Analytics Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "permissions-read",
+   "label": "Read your own permissions at a scope (the check before each change)",
+   "learn": "https://learn.microsoft.com/rest/api/authorization/permissions/list-for-resource",
+   "methods": [],
+   "other": {
+    "auto": true,
+    "command": "",
+    "text": "The tool says it could not tell, goes on, and lets Azure answer at the change itself."
+   },
+   "path": "",
+   "read": [
+    "Microsoft.Authorization/permissions/read"
+   ],
+   "role": "Reader",
+   "scope": "rule",
+   "side": "read",
+   "step": "",
+   "type": "Microsoft.Authorization/permissions",
+   "wiki": "",
+   "without": "The check prints could not tell for that scope and the change is tried. A refusal is then explained from this file.",
+   "write": []
+  },
+  {
+   "api": "2021-04-01",
+   "carriedBy": [
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "template-deployment",
+   "inPlace": {
+    "abstract-destination": {
+     "command": "abstract-sentinel abstract install --items destination",
+     "note": "",
+     "same": true
+    },
+    "content": {
+     "command": "abstract-sentinel inplace content install --items defaults",
+     "note": "The items the template installs by default. The two automation rules that run a playbook are left out: they need the playbooks, which a deployment installs.",
+     "same": true
+    },
+    "data-connector": {
+     "command": "abstract-sentinel inplace content install --items data-connector",
+     "note": "",
+     "same": true
+    },
+    "hunt-daily-value-summary": {
+     "command": "abstract-sentinel inplace content install --items hunt-daily-value",
+     "note": "",
+     "same": true
+    },
+    "hunt-high-risk-identities": {
+     "command": "abstract-sentinel inplace content install --items hunt-high-risk-identities",
+     "note": "",
+     "same": true
+    },
+    "hunt-sources-only-in-abstract-table": {
+     "command": "abstract-sentinel inplace content install --items hunt-sources-only-in-abstract-table",
+     "note": "",
+     "same": true
+    },
+    "parser": {
+     "command": "abstract-sentinel inplace content install --items parser",
+     "note": "",
+     "same": true
+    },
+    "rule-data-stopped": {
+     "command": "abstract-sentinel inplace content install --items data-stopped",
+     "note": "",
+     "same": true
+    },
+    "rule-finding": {
+     "command": "abstract-sentinel inplace content install --items finding",
+     "note": "",
+     "same": true
+    },
+    "rule-high-or-critical": {
+     "command": "abstract-sentinel inplace content install --items high-or-critical",
+     "note": "",
+     "same": true
+    },
+    "rule-ingestion-errors": {
+     "command": "abstract-sentinel inplace content install --items ingestion-errors",
+     "note": "",
+     "same": true
+    },
+    "rule-new-source": {
+     "command": "abstract-sentinel inplace content install --items new-source",
+     "note": "",
+     "same": true
+    },
+    "vendor-asim-alert": {
+     "command": "abstract-sentinel inplace apply --add-routes findings",
+     "note": "Not the separate rule the template makes: this adds a route to the Abstract Data Collection Rule you already have, so the events reach the same table with no new rule, endpoint or Abstract destination. Name that rule with --rule when the settings do not.",
+     "same": false
+    },
+    "vendor-csl-acs": {
+     "command": "abstract-sentinel inplace apply --add-routes fortigate,asa,f5-asm",
+     "note": "Not the separate rule the template makes: this adds a route to the Abstract Data Collection Rule you already have, so the events reach the same table with no new rule, endpoint or Abstract destination. Name that rule with --rule when the settings do not.",
+     "same": false
+    },
+    "vendor-csl-cef": {
+     "command": "abstract-sentinel inplace apply --add-routes cef",
+     "note": "Not the separate rule the template makes: this adds a route to the Abstract Data Collection Rule you already have, so the events reach the same table with no new rule, endpoint or Abstract destination. Name that rule with --rule when the settings do not.",
+     "same": false
+    },
+    "workbook": {
+     "command": "abstract-sentinel inplace content install --items workbook-operations,workbook-detection,workbook-cost,workbook-assessment",
+     "note": "",
+     "same": true
+    },
+    "workbook-assessment": {
+     "command": "abstract-sentinel inplace content install --items workbook-assessment",
+     "note": "",
+     "same": true
+    },
+    "workbook-cost-value": {
+     "command": "abstract-sentinel inplace content install --items workbook-cost",
+     "note": "",
+     "same": true
+    },
+    "workbook-detection-response": {
+     "command": "abstract-sentinel inplace content install --items workbook-detection",
+     "note": "",
+     "same": true
+    },
+    "workbook-operations": {
+     "command": "abstract-sentinel inplace content install --items workbook-operations",
+     "note": "",
+     "same": true
+    }
+   },
+   "label": "Install or update a template item (a deployment)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/data-collection/data-collection-rule-create-edit#permissions",
+   "methods": [],
+   "note": "Plus every action of the resources the template holds, and User Access Administrator where the template grants a role. A deployment stack also needs Microsoft.Resources/deploymentStacks/write.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "For 20 of the template items a command changes the same thing in place, one resource at a time, with no deployment; for the three vendor items it is a route on the existing rule, not the separate rule the template makes."
+   },
+   "path": "",
+   "read": [],
+   "role": "Contributor",
+   "scope": "wsgroup",
+   "side": "powershell",
+   "step": "",
+   "type": "Microsoft.Resources/deployments",
+   "wiki": "microsoft-sentinel/change-in-place",
+   "without": "The preview is refused and the step stops. The message names the in-place command when the item has one.",
+   "write": [
+    "Microsoft.Resources/deployments/write",
+    "Microsoft.Resources/deployments/validate/action",
+    "Microsoft.Resources/deployments/whatIf/action"
+   ]
+  },
+  {
+   "api": "from the manifest",
+   "carriedBy": [],
+   "confirmed": true,
+   "delete": [],
+   "id": "template-remove",
+   "label": "Remove a template item (each resource deleted on its own)",
+   "learn": "https://learn.microsoft.com/azure/sentinel/roles",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "abstract-sentinel inplace content remove --items ITEM",
+    "text": "Content this tool installed in place is removed with the in-place command."
+   },
+   "path": "",
+   "read": [],
+   "role": "The role of each resource's own row",
+   "scope": "wsgroup",
+   "side": "powershell",
+   "step": "",
+   "type": "each resource's own type",
+   "wiki": "microsoft-sentinel/installer",
+   "without": "The delete is refused and the resource is named as kept.",
+   "write": []
+  },
+  {
+   "api": "2024-09-01",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "playbook-automation-rules",
+   "label": "The playbook automation rules",
+   "learn": "https://learn.microsoft.com/azure/sentinel/automation/run-playbooks#prerequisites",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "abstract-sentinel inplace content install --items automation-verdict,automation-tune",
+    "text": "The same rules install in place once the playbooks exist."
+   },
+   "path": "",
+   "read": [],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "workspace",
+   "side": "powershell",
+   "step": "use-playbooks",
+   "type": "Microsoft.SecurityInsights/automationRules",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "The step stops when Microsoft Sentinel's grant or a playbook is missing.",
+   "write": [
+    "Microsoft.SecurityInsights/automationRules/write"
+   ]
+  },
+  {
+   "api": "2022-04-01",
+   "carriedBy": [
+    "User Access Administrator",
+    "Owner"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "automation-grant",
+   "label": "The one role grant (Microsoft Sentinel may run the playbooks)",
+   "learn": "https://learn.microsoft.com/azure/sentinel/automation/run-playbooks#prerequisites",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "The tool prints the exact command for an administrator to run."
+   },
+   "path": "",
+   "read": [
+    "Microsoft.Authorization/roleAssignments/read"
+   ],
+   "role": "User Access Administrator",
+   "scope": "wsgroup",
+   "side": "powershell",
+   "step": "",
+   "type": "Microsoft.Authorization/roleAssignments",
+   "wiki": "microsoft-sentinel/troubleshooting",
+   "without": "The tool checks this right before the change and stops with the command for an administrator.",
+   "write": [
+    "Microsoft.Authorization/roleAssignments/write"
+   ]
+  },
+  {
+   "api": "2022-10-01",
+   "carriedBy": [
+    "Log Analytics Contributor",
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [
+    "Microsoft.OperationalInsights/workspaces/tables/delete"
+   ],
+   "id": "table-drop",
+   "label": "Drop a table (uninstall --tables)",
+   "learn": "https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac",
+   "methods": [],
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. In the portal, Tables, Delete needs the same right."
+   },
+   "path": "",
+   "read": [],
+   "role": "Log Analytics Contributor",
+   "scope": "workspace",
+   "side": "powershell",
+   "step": "",
+   "type": "Microsoft.OperationalInsights/workspaces/tables",
+   "wiki": "reference/tables",
+   "without": "The delete is refused and the table is kept.",
+   "write": []
+  },
+  {
+   "api": "each its own",
+   "carriedBy": [
+    "Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "workspace-setup",
+   "label": "Workspace, Microsoft Sentinel, resource group, Key Vault, managed identity, Entra app",
+   "learn": "https://learn.microsoft.com/azure/sentinel/prerequisites",
+   "methods": [],
+   "note": "Owner, or Contributor with User Access Administrator, where a role is granted; app registration rights in Microsoft Entra for the two apps.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. The setup walkthrough has a by-hand step for each."
+   },
+   "path": "",
+   "read": [],
+   "role": "Contributor",
+   "scope": "subscription",
+   "side": "powershell",
+   "step": "",
+   "type": "each resource's own type",
+   "wiki": "get-started/permissions",
+   "without": "Setup status prints the roles you hold against the ones the setup needs.",
+   "write": []
+  },
+  {
+   "api": "each its own",
+   "carriedBy": [
+    "Key Vault Secrets User",
+    "Key Vault Secrets Officer"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "abstract-destination",
+   "label": "The Abstract destination and the API key in Key Vault",
+   "learn": "https://learn.microsoft.com/azure/key-vault/general/rbac-guide",
+   "methods": [],
+   "note": "Key Vault Secrets User reads the key; Key Vault Secrets Officer writes or deletes it. The destination itself is made with the Abstract API key, not an Azure role.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool. The walkthrough step makes the destination in the Abstract console."
+   },
+   "path": "",
+   "read": [],
+   "role": "Key Vault Secrets User",
+   "scope": "wsgroup",
+   "side": "powershell",
+   "step": "abstract-destination",
+   "type": "the Abstract API; Microsoft.KeyVault/vaults/secrets",
+   "wiki": "microsoft-sentinel/installer",
+   "without": "A refused Key Vault read names the role and the step goes on without the key.",
+   "write": []
+  },
+  {
+   "api": "the portal's own",
+   "carriedBy": [
+    "Microsoft Sentinel Contributor"
+   ],
+   "confirmed": true,
+   "delete": [],
+   "id": "microsoft-solution",
+   "label": "A Microsoft Content hub solution for a vendor",
+   "learn": "https://learn.microsoft.com/azure/sentinel/sentinel-solutions-deploy",
+   "methods": [],
+   "note": "Microsoft's documented way to install one outside the portal is a deployment of the solution's own template.",
+   "other": {
+    "auto": false,
+    "command": "",
+    "text": "None in the tool: install it in the portal, in Microsoft Sentinel, Content hub."
+   },
+   "path": "",
+   "read": [],
+   "role": "Microsoft Sentinel Contributor",
+   "scope": "wsgroup",
+   "side": "portal",
+   "step": "content-hub",
+   "type": "installed by the portal's Content hub",
+   "wiki": "microsoft-sentinel/walkthrough-steps",
+   "without": "This tool installs no Microsoft solution: Microsoft's documented way is a deployment of the solution's own template, or Content hub in the portal. It names the solution and where to install it.",
+   "write": []
+  }
+ ],
+ "exitCodes": [
+  {
+   "alone": "0",
+   "code": 0,
+   "from": [
+    [
+     "*",
+     0
+    ]
+   ],
+   "means": "Done."
+  },
+  {
+   "alone": "1, and 2 from apply or rollback when the rule changed since it was read",
+   "code": 1,
+   "from": [
+    [
+     "*",
+     1
+    ],
+    [
+     "apply",
+     2
+    ],
+    [
+     "rollback",
+     2
+    ]
+   ],
+   "means": "A step failed, a refusal by Azure included. Nothing more was written."
+  },
+  {
+   "alone": "2",
+   "code": 2,
+   "from": [
+    [
+     "content",
+     2
+    ],
+    [
+     "tables",
+     2
+    ],
+    [
+     "health",
+     2
+    ],
+    [
+     "errors",
+     2
+    ]
+   ],
+   "means": "Bad arguments."
+  },
+  {
+   "alone": "3",
+   "code": 3,
+   "from": [
+    [
+     "*",
+     3
+    ]
+   ],
+   "means": "assess found a high issue and wrote its report, check or updates found something new, or Azure is still applying a table change."
+  },
+  {
+   "alone": "never",
+   "code": 4,
+   "from": [],
+   "means": "Not signed in, or a prerequisite is not installed. Nothing was applied."
+  },
+  {
+   "alone": "5",
+   "code": 5,
+   "from": [
+    [
+     "*",
+     5
+    ]
+   ],
+   "means": "Stopped before a change: you declined, --non-interactive ran without --yes, or the check of your permissions answered no."
+  },
+  {
+   "alone": "2 from verify",
+   "code": 6,
+   "from": [
+    [
+     "verify",
+     2
+    ]
+   ],
+   "means": "inplace verify could not judge: too early, or a route it could not prove, named with the reason."
+  },
+  {
+   "alone": "4 from apply",
+   "code": 7,
+   "from": [
+    [
+     "apply",
+     4
+    ]
+   ],
+   "means": "inplace apply changed the routes and left Abstract's readers, or could not check them. inplace readers finishes that part."
+  }
+ ],
+ "grantedBy": "an Owner or a User Access Administrator of that scope",
+ "page": "microsoft-sentinel/change-permissions",
+ "readRole": "Reader",
+ "schema": 1,
+ "scopes": {
+  "endpoint": "the data collection endpoint",
+  "group": "the rule's resource group",
+  "rule": "the Data Collection Rule",
+  "subscription": "the subscription",
+  "workspace": "the workspace",
+  "wsgroup": "the workspace's resource group"
+ },
+ "site": "https://iamabs3c.github.io/absec-destinations",
+ "version": "1.3.0"
+}

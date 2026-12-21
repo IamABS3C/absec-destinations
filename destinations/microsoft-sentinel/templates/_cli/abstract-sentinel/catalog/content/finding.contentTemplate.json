@@ -1,0 +1,187 @@
+{
+  "id": "finding-template",
+  "item": "finding",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-39247486-937c-5d06-bb48-49211a154781?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "39247486-937c-5d06-bb48-49211a154781",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Finding",
+              "enabled": false,
+              "severity": "Medium",
+              "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour and raises one alert per finding or insight that reached the workspace in the last hour, even when it arrived late: it reads back maxFindingLagHours (6 by default) before that hour, judged by ingestion time. Each alert has the finding's own name, description and severity, its MITRE ATT&CK tactics and techniques, and a link to the finding when findingLink is set. AbstractInsightId, RuleName, AttackTechniques, Dataset and LagMinutes are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account (full name, name and UPN suffix), host (full name, host name and domain) and IP are mapped as entities, and alerts for the same account and host from the same Abstract rule within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or critical finding (Abstract table) on as well, one finding can raise two incidents. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Finding.\n// One alert per Abstract finding that the asim-alert route wrote to ASimAlertEventLogs, Microsoft's ASIM Alert table.\n// Reads the table directly and calls no workspace function (the\n// built-in ASIM Alert parser did not yet read ASimAlertEventLogs when this was tested).\n// With store-once and excludeNativeVendorsFromAsim on, findings reach Sentinel in this table alone, so this rule is how they\n// become incidents. Without them, findings are also in AbstractEventLogs_CL and \"High or critical finding (Abstract table)\" can raise them:\n// enable one of the two for findings, not both.\n// Late findings: the rule reads every finding that reached the workspace in the last hour (ingestion_time), whatever its\n// event time, back to maxFindingLagHours. Microsoft's pattern for late data:\n// https://learn.microsoft.com/azure/sentinel/ingestion-delay. The rule's lookback (queryPeriod) is two days, which covers\n// maxFindingLagHours (at most 47) plus the hour.\n// Tactics and Techniques carry the finding's MITRE ATT&CK mapping into the alert, so Sentinel's MITRE view counts it.\n// minSeverity, findingLink and maxFindingLagHours come from --set finding.NAME=VALUE. findingLink is your console's\n// address of one finding with <id> where the finding id goes; the alert then carries it as its link and the AbstractLink\n// custom detail.\nlet lookback = 1h;\nlet maxLag = {maxFindingLagHours} * 1h;\nlet minSeverity = \"{minSeverity}\";\nlet findingLink = \"{findingLink}\";\nlet _now = now();\nAbstractFindings(_now - lookback - maxLag, _now)\n| where Ingested > _now - lookback\n| where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0)\n| summarize arg_max(TimeGenerated, *) by AbstractInsightId\n| extend AbstractLink = iff(isempty(findingLink), \"\", replace_string(findingLink, \"<id>\", AbstractInsightId)),\n    LagMinutes = round((Ingested - TimeGenerated) / 1m)\n| project TimeGenerated, AbstractInsightId, AlertName, AlertDescription, EventSeverity, AttackTactics, AttackTechniques,\n    Tactics, Techniques, Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, DvcIpAddr, RuleName,\n    AbstractRuleId = Rule, Dataset, LagMinutes, AbstractLink, SentinelScope_CF\n",
+              "queryFrequency": "PT1H",
+              "queryPeriod": "P2D",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": true,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "Selected",
+                  "groupByEntities": [
+                    "Account",
+                    "Host"
+                  ],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": [
+                    "RuleName"
+                  ]
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "AbstractInsightId": "AbstractInsightId",
+                "RuleName": "RuleName",
+                "AttackTechniques": "AttackTechniques",
+                "AbstractLink": "AbstractLink",
+                "Dataset": "Dataset",
+                "LagMinutes": "LagMinutes"
+              },
+              "entityMappings": [
+                {
+                  "entityType": "Account",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "Username"
+                    },
+                    {
+                      "identifier": "Name",
+                      "columnName": "AccountName"
+                    },
+                    {
+                      "identifier": "UPNSuffix",
+                      "columnName": "UPNSuffix"
+                    }
+                  ]
+                },
+                {
+                  "entityType": "Host",
+                  "fieldMappings": [
+                    {
+                      "identifier": "FullName",
+                      "columnName": "DvcHostname"
+                    },
+                    {
+                      "identifier": "HostName",
+                      "columnName": "HostName"
+                    },
+                    {
+                      "identifier": "DnsDomain",
+                      "columnName": "DnsDomain"
+                    }
+                  ]
+                },
+                {
+                  "entityType": "IP",
+                  "fieldMappings": [
+                    {
+                      "identifier": "Address",
+                      "columnName": "DvcIpAddr"
+                    }
+                  ]
+                }
+              ],
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "Abstract finding: {{AlertName}}",
+                "alertDescriptionFormat": "{{AlertDescription}}",
+                "alertSeverityColumnName": "EventSeverity",
+                "alertTacticsColumnName": "Tactics",
+                "alertDynamicProperties": [
+                  {
+                    "alertProperty": "Techniques",
+                    "value": "Techniques"
+                  },
+                  {
+                    "alertProperty": "AlertLink",
+                    "value": "AbstractLink"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-39247486-937c-5d06-bb48-49211a154781",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/39247486-937c-5d06-bb48-49211a154781",
+              "contentId": "39247486-937c-5d06-bb48-49211a154781",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "39247486-937c-5d06-bb48-49211a154781",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Finding",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "findingLink": {
+      "default": "",
+      "description": "The address of one finding in your Abstract console, with <id> where the finding id goes. Each alert then carries a link in its AbstractLink detail. Empty leaves the link out."
+    },
+    "maxFindingLagHours": {
+      "default": 6,
+      "description": "How many hours late a finding may reach the workspace and still be raised. The rule reads findings that arrived in the last hour, back to this many hours before it."
+    },
+    "minSeverity": {
+      "default": "Informational",
+      "description": "The lowest finding severity the rule reads. Findings below it are left out."
+    }
+  }
+}

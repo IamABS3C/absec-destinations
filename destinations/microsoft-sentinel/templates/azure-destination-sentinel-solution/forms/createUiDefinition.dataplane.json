@@ -340,14 +340,14 @@
                 "visible": "[equals(steps('app').on_app.appMode, 'script')]",
                 "options": {
                   "icon": "Warning",
-                  "text": "The deployment registers the app, its service principal and a client secret with a deployment script, the one the azure-destination-sentinel-app-by-script template runs. It grants the new service principal Monitoring Metrics Publisher on every Data Collection Rule. Two things must be ready. (1) A user-assigned managed identity that a Global Administrator has granted the Microsoft Graph application permission Application.ReadWrite.All, with admin consent. It can add a credential to any app in the tenant, so treat it as tier-0 and remove the permission after onboarding. (2) Deployment scripts run in Azure Container Instances with a storage account Azure creates in this resource group. An Azure Policy that denies those blocks the deployment. The client secret goes into Key Vault and is never shown in the deployment."
+                  "text": "The deployment registers the app, its service principal and a client secret with a deployment script, the one the azure-destination-sentinel-app-by-script template runs. It grants the new service principal Monitoring Metrics Publisher on every Data Collection Rule. Two things must be ready. (1) A user-assigned managed identity that a Global Administrator has granted the Microsoft Graph application permission Application.ReadWrite.OwnedBy, with admin consent. It manages the apps it creates or owns and no others, and the script reuses an existing app when the Key Vault secret records it, never otherwise. Remove the permission after onboarding. (2) Deployment scripts run in Azure Container Instances with a storage account Azure creates in this resource group. An Azure Policy that denies those blocks the deployment. The client secret goes into Key Vault and is never shown in the deployment."
                 }
               },
               {
                 "name": "appIdentityId",
                 "type": "Microsoft.Common.TextBox",
                 "label": "Resource ID of the app-creation identity",
-                "toolTip": "Takes the user-assigned managed identity the app-creation script runs as. It creates nothing. The script uses this identity to register the app in Microsoft Entra ID. We recommend an identity kept for this job, so you can remove its permission after onboarding. It needs Microsoft Graph Application.ReadWrite.All with admin consent, or the script stops with 'cannot list app registrations'. Copy it from Managed Identities > Properties > Resource ID.",
+                "toolTip": "Takes the user-assigned managed identity the app-creation script runs as. It creates nothing. The script uses this identity to register the app in Microsoft Entra ID. We recommend an identity kept for this job, so you can remove its permission after onboarding. It needs Microsoft Graph Application.ReadWrite.OwnedBy with admin consent, or the script stops with 'cannot list app registrations'. Copy it from Managed Identities > Properties > Resource ID.",
                 "constraints": {
                   "required": true,
                   "validations": [
@@ -765,27 +765,6 @@
                 "visible": "[and(steps('app').on_app.createAbstractDestination, equals(steps('app').on_app.destKeyMode, 'existing'), not(empty(coalesce(steps('app').on_app.destKvExisting, ''))), not(coalesce(coalesce(first(filter(coalesce(steps('app').on_app.destKvListApi.value, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('app').on_app.destKvExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"retention\":0,\"properties\":{\"version\":\"\"}}')).properties.enableRbacAuthorization, bool('false'))))]"
               },
               {
-                "name": "destKvTemplateDeploymentBlock",
-                "type": "Microsoft.Common.TextBox",
-                "label": "Key Vault: template deployment is off",
-                "toolTip": "The playbooks' Abstract connections read the key from this vault through a Key Vault reference. Azure refuses that reference while template deployment access is off. Turn on Azure Resource Manager for template deployment under Key vault > Settings > Access configuration, then reopen this form. Or choose 'In a new Key Vault', or clear the playbooks.",
-                "placeholder": "The playbooks' Abstract connections read the key from this vault through a Key Vault reference. Azure refuses that reference while template deployment access is off. Turn on Azure Resource Manager for template deployment under Key vault > Settings > Access configuration, then reopen this form. Or choose 'In a new Key Vault', or clear the playbooks.",
-                "constraints": {
-                  "required": true,
-                  "validations": [
-                    {
-                      "regex": "^.{0,0}$",
-                      "message": "Nothing to type here."
-                    },
-                    {
-                      "isValid": "[equals(1, 2)]",
-                      "message": "The playbooks' Abstract connections read the key from this vault through a Key Vault reference. Azure refuses that reference while template deployment access is off. Turn on Azure Resource Manager for template deployment under Key vault > Settings > Access configuration, then reopen this form. Or choose 'In a new Key Vault', or clear the playbooks."
-                    }
-                  ]
-                },
-                "visible": "[and(steps('app').on_app.createAbstractDestination, equals(steps('app').on_app.destKeyMode, 'existing'), not(empty(coalesce(steps('app').on_app.destKvExisting, ''))), coalesce(coalesce(first(filter(coalesce(steps('app').on_app.destKvListApi.value, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('app').on_app.destKvExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"retention\":0,\"properties\":{\"version\":\"\"}}')).properties.enableRbacAuthorization, bool('false')), not(coalesce(coalesce(first(filter(coalesce(steps('app').on_app.destKvListApi.value, parse('[]')), (v) => equals(toLower(v.name), toLower(coalesce(steps('app').on_app.destKvExisting, ''))))), parse('{\"location\":\"\",\"name\":\"\",\"isAbstract\":\"no\",\"retention\":0,\"properties\":{\"version\":\"\"}}')).properties.enabledForTemplateDeployment, bool('false'))), or(or(equals('dataplane', 'content'), equals('dataplane', 'dataplane-content'), equals('dataplane', 'everything')), and(equals('dataplane', 'custom'), bool('false'))), coalesce(bool('false'), bool('true')))]"
-              },
-              {
                 "name": "destKeySecretName",
                 "type": "Microsoft.Common.TextBox",
                 "label": "Secret name",
@@ -828,13 +807,13 @@
                 "name": "destBaseUrlOther",
                 "type": "Microsoft.Common.TextBox",
                 "label": "Abstract API base URL",
-                "toolTip": "Takes the HTTPS base URL of the Abstract API, as Abstract gave it to you. The destinations are created in that environment. Leave the URL as Abstract gave it, without a path or trailing slash, so the calls resolve. Use it for another Abstract environment and nothing else.",
+                "toolTip": "Takes the HTTPS base URL of the Abstract API, as Abstract gave it to you. The destinations are created in that environment. Leave the URL as Abstract gave it, without a path, so the calls resolve. The API key is sent there, so a host that does not end .abstractsecurity.app is refused.",
                 "constraints": {
                   "required": true,
                   "validations": [
                     {
-                      "regex": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$",
-                      "message": "An https:// URL with no path or trailing slash."
+                      "regex": "^https://([a-z0-9-]+\\.)+abstractsecurity\\.app/?$",
+                      "message": "An Abstract address: https:// and a host ending .abstractsecurity.app, in lower case, with no path or port. The API key is sent there."
                     }
                   ]
                 },
@@ -2370,7 +2349,7 @@
                 "type": "Microsoft.Common.TextBlock",
                 "visible": true,
                 "options": {
-                  "text": "Abstract Security - Repeated auth failures followed by success. Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. Severity High. MITRE: CredentialAccess, T1110. Reads ASimAuthenticationEventLogs, AbstractEventLogs_CL, OktaV2_CL, SecurityEvent."
+                  "text": "Abstract Security - Repeated auth failures followed by success. Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. Severity High. MITRE: CredentialAccess, T1110. Reads ASimAuthenticationEventLogs, AWSCloudTrail, AbstractEventLogs_CL, OktaV2_CL, SecurityEvent, Syslog."
                 }
               },
               {
@@ -2434,7 +2413,7 @@
                 "type": "Microsoft.Common.TextBlock",
                 "visible": true,
                 "options": {
-                  "text": "Abstract Security - Daily volume and aggregation summary. Identifies, per day, the events represented and ingested, the aggregation ratio, the GB ingested, Abstract findings in ASimAlertEventLogs (all and High) and incidents. It reads the ASim_AbstractEvent parser."
+                  "text": "Abstract Security - Daily volume and aggregation summary. Identifies, per day, the events represented and ingested, the aggregation ratio, the GB ingested, Abstract findings in ASimAlertEventLogs (all and High) and the Abstract incidents created that day, each counted once. It reads the ASim_AbstractEvent parser."
                 }
               },
               {

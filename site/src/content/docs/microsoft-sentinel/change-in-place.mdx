@@ -1,0 +1,37 @@
+---
+title: Change in place
+description: Change the routes and the Abstract content on a workspace without running a template or any deployment.
+---
+
+:::note
+Change in place is part of `abstract-sentinel` 1.3.0, the released installer. An install of 1.2.2 or earlier does not have it: run `abstract-sentinel update` to get 1.3.0.
+:::
+
+Some workspaces had the solution template run once and cannot run it again: a change board, a deployment stack someone else owns, or a rule edited since. `abstract-sentinel inplace` changes what the template set up without running a template or any deployment. No step calls `Microsoft.Resources/deployments` or a deployment stack.
+
+## What it changes
+
+- **Routes on the Abstract Data Collection Rule.** It adds or removes routes into CommonSecurityLog (CEF sources, FortiGate, Cisco ASA, Palo Alto PAN-OS syslog, Cisco FTD, SonicWall) and Abstract findings into ASimAlertEventLogs. The routes' transformations are the template's own, so the tool and the template write the same columns. The list is on [Routes and vendor catalog](/absec-destinations/microsoft-sentinel/routes/).
+- **The Abstract content, one resource at a time.** It installs, replaces or removes rules, hunting queries, workbooks and the parser from the content folder that ships with it, saves what was there before each change, and never deletes what it did not create.
+
+## How a change runs
+
+1. `abstract-sentinel assess` reads everything and changes nothing. It measures your permissions at the rule, its group and the workspace, then the rule against Azure's limits (20 dataflows, 15,360 characters a transformation), the routes in place, Azure Policy, rows per table in the last 24 hours, DCRLogErrors, every source and where it lands, and the content. Each issue has a severity and its fix.
+2. `abstract-sentinel inplace plan --routes cef,fortigate,palo-syslog,ftd` shows the change and the rule's limits after it.
+3. `abstract-sentinel inplace apply --routes cef,fortigate,palo-syslog,ftd --yes` takes a backup, makes the change and reads it back.
+4. `abstract-sentinel inplace verify` counts rows from a control time and checks DCRLogErrors.
+5. `abstract-sentinel inplace rollback` puts back any backup. [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/) says what a rollback covers.
+
+Before each change the tool reads your permissions for that change and prints yes, no or could not tell; on no it stops before the change, with exit code 5, and names the role to ask for. A role on the Data Collection Rule alone is enough to connect, assess the rule and plan. `inplace apply` and `inplace rollback` save the rule, and Azure also checks that save on the two resources the rule links to: `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace it sends to and `Microsoft.Insights/dataCollectionEndpoints/write` on the data collection endpoint it names (measured in the lab on 21 December 2026). Monitoring Contributor on all three carries them, and with those a save completed in the lab. [Permissions for each change](/absec-destinations/microsoft-sentinel/change-permissions/) lists every change with its role, scope and Azure actions, and the exit codes a script can rely on.
+
+`abstract-sentinel inplace content on --items <rule>` and `content off` turn an Abstract analytics rule on or off and keep everything else the rule holds; `content install` replaces the rule with the catalog's.
+
+`--what-if` stops each step before it changes anything. Backups, state and reports go in the report folder under `inplace`. In Azure Cloud Shell keep the report folder in `clouddrive`, or they are deleted with the session.
+
+:::caution
+A template run later replaces the rule's dataflows with the template's. Run `assess` after one: it says when the routes are gone, and Plan then Apply puts them back from the newest backup.
+:::
+
+Every flag is on the [command-line reference](/absec-destinations/cli/).
+
+A worked example, with the permissions each step needs and the same change by hand in the portal, is on [Firewall logs to CommonSecurityLog](/absec-destinations/microsoft-sentinel/firewall-logs-to-commonsecuritylog/).

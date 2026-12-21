@@ -1,0 +1,32 @@
+{
+  "id": "hunt-verdict-outcomes",
+  "item": "hunt-verdict-outcomes",
+  "kind": "huntingQuery",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_VerdictOutcomes?api-version=2022-10-01",
+  "apiVersion": "2022-10-01",
+  "body": {
+    "properties": {
+      "etag": "*",
+      "displayName": "Abstract Security - Incidents by ASTRO verdict",
+      "category": "Hunting Queries",
+      "version": 2,
+      "query": "// Abstract Security - Incidents by ASTRO verdict.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\", including \"below threshold\", with their\n// status, severity, owner and classification. verdicts limits the list to some verdicts; empty (the default) lists every\n// verdict, so benign and below-threshold outcomes are not hidden. lookbackDays and verdicts come from --set\n// hunt-verdict-outcomes.NAME=VALUE.\nlet lookbackDays = {lookbackDays};\nlet verdicts = dynamic({verdicts});\nSecurityIncident\n| where TimeGenerated > ago(lookbackDays * 1d)\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict) and (array_length(verdicts) == 0 or Verdict in~ (verdicts))\n| project LastModified = TimeGenerated, IncidentNumber, Title, Verdict, Severity, Status, Classification,\n    Owner = tostring(Owner.assignedTo), CreatedTime, IncidentUrl\n| order by LastModified desc\n",
+      "tags": [
+        {
+          "name": "description",
+          "value": "Identifies incidents that the ASTRO Verdict playbook labelled in the last 7 days, with their verdict, status, severity, owner and classification. Every verdict is listed, below threshold included, unless verdicts names some."
+        }
+      ]
+    }
+  },
+  "parameters": {
+    "lookbackDays": {
+      "default": 7,
+      "description": "How many days of incidents the query reads."
+    },
+    "verdicts": {
+      "default": [],
+      "description": "The ASTRO verdicts the query lists, for example [\"True-Positive Malicious\", \"MALICIOUS\", \"Suspicious\", \"SUSPICIOUS\"]. Empty lists every verdict."
+    }
+  }
+}

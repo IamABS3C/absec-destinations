@@ -1,0 +1,124 @@
+{
+  "id": "finding-no-entity-template",
+  "item": "finding-no-entity",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-b775509c-d3e4-53a3-87df-2fecdd3fe4bc?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Findings with no entity",
+              "enabled": false,
+              "severity": "{severity}",
+              "description": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Such findings cannot be grouped by entity, enriched or compared by the other finding rules, so an alert points to a field the Abstract rule or the source's mapping leaves empty. It reads ASimAlertEventLogs directly and runs once a day. minFindings, minNoEntityPct and severity are set with --set. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Shared by the finding rules and hunting queries (build_content.py puts it in front of each one). Every Abstract finding\n// the asim-alert route wrote to ASimAlertEventLogs in a time range, read from the table directly (no workspace function).\n// AbstractInsightId is the finding's id, Dataset the source's data_stream.dataset,\n// RelatedEvents the ids of the events behind it, SeverityRank 0 (Informational) to 3 (High), and Ingested when the row\n// reached the workspace. Kind is \"insight\" for a 10-character Abstract insight id (the id the ASTRO Verdict playbook\n// accepts) and \"finding\" otherwise.\n// Entity and MITRE columns for alert mapping: AccountName and UPNSuffix split a user principal name, HostName and DnsDomain\n// split a fully qualified host name, Tactics holds the Sentinel tactic names of the ATT&CK tactic ids in AttackTactics, and\n// Techniques the parent technique ids (T1234) in AttackTechniques, each a comma-separated list.\nlet _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\n    replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n        \"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n        \"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n        \"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n        \"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\n    ASimAlertEventLogs\n    | where TimeGenerated between (start .. end)\n    | where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n    | extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\n        RelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\n        Ingested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n    | extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\n        AccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\n        UPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\n        HostName = tostring(split(DvcHostname, \".\")[0]),\n        DnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\n        Tactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n            _tacticNames(AttackTactics)), dynamic([])), \",\"),\n        Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n// Abstract Security - Findings with no entity.\n// Per Abstract rule and source (the finding's dataset), the share of findings in the last day with no account, no host and\n// no IP address. Such findings cannot be grouped into incidents by entity, enriched, or compared by the other finding rules,\n// so a high share points to a field the Abstract rule or the source's mapping leaves empty. Reported when at least\n// minFindings findings arrived and at least minNoEntityPct percent of them have no entity. Settings: --set\n// finding-no-entity.NAME=VALUE.\nlet minFindings = {minFindings};\nlet minNoEntityPct = {minNoEntityPct};\nlet _now = now();\nAbstractFindings(_now - 1d, _now)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| extend NoEntity = isempty(Username) and isempty(DvcHostname) and isempty(DvcIpAddr)\n| summarize Findings = count(), WithoutEntity = countif(NoEntity), Example = take_anyif(AbstractInsightId, NoEntity),\n    SentinelScope_CF = take_any(SentinelScope_CF) by RuleName, Dataset\n| extend NoEntityPct = round(100.0 * WithoutEntity / Findings, 1)\n| where Findings >= minFindings and NoEntityPct >= minNoEntityPct\n| project RuleName, Dataset, Findings, WithoutEntity, NoEntityPct, Example, SentinelScope_CF\n",
+              "queryFrequency": "P1D",
+              "queryPeriod": "P1D",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": false,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "AllEntities",
+                  "groupByEntities": [],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": []
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "RuleName": "RuleName",
+                "Dataset": "Dataset",
+                "Findings": "Findings",
+                "NoEntityPct": "NoEntityPct",
+                "Example": "Example"
+              },
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "Abstract findings with no entity: {{RuleName}}",
+                "alertDescriptionFormat": "{{NoEntityPct}}% of {{Findings}} findings of {{RuleName}} in the last day have no account, host or IP."
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+              "contentId": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Findings with no entity",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "minFindings": {
+      "default": 10,
+      "description": "How many findings of a rule and source in a day the share needs."
+    },
+    "minNoEntityPct": {
+      "default": 50,
+      "description": "The share of findings with no account, host or IP, in percent, that raises an alert."
+    },
+    "severity": {
+      "default": "Low",
+      "description": "The severity of the alerts the rule raises."
+    }
+  }
+}

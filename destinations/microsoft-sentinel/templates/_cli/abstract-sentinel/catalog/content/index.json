@@ -1,0 +1,2074 @@
+{
+  "schema": 1,
+  "description": "The direct-install bundle of Abstract Security for Microsoft Sentinel content: every item is one resource to PUT at its path, in the order listed, after filling its {placeholders} (the names under placeholders, then the item's parameters). Generated from content.json by tools/sentinel-solution/direct_bundle.py; do not edit.",
+  "placeholders": {
+    "subscriptionId": "The workspace's subscription id.",
+    "resourceGroup": "The workspace's resource group.",
+    "workspace": "The Log Analytics workspace name.",
+    "location": "The workspace's region.",
+    "workspaceResourceId": "The workspace's full resource id.",
+    "workspaceId": "The workspace's full resource id.",
+    "customerId": "The workspace's customer id (the GUID queries use).",
+    "tenantId": "The workspace subscription's Microsoft Entra tenant id (the tool reads it from the subscription when a body names it: an automation rule that runs a playbook).",
+    "parserNativeVendors": "The routes whose events the parser and the rules read from vendor tables (main.bicep parserNativeVendors): nativeVendors when excludeNativeVendorsFromAsim is on, otherwise empty.",
+    "enabledNativeVendors": "Every route in nativeVendors (main.bicep enabledNativeVendors).",
+    "parserReadsAsim": "true when the deployment stores events once and the parser reads the ASim tables (main.bicep parserReadsAsim).",
+    "rawHost": "The host the workbook's logo loads from (https://raw.githubusercontent.com); the logo's path follows it in the body.",
+    "contentProductId": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM.",
+    "workbookOperations": "The operations workbook's resource name: guid(workspaceName, its content id), which is uuid5('11fb06fb-712d-4ddd-98c7-e71bbd588830', '<workspaceName>-<content id>').",
+    "workbookDetection": "The detection workbook's resource name: guid(workspaceName, its content id), which is uuid5('11fb06fb-712d-4ddd-98c7-e71bbd588830', '<workspaceName>-<content id>').",
+    "workbookCost": "The cost workbook's resource name: guid(workspaceName, its content id), which is uuid5('11fb06fb-712d-4ddd-98c7-e71bbd588830', '<workspaceName>-<content id>').",
+    "workbookAssessment": "The assessment workbook's resource name: guid(workspaceName, its content id), which is uuid5('11fb06fb-712d-4ddd-98c7-e71bbd588830', '<workspaceName>-<content id>')."
+  },
+  "rule": "A string that is exactly \"{name}\" takes the value as it is; inside a longer string the value is written as text: a string as it is, true or false lowercase, a number as digits, a list or object as compact JSON (no spaces). A value can itself hold placeholders (the default ruleIds holds {subscriptionId}): fill those in the value before you use it. A parameter with a \"uuid5\" recipe (the workbook names) takes uuid5(namespace, name) with name filled first. Replace the names under placeholders and in the item's parameters and no others: any other {Name} in a workbook, such as {TimeRange} or {Workspace}, is the workbook's own parameter and stays as written. Names are case-sensitive.",
+  "items": [
+    {
+      "id": "solution",
+      "key": "solution",
+      "kind": "contentPackage",
+      "label": "Abstract Security for Microsoft Sentinel",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentPackages/ffb59bbb-ab7c-5964-8c86-22d7b5df331b?api-version=2024-09-01",
+      "file": "solution.contentPackage.json",
+      "default": true,
+      "direct": true,
+      "why": "The solution's Content hub package; the other items are listed under it. The template installs it too; abstract-sentinel inplace content install --items solution puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "parser-template",
+      "key": "parser",
+      "kind": "contentTemplate",
+      "label": "ASim_AbstractEvent (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/pr-a747a581-030c-585b-b7fe-0d56a851727b?api-version=2023-04-01-preview",
+      "file": "parser.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists ASim_AbstractEvent in Content hub. The template installs it too; abstract-sentinel inplace content install --items parser-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "parser",
+      "key": "parser",
+      "kind": "parser",
+      "label": "ASim_AbstractEvent",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/ASim_AbstractEvent?api-version=2022-10-01",
+      "file": "parser.parser.json",
+      "default": true,
+      "direct": true,
+      "why": "Workspace function that reads every Abstract event wherever the routes stored it and gives it ASIM column names. The template installs it too; abstract-sentinel inplace content install --items parser puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "parser-metadata",
+      "key": "parser",
+      "kind": "metadata",
+      "label": "ASim_AbstractEvent (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/Parser-a747a581-030c-585b-b7fe-0d56a851727b?api-version=2023-04-01-preview",
+      "file": "parser.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties ASim_AbstractEvent to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items parser-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "data-connector-template",
+      "key": "data-connector",
+      "kind": "contentTemplate",
+      "label": "Abstract Security (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/dc-a05f654e-4beb-537f-bc76-a086be9a1df8?api-version=2023-04-01-preview",
+      "file": "data-connector.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security in Content hub. The template installs it too; abstract-sentinel inplace content install --items data-connector-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "data-connector",
+      "key": "data-connector",
+      "kind": "dataConnector",
+      "label": "Abstract Security",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/dataConnectorDefinitions/AbstractSecurityConnector?api-version=2022-09-01-preview",
+      "file": "data-connector.dataConnector.json",
+      "default": true,
+      "direct": true,
+      "why": "Data connector page for the events Abstract Security sends to Microsoft Sentinel. The template installs it too; abstract-sentinel inplace content install --items data-connector puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "data-connector-metadata",
+      "key": "data-connector",
+      "kind": "metadata",
+      "label": "Abstract Security (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/DataConnector-a05f654e-4beb-537f-bc76-a086be9a1df8?api-version=2023-04-01-preview",
+      "file": "data-connector.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items data-connector-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "finding-template",
+      "key": "finding",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Finding (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-39247486-937c-5d06-bb48-49211a154781?api-version=2023-04-01-preview",
+      "file": "finding.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Finding in Content hub. The template installs it too; abstract-sentinel inplace content install --items finding-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "finding",
+      "key": "finding",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Finding",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/39247486-937c-5d06-bb48-49211a154781?api-version=2023-02-01-preview",
+      "file": "finding.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. The template installs it too; abstract-sentinel inplace content install --items finding puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "39247486-937c-5d06-bb48-49211a154781",
+      "enabledByDefault": false,
+      "settings": {
+        "minSeverity": {
+          "type": "severity",
+          "default": "Informational",
+          "description": "The lowest finding severity the rule reads. Findings below it are left out.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        },
+        "findingLink": {
+          "type": "text",
+          "default": "",
+          "description": "The address of one finding in your Abstract console, with <id> where the finding id goes. Each alert then carries a link in its AbstractLink detail. Empty leaves the link out."
+        },
+        "maxFindingLagHours": {
+          "type": "int",
+          "default": 6,
+          "description": "How many hours late a finding may reach the workspace and still be raised. The rule reads findings that arrived in the last hour, back to this many hours before it.",
+          "min": 1,
+          "max": 47
+        }
+      }
+    },
+    {
+      "id": "finding-metadata",
+      "key": "finding",
+      "kind": "metadata",
+      "label": "Abstract Security - Finding (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-39247486-937c-5d06-bb48-49211a154781?api-version=2023-04-01-preview",
+      "file": "finding.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Finding to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items finding-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "finding-multi-source-template",
+      "key": "finding-multi-source",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Findings from several sources on one entity (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-0a20c889-9dbd-5442-85a5-2b5b3e0108f9?api-version=2023-04-01-preview",
+      "file": "finding-multi-source.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Findings from several sources on one entity in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-multi-source-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-multi-source",
+      "key": "finding-multi-source",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Findings from several sources on one entity",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/0a20c889-9dbd-5442-85a5-2b5b3e0108f9?api-version=2023-02-01-preview",
+      "file": "finding-multi-source.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. Installed by the script: abstract-sentinel inplace content install --items finding-multi-source, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "0a20c889-9dbd-5442-85a5-2b5b3e0108f9",
+      "enabledByDefault": false,
+      "settings": {
+        "lookbackHours": {
+          "type": "int",
+          "default": 24,
+          "description": "How many hours of findings the rule compares.",
+          "min": 1,
+          "max": 336
+        },
+        "minSources": {
+          "type": "int",
+          "default": 2,
+          "description": "How many different Abstract sources must report findings on the account or host.",
+          "min": 2,
+          "max": 10
+        },
+        "minSeverity": {
+          "type": "severity",
+          "default": "Informational",
+          "description": "The lowest finding severity the rule reads. Findings below it are left out.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        },
+        "severity": {
+          "type": "severity",
+          "default": "High",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "finding-multi-source-metadata",
+      "key": "finding-multi-source",
+      "kind": "metadata",
+      "label": "Abstract Security - Findings from several sources on one entity (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-0a20c889-9dbd-5442-85a5-2b5b3e0108f9?api-version=2023-04-01-preview",
+      "file": "finding-multi-source.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Findings from several sources on one entity to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-multi-source-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-severity-raised-template",
+      "key": "finding-severity-raised",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Finding severity raised (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-7309f18b-001c-5cac-92da-e84bb7741456?api-version=2023-04-01-preview",
+      "file": "finding-severity-raised.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Finding severity raised in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-severity-raised-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-severity-raised",
+      "key": "finding-severity-raised",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Finding severity raised",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/7309f18b-001c-5cac-92da-e84bb7741456?api-version=2023-02-01-preview",
+      "file": "finding-severity-raised.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. Installed by the script: abstract-sentinel inplace content install --items finding-severity-raised, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "7309f18b-001c-5cac-92da-e84bb7741456",
+      "enabledByDefault": false,
+      "settings": {
+        "lookbackHours": {
+          "type": "int",
+          "default": 24,
+          "description": "How many hours back the rule looks for the earlier, lower severity.",
+          "min": 2,
+          "max": 336
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "finding-severity-raised-metadata",
+      "key": "finding-severity-raised",
+      "kind": "metadata",
+      "label": "Abstract Security - Finding severity raised (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-7309f18b-001c-5cac-92da-e84bb7741456?api-version=2023-04-01-preview",
+      "file": "finding-severity-raised.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Finding severity raised to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-severity-raised-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-no-incident-template",
+      "key": "finding-no-incident",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Finding with no incident (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-fb1bca66-a598-54fc-b772-bdbfdcd0cf2f?api-version=2023-04-01-preview",
+      "file": "finding-no-incident.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Finding with no incident in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-no-incident-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-no-incident",
+      "key": "finding-no-incident",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Finding with no incident",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/fb1bca66-a598-54fc-b772-bdbfdcd0cf2f?api-version=2023-02-01-preview",
+      "file": "finding-no-incident.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. Installed by the script: abstract-sentinel inplace content install --items finding-no-incident, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "fb1bca66-a598-54fc-b772-bdbfdcd0cf2f",
+      "enabledByDefault": false,
+      "settings": {
+        "graceMinutes": {
+          "type": "int",
+          "default": 60,
+          "description": "How many minutes a finding may wait for its incident before the rule reports it.",
+          "min": 15,
+          "max": 1380
+        },
+        "minSeverity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The lowest finding severity the rule checks.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "finding-no-incident-metadata",
+      "key": "finding-no-incident",
+      "kind": "metadata",
+      "label": "Abstract Security - Finding with no incident (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-fb1bca66-a598-54fc-b772-bdbfdcd0cf2f?api-version=2023-04-01-preview",
+      "file": "finding-no-incident.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Finding with no incident to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-no-incident-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "tuned-source-returned-template",
+      "key": "tuned-source-returned",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Closed finding returned (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-84a91e4a-ea84-577c-a36d-b30dc37c829e?api-version=2023-04-01-preview",
+      "file": "tuned-source-returned.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Closed finding returned in Content hub. Installed by the script: abstract-sentinel inplace content install --items tuned-source-returned-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "tuned-source-returned",
+      "key": "tuned-source-returned",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Closed finding returned",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/84a91e4a-ea84-577c-a36d-b30dc37c829e?api-version=2023-02-01-preview",
+      "file": "tuned-source-returned.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Installed by the script: abstract-sentinel inplace content install --items tuned-source-returned, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "84a91e4a-ea84-577c-a36d-b30dc37c829e",
+      "enabledByDefault": false,
+      "settings": {
+        "historyDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days back the rule reads closed and tuned incidents.",
+          "min": 1,
+          "max": 14
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "tuned-source-returned-metadata",
+      "key": "tuned-source-returned",
+      "kind": "metadata",
+      "label": "Abstract Security - Closed finding returned (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-84a91e4a-ea84-577c-a36d-b30dc37c829e?api-version=2023-04-01-preview",
+      "file": "tuned-source-returned.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Closed finding returned to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items tuned-source-returned-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "playbook-failures-template",
+      "key": "playbook-failures",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Playbook failed (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-6680682b-da30-5a9c-9d66-1ff2b3208d1f?api-version=2023-04-01-preview",
+      "file": "playbook-failures.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Playbook failed in Content hub. Installed by the script: abstract-sentinel inplace content install --items playbook-failures-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "playbook-failures",
+      "key": "playbook-failures",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Playbook failed",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/6680682b-da30-5a9c-9d66-1ff2b3208d1f?api-version=2023-02-01-preview",
+      "file": "playbook-failures.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Installed by the script: abstract-sentinel inplace content install --items playbook-failures, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "6680682b-da30-5a9c-9d66-1ff2b3208d1f",
+      "enabledByDefault": false,
+      "settings": {
+        "playbooks": {
+          "type": "list",
+          "default": [
+            "Abstract-Enrich-Incident",
+            "Abstract-Verdict",
+            "Abstract-Tune-At-Source"
+          ],
+          "description": "The Logic App names the rule watches."
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "playbook-failures-metadata",
+      "key": "playbook-failures",
+      "kind": "metadata",
+      "label": "Abstract Security - Playbook failed (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-6680682b-da30-5a9c-9d66-1ff2b3208d1f?api-version=2023-04-01-preview",
+      "file": "playbook-failures.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Playbook failed to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items playbook-failures-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "verdict-not-run-template",
+      "key": "verdict-not-run",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - ASTRO verdict missing (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-eefcc398-d2dc-56f4-923d-7cb2a18125db?api-version=2023-04-01-preview",
+      "file": "verdict-not-run.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - ASTRO verdict missing in Content hub. Installed by the script: abstract-sentinel inplace content install --items verdict-not-run-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "verdict-not-run",
+      "key": "verdict-not-run",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - ASTRO verdict missing",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/eefcc398-d2dc-56f4-923d-7cb2a18125db?api-version=2023-02-01-preview",
+      "file": "verdict-not-run.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Installed by the script: abstract-sentinel inplace content install --items verdict-not-run, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "eefcc398-d2dc-56f4-923d-7cb2a18125db",
+      "enabledByDefault": false,
+      "settings": {
+        "graceMinutes": {
+          "type": "int",
+          "default": 60,
+          "description": "How many minutes an incident may wait for its ASTRO verdict.",
+          "min": 15,
+          "max": 1380
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "verdict-not-run-metadata",
+      "key": "verdict-not-run",
+      "kind": "metadata",
+      "label": "Abstract Security - ASTRO verdict missing (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-eefcc398-d2dc-56f4-923d-7cb2a18125db?api-version=2023-04-01-preview",
+      "file": "verdict-not-run.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - ASTRO verdict missing to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items verdict-not-run-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "automation-blind-template",
+      "key": "automation-blind",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Automation blind spot (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-982de175-ff77-5c32-8d7c-f78abfac0c00?api-version=2023-04-01-preview",
+      "file": "automation-blind.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Automation blind spot in Content hub. Installed by the script: abstract-sentinel inplace content install --items automation-blind-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "automation-blind",
+      "key": "automation-blind",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Automation blind spot",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/982de175-ff77-5c32-8d7c-f78abfac0c00?api-version=2023-02-01-preview",
+      "file": "automation-blind.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). Installed by the script: abstract-sentinel inplace content install --items automation-blind, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "982de175-ff77-5c32-8d7c-f78abfac0c00",
+      "enabledByDefault": false,
+      "settings": {
+        "playbooks": {
+          "type": "list",
+          "default": [
+            "Abstract-Enrich-Incident",
+            "Abstract-Verdict",
+            "Abstract-Tune-At-Source"
+          ],
+          "description": "The Logic App names the rule checks for run history."
+        },
+        "lookbackDays": {
+          "type": "int",
+          "default": 1,
+          "description": "How many days of health rows, run history and incidents the rule reads.",
+          "min": 1,
+          "max": 14
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "automation-blind-metadata",
+      "key": "automation-blind",
+      "kind": "metadata",
+      "label": "Abstract Security - Automation blind spot (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-982de175-ff77-5c32-8d7c-f78abfac0c00?api-version=2023-04-01-preview",
+      "file": "automation-blind.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Automation blind spot to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items automation-blind-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "rule-health-template",
+      "key": "rule-health",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Abstract analytics rule failing or changed (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-c6f0aa40-be74-5ccb-a773-b868c0e73d94?api-version=2023-04-01-preview",
+      "file": "rule-health.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Abstract analytics rule failing or changed in Content hub. Installed by the script: abstract-sentinel inplace content install --items rule-health-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "rule-health",
+      "key": "rule-health",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Abstract analytics rule failing or changed",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c6f0aa40-be74-5ccb-a773-b868c0e73d94?api-version=2023-02-01-preview",
+      "file": "rule-health.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised maxAlerts (150 by default) alerts or more in one run, or that someone deleted, turned on or off, or whose query was changed, in the last hour. Installed by the script: abstract-sentinel inplace content install --items rule-health, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "c6f0aa40-be74-5ccb-a773-b868c0e73d94",
+      "enabledByDefault": false,
+      "settings": {
+        "maxAlerts": {
+          "type": "int",
+          "default": 150,
+          "description": "How many alerts from one run of an Abstract rule raise an alert. Sentinel raises at most 150 alerts per run.",
+          "min": 10,
+          "max": 150
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "rule-health-metadata",
+      "key": "rule-health",
+      "kind": "metadata",
+      "label": "Abstract Security - Abstract analytics rule failing or changed (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-c6f0aa40-be74-5ccb-a773-b868c0e73d94?api-version=2023-04-01-preview",
+      "file": "rule-health.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Abstract analytics rule failing or changed to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items rule-health-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "data-stopped-template",
+      "key": "data-stopped",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Data stopped arriving (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-a8979ebf-506b-5961-8d6a-14d6c6d04cbb?api-version=2023-04-01-preview",
+      "file": "data-stopped.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Data stopped arriving in Content hub. The template installs it too; abstract-sentinel inplace content install --items data-stopped-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "data-stopped",
+      "key": "data-stopped",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Data stopped arriving",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/a8979ebf-506b-5961-8d6a-14d6c6d04cbb?api-version=2023-02-01-preview",
+      "file": "data-stopped.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours (set with --set data-stopped.quietHours and data-stopped.minEvents). The template installs it too; abstract-sentinel inplace content install --items data-stopped puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "a8979ebf-506b-5961-8d6a-14d6c6d04cbb",
+      "enabledByDefault": false,
+      "settings": {
+        "quietHours": {
+          "type": "int",
+          "default": 3,
+          "description": "How many hours with no events make a source silent.",
+          "min": 1,
+          "max": 36
+        },
+        "minEvents": {
+          "type": "int",
+          "default": 20,
+          "description": "How many events a source must have sent in two days to be watched.",
+          "min": 1,
+          "max": 100000
+        },
+        "ignoreSources": {
+          "type": "list",
+          "default": [],
+          "description": "Sources the rule never reports, as vendor / product, for example [\"Palo Alto Networks / PAN-OS\"]."
+        }
+      }
+    },
+    {
+      "id": "data-stopped-metadata",
+      "key": "data-stopped",
+      "kind": "metadata",
+      "label": "Abstract Security - Data stopped arriving (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-a8979ebf-506b-5961-8d6a-14d6c6d04cbb?api-version=2023-04-01-preview",
+      "file": "data-stopped.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Data stopped arriving to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items data-stopped-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "new-source-template",
+      "key": "new-source",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - New source seen (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-6126efee-c110-5e32-9653-e66192fc6c77?api-version=2023-04-01-preview",
+      "file": "new-source.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - New source seen in Content hub. The template installs it too; abstract-sentinel inplace content install --items new-source-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "new-source",
+      "key": "new-source",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - New source seen",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/6126efee-c110-5e32-9653-e66192fc6c77?api-version=2023-02-01-preview",
+      "file": "new-source.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days (set with --set new-source.historyDays) arrived in the last hour. The template installs it too; abstract-sentinel inplace content install --items new-source puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "6126efee-c110-5e32-9653-e66192fc6c77",
+      "enabledByDefault": false,
+      "settings": {
+        "historyDays": {
+          "type": "int",
+          "default": 14,
+          "description": "How many days a source must have been absent to count as new.",
+          "min": 2,
+          "max": 14
+        }
+      }
+    },
+    {
+      "id": "new-source-metadata",
+      "key": "new-source",
+      "kind": "metadata",
+      "label": "Abstract Security - New source seen (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-6126efee-c110-5e32-9653-e66192fc6c77?api-version=2023-04-01-preview",
+      "file": "new-source.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - New source seen to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items new-source-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "ingestion-errors-template",
+      "key": "ingestion-errors",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Ingestion errors (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-8c0dfe7d-54e5-5356-8616-1709a3724040?api-version=2023-04-01-preview",
+      "file": "ingestion-errors.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Ingestion errors in Content hub. The template installs it too; abstract-sentinel inplace content install --items ingestion-errors-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "ingestion-errors",
+      "key": "ingestion-errors",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Ingestion errors",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/8c0dfe7d-54e5-5356-8616-1709a3724040?api-version=2023-02-01-preview",
+      "file": "ingestion-errors.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. The template installs it too; abstract-sentinel inplace content install --items ingestion-errors puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "8c0dfe7d-54e5-5356-8616-1709a3724040",
+      "enabledByDefault": false,
+      "settings": {
+        "minErrors": {
+          "type": "int",
+          "default": 1,
+          "description": "How many errors in an hour raise an alert.",
+          "min": 1,
+          "max": 100000
+        }
+      }
+    },
+    {
+      "id": "ingestion-errors-metadata",
+      "key": "ingestion-errors",
+      "kind": "metadata",
+      "label": "Abstract Security - Ingestion errors (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-8c0dfe7d-54e5-5356-8616-1709a3724040?api-version=2023-04-01-preview",
+      "file": "ingestion-errors.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Ingestion errors to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items ingestion-errors-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "table-received-nothing-template",
+      "key": "table-received-nothing",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Table received nothing (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-55524617-ba1e-57dd-b1df-26d92628f523?api-version=2023-04-01-preview",
+      "file": "table-received-nothing.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Table received nothing in Content hub. Installed by the script: abstract-sentinel inplace content install --items table-received-nothing-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "table-received-nothing",
+      "key": "table-received-nothing",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Table received nothing",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/55524617-ba1e-57dd-b1df-26d92628f523?api-version=2023-02-01-preview",
+      "file": "table-received-nothing.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. Installed by the script: abstract-sentinel inplace content install --items table-received-nothing, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "55524617-ba1e-57dd-b1df-26d92628f523",
+      "enabledByDefault": false,
+      "settings": {
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "table-received-nothing-metadata",
+      "key": "table-received-nothing",
+      "kind": "metadata",
+      "label": "Abstract Security - Table received nothing (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-55524617-ba1e-57dd-b1df-26d92628f523?api-version=2023-04-01-preview",
+      "file": "table-received-nothing.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Table received nothing to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items table-received-nothing-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "stored-twice-template",
+      "key": "stored-twice",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Event stored in two tables (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-3abf8429-d62d-5147-bfc6-88420c0fb37c?api-version=2023-04-01-preview",
+      "file": "stored-twice.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Event stored in two tables in Content hub. Installed by the script: abstract-sentinel inplace content install --items stored-twice-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "stored-twice",
+      "key": "stored-twice",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Event stored in two tables",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/3abf8429-d62d-5147-bfc6-88420c0fb37c?api-version=2023-02-01-preview",
+      "file": "stored-twice.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. Installed by the script: abstract-sentinel inplace content install --items stored-twice, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "3abf8429-d62d-5147-bfc6-88420c0fb37c",
+      "enabledByDefault": false,
+      "settings": {
+        "minEvents": {
+          "type": "int",
+          "default": 1,
+          "description": "How many events stored twice in an hour raise an alert.",
+          "min": 1,
+          "max": 100000
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "stored-twice-metadata",
+      "key": "stored-twice",
+      "kind": "metadata",
+      "label": "Abstract Security - Event stored in two tables (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-3abf8429-d62d-5147-bfc6-88420c0fb37c?api-version=2023-04-01-preview",
+      "file": "stored-twice.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Event stored in two tables to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items stored-twice-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-lag-template",
+      "key": "finding-lag",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Finding lag above threshold (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-ff99ebc5-d373-5a1b-8794-50292846aa2a?api-version=2023-04-01-preview",
+      "file": "finding-lag.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Finding lag above threshold in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-lag-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-lag",
+      "key": "finding-lag",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Finding lag above threshold",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/ff99ebc5-d373-5a1b-8794-50292846aa2a?api-version=2023-02-01-preview",
+      "file": "finding-lag.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies sources (the finding's dataset) whose Abstract findings reached the workspace late in the last hour: the 95th percentile of ingestion time minus the finding's time is above maxLagMinutes (60 by default), over at least minFindings findings. Installed by the script: abstract-sentinel inplace content install --items finding-lag, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "ff99ebc5-d373-5a1b-8794-50292846aa2a",
+      "enabledByDefault": false,
+      "settings": {
+        "maxLagMinutes": {
+          "type": "int",
+          "default": 60,
+          "description": "How many minutes late (95th percentile) findings from one source may arrive before the rule reports it.",
+          "min": 5,
+          "max": 2820
+        },
+        "minFindings": {
+          "type": "int",
+          "default": 5,
+          "description": "How many findings from a source in the hour the percentile needs.",
+          "min": 1,
+          "max": 100000
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Medium",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "finding-lag-metadata",
+      "key": "finding-lag",
+      "kind": "metadata",
+      "label": "Abstract Security - Finding lag above threshold (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-ff99ebc5-d373-5a1b-8794-50292846aa2a?api-version=2023-04-01-preview",
+      "file": "finding-lag.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Finding lag above threshold to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-lag-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-no-entity-template",
+      "key": "finding-no-entity",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Findings with no entity (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-b775509c-d3e4-53a3-87df-2fecdd3fe4bc?api-version=2023-04-01-preview",
+      "file": "finding-no-entity.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Findings with no entity in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-no-entity-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "finding-no-entity",
+      "key": "finding-no-entity",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - Findings with no entity",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/b775509c-d3e4-53a3-87df-2fecdd3fe4bc?api-version=2023-02-01-preview",
+      "file": "finding-no-entity.analyticsRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Installed by the script: abstract-sentinel inplace content install --items finding-no-entity, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc",
+      "enabledByDefault": false,
+      "settings": {
+        "minFindings": {
+          "type": "int",
+          "default": 10,
+          "description": "How many findings of a rule and source in a day the share needs.",
+          "min": 1,
+          "max": 100000
+        },
+        "minNoEntityPct": {
+          "type": "int",
+          "default": 50,
+          "description": "The share of findings with no account, host or IP, in percent, that raises an alert.",
+          "min": 1,
+          "max": 100
+        },
+        "severity": {
+          "type": "severity",
+          "default": "Low",
+          "description": "The severity of the alerts the rule raises.",
+          "allowed": [
+            "Informational",
+            "Low",
+            "Medium",
+            "High"
+          ]
+        }
+      }
+    },
+    {
+      "id": "finding-no-entity-metadata",
+      "key": "finding-no-entity",
+      "kind": "metadata",
+      "label": "Abstract Security - Findings with no entity (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-b775509c-d3e4-53a3-87df-2fecdd3fe4bc?api-version=2023-04-01-preview",
+      "file": "finding-no-entity.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Findings with no entity to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items finding-no-entity-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "high-or-critical-template",
+      "key": "high-or-critical",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - High or critical finding (Abstract table) (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-c0543ccb-b53d-5e56-917f-9210def2c413?api-version=2023-04-01-preview",
+      "file": "high-or-critical.contentTemplate.json",
+      "default": false,
+      "direct": true,
+      "why": "Lists Abstract Security - High or critical finding (Abstract table) in Content hub. The template installs it too; abstract-sentinel inplace content install --items high-or-critical-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "high-or-critical",
+      "key": "high-or-critical",
+      "kind": "analyticsRule",
+      "label": "Abstract Security - High or critical finding (Abstract table)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/alertRules/c0543ccb-b53d-5e56-917f-9210def2c413?api-version=2023-02-01-preview",
+      "file": "high-or-critical.analyticsRule.json",
+      "default": false,
+      "direct": true,
+      "why": "Identifies Abstract findings of high or critical severity stored in AbstractEventLogs_CL, the rows whose ACS type is finding. The template installs it too; abstract-sentinel inplace content install --items high-or-critical puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "c0543ccb-b53d-5e56-917f-9210def2c413",
+      "enabledByDefault": false
+    },
+    {
+      "id": "high-or-critical-metadata",
+      "key": "high-or-critical",
+      "kind": "metadata",
+      "label": "Abstract Security - High or critical finding (Abstract table) (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AnalyticsRule-c0543ccb-b53d-5e56-917f-9210def2c413?api-version=2023-04-01-preview",
+      "file": "high-or-critical.metadata.json",
+      "default": false,
+      "direct": true,
+      "why": "Ties Abstract Security - High or critical finding (Abstract table) to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items high-or-critical-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-finding-raw-events-template",
+      "key": "hunt-finding-raw-events",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Raw events behind each finding (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97?api-version=2023-04-01-preview",
+      "file": "hunt-finding-raw-events.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Raw events behind each finding in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-raw-events-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-finding-raw-events",
+      "key": "hunt-finding-raw-events",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Raw events behind each finding",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_FindingRawEvents?api-version=2022-10-01",
+      "file": "hunt-finding-raw-events.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-raw-events, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97",
+      "settings": {
+        "lookbackHours": {
+          "type": "int",
+          "default": 24,
+          "description": "How many hours of findings and events the query reads.",
+          "min": 1,
+          "max": 720
+        }
+      }
+    },
+    {
+      "id": "hunt-finding-raw-events-metadata",
+      "key": "hunt-finding-raw-events",
+      "kind": "metadata",
+      "label": "Abstract Security - Raw events behind each finding (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-c2fcedeb-dfb5-5b74-8e77-d0dfaed63b97?api-version=2023-04-01-preview",
+      "file": "hunt-finding-raw-events.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Raw events behind each finding to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-raw-events-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-findings-by-technique-template",
+      "key": "hunt-findings-by-technique",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Findings by MITRE technique (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-6a92d4d9-ec34-5d39-b369-fb92040dbba7?api-version=2023-04-01-preview",
+      "file": "hunt-findings-by-technique.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Findings by MITRE technique in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-findings-by-technique-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-findings-by-technique",
+      "key": "hunt-findings-by-technique",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Findings by MITRE technique",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_FindingsByTechnique?api-version=2022-10-01",
+      "file": "hunt-findings-by-technique.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies the MITRE ATT&CK techniques of Abstract findings over the last 7 days, with the tactics, findings, rules, accounts and hosts behind each. Installed by the script: abstract-sentinel inplace content install --items hunt-findings-by-technique, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "6a92d4d9-ec34-5d39-b369-fb92040dbba7",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days of findings the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-findings-by-technique-metadata",
+      "key": "hunt-findings-by-technique",
+      "kind": "metadata",
+      "label": "Abstract Security - Findings by MITRE technique (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-6a92d4d9-ec34-5d39-b369-fb92040dbba7?api-version=2023-04-01-preview",
+      "file": "hunt-findings-by-technique.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Findings by MITRE technique to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-findings-by-technique-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-verdict-outcomes-template",
+      "key": "hunt-verdict-outcomes",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Incidents by ASTRO verdict (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-fafbc199-7b90-5dbd-a489-f2b039eb3c85?api-version=2023-04-01-preview",
+      "file": "hunt-verdict-outcomes.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Incidents by ASTRO verdict in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-outcomes-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-verdict-outcomes",
+      "key": "hunt-verdict-outcomes",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Incidents by ASTRO verdict",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_VerdictOutcomes?api-version=2022-10-01",
+      "file": "hunt-verdict-outcomes.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies incidents that the ASTRO Verdict playbook labelled in the last 7 days, with their verdict, status, severity, owner and classification. Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-outcomes, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "fafbc199-7b90-5dbd-a489-f2b039eb3c85",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days of incidents the query reads.",
+          "min": 1,
+          "max": 90
+        },
+        "verdicts": {
+          "type": "list",
+          "default": [],
+          "description": "The ASTRO verdicts the query lists, for example [\"True-Positive Malicious\", \"MALICIOUS\", \"Suspicious\", \"SUSPICIOUS\"]. Empty lists every verdict."
+        }
+      }
+    },
+    {
+      "id": "hunt-verdict-outcomes-metadata",
+      "key": "hunt-verdict-outcomes",
+      "kind": "metadata",
+      "label": "Abstract Security - Incidents by ASTRO verdict (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-fafbc199-7b90-5dbd-a489-f2b039eb3c85?api-version=2023-04-01-preview",
+      "file": "hunt-verdict-outcomes.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Incidents by ASTRO verdict to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-outcomes-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-tune-actions-template",
+      "key": "hunt-tune-actions",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Closed and tuned findings and what followed (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-e264ee81-b683-5eeb-b2ab-76a88e5833ba?api-version=2023-04-01-preview",
+      "file": "hunt-tune-actions.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Closed and tuned findings and what followed in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-tune-actions-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-tune-actions",
+      "key": "hunt-tune-actions",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Closed and tuned findings and what followed",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_TuneActions?api-version=2022-10-01",
+      "file": "hunt-tune-actions.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies incidents closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 30 days, with what they closed (the Abstract rule and entity of their findings, or the source address of their alerts) and how many findings or alerts of it arrived before and after. Installed by the script: abstract-sentinel inplace content install --items hunt-tune-actions, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "e264ee81-b683-5eeb-b2ab-76a88e5833ba",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 30,
+          "description": "How many days of incidents, alerts and findings the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-tune-actions-metadata",
+      "key": "hunt-tune-actions",
+      "kind": "metadata",
+      "label": "Abstract Security - Closed and tuned findings and what followed (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-e264ee81-b683-5eeb-b2ab-76a88e5833ba?api-version=2023-04-01-preview",
+      "file": "hunt-tune-actions.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Closed and tuned findings and what followed to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-tune-actions-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-table-health-template",
+      "key": "hunt-table-health",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Rows and errors per table (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-a8f6eff6-1104-5cbc-adca-d3dc0704ab5c?api-version=2023-04-01-preview",
+      "file": "hunt-table-health.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Rows and errors per table in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-table-health-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-table-health",
+      "key": "hunt-table-health",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Rows and errors per table",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_TableHealth?api-version=2022-10-01",
+      "file": "hunt-table-health.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies, per table, the Abstract rows stored, the last arrival and the sources in the last 24 hours, with the ingestion errors Azure logged for each stream. Installed by the script: abstract-sentinel inplace content install --items hunt-table-health, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "a8f6eff6-1104-5cbc-adca-d3dc0704ab5c",
+      "settings": {
+        "lookbackHours": {
+          "type": "int",
+          "default": 24,
+          "description": "How many hours the query reads.",
+          "min": 1,
+          "max": 720
+        }
+      }
+    },
+    {
+      "id": "hunt-table-health-metadata",
+      "key": "hunt-table-health",
+      "kind": "metadata",
+      "label": "Abstract Security - Rows and errors per table (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-a8f6eff6-1104-5cbc-adca-d3dc0704ab5c?api-version=2023-04-01-preview",
+      "file": "hunt-table-health.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Rows and errors per table to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-table-health-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-sources-only-in-abstract-table-template",
+      "key": "hunt-sources-only-in-abstract-table",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Sources stored only in the Abstract table (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-c787d922-ea2c-587f-9fb4-faa4c898a4fd?api-version=2023-04-01-preview",
+      "file": "hunt-sources-only-in-abstract-table.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Sources stored only in the Abstract table in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-sources-only-in-abstract-table-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-sources-only-in-abstract-table",
+      "key": "hunt-sources-only-in-abstract-table",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Sources stored only in the Abstract table",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_SourcesOnlyInAbstractTable?api-version=2022-10-01",
+      "file": "hunt-sources-only-in-abstract-table.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies sources whose Abstract events in the last day (lookbackDays) were stored in AbstractEventLogs_CL and nowhere else, with the ASIM table their event category points to. The template installs it too; abstract-sentinel inplace content install --items hunt-sources-only-in-abstract-table puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "c787d922-ea2c-587f-9fb4-faa4c898a4fd",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 1,
+          "description": "How many days of rows the query reads.",
+          "min": 1,
+          "max": 30
+        }
+      }
+    },
+    {
+      "id": "hunt-sources-only-in-abstract-table-metadata",
+      "key": "hunt-sources-only-in-abstract-table",
+      "kind": "metadata",
+      "label": "Abstract Security - Sources stored only in the Abstract table (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-c787d922-ea2c-587f-9fb4-faa4c898a4fd?api-version=2023-04-01-preview",
+      "file": "hunt-sources-only-in-abstract-table.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Sources stored only in the Abstract table to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-sources-only-in-abstract-table-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-finding-funnel-template",
+      "key": "hunt-finding-funnel",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Finding funnel per Abstract rule (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-3a842112-56c5-5344-96cd-26e652490efe?api-version=2023-04-01-preview",
+      "file": "hunt-finding-funnel.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Finding funnel per Abstract rule in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-funnel-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-finding-funnel",
+      "key": "hunt-finding-funnel",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Finding funnel per Abstract rule",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_FindingFunnel?api-version=2022-10-01",
+      "file": "hunt-finding-funnel.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies, per Abstract rule over the last 7 days, how many findings reached each step of the hand-off to the SOC: stored, raised as an alert, held by an incident, labelled with an ASTRO verdict, and closed. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-funnel, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "3a842112-56c5-5344-96cd-26e652490efe",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days of findings, alerts and incidents the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-finding-funnel-metadata",
+      "key": "hunt-finding-funnel",
+      "kind": "metadata",
+      "label": "Abstract Security - Finding funnel per Abstract rule (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-3a842112-56c5-5344-96cd-26e652490efe?api-version=2023-04-01-preview",
+      "file": "hunt-finding-funnel.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Finding funnel per Abstract rule to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-finding-funnel-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-verdict-quality-template",
+      "key": "hunt-verdict-quality",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - ASTRO verdict against the analyst's classification (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-6e1737ff-055f-51c5-9913-779315be9dfc?api-version=2023-04-01-preview",
+      "file": "hunt-verdict-quality.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - ASTRO verdict against the analyst's classification in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-quality-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-verdict-quality",
+      "key": "hunt-verdict-quality",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - ASTRO verdict against the analyst's classification",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_VerdictQuality?api-version=2022-10-01",
+      "file": "hunt-verdict-quality.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies, per ASTRO verdict and the classification analysts closed the incident with, how many incidents there were in the last 30 days and how many minutes the verdict took (median and 95th percentile). Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-quality, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "6e1737ff-055f-51c5-9913-779315be9dfc",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 30,
+          "description": "How many days of incidents the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-verdict-quality-metadata",
+      "key": "hunt-verdict-quality",
+      "kind": "metadata",
+      "label": "Abstract Security - ASTRO verdict against the analyst's classification (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-6e1737ff-055f-51c5-9913-779315be9dfc?api-version=2023-04-01-preview",
+      "file": "hunt-verdict-quality.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - ASTRO verdict against the analyst's classification to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-verdict-quality-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-related-not-stored-template",
+      "key": "hunt-related-not-stored",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Findings whose related events are not stored (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-40811840-5967-51c9-abe2-41490e70bdf5?api-version=2023-04-01-preview",
+      "file": "hunt-related-not-stored.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Findings whose related events are not stored in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-related-not-stored-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-related-not-stored",
+      "key": "hunt-related-not-stored",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Findings whose related events are not stored",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_RelatedNotStored?api-version=2022-10-01",
+      "file": "hunt-related-not-stored.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies Abstract rules and sources whose findings of the last 24 hours have related events that are not stored in the workspace, with the count and share missing. Installed by the script: abstract-sentinel inplace content install --items hunt-related-not-stored, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "40811840-5967-51c9-abe2-41490e70bdf5",
+      "settings": {
+        "lookbackHours": {
+          "type": "int",
+          "default": 24,
+          "description": "How many hours of findings the query reads.",
+          "min": 1,
+          "max": 720
+        }
+      }
+    },
+    {
+      "id": "hunt-related-not-stored-metadata",
+      "key": "hunt-related-not-stored",
+      "kind": "metadata",
+      "label": "Abstract Security - Findings whose related events are not stored (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-40811840-5967-51c9-abe2-41490e70bdf5?api-version=2023-04-01-preview",
+      "file": "hunt-related-not-stored.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Findings whose related events are not stored to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-related-not-stored-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-billed-per-source-template",
+      "key": "hunt-billed-per-source",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Billed size per Abstract source (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-ab1319ab-ad1a-57ad-b4a9-0d00fe7a319f?api-version=2023-04-01-preview",
+      "file": "hunt-billed-per-source.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Billed size per Abstract source in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-billed-per-source-template, or --items defaults.",
+      "part": "template",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-billed-per-source",
+      "key": "hunt-billed-per-source",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Billed size per Abstract source",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_BilledPerSource?api-version=2022-10-01",
+      "file": "hunt-billed-per-source.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies, per Abstract source (vendor and product) and table over the last 7 days, the rows stored, the raw events they represent and their billed size from _BilledSize, with each source's share of the Abstract total. Installed by the script: abstract-sentinel inplace content install --items hunt-billed-per-source, or --items defaults.",
+      "part": "resource",
+      "delivery": "script",
+      "contentId": "ab1319ab-ad1a-57ad-b4a9-0d00fe7a319f",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days of rows the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-billed-per-source-metadata",
+      "key": "hunt-billed-per-source",
+      "kind": "metadata",
+      "label": "Abstract Security - Billed size per Abstract source (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-ab1319ab-ad1a-57ad-b4a9-0d00fe7a319f?api-version=2023-04-01-preview",
+      "file": "hunt-billed-per-source.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Billed size per Abstract source to the solution in Content hub. Installed by the script: abstract-sentinel inplace content install --items hunt-billed-per-source-metadata, or --items defaults.",
+      "part": "metadata",
+      "delivery": "script"
+    },
+    {
+      "id": "hunt-high-risk-identities-template",
+      "key": "hunt-high-risk-identities",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Accounts and hosts with the most finding risk (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-880d9fb9-9f9a-532c-b9a2-78ebb936f374?api-version=2023-04-01-preview",
+      "file": "hunt-high-risk-identities.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Accounts and hosts with the most finding risk in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-high-risk-identities-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-high-risk-identities",
+      "key": "hunt-high-risk-identities",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Accounts and hosts with the most finding risk",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_HighRiskIdentities?api-version=2022-10-01",
+      "file": "hunt-high-risk-identities.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies accounts and hosts ranked by the severity of the Abstract findings on them over the last 7 days, the sum of each finding's severity rank, when findings from at least two sources (the finding's dataset) name them. The template installs it too; abstract-sentinel inplace content install --items hunt-high-risk-identities puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 7,
+          "description": "How many days of findings the query reads.",
+          "min": 1,
+          "max": 90
+        },
+        "minRisk": {
+          "type": "int",
+          "default": 10,
+          "description": "The lowest summed finding severity (Informational 0 to High 3 per finding) listed.",
+          "min": 1,
+          "max": 100000
+        },
+        "minSources": {
+          "type": "int",
+          "default": 2,
+          "description": "How many different Abstract sources must report findings on the account or host.",
+          "min": 1,
+          "max": 10
+        }
+      }
+    },
+    {
+      "id": "hunt-high-risk-identities-metadata",
+      "key": "hunt-high-risk-identities",
+      "kind": "metadata",
+      "label": "Abstract Security - Accounts and hosts with the most finding risk (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-880d9fb9-9f9a-532c-b9a2-78ebb936f374?api-version=2023-04-01-preview",
+      "file": "hunt-high-risk-identities.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Accounts and hosts with the most finding risk to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-high-risk-identities-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-daily-value-template",
+      "key": "hunt-daily-value",
+      "kind": "contentTemplate",
+      "label": "Abstract Security - Daily volume and findings summary (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/hq-c2d3e4f5-6071-5b8c-9d0e-1f2a3b4c5d6e?api-version=2023-04-01-preview",
+      "file": "hunt-daily-value.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security - Daily volume and findings summary in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-daily-value-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "hunt-daily-value",
+      "key": "hunt-daily-value",
+      "kind": "huntingQuery",
+      "label": "Abstract Security - Daily volume and findings summary",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/savedSearches/Abstract_DailyValueSummary?api-version=2022-10-01",
+      "file": "hunt-daily-value.huntingQuery.json",
+      "default": true,
+      "direct": true,
+      "why": "Identifies, per day over the last 30 days, the Abstract rows stored, the raw events they represent, their billed size, the Abstract findings in ASimAlertEventLogs (all and High) and the incidents created with the Abstract Security label. The template installs it too; abstract-sentinel inplace content install --items hunt-daily-value puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "settings": {
+        "lookbackDays": {
+          "type": "int",
+          "default": 30,
+          "description": "How many days the query reads.",
+          "min": 1,
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "hunt-daily-value-metadata",
+      "key": "hunt-daily-value",
+      "kind": "metadata",
+      "label": "Abstract Security - Daily volume and findings summary (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/HuntingQuery-c2d3e4f5-6071-5b8c-9d0e-1f2a3b4c5d6e?api-version=2023-04-01-preview",
+      "file": "hunt-daily-value.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Daily volume and findings summary to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items hunt-daily-value-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-operations-template",
+      "key": "workbook-operations",
+      "kind": "contentTemplate",
+      "label": "Abstract Security for Microsoft Sentinel: Operations (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/wb-8035733e-31c0-5561-b0b0-121fafff0c54?api-version=2023-04-01-preview",
+      "file": "workbook-operations.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security for Microsoft Sentinel: Operations in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-operations-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-operations",
+      "key": "workbook-operations",
+      "kind": "workbook",
+      "label": "Abstract Security for Microsoft Sentinel: Operations",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Insights/workbooks/{workbookOperations}?api-version=2022-04-01",
+      "file": "workbook-operations.workbook.json",
+      "default": true,
+      "direct": true,
+      "why": "Workbook on whether Abstract data is arriving and healthy: ingestion delay, Data Collection Rule errors, connector, rule and playbook health, and the Abstract destination. The template installs it too; abstract-sentinel inplace content install --items workbook-operations puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-operations-metadata",
+      "key": "workbook-operations",
+      "kind": "metadata",
+      "label": "Abstract Security for Microsoft Sentinel: Operations (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/Workbook-8035733e-31c0-5561-b0b0-121fafff0c54?api-version=2023-04-01-preview",
+      "file": "workbook-operations.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security for Microsoft Sentinel: Operations to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-operations-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-detection-template",
+      "key": "workbook-detection",
+      "kind": "contentTemplate",
+      "label": "Abstract Security for Microsoft Sentinel: Detection & Response (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/wb-92def374-f80c-5711-8a69-b6f73b6e486e?api-version=2023-04-01-preview",
+      "file": "workbook-detection.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security for Microsoft Sentinel: Detection & Response in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-detection-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-detection",
+      "key": "workbook-detection",
+      "kind": "workbook",
+      "label": "Abstract Security for Microsoft Sentinel: Detection & Response",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Insights/workbooks/{workbookDetection}?api-version=2022-04-01",
+      "file": "workbook-detection.workbook.json",
+      "default": true,
+      "direct": true,
+      "why": "Workbook on detection and response over Abstract data: rules with MITRE ATT&CK, firing, silent and noisy rules, MTTD and MTTR, automation and ASIM use. The template installs it too; abstract-sentinel inplace content install --items workbook-detection puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-detection-metadata",
+      "key": "workbook-detection",
+      "kind": "metadata",
+      "label": "Abstract Security for Microsoft Sentinel: Detection & Response (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/Workbook-92def374-f80c-5711-8a69-b6f73b6e486e?api-version=2023-04-01-preview",
+      "file": "workbook-detection.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security for Microsoft Sentinel: Detection & Response to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-detection-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-cost-template",
+      "key": "workbook-cost",
+      "kind": "contentTemplate",
+      "label": "Abstract Security for Microsoft Sentinel: Cost & Value (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/wb-e6ac7df5-deb4-5021-bcfa-4407638d801c?api-version=2023-04-01-preview",
+      "file": "workbook-cost.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security for Microsoft Sentinel: Cost & Value in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-cost-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-cost",
+      "key": "workbook-cost",
+      "kind": "workbook",
+      "label": "Abstract Security for Microsoft Sentinel: Cost & Value",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Insights/workbooks/{workbookCost}?api-version=2022-04-01",
+      "file": "workbook-cost.workbook.json",
+      "default": true,
+      "direct": true,
+      "why": "Workbook on cost and value: billable volume, table plans and retention, duplicate data, commitment tiers, routing options, scenarios and a comparison of Abstract and Sentinel. The template installs it too; abstract-sentinel inplace content install --items workbook-cost puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-cost-metadata",
+      "key": "workbook-cost",
+      "kind": "metadata",
+      "label": "Abstract Security for Microsoft Sentinel: Cost & Value (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/Workbook-e6ac7df5-deb4-5021-bcfa-4407638d801c?api-version=2023-04-01-preview",
+      "file": "workbook-cost.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security for Microsoft Sentinel: Cost & Value to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-cost-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-assessment-template",
+      "key": "workbook-assessment",
+      "kind": "contentTemplate",
+      "label": "Abstract Security for Microsoft Sentinel: Discovery & Assessment (Content hub template)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/wb-59e94ace-6acd-5732-a851-b59b4736b6f0?api-version=2023-04-01-preview",
+      "file": "workbook-assessment.contentTemplate.json",
+      "default": true,
+      "direct": true,
+      "why": "Lists Abstract Security for Microsoft Sentinel: Discovery & Assessment in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-assessment-template puts this version in place.",
+      "part": "template",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-assessment",
+      "key": "workbook-assessment",
+      "kind": "workbook",
+      "label": "Abstract Security for Microsoft Sentinel: Discovery & Assessment",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Insights/workbooks/{workbookAssessment}?api-version=2022-04-01",
+      "file": "workbook-assessment.workbook.json",
+      "default": true,
+      "direct": true,
+      "why": "Workbook that assesses a Sentinel workspace: inventory, a SOC scorecard and portability. The template installs it too; abstract-sentinel inplace content install --items workbook-assessment puts this version in place.",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "workbook-assessment-metadata",
+      "key": "workbook-assessment",
+      "kind": "metadata",
+      "label": "Abstract Security for Microsoft Sentinel: Discovery & Assessment (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/Workbook-59e94ace-6acd-5732-a851-b59b4736b6f0?api-version=2023-04-01-preview",
+      "file": "workbook-assessment.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security for Microsoft Sentinel: Discovery & Assessment to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items workbook-assessment-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "automation-label",
+      "key": "automation-label",
+      "kind": "automationRule",
+      "label": "Abstract Security - Label Abstract incidents",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f?api-version=2023-02-01-preview",
+      "file": "automation-label.automationRule.json",
+      "default": true,
+      "direct": true,
+      "why": "Adds the label Abstract Security to new incidents from the Abstract threat rules. The template installs it too; abstract-sentinel inplace content install --items automation-label puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f"
+    },
+    {
+      "id": "automation-label-metadata",
+      "key": "automation-label",
+      "kind": "metadata",
+      "label": "Abstract Security - Label Abstract incidents (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AutomationRule-d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f?api-version=2023-04-01-preview",
+      "file": "automation-label.metadata.json",
+      "default": true,
+      "direct": true,
+      "why": "Ties Abstract Security - Label Abstract incidents to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items automation-label-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "automation-verdict",
+      "key": "automation-verdict",
+      "kind": "automationRule",
+      "label": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80?api-version=2023-02-01-preview",
+      "file": "automation-verdict.automationRule.json",
+      "default": false,
+      "direct": true,
+      "why": "Runs the ASTRO Verdict playbook on new incidents from the Abstract threat rules. It needs the Abstract-Verdict playbook, which the template installs, and Microsoft Sentinel Automation Contributor for Azure Security Insights on the playbook's resource group. Off by default, as the template's deployPlaybookAutomationRules is. The template installs it too; abstract-sentinel inplace content install --items automation-verdict puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80",
+      "needs": "playbook-verdict"
+    },
+    {
+      "id": "automation-verdict-metadata",
+      "key": "automation-verdict",
+      "kind": "metadata",
+      "label": "Abstract Security - Run ASTRO Verdict on Abstract incidents (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AutomationRule-e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80?api-version=2023-04-01-preview",
+      "file": "automation-verdict.metadata.json",
+      "default": false,
+      "direct": true,
+      "why": "Ties Abstract Security - Run ASTRO Verdict on Abstract incidents to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items automation-verdict-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "automation-tune",
+      "key": "automation-tune",
+      "kind": "automationRule",
+      "label": "Abstract Security - Tune at source on closed Abstract incidents",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/automationRules/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091?api-version=2023-02-01-preview",
+      "file": "automation-tune.automationRule.json",
+      "default": false,
+      "direct": true,
+      "why": "Runs the Tune at Source playbook on closed incidents from the Abstract rules that carry a source address. It needs the Abstract-Tune-At-Source playbook, which the template installs, and Microsoft Sentinel Automation Contributor for Azure Security Insights on the playbook's resource group. Off by default, as the template's deployPlaybookAutomationRules is. The template installs it too; abstract-sentinel inplace content install --items automation-tune puts this version in place.",
+      "part": "resource",
+      "delivery": "template",
+      "contentId": "f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091",
+      "needs": "playbook-tune"
+    },
+    {
+      "id": "automation-tune-metadata",
+      "key": "automation-tune",
+      "kind": "metadata",
+      "label": "Abstract Security - Tune at source on closed Abstract incidents (Content hub record)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/metadata/AutomationRule-f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091?api-version=2023-04-01-preview",
+      "file": "automation-tune.metadata.json",
+      "default": false,
+      "direct": true,
+      "why": "Ties Abstract Security - Tune at source on closed Abstract incidents to the solution in Content hub. The template installs it too; abstract-sentinel inplace content install --items automation-tune-metadata puts this version in place.",
+      "part": "metadata",
+      "delivery": "template"
+    },
+    {
+      "id": "playbook-enrich",
+      "key": "playbook-enrich",
+      "kind": "playbook",
+      "label": "Abstract-Enrich-Incident playbook",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Logic/workflows/Abstract-Enrich-Incident?api-version=2019-05-01",
+      "default": true,
+      "direct": false,
+      "why": "Logic App that adds Abstract context to an incident.",
+      "reason": "a nested deployment with its own template, connections and role grants; install it with the template",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "playbook-verdict",
+      "key": "playbook-verdict",
+      "kind": "playbook",
+      "label": "Abstract-Verdict playbook",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Logic/workflows/Abstract-Verdict?api-version=2019-05-01",
+      "default": true,
+      "direct": false,
+      "why": "Logic App that asks Abstract's ASTRO for a verdict on an incident.",
+      "reason": "a nested deployment with its own template, connections and role grants; install it with the template",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "playbook-tune",
+      "key": "playbook-tune",
+      "kind": "playbook",
+      "label": "Abstract-Tune-At-Source playbook",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Logic/workflows/Abstract-Tune-At-Source?api-version=2019-05-01",
+      "default": true,
+      "direct": false,
+      "why": "Logic App that tunes a noisy source in Abstract.",
+      "reason": "a nested deployment with its own template, connections and role grants; install it with the template",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "playbook-connector",
+      "key": "playbook-connector",
+      "kind": "logicAppsCustomConnector",
+      "label": "Abstract-Security-API connector for Logic Apps",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Web/customApis/Abstract-Security-API?api-version=2016-06-01",
+      "default": true,
+      "direct": false,
+      "why": "Logic Apps custom connector for the Abstract Security API, which the three playbooks call.",
+      "reason": "a nested deployment with its own template, connections and role grants; install it with the template",
+      "part": "resource",
+      "delivery": "template"
+    },
+    {
+      "id": "api-connector",
+      "key": "api-connector",
+      "kind": "dataConnector",
+      "label": "Abstract Security (API connector)",
+      "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/tables/AbstractInsights_CL?api-version=2025-07-01",
+      "default": true,
+      "direct": false,
+      "why": "Data connector page for events Abstract Security delivers to Microsoft Sentinel.",
+      "reason": "a nested deployment with its own template, connections and role grants; install it with the template",
+      "part": "resource",
+      "delivery": "template"
+    }
+  ]
+}

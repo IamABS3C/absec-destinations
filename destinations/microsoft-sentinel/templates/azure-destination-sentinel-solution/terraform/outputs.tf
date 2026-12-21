@@ -97,3 +97,8 @@ output "abstractCommands" {
   description = "The get-abstract-settings.sh and connect-abstract.sh commands for this deployment."
   value       = local.outputs["abstractCommands"]
 }
+
+output "checkForUpdates" {
+  description = "The template release and its tag, the abstract-sentinel command that lists updates, where its one-line install is when it is not installed (the guide for the release tag), and why changes after the initial deployment go through abstract-sentinel."
+  value       = local.outputs["checkForUpdates"]
+}

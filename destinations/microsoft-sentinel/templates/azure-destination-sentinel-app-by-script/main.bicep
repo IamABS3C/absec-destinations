@@ -27,12 +27,13 @@
 //  PREREQUISITES (cannot be bootstrapped inside ARM)
 //    * A USER-ASSIGNED MANAGED IDENTITY for the provisioning script. Tenant
 //      bootstrap must grant it the Microsoft Graph application permission
-//      Application.ReadWrite.All with admin consent by a Global Administrator,
-//      once per tenant. This template only creates an app, its service principal
-//      and a client secret, so it does not need AppRoleAssignment.ReadWrite.All.
-//      Application.ReadWrite.All can add credentials to ANY app in the tenant, so
-//      treat this identity as tier-0: keep it in a resource group only admins can
-//      write to, and remove its Graph permission (or delete it) after onboarding.
+//      Application.ReadWrite.OwnedBy with admin consent by a Global
+//      Administrator, once per tenant. It lets the identity create an app and its
+//      service principal and manage only the apps it owns (security review H4);
+//      this template does not need AppRoleAssignment.ReadWrite.All. An existing
+//      app is reused only when its appId is the one the vault secret records.
+//      Keep the identity in a resource group only admins can write to, and remove
+//      its Graph permission (or delete it) after onboarding.
 //      For production, the standard sentinel-destination template with an app you
 //      create yourself avoids a standing privileged identity entirely.
 //    * The deploying principal needs Owner (or Contributor + User Access
@@ -59,7 +60,7 @@ param tagsByResource object = {}
 // ---------------------------------------------------------------------------
 // Identity that runs the app-registration script (PREREQUISITE - see header)
 // ---------------------------------------------------------------------------
-@description('Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it Microsoft Graph Application.ReadWrite.All with admin consent; this template does not use AppRoleAssignment.ReadWrite.All.')
+@description('Resource ID of the user-assigned provisioning identity. Tenant bootstrap must grant it Microsoft Graph Application.ReadWrite.OwnedBy with admin consent; this template does not use AppRoleAssignment.ReadWrite.All.')
 param managedIdentityResourceId string
 
 @description('Display name for the Entra app registration created for Abstract.')

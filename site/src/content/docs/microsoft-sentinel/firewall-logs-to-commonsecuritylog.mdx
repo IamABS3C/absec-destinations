@@ -1,0 +1,1036 @@
+---
+title: Firewall logs to CommonSecurityLog
+description: Assess an installed Abstract Sentinel solution and move Fortinet and Palo Alto logs into CommonSecurityLog with abstract-sentinel, or by hand in the Azure portal, without running the template.
+---
+
+:::note
+This page describes `abstract-sentinel` 1.3.0, the released installer. An install of 1.2.2 or earlier has no `assess` and no `inplace` command: run `abstract-sentinel update` to get 1.3.0.
+:::
+
+## Who this is for and what changes
+
+This page is for the administrator of a workspace where the Abstract Sentinel solution is already deployed and the template cannot be run again.
+
+On an install without the template's CommonSecurityLog vendor options, Fortinet and Palo Alto records land in `AbstractEventLogs_CL` and in the ASIM tables, such as `ASimNetworkSessionLogs`, `ASimAuditEventLogs` and `ASimWebSessionLogs`. After the change on this page they land in Microsoft's `CommonSecurityLog` table, in the columns Microsoft's Fortinet and Palo Alto content reads. Nothing changes in Abstract, and no template or deployment runs: the change is an edit of one Data Collection Rule.
+
+Each record is still stored once:
+
+- **What the tool does.** Apply adds one dataflow per route, and puts one exclusion line in front of every other dataflow that reads the Abstract stream, so a record a route takes stops going to the other tables. It then reads the rule back and compares it with the plan. Verify counts rows of the moved sources that still reach the old tables, beside a control count of all rows there.
+- **What the lab measured.** In the 1.3.0 lab run on 20 December 2026, 595 events were sent through a rule with these routes and three more applied. All 595 landed, each in one table: 399 in `CommonSecurityLog`, 144 in `Syslog` and 52 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 399 on a deliberate duplicate), 0 landed in the wrong table, and the 595 events left 0 rows in `DCRLogErrors`. FortiGate was 12 of 12 and Palo Alto 10 of 10 (5 PAN-OS syslog, 5 CEF) in `CommonSecurityLog`. This is a lab measurement, not a measurement of your workspace.
+- **What the second lab run measured.** On 21 December 2026 the same 595 events were sent through a rule holding the template's `asa`, `cef` and `fortigate` routes and this tool's `sonicwall`, `syslog-vendors` and `findings`. All 595 landed, each in one table: 294 in `CommonSecurityLog`, 144 in `Syslog` and 157 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 294 on a deliberate duplicate), 0 landed in the wrong table and `DCRLogErrors` stayed empty. FortiGate was 12 of 12 in `CommonSecurityLog`, through the template's own route, and Palo Alto CEF was 5 of 5 there. The 5 PAN-OS syslog events stayed in `AbstractEventLogs_CL`, because that rule had no `palo-syslog` route.
+- **Palo Alto needs the route for its format.** PAN-OS syslog (the CSV format) moves with `palo-syslog`, and Palo Alto CEF moves with `cef`. A rule with one and not the other moves that format alone. The commands on this page name both.
+- **What the re-run measured.** Later on 21 December 2026 the corrected build ran against a rule deployed with ASIM dataflows and no CommonSecurityLog route, under an account holding Monitoring Contributor on the rule, the workspace and the endpoint and nothing else. Apply added the three routes below. The same 595 events, sent 12 minutes later, all landed, each once. The 14 events the three routes take (FortiGate traffic 4, PAN-OS syslog 5, Palo Alto CEF 5) were in `CommonSecurityLog` and in no other table; before the change the same 14 were in `ASimNetworkSessionLogs` (9) and `AbstractEventLogs_CL` (5). The other 581 landed where they did before, 0 were stored twice, `DCRLogErrors` stayed empty, and Verify ended `PASS`. `--routes none` then returned the rule to its starting dataflows, and a control send landed as it did before the change.
+
+Two limits to know before you start:
+
+- Events older than two days skip the routes and go where they go today.
+- The `fortigate` route takes FortiGate traffic events unless you ask for every event. See [Plan](#4-plan).
+
+## What you need
+
+**On the machine you run from**
+
+- PowerShell 7.2 or later. The Bash start installs it for your user when it is missing.
+- The Azure CLI (`az`), signed in with `az login`. The in-place commands work through `az`, in PowerShell too.
+- Python 3.9 or later.
+
+Azure Cloud Shell has all three, in Bash and in PowerShell.
+
+**In Azure**
+
+The tool makes direct changes to single resources, so the right to run a template deployment is not needed. A role on the Data Collection Rule alone is enough to connect, assess the rule and plan. Saving the rule, which `inplace apply` and `inplace rollback` do, is also checked by Azure on the workspace the rule sends to and on the data collection endpoint it names. The steps that work in the workspace need a role there.
+
+| Step | What it calls | Azure action | Where | Smallest built-in role |
+|---|---|---|---|---|
+| Every step | Reads the rule | `Microsoft.Insights/dataCollectionRules/read` | The rule | Reader on the rule; Monitoring Contributor carries it |
+| Every step | Reads the workspace the rule writes to. When Azure refuses this read, the tool goes on with the rule alone | `Microsoft.OperationalInsights/workspaces/read` | The workspace | Log Analytics Reader |
+| The check before each change | Reads your own permissions where the change happens | `Microsoft.Authorization/permissions/read` | The rule; the workspace | Reader carries it. When Azure refuses it, the check prints `could not tell` and the change is tried |
+| `assess` | The permissions at four places, tables, queries, Sentinel content, deployment stacks, Azure Policy | Read actions | The rule, its resource group, the workspace, the workspace's resource group | Reader at each place it should report on |
+| `inplace plan` | Reads the tables the routes write, asks Azure Policy | `Microsoft.OperationalInsights/workspaces/tables/read` | The workspace | Log Analytics Reader. Without it the table check is listed under **Not checked** and the plan goes on |
+| `inplace apply`, the rule | One write of the rule, which Azure also checks on the two resources the rule links to | `Microsoft.Insights/dataCollectionRules/write` on the rule, `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace and `Microsoft.Insights/dataCollectionEndpoints/write` on the data collection endpoint | The rule, the workspace it sends to and the data collection endpoint it names | Monitoring Contributor on all three. See [The rights a save of the rule needs](#the-rights-a-save-of-the-rule-needs) |
+| `inplace apply` or `inplace readers`, the readers | Writes Abstract's analytics rules, hunting queries and parser, and its workbooks when they hold the route list | `Microsoft.SecurityInsights/alertRules/write`, `Microsoft.OperationalInsights/workspaces/savedSearches/write`, `Microsoft.Insights/workbooks/write` | The workspace; the workspace's resource group for workbooks | Microsoft Sentinel Contributor on the workspace's resource group. On the workspace alone it covers the rules, hunting queries and parser, and the workbooks then need Workbook Contributor on the resource group. Monitoring Contributor on the workspace covers the hunting queries and the parser, not the rules (measured in the lab) |
+| `inplace verify` | Queries the workspace, reads the rule's diagnostic settings | `Microsoft.OperationalInsights/workspaces/query/read` and `Microsoft.OperationalInsights/workspaces/query/*/read` | The workspace | Log Analytics Reader |
+| `inplace rollback` | One write of the rule, checked by Azure in the same three places | `Microsoft.Insights/dataCollectionRules/write` on the rule, `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace and `Microsoft.Insights/dataCollectionEndpoints/write` on the data collection endpoint | The rule, the workspace it sends to and the data collection endpoint it names | Monitoring Contributor on all three |
+| `inplace errors on` (optional) | One diagnostic setting on the rule, which sends to the workspace | `Microsoft.Insights/diagnosticSettings/write` | The rule | Monitoring Contributor on the rule. Azure may also ask for `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace; that is not measured |
+| `inplace rules --enable` (optional) | Creates Microsoft analytics rules from their templates | `Microsoft.SecurityInsights/alertRules/write` | The workspace | Microsoft Sentinel Contributor |
+
+Deny assignments and Azure Policy can still refuse a change these roles allow; Plan asks Azure Policy before anything is sent.
+
+Every kind of change the tool can make, with its role, scope, Azure actions and Microsoft's page, is on [Permissions for each change](/absec-destinations/microsoft-sentinel/change-permissions/). That page is generated from the permissions file the tool itself reads.
+
+### The rights a save of the rule needs
+
+Azure checks a save of the rule in three places: on the rule, and on the two resources the rule links to. This was measured in the lab on 21 December 2026. An account with Monitoring Contributor on the rule and nothing else could connect, assess the rule and plan. Azure accepted its right to write the rule and then refused the save with `LinkedAuthorizationFailed`, naming an action on the workspace. Once that account held the right on the workspace, Azure refused the same save again and named an action on the data collection endpoint.
+
+| Azure also asks for | Where | Built-in roles that carry it | Built-in roles that do not |
+|---|---|---|---|
+| `Microsoft.OperationalInsights/workspaces/sharedKeys/action` | The workspace the rule sends to | Monitoring Contributor, Log Analytics Contributor, Contributor | Log Analytics Reader and Microsoft Sentinel Contributor |
+| `Microsoft.Insights/dataCollectionEndpoints/write` | The data collection endpoint the rule names | Monitoring Contributor, Contributor | Log Analytics Contributor, Log Analytics Reader and Microsoft Sentinel Contributor |
+
+- **The smallest built-in combination.** Monitoring Contributor on the Data Collection Rule, on the workspace it sends to and on the data collection endpoint it names.
+- **A custom role** needs `Microsoft.Insights/dataCollectionRules/read` and `Microsoft.Insights/dataCollectionRules/write` on the rule and the two actions above, each on its own resource. The action on the workspace reads the workspace keys.
+- **Measured.** In the lab on 21 December 2026 an account holding those three assignments and nothing else assessed, planned and saved the rule, read it back as planned, ran Verify, took the routes out and rolled back. With Monitoring Contributor on the rule alone, and then on the rule and the workspace, Apply stopped before the change with exit code 5, saved no backup, and the rule's version was unchanged. In an earlier run that day, Azure had named the two linked rights one at a time and no third.
+- **Inferred, not run.** That one assignment of Monitoring Contributor on a resource group that holds the rule, the workspace and the endpoint is enough. It follows from the role definitions.
+- **What Microsoft Learn says.** Its page for [creating and editing a rule](https://learn.microsoft.com/azure/azure-monitor/data-collection/data-collection-rule-create-edit#permissions) names Monitoring Contributor on an existing rule and states neither linked right. Its page on [access to a workspace](https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac) says the workspace action lets a user use the workspace as a destination.
+
+The check before each change asks about both linked rights, each on a row of its own, so the tool stops before the save instead of sending a write Azure refuses.
+
+**With rights on the rule alone**
+
+With Monitoring Contributor on the rule and nothing else, `inplace connect`, `assess` and `inplace plan` run. Connect keeps Azure's line for the refused workspace read, says it goes on with the rule alone, and lists what is skipped. `inplace apply` and `inplace rollback` stop before the backup and the write with exit code 5: the check answers `no` for the two linked rights, and Plan says so before you run them. `inplace errors on` exited 0 in the lab for that account on a rule whose error logging was already on, so no setting was written; whether writing the setting needs a right on the workspace is not measured, and the check prints `could not tell` for it.
+
+| Skipped | Why | What that means |
+|---|---|---|
+| That each route's table exists | The workspace's tables cannot be read | A route into a missing table drops its rows. `DCRLogErrors` or Verify shows it after Apply |
+| Rows arriving (Discover, Verify) | Both query the workspace | `inplace discover` and `inplace verify` stop with exit code 1 and name Log Analytics Reader |
+| Abstract's readers | The analytics rules, hunting queries, parser and workbooks cannot be read | With the rights a save needs, Apply changes the routes, names the readers as not checked, and exits 7 |
+| Content, tables and Sentinel health | They are in the workspace | `inplace content`, `inplace tables` and `inplace health` need a role there |
+
+What Connect prints for that account. Azure's line, after `Azure refused the read of the workspace:`, is the one captured in the lab on 21 December 2026, with ids and names replaced by placeholders. The lines under it are this release's, produced with a stand-in for Azure; `[...]` marks lines left out:
+
+```text
+▌ 1  Connect
+────────────────────────────────────────────────────────────────────────────────────────────────────────
+[...]
+  Rule            <your-rule>
+  Resource group  <your-group>
+  Workspace       <your-workspace>  (could not be read)
+  ! Azure refused the read of the workspace: ERROR: Forbidden({"error":{"code":"AuthorizationFailed","message":"The client '<TEST_APP_ID>' with object id '<TEST_OBJECT_ID>' does not have authorization to perform action 'Microsoft.OperationalInsights/workspaces/read' over scope '/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<your-group>/providers/Microsoft.OperationalInsights/workspaces/<your-workspace>' or the scope is invalid. If access was recently granted, please refresh your credentials."}})
+      Tried the other approach: the rule alone. Connect, Assess (the rule) and Plan work with rights on
+      the rule. Apply and Roll back save the rule, and for that Azure also asks for a right on this
+      workspace and on the data collection endpoint the rule names: Plan checks both and names the role.
+      Skipped, and not checked: that each route's table exists; rows arriving (Discover, Verify);
+      Abstract's readers (analytics rules, saved searches, parser, workbooks); content, tables and
+      Sentinel health.
+      Needs: Log Analytics Reader on the workspace (<your-workspace>). An Owner or a User Access
+      Administrator of that scope can grant it.
+      A custom role needs: Microsoft.OperationalInsights/workspaces/read
+      Whether Microsoft Sentinel Reader or Contributor can read the workspace itself was not tested;
+      their role definitions carry workspaces/*/read, which names what is below the workspace.
+      Microsoft: https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac
+[...]
+  Dataflows       13 of 20 allowed
+```
+
+Who can do what:
+
+- **A role on the rule, nothing else.** Connect, Assess and Plan run. Apply and Roll back stop before the change, with exit code 5. Measured in the lab re-run with Monitoring Contributor on the rule: Plan exited 0 and said where Apply would stop, and Apply exited 5 with no backup saved. On the build before this check, Azure refused the save.
+- **A role on the rule and Log Analytics Reader on the workspace.** Every check runs, and so does `inplace verify`. Apply and Roll back still stop: Log Analytics Reader does not carry the linked right on the workspace. Measured the same way.
+- **Monitoring Contributor on the rule and the workspace.** Apply still stops with exit code 5, on the row `Rule save: right on the linked endpoint`. Measured in the lab re-run.
+- **Monitoring Contributor on the rule, the workspace and the data collection endpoint.** The smallest built-in combination for a save; with these and nothing else the save completed in the lab re-run. Apply changes the routes, updates the hunting queries and the parser, lists each analytics rule it may not change, and exits 7.
+- **Those, with Microsoft Sentinel Contributor on the workspace's resource group.** Apply changes the routes and the readers and exits 0.
+
+After an exit 7, someone who can read the rule and holds Microsoft Sentinel Contributor runs the command Apply printed. It changes the readers and nothing else, and it is safe to run again:
+
+```bash
+abstract-sentinel inplace readers --yes --rule "$RULE"
+```
+
+Until then, the readers Apply named do not see the moved firewall rows, unless the template already gave them a CommonSecurityLog route. In the lab re-run those were four analytics rules: `Data stopped arriving`, `New source seen`, `Repeated auth failures followed by success` and `High or Critical event`. The same Apply had updated the hunting query and the `ASim_AbstractEvent` parser, and the parser returned 595 of 595 events before `inplace readers` ran. `assess` lists what is left as a `readers` issue. A second Apply on a rule that already matches the plan also finishes the readers when the account may change them; when it may not, it names them again and exits 7.
+
+**After a role is granted**
+
+A new role does not work at once, and signing in again is not enough by itself. Sign out with `az account clear` (it signs every account out of that Azure CLI), sign in again with `az login`, wait a minute or two, then run the step again.
+
+- **What Microsoft says.** A role assignment [can take up to 10 minutes](https://learn.microsoft.com/azure/role-based-access-control/troubleshooting#azure-role-assignments) to take effect, and signing out and signing in again forces a refresh.
+- **What the lab measured, on 21 December 2026.** After signing out and in again a new role worked within one to three minutes, in 3 of 3 grants. With a sign-in from before the grant it took more than 20 minutes, in 2 of 2: in one the newly granted read began to work about 21 minutes after the grant, and in the other seven saves were refused over 24 minutes until the sign-in was cleared. Signing in again without signing out kept the earlier sign-in. These are lab measurements, not limits Azure states: expect that it can take 20 minutes or more when the sign-in is not renewed.
+- **The check can be out of date too.** Azure's own permissions answer listed the new role while Azure still refused the read, so the check can answer `yes` before Azure lets the change through. With a sign-in from before the grant it can also answer from before the grant. When a step is refused or stopped just after a grant, nothing was written: renew the sign-in and run it again.
+
+**The check before each change**
+
+Before each change the tool reads your permissions for exactly that change and prints a table: `yes`, `no` or `could not tell`. A right the change also needs on a resource it links to has a row of its own: `Rule save: right on the linked workspace` and `Rule save: right on the linked endpoint`.
+
+- `no` for the change itself, or for one of its linked rights: the command that makes the change stops before it saves a backup or writes anything, with exit code 5, and names the role, the scope, the built-in roles that carry the action, the Azure action for a custom role and Microsoft's page. `inplace plan` is a read: it shows the `no`, exits 0, and its last lines say that Apply would stop and why.
+- `no` for a part Apply can leave (the readers): the tool says the part is left, and goes on.
+- `could not tell`: your permissions at that place could not be read, and the reason is printed. The change is tried and Azure answers. A linked right the lab has not measured (the one for `inplace errors on`) is answered `could not tell`, never `no`, when your account lacks the action.
+- `--skip-permission-check` leaves the check out, so a wrong `no` can never be a dead end.
+
+What Apply printed in the lab re-run on 21 December 2026 for an account with Monitoring Contributor on the rule and nothing else. Plan prints the same check and ends at the line `Apply would stop here`, with exit code 0. Names are replaced by placeholders, and `[...]` marks lines left out, among them the lab notes under each right, which this release words differently:
+
+```text
+  Your permissions for this change
+    Allowed  Change                                         Where
+    yes      Routes on the rule (apply, roll back, remove)  the Data Collection Rule (<your-rule>)
+    no       Rule save: right on the linked workspace       the workspace (<your-workspace>)
+    no       Rule save: right on the linked endpoint        the data collection endpoint (<your-endpoint>)
+  ✗ Rule save: right on the linked workspace: not allowed.
+      Needs: Monitoring Contributor on the workspace (<your-workspace>), the workspace the rule
+      sends to. An Owner or a User Access Administrator of that scope can grant it.
+      Built-in roles that carry the action: Monitoring Contributor, Log Analytics Contributor,
+      Contributor. Log Analytics Reader and Microsoft Sentinel Contributor do not.
+      A custom role needs: Microsoft.OperationalInsights/workspaces/sharedKeys/action
+[...]
+  ✗ Rule save: right on the linked endpoint: not allowed.
+      Needs: Monitoring Contributor on the data collection endpoint (<your-endpoint>), the data
+      collection endpoint the rule names. An Owner or a User Access Administrator of that scope can
+      grant it.
+      Built-in roles that carry the action: Monitoring Contributor, Contributor. Log Analytics
+      Contributor, Log Analytics Reader and Microsoft Sentinel Contributor do not.
+      A custom role needs: Microsoft.Insights/dataCollectionEndpoints/write
+[...]
+      If the role was granted a short while ago: sign out with az account clear (it signs every
+      account out of this Azure CLI), sign in again with az login, wait a minute or two and run this
+      again. Signing in again without signing out can keep the sign-in from before the grant, and
+      with it Azure goes on refusing and the check before a change can answer from before the grant
+      too.
+[...]
+    Deny assignments and Azure Policy are not in this answer; either can still refuse a change a
+    role allows.
+[...]
+  ! Apply would stop here, before the backup and the write (exit code 5): the check answered no for Rule save: right on the linked workspace and Rule save: right on the linked endpoint. Roll back stops the same way. What is needed is named in the check above.
+
+▌ 5  Apply
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✗ Stopped before the change: the check of your permissions answered no. The rule is as it was: no backup was saved and nothing was sent to Azure.
+      What is needed is named in the check above. If you know the answer is wrong,
+      --skip-permission-check tries the change and Azure answers.
+```
+
+The owner read the rule after that run and after the same Apply with Monitoring Contributor on the workspace too: its version was unchanged, the folder held no backup, and Azure's activity log held no write by the account. With the right on the workspace the check said `yes` on that row and `no` on the endpoint row, and Apply stopped the same way.
+
+**What a refusal prints**
+
+When Azure refuses a call, the tool keeps Azure's own line and adds what to ask for. With the check in place this is seen when the check could not tell, when it was skipped, or just after a role was granted.
+
+Azure's line below, which starts `ERROR: Forbidden`, is the one captured in the lab on 21 December 2026 when an account with Monitoring Contributor on the rule alone saved the rule; ids and names are replaced by placeholders and the sentence is Azure's, word for word. The lines under it are what this release prints for that line, produced with the stand-in for Azure:
+
+```text
+▌ 5  Apply
+────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✓ Saved the live rule to dcr-backup-<your-rule>-20261221T163417Z.json
+  ✗ Azure refused the change; the rule is as it was.
+  ✗ ERROR: Forbidden({"error":{"code":"LinkedAuthorizationFailed","message":"The client '<TEST_APP_ID>' with object id '<TEST_OBJECT_ID>' has permission to perform action 'Microsoft.Insights/dataCollectionRules/write' on scope '/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>'; however, it does not have permission to perform action(s) 'Microsoft.OperationalInsights/workspaces/sharedKeys/action' on the linked scope(s) '/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<your-group>/providers/Microsoft.OperationalInsights/workspaces/<your-workspace>' (respectively) or the linked scope(s) are invalid."}})
+      Changing: Routes on the rule (apply, roll back, remove)
+      Refused: Microsoft.OperationalInsights/workspaces/sharedKeys/action on <your-workspace>, a
+      resource this change links to
+      Your right for the change itself is in place. Azure also asks for the action above on the linked
+      resource.
+      Needs: Monitoring Contributor on the workspace (<your-workspace>), the workspace the rule
+      sends to. An Owner or a User Access Administrator of that scope can grant it.
+      Built-in roles that carry the action: Monitoring Contributor, Log Analytics Contributor,
+      Contributor. Log Analytics Reader and Microsoft Sentinel Contributor do not.
+      A custom role needs: Microsoft.OperationalInsights/workspaces/sharedKeys/action
+      Measured in the lab on 21 December 2026. An account with Monitoring Contributor on the rule and
+      nothing else could connect, assess the rule and plan; Azure refused its save of the rule with
+      LinkedAuthorizationFailed and named this action on the workspace. Log Analytics Reader on the
+      workspace did not lift the refusal; Monitoring Contributor on the workspace did. Microsoft Learn
+      does not state this for a Data Collection Rule: it says this action reads the workspace keys and
+      lets a user use the workspace as a destination.
+      For the whole change: Monitoring Contributor on the Data Collection Rule, on the workspace it
+      sends to and on the data collection endpoint it names. Measured in the lab on 21 December 2026
+      with an account holding these three assignments and nothing else: it assessed, planned and saved
+      the rule, verified the routes, took them out and rolled back. With Monitoring Contributor on the
+      rule alone, and then on the rule and the workspace, Apply stopped before the change with exit code
+      5. Monitoring Contributor on the workspace also carries the hunting queries and the parser, so
+      that account's Apply updated them and left Abstract's analytics rules. Inferred from the role
+      definitions, not run: that one assignment of Monitoring Contributor on a resource group that holds
+      the rule, the workspace and the endpoint is enough.
+      Microsoft: https://learn.microsoft.com/azure/azure-monitor/logs/manage-access#azure-rbac
+      If the role was granted a short while ago: sign out with az account clear (it signs every account
+      out of this Azure CLI), sign in again with az login, wait a minute or two and run this again.
+      Signing in again without signing out can keep the sign-in from before the grant, and with it Azure
+      goes on refusing and the check before a change can answer from before the grant too.
+      Measured in the lab on 21 December 2026: after signing out and in again a new role worked within
+      one to three minutes (3 of 3 grants); with a sign-in from before the grant it took more than 20
+      minutes (2 of 2), and Azure's own permissions answer listed the new role while Azure still
+      refused.
+      By hand:
+      https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/firewall-logs-to-commonsecuritylog/#the-same-change-in-the-azure-portal-by-hand
+      Every change and what it needs:
+      https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/change-permissions/
+      dcr-backup-<your-rule>-20261221T163417Z.json, saved a moment ago, is a copy of the rule as it
+      still is. Nothing was changed, so there is nothing to roll back to it; it can be deleted.
+```
+
+The backup named in the last lines is a copy of the unchanged rule; the tool says so when Azure answered with a refusal, and says to keep the backup when an error does not show whether Azure took the write. In the lab, 14 refused saves left the rule exactly as it was, each time read back by the owner. With the check in place a refusal it predicts saves no backup at all.
+
+The second refusal captured that day, once the account held the right on the workspace, differs in the action and the linked resource: `Microsoft.Insights/dataCollectionEndpoints/write` on the data collection endpoint. Azure names one linked right per refusal.
+
+A missing role on the changed resource itself reads differently. Azure's line below is the one captured in the lab for a table change sent with `--skip-permission-check` by an account without the table right; the lines under it are this release's, produced with the stand-in:
+
+```text
+    Permissions were not checked before this change (--skip-permission-check); Azure answers at the
+    change.
+  ✗ ERROR: Forbidden({"error":{"code":"AuthorizationFailed","message":"The client '<TEST_APP_ID>' with object id '<TEST_OBJECT_ID>' does not have authorization to perform action 'Microsoft.OperationalInsights/workspaces/tables/write' over scope '/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<your-group>/providers/Microsoft.OperationalInsights/workspaces/<your-workspace>/tables/AbstractEventLogs_CL' or the scope is invalid. If access was recently granted, please refresh your credentials."}})
+      Changing: A table's plan or retention
+      Refused: Microsoft.OperationalInsights/workspaces/tables/write at the workspace
+      (<your-workspace>)
+      Needs: Log Analytics Contributor on the workspace (<your-workspace>). An Owner or a User
+      Access Administrator of that scope can grant it.
+      A custom role needs: Microsoft.OperationalInsights/workspaces/tables/write
+      Microsoft Learn also names Microsoft.OperationalInsights/workspaces/write for this change; whether
+      Azure asks for it on a table update was not tested. Microsoft Sentinel Contributor does not carry
+      the table action.
+      Microsoft:
+      https://learn.microsoft.com/azure/azure-monitor/logs/data-retention-configure#permissions-required
+      Other approach: None in the tool. In the portal, Tables, Manage table needs the same right.
+      If the role was granted a short while ago: sign out with az account clear (it signs every account
+      out of this Azure CLI), sign in again with az login, wait a minute or two and run this again.
+      Signing in again without signing out can keep the sign-in from before the grant, and with it Azure
+      goes on refusing and the check before a change can answer from before the grant too.
+      Measured in the lab on 21 December 2026: after signing out and in again a new role worked within
+      one to three minutes (3 of 3 grants); with a sign-in from before the grant it took more than 20
+      minutes (2 of 2), and Azure's own permissions answer listed the new role while Azure still
+      refused.
+      Every change and what it needs:
+      https://iamabs3c.github.io/absec-destinations/microsoft-sentinel/change-permissions/
+```
+
+Five refusals read differently:
+
+- **A missing role on the changed resource itself.** The lines name the action, the scope and the role, as in the sample of the table change above.
+- **A right on a linked resource.** `Refused: ... a resource this change links to`, then the built-in roles that carry the action, as in the sample of the rule save above.
+- **Azure Policy or a deny assignment.** The tool says which of the two refused the change and names no role, because no role lifts either. It keeps the by-hand page and the other approach.
+- **A read.** The lines start with `Reading, for:` and name Reader at that place as the role that reads, then the role the change itself needs.
+- **The sign-in.** `Azure did not accept the sign-in. Sign in again with az login, then run this step again.`
+
+| You cannot | The tool prints |
+|---|---|
+| Read the workspace | Connect: `Azure refused the read of the workspace`, then `Tried the other approach: the rule alone` and the list of what is skipped |
+| Change the rule | `assess`: a HIGH `permissions` issue, `You cannot change this rule, so routes cannot be added, removed or corrected.` Plan: `no` in the check and `Apply would stop here, before the backup and the write (exit code 5)`. Apply and Roll back: `Stopped before the change: the check of your permissions answered no.` |
+| Save the rule, with the right on the rule itself in place | `assess`: a HIGH `permissions` issue for each linked right, `your right on the Data Collection Rule is in place, and Azure would still refuse the save`. Plan: `no` on the rows `Rule save: right on the linked workspace` and `Rule save: right on the linked endpoint`, then `Apply would stop here`. Apply and Roll back: `Stopped before the change`, exit code 5 |
+| Change Abstract's readers | Plan: `no` for each kind of reader, and `this part is left`. Apply: `These readers were not updated, so they do not see the sources the routes moved`, each reader by name, the `inplace readers` command, and exit code 7. `assess`: a `permissions` issue for each kind |
+| Run a deployment | `assess`: `You cannot run a template deployment here. Every change this tool makes is a direct change to one resource, which is why it works without the template.` This is not a problem |
+| Read permissions at one place | The check: `could not tell`, and `Could not tell at` that place with Azure's line. `assess`: `Could not read permissions at the workspace scope` (or `rule`, `group`, `wsgroup`), and `?` in that place's rows |
+| Query the workspace | `Could not query the workspace`, then `Needs: Log Analytics Reader on the workspace` and the query to run in Logs yourself |
+| Ask Azure Policy | Plan: `Could not ask Azure Policy (needs Microsoft.PolicyInsights read); a deny would show at Apply.` |
+
+## Step by step with the command line
+
+The commands are the same in Bash and in PowerShell. Where they differ, both forms are shown.
+
+### 1. Install or update the tool
+
+In Azure Cloud Shell (Bash) or any Linux or macOS shell:
+
+```bash
+curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash
+```
+
+In PowerShell 7.2 or later:
+
+```powershell
+irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
+```
+
+Both starts open the menu. To install without opening it, set `ABSTRACT_SENTINEL_NO_START` before the same command.
+
+Bash:
+
+```bash
+curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | ABSTRACT_SENTINEL_NO_START=1 bash
+```
+
+PowerShell:
+
+```powershell
+$env:ABSTRACT_SENTINEL_NO_START = '1'
+irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex
+```
+
+If the tool is already installed, update it and check the version:
+
+```bash
+abstract-sentinel update
+abstract-sentinel version
+```
+
+`version` must print `abstract-sentinel 1.3.0` or later. Earlier versions have no `assess` and no `inplace` command.
+
+### 2. Name the rule and pick a folder
+
+1. In the Azure portal, open **Monitor**, then **Data Collection Rules**, then the Abstract rule. The template's default name is `abstract-dcr`.
+2. On the rule's **Overview**, select **JSON View** and copy the **Resource ID**.
+3. Keep it in a variable.
+
+Bash:
+
+```bash
+RULE="/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>"
+```
+
+PowerShell:
+
+```powershell
+$RULE = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>"
+```
+
+Run every step from the same folder. The tool keeps its backups, its record of the Apply and its reports in `abstract-sentinel-reports/inplace` below the folder you run from, and Verify and Roll back read them. In Azure Cloud Shell run `cd ~/clouddrive` before you start, or those files are deleted with the session.
+
+`abstract-sentinel inplace` with no step opens a menu with the same steps and a pick list of rules.
+
+### 3. Assess
+
+```bash
+abstract-sentinel assess --rule "$RULE"
+```
+
+Assess reads and changes nothing. It checks, in this order:
+
+1. Your permissions, at the rule, its resource group, the workspace and the workspace's resource group: one row for each kind of change the tool can make, and for the reads every command needs.
+2. The rule: dataflows against Azure's limit of 20, the longest transformation against 15,360 characters, the routes in place, whether the store-once exclusion matches them, whether a deployment stack manages the rule, and Azure Policy.
+3. Rows from Abstract in the last 24 hours, for each table the rule writes.
+4. `DCRLogErrors` for each Abstract rule, and whether the rule's error logging is on. An empty `DCRLogErrors` proves nothing when it is off.
+5. Workspace limits in `_LogOperation`, split tables, and Microsoft Sentinel health and audit.
+6. Every source Abstract sends: its share in CEF, where it lands today, and the route that can take it.
+7. The content: analytics rules, hunting queries, parsers, Content hub packages and connectors.
+
+It ends with a list of issues. Each has a severity (`HIGH`, `MEDIUM`, `LOW` or `INFO`), an area and a `Fix:` line. It writes the same report three times in `abstract-sentinel-reports/inplace`: `abstract-sentinel-assess-<UTC time>.json`, `.md` and `.html`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Finished, no HIGH issue |
+| 3 | Finished and found a HIGH issue; the report is written |
+| 1 | It could not read the rule |
+
+When the workspace cannot be read, `assess` still runs: it assesses the rule, lists each workspace section as `Not checked`, and raises a MEDIUM `permissions` issue that says so.
+
+The permissions part, for an account with Monitoring Contributor on the rule and Reader everywhere else. This is the tool run against the repository's captured template rule with a stand-in for Azure, not a lab run. `[...]` marks lines left out:
+
+```text
+  Your permissions (measured at each scope)
+    can  what                                            scope      action
+    yes  Read: Routes on the rule (apply, roll back, r…  rule       Microsoft.Insights/dataCollectionRules/read
+    yes  Change: Routes on the rule (apply, roll back,…  rule       Microsoft.Insights/dataCollectionRules/write
+    no   Rule save: right on the linked workspace        workspace  Microsoft.OperationalInsights/workspaces/shar…
+    no   Rule save: right on the linked endpoint         endpoint   Microsoft.Insights/dataCollectionEndpoints/wr…
+    no   Change: Reader update: Abstract analytics rul…  workspace  Microsoft.SecurityInsights/alertRules/write
+    no   Change: Reader update: saved searches and the…  workspace  Microsoft.OperationalInsights/workspaces/save…
+    no   Change: Reader update: Abstract workbooks       wsgroup    Microsoft.Insights/workbooks/write
+[...]
+    no   Change: A table's plan or retention             workspace  Microsoft.OperationalInsights/workspaces/tabl…
+    no   Change: Microsoft Sentinel health and audit t…  workspace  Microsoft.Insights/diagnosticSettings/write
+    yes  Change: Error logging of the rule (DCRLogErro…  rule       Microsoft.Insights/diagnosticSettings/write
+    ?    Error logging: right on the linked workspace    workspace  Microsoft.OperationalInsights/workspaces/shar…
+    yes  Read the workspace (its id, retention and reg…  workspace  Microsoft.OperationalInsights/workspaces/read
+    yes  Query the workspace (discover, verify, rows p…  workspace  Microsoft.OperationalInsights/workspaces/quer…
+    yes  Read your own permissions at a scope (the che…  rule       Microsoft.Authorization/permissions/read
+    no   Change: Install or update a template item (a …  wsgroup    Microsoft.Resources/deployments/write, Micros…
+    You cannot run a template deployment here. Every change this tool makes is a direct change to one
+    resource, which is why it works without the template.
+    Deny assignments and Azure Policy can still refuse a change these roles allow; Plan checks Azure
+    Policy.
+```
+
+A `no` that blocks something installed on this workspace or on this rule is also raised as a `permissions` issue, with the role to ask for in its `Fix:` line. For this account that includes a HIGH issue for each `Rule save` row: the right on the rule is in place and Azure would still refuse the save, so `assess` exits 3. A `?` is `could not tell`: for `Error logging: right on the linked workspace` it means the account lacks the action and the lab has not measured whether Azure asks for it.
+
+The rule and the start of the issues, captured in the lab on 20 December 2026 on a rule that already had firewall routes. Names and ids are replaced with placeholders, and `[...]` marks lines left out:
+
+```text
+  The rule
+  Dataflows       7 of 20
+  Longest         11,527 of 15,360 characters
+  Routes in place asa, cef, fortigate, ftd, palo-syslog, syslog-vendors
+[...]
+  Issues
+  HIGH   errors      <your-rule>: 1 DCRLogErrors (Transformation) in 24 hours.
+                     Fix: Read the sample; a column type or a transformation fault drops those rows.
+[...]
+  LOW    content     Route fortigate fills CommonSecurityLog, but no installed Content hub solution matches 'fortinet', so Microsoft's parsers, rules and workbooks for it are absent.
+                     Fix: Install the vendor's solution from Content hub (Microsoft Sentinel >
+                     Content hub).
+```
+
+For this change, read four things:
+
+- **The permission rows.** `Change: Routes on the rule` and the two `Rule save` rows under it must be `yes` for Apply to save the rule; see [The rights a save of the rule needs](#the-rights-a-save-of-the-rule-needs). The three `Change: Reader update` rows decide whether Apply can update Abstract's readers.
+- **The sources table.** Find the Fortinet and Palo Alto rows. `Events/24h` counts the source's rows in `AbstractEventLogs_CL` and the rows Abstract wrote to the ASIM tables, which carry its event id; another collector's rows of the same vendor are not counted. `CEF` and `Raw line` are shares of its rows in the Abstract table, the one that keeps the original text. `Lands today` is where the rows go now, and `Route` names the route that can take them.
+- **CommonSecurityLog today, by collector.** If another collector already writes the same firewalls there, each event would be stored twice once a route is on. The tool warns about it here.
+- **The `sources` issues.** Each names a source, its events in 24 hours and the route that is not in the rule yet.
+
+In the lab re-run on 21 December 2026 the build of that day counted the Abstract table alone. On a rule that stores FortiGate in the ASIM tables it printed this, where 12 FortiGate events had arrived (4 in `AbstractEventLogs_CL`, 5 in `ASimNetworkSessionLogs` and 3 in `ASimAuditEventLogs`):
+
+```text
+  INFO   sources     Fortinet Fortigate (4 events/24h) could go to CommonSecurityLog with route fortigate, fortigate-all, which is not in the rule.
+```
+
+This release prints `Fortinet Fortigate (12 events/24h)` for the same rows: it adds the rows Abstract wrote to the ASIM tables and leaves out `CommonSecurityLog` and other collectors' rows. The route it offers is the same.
+
+### 4. Plan
+
+```bash
+abstract-sentinel inplace plan --rule "$RULE" --routes cef,fortigate,palo-syslog --cef "Palo Alto Networks,Fortinet" --fortigate traffic
+```
+
+Plan writes nothing to Azure. It shows the change and writes the whole new rule to `dcr-new-<rule name>.json` in `abstract-sentinel-reports/inplace` for review.
+
+| Route | Takes | Writes |
+|---|---|---|
+| `cef` | Events that arrive as CEF from the vendors `--cef` names. The default is `Palo Alto Networks,Fortinet`. | `CommonSecurityLog`, with DeviceVendor and DeviceProduct from the CEF header |
+| `fortigate` | FortiGate in its own key=value format | `CommonSecurityLog`, DeviceVendor `Fortinet`, DeviceProduct `Fortigate` |
+| `palo-syslog` | Palo Alto in the PAN-OS syslog (CSV) format, every event that is not CEF. Without this route PAN-OS syslog stays in `AbstractEventLogs_CL`, even with `cef` on the rule | `CommonSecurityLog`, DeviceVendor `Palo Alto Networks`, DeviceProduct `PAN-OS` |
+
+`--routes` is the whole list of routes you want this tool to have on the rule. It is not an addition to what is there: a route you leave out is taken out. To add or take out one route and leave the rest as they are, use `--add-routes` or `--remove-routes`; see [Change it later](#change-it-later).
+
+`--fortigate` sets what the `fortigate` route takes:
+
+- `traffic` (the default) takes FortiGate traffic events and leaves the rest where the template sends them: system, VPN and user events in `ASimAuditEventLogs`, dns-action traffic in `ASimNetworkSessionLogs`, and UTM events in `AbstractEventLogs_CL`.
+- `all` takes every FortiGate event into `CommonSecurityLog`, as Microsoft's own FortiGate connector does. The ASIM audit and network session tables stop receiving them, and the tool notes that no Microsoft ASIM parser reads FortiGate UTM, system, VPN or user events from `CommonSecurityLog`.
+
+The tool remembers `--cef` and `--fortigate` in the folder you run from. In a folder with no record of the rule, such as a new Cloud Shell session, it reads both back from the rule's own dataflows, and the plan says `read from the rule`. Pass both when you mean to change them.
+
+The plan prints:
+
+- **Routes**, **Rule after** (every route the rule holds after the change, the template's own included), **FortiGate**, **Dataflows** now and after, and the **Longest** transformation, against Azure's limits.
+- **Adds**, **Stays, with its dataflow written again**, **Already in the rule, unchanged** and **Takes out**: one line per route. A route that stays can have its dataflow written again when a route beside it changes.
+- **Also updates**: each of Abstract's readers that Apply will change.
+- **Stores each event once**: the dataflows that get the exclusion line, by the table each writes.
+- **Checks**: that `CommonSecurityLog` exists and is on the Analytics plan, and that no Azure Policy denies the change.
+- **Your permissions for this change**: the check described under [What you need](#what-you-need).
+- **Not checked**: what could not be read, when your rights do not reach the workspace.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The plan is ready. A `no` in the permission check does not change this: Plan is a read, and its last lines say that Apply would stop and what is needed |
+| 1 | The plan was refused: a route that cannot be built, a missing table, or an Azure Policy that denies the change |
+
+### 5. Apply
+
+```bash
+abstract-sentinel inplace apply --rule "$RULE" --routes cef,fortigate,palo-syslog --cef "Palo Alto Networks,Fortinet" --fortigate traffic
+```
+
+Apply builds the plan again, then asks you to type the rule's name. Add `--yes` to skip the question, or `--what-if` to stop just before the write.
+
+1. It stops here, before anything is saved or sent, when the check of your permissions answered `no` for the rule or for a linked right. Otherwise it saves the live rule to `dcr-backup-<rule name>-<UTC time>.json`.
+2. It writes the rule once, and asks Azure to refuse the write if the rule changed since it was read.
+3. It reads the rule back and says whether it matches the plan.
+4. It updates Abstract's readers, after saving each one in `readers-backup-<UTC time>`. A reader your account may not change is left, named, and counted in the exit code.
+5. It prints when to run Verify, 20 minutes after Apply, when a route of this tool is on the rule, and the command that rolls back.
+
+The Apply step of the lab run of 20 December 2026, which added more routes than the three above. Names and ids are replaced with placeholders. That build printed `Run Verify after` 15 minutes after Apply; this release prints it 20 minutes after:
+
+```text
+▌ 5  Apply
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✓ Saved the live rule to dcr-backup-<your-rule>-20261220T125950Z.json
+  ✓ Azure accepted the rule: 7 dataflows, state Succeeded
+  ✓ Read back matches the plan
+
+  Abstract's health rules, parser and workbooks
+  ✓ Analytics rule Abstract Security - New source seen now reads csl-acs
+  ✓ Analytics rule Abstract Security - Data stopped arriving now reads csl-acs
+  ✓ Analytics rule Abstract Security - Repeated auth failures followed by success now reads csl-acs
+  ✓ Analytics rule Abstract Security - High or Critical event now reads csl-acs
+  ✓ Saved search Abstract Security - Sources stored only in the Abstract table now reads csl-acs
+  ✓ Function ASim_AbstractEvent now reads csl-acs
+    What they held before is saved in readers-backup-20261220T125950Z
+    Run Verify after 13:15 UTC. Roll back any time from the menu (step 8) or with: abstract-sentinel
+    inplace rollback dcr-backup-<your-rule>-20261220T125950Z.json --rule
+    '/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>'
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The rule and Abstract's readers are changed, or already matched the plan |
+| 7 | The routes are applied, and Abstract's readers were left or could not be checked. `inplace readers` finishes that part |
+| 5 | Stopped before the change: you declined, `--non-interactive` was set without `--yes`, or the check of your permissions answered `no` |
+| 1 | Nothing changed: the plan was refused, Azure refused the write, or the rule changed since it was read |
+
+What Apply printed in the lab re-run on 21 December 2026 for an account with Monitoring Contributor on the rule, the workspace and the endpoint and nothing else. Names and ids are replaced with placeholders. Three lines are this release's and differ from that build: the two that start `Until they are` and `Someone who can read`, where that build said Abstract's data-stopped rule, parser and workbooks miss the rows, when the same Apply had updated the parser and no workbook was left; and `Run Verify after`, which this release prints 20 minutes after Apply, where that build said 15:
+
+```text
+▌ 5  Apply
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✓ Saved the live rule to dcr-backup-<your-rule>-20261221T200433Z.json
+  ✓ Azure accepted the rule: 13 dataflows, state Succeeded
+  ✓ Read back matches the plan
+
+  Abstract's health rules, parser and workbooks
+  ✓ Saved search Abstract Security - Sources stored only in the Abstract table now reads csl-acs, csl-cef
+  ✓ Function ASim_AbstractEvent now reads csl-acs, csl-cef
+    What they held before is saved in readers-backup-20261221T200433Z
+  ! The routes are applied, with a part left (exit 7).
+  ! These readers were not updated, so they do not see the sources the routes moved:
+    - analytics rule Abstract Security - New source seen: your account may not change it
+    - analytics rule Abstract Security - Data stopped arriving: your account may not change it
+    - analytics rule Abstract Security - Repeated auth failures followed by success: your account may not change it
+    - analytics rule Abstract Security - High or Critical event: your account may not change it
+      Until they are, the analytics rules above miss the rows these routes write to
+      CommonSecurityLog.
+      Someone who can read this rule and holds Microsoft Sentinel Contributor on the workspace
+      finishes this part with:
+        abstract-sentinel inplace readers --yes --rule '/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>'
+      That command changes the readers and nothing else, and is safe to run again.
+    Run Verify after 20:24 UTC. Roll back any time from the menu (step 8) or with: abstract-sentinel
+    inplace rollback dcr-backup-<your-rule>-20261221T200433Z.json --rule
+    '/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>'
+```
+
+`inplace readers` exits 0 when every reader reads the routes on the rule, 5 when you declined, and 1 when a reader is still left.
+
+### 6. Verify
+
+Wait about 15 minutes after Apply before you send test events, and run Verify at the time Apply printed, 20 minutes after Apply:
+
+```bash
+abstract-sentinel inplace verify --rule "$RULE"
+```
+
+- **Why 15 minutes.** A saved rule does not take effect at once. In the lab on 21 December 2026 a send 9.6 minutes after a deployment of the rule was routed by the older version of the rule, and sends 10 to 12 minutes after a save by the tool were routed by the new one. These are lab measurements, not a limit Azure states.
+- **What Verify counts.** Rows ingested from 15 minutes after Apply, so rows the older rule routed while the change was taking effect are not counted as moved sources still reaching the old tables. Run earlier than 20 minutes after Apply, it prints `Counting from ... is too recent to judge`, names the time to run it again, and exits 6. Events sent before the 15 minutes are not in its window.
+
+From another folder, give the time to count from yourself, at least 15 minutes after the change. Verify counts from exactly the time you give:
+
+```bash
+abstract-sentinel inplace verify --rule "$RULE" --since 2026-12-15T14:15:00Z
+```
+
+Verify reads and changes nothing. It prints:
+
+- **Rows each route wrote**: `CommonSecurityLog` rows from Abstract by vendor and product, with the share of rows that have source, destination, port, action, event id and device filled, then one line per route. A route into `Syslog` is proven by its own rows: it writes the syslog tag it matched as the row's process name.
+- **Microsoft's ASIM parsers on the moved rows**: whether `_Im_NetworkSession` returns the rows the routes wrote, counting the rows it reads from `CommonSecurityLog` with the route's vendor (and for `palo-syslog` the product `PanOS`, which separates them from the `cef` route's Palo Alto rows). These lines are notes. They are not part of the result, and each says whether this tool added the route or it was in the rule already.
+- **Rows of those sources still reaching the other tables**, beside a control count of all rows that reached those tables in the same window. A zero counts as proof when the control is above zero.
+- **DCRLogErrors for this rule**, and whether the rule's error logging is on.
+
+| Result | Exit code | Meaning |
+|---|---|---|
+| `PASS` | 0 | Every route that had traffic is proven, none of those sources reached the old tables, and there are no errors. Notes on Microsoft's ASIM parsers are counted on the result line and do not change it |
+| `INCONCLUSIVE`, or too early | 6 | Verify could not judge: it ran too soon after the change, or a route is not proven. The result names each such route with its reason: `no rows yet`, `no CEF rows in this window`, a table that could not be read, or rows that cannot be told to be the route's |
+| `NOT YET` | 1 | Something is wrong with where the rows landed, and the result says what: rows of the moved sources still reach the old tables, `DCRLogErrors` has rows, or no row of any source arrived in the window |
+
+A route with no traffic in the window gives `INCONCLUSIVE` with exit code 6: `fortigate: no rows yet.` Send traffic and run Verify again. With rights on the rule alone Verify cannot query the workspace; it stops with exit code 1 and names Log Analytics Reader.
+
+What Verify printed in the lab re-run on 21 December 2026, after Apply added `cef`, `fortigate` and `palo-syslog` and 595 events were sent 12 minutes after Apply, each landing once. `[...]` marks two lines left out. That build counted from 10 minutes after Apply (`Counting from` below is Apply plus 10 minutes); this release counts from 15, so send test events after that. The two lines left out are its notes on `_Im_NetworkSession`, which counted the vendor's rows: 5 for `fortigate` and 7 for `palo-syslog`, where the routes wrote 4 and 5. This release counts each route's own rows, and the owner's read of the same function returned 4 of 4 and 5 of 5:
+
+```text
+▌ 6  Verify
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Counting from   2026-12-21T20:14:33Z UTC (rows ingested after this)
+
+  Rows each route wrote
+    Vendor              Product    Rows  Src IP  Dst IP  Dst port  Action  Event id  Device
+    Palo Alto Networks  LF         5     60%     60%     60%       60%     100%      100%  
+    Palo Alto Networks  PAN-OS     5     100%    100%    100%      100%    100%      100%  
+    Fortinet            Fortigate  4     100%    100%    100%      100%    100%      100%  
+    Percentages are the share of rows with each column filled.
+  ✓ fortigate: rows arriving
+  ✓ palo-syslog: rows arriving
+  ✓ cef: 5 rows arriving
+
+  Microsoft's ASIM parsers on the moved rows
+[...]
+    Palo Alto counts TRAFFIC rows and FTD the 4300xx connection events: those are what Microsoft's
+    parsers read.
+
+  Rows of those sources still reaching the other tables
+    The fortigate route takes traffic events. Its other FortiGate events (UTM, system, VPN, user and
+    dns-action traffic) stay where they went before by design, so FortiGate traffic alone is counted
+    here.
+    (no rows)
+  Control         581 rows of any source reached those tables in the same window
+  ✓ None, while 581 other rows arrived: each event is stored once
+
+  DCRLogErrors for this rule
+  ✓ None, and the rule's error logging sends here, so no row was refused.
+
+  Result: PASS
+```
+
+What Verify printed for the run before it, in which 595 events were sent through a rule that held `asa`, `cef` and `fortigate` from the template and `sonicwall`, `syslog-vendors` and `findings` from this tool. That build ended the run `NOT YET` with exit code 1; the lines below are this release's, produced with the stand-in for Azure answering with the counts the lab measured; `[...]` marks lines left out:
+
+```text
+▌ 6  Verify
+[...]
+  ✓ asa: rows arriving
+  ✓ fortigate: rows arriving
+  ✓ sonicwall: rows arriving
+  ✓ syslog-vendors: 144 rows in Syslog with a process name this route takes (CISE_Failed_Attempts 25, RT_IDS 25, openvpn 25, CISE_Alarm 24, CISE_Passed_Authentications 22, CISE_AD_Connector 13, CISE_RADIUS_Accounting 6, Exabeam 2, SymantecServer 2) arriving
+  ✓ cef: 247 rows arriving
+    findings: none in this window. Abstract sends a finding when one of its rules fires, so a quiet
+    window is not a failure; it is not counted in the result.
+
+  Microsoft's ASIM parsers on the moved rows
+  ! asa: the route wrote rows and _Im_NetworkSession returns none of them. This route was in the rule before this tool changed it (the template's, or an earlier change), so this is how the rule already was, not an effect of this change. Microsoft's Cisco ASA parser keeps the rows of 27 message ids (DeviceEventClassID) and no others. A note: it is not part of the result.
+  ! fortigate: the route wrote rows and _Im_NetworkSession returns none of them. This route was in the rule before this tool changed it (the template's, or an earlier change), so this is how the rule already was, not an effect of this change. Microsoft's FortiGate parser keeps a row when DeviceEventCategory has traffic or AdditionalExtensions has cat=traffic. This route's dataflow fills neither column, so the parser drops its rows: it is the template's dataflow, and this tool's own fortigate route fills DeviceEventCategory with the FortiGate log type. A note: it is not part of the result.
+    sonicwall: Microsoft's SonicWall ASIM parser reads rows with gcat (CEF format) and no others, so
+    none is expected.
+    fortigate takes every FortiGate event. UTM, system, VPN, user (FSSO) and dns-action rows are read by
+    no Microsoft ASIM parser from CommonSecurityLog; switch the route to traffic to keep the system,
+    VPN, user and dns-action events in the ASIM audit and network session tables.
+    Palo Alto counts TRAFFIC rows and FTD the 4300xx connection events: those are what Microsoft's
+    parsers read.
+
+  Rows of those sources still reaching the other tables
+    (no rows)
+  Control         157 rows of any source reached those tables in the same window
+  ✓ None, while 157 other rows arrived: each event is stored once
+
+  DCRLogErrors for this rule
+  ✓ None, and the rule's error logging sends here, so no row was refused.
+
+  Result: PASS  with 2 notes above on Microsoft's ASIM parsers (asa, fortigate); they do not change where the rows landed
+```
+
+The two ASIM notes are a measurement to act on: in that run `_Im_NetworkSession` returned none of the 12 FortiGate rows and none of the 31 Cisco ASA rows in `CommonSecurityLog`. Both routes were the template's own, and each note says why the parser returns none. What that means for each route is under [What changes for the things that read the data](#what-changes-for-the-things-that-read-the-data).
+
+### 7. Roll back
+
+```bash
+abstract-sentinel inplace rollback --rule "$RULE"
+```
+
+Roll back lists every backup in the folder with its time, dataflows and routes, and asks which to put back. Number 1 is the rule before any change. To name one, use the command Apply printed:
+
+```bash
+abstract-sentinel inplace rollback dcr-backup-<your-rule>-20261220T125950Z.json --rule "$RULE"
+```
+
+It asks you to type the rule's name (`--yes` skips the question), writes the saved dataflows, reads the rule back and says whether it is identical to the backup. Exit code 0 means identical, 5 means you declined or the check of your permissions answered `no`, and 1 means it failed or there is no backup in the folder. Roll back saves the rule, so it needs the same rights as Apply.
+
+Roll back puts the rule back. It leaves Abstract's readers as Apply changed them, which does no harm: they also look in `CommonSecurityLog` for rows with `CollectorHostName` `Abstract`, and find none. [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/) lists what a rollback covers and every remove command.
+
+## Change it later
+
+A change is two commands, Plan then Apply. Name the whole list with `--routes`, or name what changes with `--add-routes` and `--remove-routes`.
+
+**Choose vendors.** List every route with its status and what it takes:
+
+```bash
+abstract-sentinel inplace routes --rule "$RULE"
+```
+
+Besides the three above there are `asa`, `ftd`, `sonicwall` and the catalog's routes; the list is on [Routes and vendor catalog](/absec-destinations/microsoft-sentinel/routes/). For CEF, `--cef` takes one vendor, a comma list, or `all`.
+
+**Add one later.** Name the new route. Every route the rule holds stays, with the scope it has:
+
+```bash
+abstract-sentinel inplace plan --rule "$RULE" --add-routes ftd
+abstract-sentinel inplace apply --rule "$RULE" --add-routes ftd
+```
+
+**Switch one off.** Name the route to take out. Every other route stays:
+
+```bash
+abstract-sentinel inplace plan --rule "$RULE" --remove-routes asa,ftd,syslog-vendors
+abstract-sentinel inplace apply --rule "$RULE" --remove-routes asa,ftd,syslog-vendors
+```
+
+The plan lists them under **Takes out**, and takes their part of the exclusion out too, so those events go back to the tables they went to before. `--add-routes` and `--remove-routes` work from the routes read off the rule at that moment, so a route someone else added since your last run stays. `--routes` with the list you keep does the same change, and takes out every route you leave unnamed.
+
+That plan on the rule captured from the 1.3.0 lab run, which held `cef`, `fortigate`, `asa`, `palo-syslog`, `ftd` and `syslog-vendors`. Produced by running the tool against that captured rule with a stand-in for Azure, not in the lab:
+
+```text
+  Routes now      cef, fortigate, asa, palo-syslog, ftd, syslog-vendors
+  Routes asked    cef, fortigate, palo-syslog
+
+▌ 4  Review the plan
+────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! Route cef is in the rule already (the template's, or an earlier change with no record here); it is kept as it is.
+  Routes          cef, fortigate, palo-syslog
+  Rule after      holds cef, fortigate, palo-syslog
+  FortiGate       every FortiGate event (read from the rule; --fortigate traffic or all changes it)
+  Dataflows       7 now → 5 after (Azure allows 20)
+  Longest         10,684 characters (Microsoft-CommonSecurityLog); Azure allows 15,360
+
+  Stays, with its dataflow written again
+    ~ fortigate                    → CommonSecurityLog
+    These routes stay. Their dataflow changes because a route beside them, or their own scope, changed.
+
+  Already in the rule, unchanged
+    = palo-syslog                  → CommonSecurityLog
+
+  Takes out
+    - asa
+    - ftd
+    - syslog-vendors
+```
+
+`fortigate` is under **Stays, with its dataflow written again** because it shared a dataflow with `asa`. The route stays; the dataflow is written without `asa`.
+
+**Move every FortiGate event, or go back to traffic.** Run Plan and Apply with `--fortigate all` or `--fortigate traffic`. Do not select `fortigate` and `fortigate-all` together; the tool refuses, because each event would be stored twice.
+
+**Return to the template's routing.** Either roll back to backup number 1, or take out every route this tool added:
+
+```bash
+abstract-sentinel inplace plan --rule "$RULE" --routes none
+abstract-sentinel inplace apply --rule "$RULE" --routes none
+```
+
+`--routes none` needs no backup: what the tool added is recorded in a tag on the rule itself. A route the template installed stays, and the plan says so: `Route cef was not added by this tool (the template's, or an earlier change with no record here); it stays as it is.` The rule is then the template's again.
+
+**A route the template installed.** The tool does not take one out, and does not narrow it. Asked to, with `--remove-routes cef` or a `--routes` list that leaves it out, Plan stops with `Route cef is in the rule from the template or an earlier change, and there is no backup here from before it, so this tool cannot take it out`. The reason is in the same line: the template writes a route into its own dataflow and into the selections of the other dataflows, and the tool takes out what it added itself.
+
+**Finish the readers.** After an Apply that exited 7:
+
+```bash
+abstract-sentinel inplace readers --yes --rule "$RULE"
+```
+
+It reads the routes on the rule, shows each reader it will change, checks your permissions, saves each reader, and changes nothing else. A second run changes nothing.
+
+**Turn the rule's error logging on.** With it off, an empty `DCRLogErrors` proves nothing. It writes one diagnostic setting on the rule, which Monitoring Contributor on the rule carries. The setting sends to the workspace, and whether Azure also asks for a right there is not measured: the check prints `could not tell` for that row when your account lacks it, and the change is tried:
+
+```bash
+abstract-sentinel inplace errors --rule "$RULE"
+abstract-sentinel inplace errors on --rule "$RULE"
+```
+
+`errors` shows the state. `errors on` shows a plan, asks, saves the rule's diagnostic settings, and adds one setting that sends `LogErrors` to the workspace. It never changes a setting that sends somewhere else.
+
+**Correct a rule that was edited by hand.** Start with `assess` and `inplace check`:
+
+```bash
+abstract-sentinel inplace check --rule "$RULE"
+```
+
+- If the exclusion line was removed, or no longer matches the routes, `assess` reports a `store-once` issue. When the line was removed, Plan then Apply puts it back.
+- If a dataflow this tool added, or the exclusion line, was changed and not removed, `inplace check` says how many were `changed or removed outside it since Apply`, with exit code 3. Plan leaves a changed dataflow as it is. To correct it, roll back to the backup Apply saved, then run Plan and Apply again.
+- A hand edit to any other dataflow is kept. When a plan cannot keep one, it says so before you apply: `Any edit made to the rule by hand since that backup is lost when you apply.`
+
+:::caution
+A template run later replaces the rule's dataflows with the template's. Run `assess` after one: it says when the routes are gone, and Plan then Apply puts them back.
+:::
+
+## What changes for the things that read the data
+
+**Abstract's own content.** The template writes its list of routes into Abstract's analytics rules, its hunting queries and the `ASim_AbstractEvent` parser. Each reads `CommonSecurityLog` just when a CommonSecurityLog route is in that list. Apply adds the routes to each list after saving a backup, so the moved rows stay in their counts; it looks through the workbooks for the same list too. In the lab run it updated six: the rules `New source seen`, `Data stopped arriving`, `Repeated auth failures followed by success` and `High or Critical event`, the hunting query `Sources stored only in the Abstract table`, and the parser. Afterwards, check that `assess` shows no `readers` issue. When Apply could not change a reader it says so and exits 7; `inplace readers`, or a second Apply by an account that may change them, finishes that part.
+
+**Microsoft's content.** Microsoft's Fortinet and Palo Alto solutions read `CommonSecurityLog`. `assess` reports a LOW `content` issue for each route with no matching solution installed; install it from **Content hub**. To see the Microsoft rule templates each route feeds:
+
+```bash
+abstract-sentinel inplace rules --rule "$RULE" --routes cef,fortigate,palo-syslog
+```
+
+Add `--enable --yes` to create every matching gallery rule, switched off. Rules that come with a solution are created from Content hub.
+
+**ASIM rules.** Microsoft's ASIM functions, such as `_Im_NetworkSession`, read firewall rows from `CommonSecurityLog` through one parser per vendor, and each parser keeps the rows its own filter passes. Do not take it as given that they return your rows. Verify runs the function over the rows the routes wrote and prints a note for each route it returns none for; read those notes before you rely on an ASIM rule for a moved source. Per route:
+
+- **FortiGate through this tool's `fortigate` route.** The route writes the FortiGate log type into `DeviceEventCategory`. Microsoft's FortiGate parser keeps a row when `DeviceEventCategory` has `traffic` or `AdditionalExtensions` has `cat=traffic` ([its source](https://github.com/Azure/Azure-Sentinel/blob/master/Parsers/ASimNetworkSession/Parsers/vimNetworkSessionFortinetFortiGate.yaml), version 0.6.3, read on 21 December 2026). Measured in the lab re-run on 21 December 2026: `_Im_NetworkSession` returned the 4 FortiGate traffic events this route moved, 4 of 4, all with `DeviceEventCategory` `traffic`: the same events it returned before the move, from `ASimNetworkSessionLogs`. The route's other FortiGate events are not expected to be returned from `CommonSecurityLog`; with `--fortigate traffic` they stay in the tables they went to before.
+- **FortiGate through the template's own route**, on an install deployed with the template's CommonSecurityLog firewall option. This tool keeps that route as it is. Its dataflow fills neither of the two columns. Measured in the lab on 21 December 2026: `CommonSecurityLog` held 24 FortiGate rows from that route with both columns empty on all of them, and `_Im_NetworkSession` returned none of them. ASIM network-session rules do not see FortiGate rows that come through the template's route.
+- **Cisco ASA.** Microsoft's parser keeps the rows of 27 message ids and no others ([its source](https://github.com/Azure/Azure-Sentinel/blob/master/Parsers/ASimNetworkSession/Parsers/vimNetworkSessionCiscoASA.yaml), version 1.1.0, read on 21 December 2026). In the lab on 21 December `_Im_NetworkSession` returned none of the Cisco ASA rows, which came through the template's route. Whether those events carried one of the 27 ids was not checked.
+- **Palo Alto.** Measured in the lab re-run: `_Im_NetworkSession` returned the 5 PAN-OS syslog events the `palo-syslog` route moved, 5 of 5, the same events it returned before the move. For the 5 Palo Alto CEF events the `cef` route moved it returned 2, where it returned none of them before the move.
+- **Cisco Firepower.** In the earlier lab read of 21 December, on a rule with the template's routes, `_Im_NetworkSession` returned rows for Cisco Firepower (50), Palo Alto Cortex Data Lake (4) and Cisco ISE (2). The run of 19 December recorded that the rows moved by this tool's `ftd` route were returned.
+
+With `--fortigate all`, FortiGate system, VPN and user events leave the ASIM tables and no Microsoft ASIM parser reads them from `CommonSecurityLog`.
+
+**The vendor and product names ASIM reports change.** After the move `_Im_NetworkSession` still returns the moved rows, but under other names. Measured in the lab re-run on 21 December 2026:
+
+| Source | Before the move (`EventVendor` / `EventProduct`) | After the move |
+|---|---|---|
+| FortiGate traffic | `Fortinet` / `Fortigate` | `Fortinet` / `FortiGate` |
+| PAN-OS syslog | `PaloAltoNetworks` / `Firewall` | `Palo Alto` / `PanOS` |
+
+A rule, hunting query or workbook that filters ASIM results on the old spelling stops matching the moved rows. That is inferred, not tested. Before you apply, search your own analytics rules, hunting queries and workbooks for `EventVendor` or `EventProduct` compared with `Fortigate` or `PaloAltoNetworks` or `Firewall`. Make each filter match both spellings: `=~` ignores case, so `EventProduct =~ "fortigate"` matches both FortiGate spellings, and `EventVendor in ("PaloAltoNetworks", "Palo Alto")` matches both Palo Alto ones.
+
+**Your own queries, rules and workbooks.** Anything that reads `AbstractEventLogs_CL` or an `ASim...Logs` table directly for these firewalls stops seeing new events. Point it at `CommonSecurityLog` with `CollectorHostName == "Abstract"`, or at `ASim_AbstractEvent`. The tool changes Abstract's own readers and nothing else.
+
+**A data lake table.** If the rule also writes a table on the Auxiliary plan, the plan warns that the moved events are billed at the Analytics rate in `CommonSecurityLog`.
+
+## The same change in the Azure portal, by hand
+
+Use this when you would rather not run the tool against Azure, or cannot. The portal shows a rule's definition but has no editor for it, so the change is saved in one of two ways:
+
+- **Cloud Shell, from the portal.** One read and one write of the rule with `az rest`. This is a direct change and needs the same rights as the tool: write on the rule, and the two linked rights on the workspace and the data collection endpoint; see [The rights a save of the rule needs](#the-rights-a-save-of-the-rule-needs).
+- **Export template.** On the rule, select **Export template**, then **Deploy**, then **Edit template**, change the JSON, **Save**, then **Review + create**. This is a template deployment, so it needs the right to run deployments in the rule's resource group. If that right is what you lack, use Cloud Shell.
+
+### What is edited
+
+Everything is in the rule's `properties.dataFlows`:
+
+1. **One new dataflow per route.** Its `streams` is `Custom-AbstractEventLogs_CL`, its `destinations` is the name the other dataflows use, its `outputStream` is `Microsoft-CommonSecurityLog`, and its `transformKql` is the route's transformation.
+2. **One exclusion line in every other dataflow** that reads `Custom-AbstractEventLogs_CL`, except the one that writes `Microsoft-ASimAlertEventLogs`. The line goes straight after `source` and says `| where not(...)` with the selections of the new routes. Without it each event is stored twice.
+
+The plan step writes exactly this and changes nothing in Azure. Run it once, by anyone who can read the rule, and take `dcr-new-<rule name>.json` from `abstract-sentinel-reports/inplace`. The file is the rule as Apply would write it, with the tag `abstract-sentinel-inplace` that records what was added, so a rule saved by hand from this file can still be changed, or returned to the template's routing, by the tool later:
+
+```bash
+abstract-sentinel inplace plan --rule "$RULE" --routes cef,fortigate,palo-syslog --cef "Palo Alto Networks,Fortinet" --fortigate traffic
+```
+
+To write the dataflows yourself instead, the tool ships each route's `selectKql` and `transformKql` under `inplace` in its `catalog/routes.json`.
+
+### Save it with Cloud Shell
+
+1. In the portal, open **Monitor**, then **Data Collection Rules**, then the rule, then **JSON View**. Copy the **Resource ID**.
+2. On the rule, open **Access control (IAM)**, then **Check access**, to see the roles you hold on it.
+3. Open Cloud Shell in Bash from the portal's top bar and keep a copy of the rule as it is:
+
+   ```bash
+   RULE="/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/<your-group>/providers/Microsoft.Insights/dataCollectionRules/<your-rule>"
+   az rest --method get --url "https://management.azure.com${RULE}?api-version=2024-03-11" > rule-before.json
+   ```
+
+4. Run Plan now, so the new rule is built from the rule you just copied. Then upload `dcr-new-<rule name>.json` with **Manage files**. If you write the dataflows yourself, edit a copy of `rule-before.json` in the Cloud Shell editor instead. Compare the two files before you go on: the new one must hold every dataflow of the old one.
+5. Just before you write, check that nobody changed the rule while the file was reviewed. The two lines must print the same value:
+
+   ```bash
+   jq -r .etag rule-before.json
+   az rest --method get --url "https://management.azure.com${RULE}?api-version=2024-03-11" --query etag -o tsv
+   ```
+
+   If they differ, the rule changed after your copy. Stop, and start again from step 3: a write replaces the whole rule, so it would erase that change.
+6. Write the rule:
+
+   ```bash
+   az rest --method put --url "https://management.azure.com${RULE}?api-version=2024-03-11" --body @dcr-new-<your-rule>.json
+   ```
+
+   Azure compiles every transformation and refuses the write when one has an error.
+7. Download `rule-before.json` and keep it. In Cloud Shell without storage it is deleted with the session.
+
+### Check rows arrive, and undo
+
+Wait about 15 minutes, then run the queries in [Check it worked](#check-it-worked) in the workspace's **Logs**.
+
+To undo, write the copy back. This also replaces the whole rule, so a change someone made after your write is erased with it:
+
+```bash
+az rest --method put --url "https://management.azure.com${RULE}?api-version=2024-03-11" --body @rule-before.json
+```
+
+### What is harder by hand
+
+- **Store once.** The exclusion must name the same events the new dataflows select, in every other dataflow. One that is missing or different stores events twice or drops them. The tool builds it from the routes and checks it in `assess`.
+- **The other dataflows.** A write replaces the whole rule. A dataflow left out of the file is gone, and so is a change someone else made after the file was built. The tool sends the rule's version with its write and asks Azure to refuse it when the rule changed; by hand, the check in step 5 is yours to make.
+- **Azure's limits.** A rule holds 20 dataflows, and a transformation 15,360 characters. The tool checks both before anything is sent.
+- **Abstract's readers.** By hand, add `"csl-acs"` (and `"csl-cef"` for the `cef` route) to the list in `let _nv = dynamic([...])` in each Abstract analytics rule and hunting query, and in `let nativeVendors = dynamic([...])` in the `ASim_AbstractEvent` function. This needs Microsoft Sentinel Contributor. Apply does it for you, and so does `inplace readers` after a rule saved by hand.
+- **The record on the rule.** The file Plan writes carries the tag `abstract-sentinel-inplace`; keep it when you save. Dataflows you write yourself carry no record of what was added: the tool later keeps those routes as they are and cannot take them out, and your saved copy is the way back.
+
+Prefer the tool when you can run it. Prefer by hand when change control wants a file to review and a named person to save it: let Plan write the file, review it, and save it yourself.
+
+## Check it worked
+
+Run these in the workspace's **Logs**.
+
+**Rows by vendor and product in CommonSecurityLog.** Expect `Fortinet` with `Fortigate`, and `Palo Alto Networks` with `PAN-OS` or the product in the CEF header:
+
+```kusto
+CommonSecurityLog
+| where TimeGenerated > ago(1h)
+| where CollectorHostName == "Abstract"
+| summarize Rows = count(), Latest = max(TimeGenerated) by DeviceVendor, DeviceProduct
+| order by Rows desc
+```
+
+**The same sources no longer arriving in the old tables.** Set `changed` to the UTC time of the change. `AllRows` is the control: `FirewallRows` at 0 means something when `AllRows` is above 0. With `--fortigate traffic`, FortiGate rows that are not traffic are expected here:
+
+```kusto
+let changed = datetime(2026-12-15T14:00:00Z);
+union withsource = SourceTable isfuzzy=true
+    AbstractEventLogs_CL, ASimNetworkSessionLogs, ASimAuditEventLogs, ASimWebSessionLogs
+| where ingestion_time() > changed + 15m
+| extend Vendor = tolower(coalesce(tostring(column_ifexists("vendor", "")), tostring(column_ifexists("EventVendor", ""))))
+| summarize AllRows = count(),
+    FirewallRows = countif(Vendor in ("fortinet", "paloaltonetworks", "palo alto networks"))
+    by SourceTable
+| order by SourceTable asc
+```
+
+**Duplicates from another collector.** This lists each firewall with the collectors that write it. A device with `BothCollectors` true is written by Abstract and by another collector, so its events are in the table twice. Two collectors that cover different devices of one vendor are not a duplicate. Another collector can name a device differently, so also compare the two lists of device names yourself:
+
+```kusto
+CommonSecurityLog
+| where TimeGenerated > ago(1h)
+| where DeviceVendor in~ ("Fortinet", "Palo Alto Networks")
+| extend Collector = iif(CollectorHostName == "Abstract", "Abstract", "another collector")
+| summarize Rows = count(), Collectors = make_set(Collector)
+    by DeviceVendor, DeviceProduct, Device = coalesce(DeviceName, Computer)
+| extend BothCollectors = array_length(Collectors) > 1
+| order by BothCollectors desc, Rows desc
+```
+
+Errors for the rule are in `DCRLogErrors`; the query is on [Troubleshooting](/absec-destinations/microsoft-sentinel/troubleshooting/).
+
+## If something goes wrong
+
+| The tool prints | What it means | What to do |
+|---|---|---|
+| `Change in place works through the Azure CLI (az).` | `az` is not installed | Install the Azure CLI and run `az login`, or use Cloud Shell |
+| `Change in place needs Python 3.9 or later` | No `python3` or `python` was found | Install Python, or use Cloud Shell |
+| `This manifest has no in-place tool` | The tool reads its files from a release before 1.3.0 | `abstract-sentinel update` |
+| `No rule chosen. Pass --rule <DCR resource id>.` | No rule was named and the folder has no record of one | Pass `--rule` |
+| `The rule has no Custom-AbstractEventLogs_CL stream; this is not the Abstract rule.` | `--rule` names another rule | Copy the Resource ID of the Abstract rule |
+| `Unknown routes` | A name in `--routes` is not a route | `abstract-sentinel inplace routes` lists them |
+| `Route ... is in the rule already ...; it is kept as it is.` | The template, or an earlier change with no record, put that route in | Nothing. It is a note, and the plan goes on |
+| `Route ... is in the rule from the template or an earlier change, and there is no backup here from before it, so this tool cannot take it out.` | You left out a route the tool did not add | Keep it in `--routes`, or roll back to a backup taken without it |
+| `Routes ... and ... both take ... events, so each event would be stored twice. Keep one of them.` | Two routes select the same vendor | Drop one from `--routes` |
+| `The rule would have ... dataflows; Azure allows 20.` or `The dataflow to ... would be ... characters; Azure allows 15,360.` | The plan is over one of Azure's limits | Turn a route off, or name fewer vendors in `--cef` |
+| `✗ CommonSecurityLog:` with Azure's message, under **Checks** | The table is missing; the plan is refused | Create the table's source in Microsoft Sentinel, or leave that route out |
+| `CommonSecurityLog: not checked, Azure refused the read of the table` | You cannot read the workspace's tables. The plan goes on, and lists the check under **Not checked** | Nothing, or ask for Log Analytics Reader on the workspace to have it checked |
+| `Azure refused the read of the workspace`, then `Tried the other approach: the rule alone` | Your rights do not reach the workspace. Connect, Assess and Plan go on; Apply and Roll back also need rights on the workspace and the data collection endpoint | See [The rights a save of the rule needs](#the-rights-a-save-of-the-rule-needs) |
+| `Apply would stop here, before the backup and the write` | Plan's check answered `no` for the rule or for a linked right. The plan itself is ready | Ask for the role the check names before you run Apply |
+| `Stopped before the change: the check of your permissions answered no.` | The check before the change answered `no`; exit code 5. Nothing was saved or written | Ask for the role the check names, or pass `--skip-permission-check` if you know the answer is wrong |
+| `LinkedAuthorizationFailed` in Azure's line, then `a resource this change links to` | Azure accepted your right on the rule and refused the save for a right on the workspace or the data collection endpoint. Nothing was changed | Ask for one of the built-in roles the lines under it name, on the resource they name. Just after a grant, sign in again and wait; see [After a role is granted](#what-you-need) |
+| `Azure Policy:` with a policy id | A policy denies changing the rule | Ask the policy's owner for an exemption on this rule |
+| `Stopped before the change: add --yes to allow it` | `--non-interactive` without `--yes`; exit code 5 | Add `--yes` |
+| `Azure refused the change; the rule is as it was.` | Azure's line follows, then what to ask for: the role and scope, or that Azure Policy or a deny assignment refused it. Or Azure does not accept a transformation | Read the lines below Azure's; nothing was changed |
+| `The save did not complete, and this error does not say whether Azure took it.` | The connection was lost, timed out, or Azure answered with a server error. The rule may or may not have changed | Keep the backup it names. Run `abstract-sentinel inplace connect` to read the rule again, then Plan again from what it holds |
+| `The rule changed since you planned; plan again. Nothing was written to it.` | Someone, or a template run, changed the rule between the read and the write | Run Plan and Apply again |
+| `These readers were not updated, so they do not see the sources the routes moved` | The rule is changed; Abstract's rules, hunting queries or parser are not. Exit code 7 | Someone who can read the rule and holds Microsoft Sentinel Contributor runs the `inplace readers` command it prints |
+| `The rule already matches this plan; nothing to change.` | The rule holds exactly these routes; the rule was not written. Readers that miss the routes are updated when your account may change them | Nothing. If it names readers again, see the row above |
+| `Route ... was not added by this tool ...; it stays as it is.` | `--routes none` takes out what this tool added. The template's own route stays | Nothing. It is a note |
+| `No record of an Apply in this folder. Pass --since` | Verify runs from a folder other than the one Apply ran in | Pass `--since` with a UTC time at least 15 minutes after the change; Verify counts from exactly that time |
+| `Counting from ... is too recent to judge.` | Verify ran too soon; exit code 6 | Run it again after the time it names |
+| `no rows yet. If Discover showed none of these events, this route has nothing to take.` | The route wrote nothing in the window; exit code 6 when nothing else is wrong | Check the source is sending; `abstract-sentinel inplace discover` shows what arrives |
+| `Rows above are events older than two days, or events in a format the route does not take` | Some events of a moved source still reach the old tables | Compare the CEF and raw-line columns in Discover with the routes you chose |
+| `With the control at zero this window proves nothing.` | No row of any source arrived in the window | Wait and run Verify again |
+| `error logging is off for this rule` | An empty `DCRLogErrors` proves nothing | `abstract-sentinel inplace errors on --rule "$RULE"` |
+| `No backup of this rule in this folder.` | Roll back runs from another folder, or the backups are gone | Run from the folder Apply ran in; or use `--routes none` |
+| `That backup is for a different rule. Nothing changed.` | The file is another rule's backup | Name this rule's backup |
+| `Cloud Shell without storage: files here, the backups Roll back needs included, are deleted when this session ends.` | The session has no storage mounted | Download each backup, or run from `clouddrive` |
+
+More on `DCRLogErrors`, arrival times and the fallback table is on [Troubleshooting](/absec-destinations/microsoft-sentinel/troubleshooting/).
+
+## Exit codes
+
+What a script can rely on. The table is the tool's own: the help, [Permissions for each change](/absec-destinations/microsoft-sentinel/change-permissions/) and the release notes state the same one. The in-place tool is `abstract_sentinel_router.py`, which `abstract-sentinel inplace` starts and which also runs on its own.
+
+| `abstract-sentinel` exits | Meaning | The in-place tool on its own exits |
+|---|---|---|
+| 0 | Done. | 0 |
+| 1 | A step failed, a refusal by Azure included. Nothing more was written. | 1, and 2 from apply or rollback when the rule changed since it was read |
+| 2 | Bad arguments. | 2 |
+| 3 | assess found a high issue and wrote its report, check or updates found something new, or Azure is still applying a table change. | 3 |
+| 4 | Not signed in, or a prerequisite is not installed. Nothing was applied. | never |
+| 5 | Stopped before a change: you declined, --non-interactive ran without --yes, or the check of your permissions answered no. | 5 |
+| 6 | inplace verify could not judge: too early, or a route it could not prove, named with the reason. | 2 from verify |
+| 7 | inplace apply changed the routes and left Abstract's readers, or could not check them. inplace readers finishes that part. | 4 from apply |
+
+## Not proven in the lab yet
+
+Three lab runs stand behind this page. On 20 December 2026 an account with every right ran Plan, Apply and the reader update with the routes `cef`, `fortigate`, `asa`, `palo-syslog`, `ftd` and `syslog-vendors`. On 21 December 2026 a test account with restricted roles ran that day's build against a rule that held the template's `asa`, `cef` and `fortigate` routes, and the faults it found were corrected. Later that day a second test account re-ran the corrected build against a rule deployed with ASIM dataflows and no CommonSecurityLog route. This release corrects two lines of output and three cosmetic lines the re-run found; those corrections are tested offline and have not been run in Azure.
+
+**Measured in the re-run, with Monitoring Contributor on the rule, the workspace and the endpoint and nothing else**
+
+- With Monitoring Contributor on the rule alone, and then on the rule and the workspace, Plan exited 0 and said where Apply would stop, and Apply exited 5 with `no` on the missing linked row. No backup was saved, the rule's version was unchanged, and Azure's activity log held no write by the account.
+- With the three assignments, Apply saved the rule, read it back as planned, updated the hunting query and the `ASim_AbstractEvent` parser, named the four analytics rules it may not change, and exited 7. The same Apply again changed nothing and exited 7. `inplace readers`, run by an account with Microsoft Sentinel Contributor, then changed the four rules and exited 0.
+- The 595 events sent 12 minutes after Apply all landed, each once. The 14 events the routes take (FortiGate traffic 4, PAN-OS syslog 5, Palo Alto CEF 5) were in `CommonSecurityLog` and in no old table, 0 were stored twice, and `DCRLogErrors` stayed empty. `ASim_AbstractEvent` returned 595 of 595 before `inplace readers` ran.
+- Verify exited 0 with `PASS`.
+- `--routes none` returned the rule to its starting dataflows, and Roll back saved a rule identical to its backup; each exited 0. A control send then landed as before the change.
+- `_Im_NetworkSession` returned the moved FortiGate traffic rows (4 of 4) and PAN-OS rows (5 of 5) from `CommonSecurityLog`, under new vendor and product names; see [What changes for the things that read the data](#what-changes-for-the-things-that-read-the-data).
+- After a grant, `az account clear`, `az login` and the new right answered `yes` within 90 seconds of the assignment, 2 of 2.
+
+**Measured in the run before it, under a restricted account**
+
+- Azure refused the save of the rule 14 times for an account with Monitoring Contributor on the rule, for a right on the workspace and then for a right on the data collection endpoint. The rule was unchanged after each. Azure's lines in the refusal samples on this page are from that run.
+- With more roles held, a content install of 17 items, the on and off switch, a second route change, `inplace readers`, `--routes none` and Roll back each ended with exit code 0, and Roll back crossed a real change of dataflows.
+- A table change was stopped by the check, and refused by Azure when sent with `--skip-permission-check`; the retention stayed as it was.
+- A plan on a rule deployed with the template's `csl-acs` option, refused on 20 December, was accepted with `--add-routes` and applied.
+
+**Corrected after the re-run, and not run in Azure since**
+
+- The count in Assess, Discover and `inplace check`. That build printed `Fortinet Fortigate (4 events/24h)` where 12 FortiGate events had arrived: it counted the Abstract table alone.
+- The lines after exit 7. That build said the parser and workbooks miss the moved rows when the same Apply had updated the parser. They now name the readers that were left.
+- Verify counts from 15 minutes after Apply, where that build counted from 10, and Apply prints `Run Verify after` 20 minutes after it. Verify's notes on `_Im_NetworkSession` count each route's own rows; that build said 5 for `fortigate` and 7 for `palo-syslog` where the routes wrote 4 and 5.
+- `inplace check` shows one status per route, and Apply no longer says to run Verify after `--routes none` leaves no route of this tool on the rule.
+
+**Not reached in any run**
+
+- A refusal by Azure itself on the build with the check: the check stopped every Apply that Azure would have refused.
+- Exit code 6 from Verify.
+- One assignment of Monitoring Contributor on the resource group, and a custom role. Both are inferred from the role definitions.
+- `inplace errors on` writing its setting with rights on the rule. It ran once, for the account with a role on the rule alone, on a rule whose error logging was already on: it exited 0 and no setting was written. Whether Azure asks for a right on the workspace when the setting is written is not measured. Microsoft Learn says the workspace action lets a user use a workspace as a destination for diagnostic settings, so it is likely.
+- Roll back onto a rule that differs from its backup under the three assignments alone. In the re-run Roll back started from a rule that already equalled its backup, so it proved the save and the read-back, not a change of dataflows.
+- A reader write refused by Azure itself, and Assess between an exit 7 and `inplace readers`, where it lists a `readers` issue. Both are tested offline.
+- A write Azure refuses because the rule changed since it was read. Each save is sent with that condition, and the saves of 21 December were accepted.
+- Whether `_Im_NetworkSession` returns the Cisco ASA rows this tool's own `asa` route writes. In the run before the re-run those rows came through the template's route and none was returned. See [What changes for the things that read the data](#what-changes-for-the-things-that-read-the-data).
+- Whether Microsoft's Cisco ISE parser reads the rows the `syslog-vendors` route writes. Their process name is the whole syslog tag, such as `CISE_Failed_Attempts`: 90 of 90 rows match `has_any ('CISE', 'CSCO')` and 0 of 90 match `in ('CISE', 'CSCO')`. Which of the two the parser uses was not checked.
+- Whether a rule of your own filters ASIM results on the vendor and product names that change with the move.
+- A refusal by Azure Policy or by a deny assignment, `inplace rules --enable`, `inplace health on`, `--fortigate all`, the by-hand save with `az rest`, saving the file Plan writes by hand and changing that rule with the tool afterwards, and the install from the real release in Cloud Shell and on Windows.
+- Whether Microsoft Sentinel Contributor can read the workspace itself is not known; `inplace readers` does not depend on it.
+
+**Samples on this page**
+
+The Plan check and the stop with exit code 5, the Apply that exited 7 and the Verify that ended `PASS` are captured from the lab re-run on 21 December 2026, with ids and names replaced; each sample says which of its lines this release prints differently. Azure's lines for the refused workspace read, the two refused saves of the rule and the refused table change are captured from the run before it. The tool's lines around those are this release's, produced with a stand-in for Azure. The samples for Azure Policy and a deny assignment use a stand-in written in the shape of Azure's message.
+
+Every flag is on the [command-line reference](/absec-destinations/cli/). The steps behind them are on [Change in place](/absec-destinations/microsoft-sentinel/change-in-place/).

@@ -1,0 +1,31 @@
+---
+// One card per wiki section, in sidebar order, with how many of its pages are ready, in progress and planned.
+// Read from the generated sidebar and status files (python -m tools.wiki generate, from wiki.yml): nothing is typed here.
+import sidebar from '../wiki/sidebar.generated.json';
+import status from '../wiki/status.generated.json';
+
+type Entry = { status: string; today: string };
+const st = status as Record<string, Entry>;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const slugOf = (link: string) => link.replace(/^\/|\/$/g, '');
+const sections = (sidebar as any[]).filter((s) => Array.isArray(s.items)).map((s) => {
+  const slugs = s.items.map((i: any) => slugOf(i.link));
+  const count = (k: string) => slugs.filter((x: string) => st[x]?.status === k).length;
+  const lead = st[slugs[0]];
+  return { label: s.label, href: `${base}${s.items[0].link}`, today: lead?.today ?? '', ready: count('ready'),
+           progress: count('in-progress'), planned: count('planned') };
+});
+---
+<div class="wiki-cards">
+  {sections.map((s) => (
+    <a class="wiki-card" href={s.href}>
+      <strong>{s.label}</strong>
+      <span class="what">{s.today}</span>
+      <span class="wiki-counts">
+        {s.ready > 0 && <span class="wiki-badge ready">{s.ready} ready</span>}
+        {s.progress > 0 && <span class="wiki-badge in-progress">{s.progress} in progress</span>}
+        {s.planned > 0 && <span class="wiki-badge planned">{s.planned} planned</span>}
+      </span>
+    </a>
+  ))}
+</div>

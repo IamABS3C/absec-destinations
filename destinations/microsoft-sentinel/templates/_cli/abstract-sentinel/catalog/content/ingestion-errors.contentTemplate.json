@@ -1,0 +1,125 @@
+{
+  "id": "ingestion-errors-template",
+  "item": "ingestion-errors",
+  "kind": "contentTemplate",
+  "path": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.OperationalInsights/workspaces/{workspace}/providers/Microsoft.SecurityInsights/contentTemplates/ar-8c0dfe7d-54e5-5356-8616-1709a3724040?api-version=2023-04-01-preview",
+  "apiVersion": "2023-04-01-preview",
+  "body": {
+    "location": "{location}",
+    "properties": {
+      "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+      "mainTemplate": {
+        "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+        "contentVersion": "4.3.0",
+        "parameters": {},
+        "variables": {},
+        "resources": [
+          {
+            "type": "Microsoft.SecurityInsights/AlertRuleTemplates",
+            "name": "8c0dfe7d-54e5-5356-8616-1709a3724040",
+            "apiVersion": "2023-02-01-preview",
+            "kind": "Scheduled",
+            "location": "{location}",
+            "properties": {
+              "displayName": "Abstract Security - Ingestion errors",
+              "enabled": false,
+              "severity": "Medium",
+              "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message, when the count reaches minErrors (1 by default). The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. enabledAnalyticsRules turns it on, and each deployment resets it from that list, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+              "query": "// Abstract Security - Ingestion errors.\n// One alert per data collection rule, stream and operation that logged errors on the Abstract stream in the last hour:\n// events Azure refused (schema, size or transformation errors). The deployment turns on DCR error logging, which writes\n// DCRLogErrors; the empty datatable keeps the rule valid in a workspace where that table does not exist yet.\nlet _now = now();\nlet lookback = 1h;\nlet minErrors = {minErrors};     // --set ingestion-errors.NAME=VALUE\nunion isfuzzy=true DCRLogErrors,\n    (datatable(TimeGenerated: datetime, InputStreamId: string, OperationName: string, Message: string, _ResourceId: string)[])\n| where TimeGenerated between ((_now - lookback) .. _now)\n// contains, not has: as a filter, has matches whole terms only, and \"Abstract\" is not a whole term of\n// \"Custom-AbstractEventLogs_CL\" (measured 2026-11-27: `where DataType has 'Abstract'` 0 rows, contains 212).\n| where InputStreamId contains \"Abstract\"\n| summarize Errors = count(), FirstError = min(TimeGenerated), LastError = max(TimeGenerated), SampleMessage = take_any(Message)\n    by DcrResourceId = _ResourceId, InputStreamId, OperationName\n| where Errors >= minErrors\n| extend DcrName = tostring(split(DcrResourceId, \"/\")[-1]), SentinelScope_CF = \"\"\n| project LastError, DcrName, InputStreamId, OperationName, Errors, FirstError, SampleMessage, DcrResourceId, SentinelScope_CF\n",
+              "queryFrequency": "PT1H",
+              "queryPeriod": "PT1H",
+              "triggerOperator": "GreaterThan",
+              "triggerThreshold": 0,
+              "suppressionDuration": "PT1H",
+              "suppressionEnabled": false,
+              "tactics": [],
+              "incidentConfiguration": {
+                "createIncident": true,
+                "groupingConfiguration": {
+                  "enabled": false,
+                  "reopenClosedIncident": false,
+                  "lookbackDuration": "PT5H",
+                  "matchingMethod": "AllEntities",
+                  "groupByEntities": [],
+                  "groupByAlertDetails": [],
+                  "groupByCustomDetails": []
+                }
+              },
+              "eventGroupingSettings": {
+                "aggregationKind": "AlertPerResult"
+              },
+              "customDetails": {
+                "DcrName": "DcrName",
+                "InputStreamId": "InputStreamId",
+                "Errors": "Errors"
+              },
+              "entityMappings": [
+                {
+                  "entityType": "AzureResource",
+                  "fieldMappings": [
+                    {
+                      "identifier": "ResourceId",
+                      "columnName": "DcrResourceId"
+                    }
+                  ]
+                }
+              ],
+              "alertDetailsOverride": {
+                "alertDisplayNameFormat": "Azure refused Abstract events: {{OperationName}} on {{DcrName}}",
+                "alertDescriptionFormat": "{{Errors}} errors on {{InputStreamId}}. Example: {{SampleMessage}}"
+              }
+            }
+          },
+          {
+            "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+            "apiVersion": "2023-04-01-preview",
+            "name": "{workspace}/Microsoft.SecurityInsights/AnalyticsRule-8c0dfe7d-54e5-5356-8616-1709a3724040",
+            "location": "{location}",
+            "properties": {
+              "parentId": "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.SecurityInsights/AlertRuleTemplates/8c0dfe7d-54e5-5356-8616-1709a3724040",
+              "contentId": "8c0dfe7d-54e5-5356-8616-1709a3724040",
+              "kind": "AnalyticsRule",
+              "version": "4.3.0",
+              "source": {
+                "kind": "Solution",
+                "name": "Abstract Security for Microsoft Sentinel",
+                "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+              },
+              "author": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security"
+              },
+              "support": {
+                "name": "Abstract Security",
+                "email": "support@abstract.security",
+                "tier": "Partner",
+                "link": "https://www.abstract.security/contact-us"
+              }
+            }
+          }
+        ]
+      },
+      "packageKind": "Solution",
+      "packageVersion": "4.3.0",
+      "packageName": "Abstract Security for Microsoft Sentinel",
+      "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
+      "contentSchemaVersion": "3.0.0",
+      "contentId": "8c0dfe7d-54e5-5356-8616-1709a3724040",
+      "contentKind": "AnalyticsRule",
+      "displayName": "Abstract Security - Ingestion errors",
+      "contentProductId": "{contentProductId}",
+      "id": "{contentProductId}",
+      "version": "4.3.0"
+    }
+  },
+  "parameters": {
+    "contentProductId": {
+      "default": null,
+      "description": "Keep the value the workspace already has (GET the resource before you PUT it); on a new install, any stable value. ARM computes it with uniqueString, which cannot be reproduced outside ARM."
+    },
+    "minErrors": {
+      "default": 1,
+      "description": "How many errors in an hour raise an alert."
+    }
+  }
+}
