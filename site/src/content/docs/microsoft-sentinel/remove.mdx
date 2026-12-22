@@ -36,6 +36,13 @@ For an item a template installed, the tool reads the item's deployment record an
 
 A change made to these items in Azure, such as an edited query, tuning or a renamed workbook, is lost with them.
 
+On a solution deployed from the command line with the solution template (`az deployment group create`), no item has a deployment record of the installer's own, and the preview says so for each, as below (lab, 22 December 2026). Remove those items in the portal instead.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-remove-preview.webp" alt="abstract-sentinel 1.3.0, remove --items rules,workbook --what-if on a solution deployed with the template: no deployment record of the installer's own for any item, so nothing to remove. Names are replaced by placeholders." loading="lazy" />
+  <figcaption>abstract-sentinel 1.3.0, remove --items rules,workbook --what-if on a solution deployed with the template: no deployment record of the installer's own for any item, so nothing to remove. Names are replaced by placeholders.</figcaption>
+</figure>
+
 The order you name the items in does not matter. What uses a thing goes before the thing: the Abstract destination and API keys, the automation rules, the playbooks, the connector they call, the content items, the vendor and family rules, data intake, the app and identity, the Key Vault, Microsoft Sentinel, the workspace, and the resource group last. Inside one item, resource types are deleted in this order:
 
 1. `Microsoft.SecurityInsights/automationRules`
@@ -93,8 +100,8 @@ abstract-sentinel inplace rollback dcr-backup-abstract-dcr-20261215T140000Z.json
 With no file, the command lists the backups of this rule with the time each was saved, its dataflow count and its routes. Number 1 is the rule before any change. It then asks you to type the rule's name, writes the backup's dataflows back, reads the rule again and says whether it now matches the backup. `--yes` skips the question.
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-rollback.webp" alt="abstract-sentinel 1.3.0, inplace rollback with a backup file and --yes: the check of your permissions, then the rule back to the backup's 10 dataflows, identical to it. Names are replaced by placeholders." loading="lazy" />
-  <figcaption>abstract-sentinel 1.3.0, inplace rollback with a backup file and --yes: the check of your permissions, then the rule back to the backup's 10 dataflows, identical to it. Names are replaced by placeholders.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-rollback.webp" alt="abstract-sentinel 1.3.0, inplace rollback with a backup file, here the one a --routes none run saved: the check of your permissions, the rule's name typed at the question, then the rule back to the backup's 13 dataflows, identical to it. Names are replaced by placeholders." loading="lazy" />
+  <figcaption>abstract-sentinel 1.3.0, inplace rollback with a backup file, here the one a --routes none run saved: the check of your permissions, the rule's name typed at the question, then the rule back to the backup's 13 dataflows, identical to it. Names are replaced by placeholders.</figcaption>
 </figure>
 
 To take out every route the tool added and keep the rest of the rule, without a backup, run `abstract-sentinel inplace apply --routes none`. The tool reads what it added from a tag on the rule.

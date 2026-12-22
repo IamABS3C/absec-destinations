@@ -482,8 +482,8 @@ abstract-sentinel inplace plan --rule "$RULE" --routes cef,fortigate,palo-syslog
 Plan writes nothing to Azure. It shows the change and writes the whole new rule to `dcr-new-<rule name>.json` in `abstract-sentinel-reports/inplace` for review.
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-plan.gif" alt="inplace plan --what-if for cef and fortigate as it runs: the plan is printed and nothing is sent to Azure." loading="lazy" />
-  <figcaption>inplace plan --what-if for cef and fortigate as it runs: the plan is printed and nothing is sent to Azure.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-plan.gif" alt="The rule in a variable, then this Plan, as it runs: three routes into CommonSecurityLog, 10 dataflows now and 13 after, and your permissions. Nothing is sent to Azure." loading="lazy" />
+  <figcaption>The rule in a variable, then this Plan, as it runs: three routes into CommonSecurityLog, 10 dataflows now and 13 after, and your permissions. Nothing is sent to Azure.</figcaption>
 </figure>
 
 <figure>
@@ -645,32 +645,31 @@ Verify reads and changes nothing. It prints:
 
 A route with no traffic in the window gives `INCONCLUSIVE` with exit code 6: `fortigate: no rows yet.` Send traffic and run Verify again. With rights on the rule alone Verify cannot query the workspace; it stops with exit code 1 and names Log Analytics Reader.
 
-What Verify printed in the lab re-run on 21 December 2026, after Apply added `cef`, `fortigate` and `palo-syslog` and 595 events were sent 12 minutes after Apply, each landing once. `[...]` marks two lines left out. That build counted from 10 minutes after Apply (`Counting from` below is Apply plus 10 minutes); this release counts from 15, so send test events after that. The two lines left out are its notes on `_Im_NetworkSession`, which counted the vendor's rows: 5 for `fortigate` and 7 for `palo-syslog`, where the routes wrote 4 and 5. This release counts each route's own rows, and the owner's read of the same function returned 4 of 4 and 5 of 5:
+What Verify printed in a lab run of the released 1.3.0 on 22 December 2026, by an account with Monitoring Contributor on the rule, the workspace and the endpoint and nothing else. Apply added `cef`, `fortigate` and `palo-syslog`, the 595 captured events were sent 16 minutes after Apply, each landing once, and Verify ran 21 minutes after Apply. In a terminal the result is a green `PASS`; without one it prints `Result: PASS`:
 
 ```text
 ▌ 6  Verify
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  Counting from   2026-12-21T20:14:33Z UTC (rows ingested after this)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Counting from   2026-12-22T02:55:32Z UTC (rows ingested after this)
 
   Rows each route wrote
     Vendor              Product    Rows  Src IP  Dst IP  Dst port  Action  Event id  Device
-    Palo Alto Networks  LF         5     60%     60%     60%       60%     100%      100%  
-    Palo Alto Networks  PAN-OS     5     100%    100%    100%      100%    100%      100%  
-    Fortinet            Fortigate  4     100%    100%    100%      100%    100%      100%  
+    Palo Alto Networks  PAN-OS     5     100%    100%    100%      100%    100%      100%
+    Palo Alto Networks  LF         5     60%     60%     60%       60%     100%      100%
+    Fortinet            Fortigate  4     100%    100%    100%      100%    100%      100%
     Percentages are the share of rows with each column filled.
   ✓ fortigate: rows arriving
   ✓ palo-syslog: rows arriving
   ✓ cef: 5 rows arriving
 
   Microsoft's ASIM parsers on the moved rows
-[...]
-    Palo Alto counts TRAFFIC rows and FTD the 4300xx connection events: those are what Microsoft's
-    parsers read.
+  ✓ fortigate: _Im_NetworkSession returns 4 rows, so ASIM network-session rules still see this source
+  ✓ palo-syslog: _Im_NetworkSession returns 5 rows, so ASIM network-session rules still see this source
+    Palo Alto counts TRAFFIC rows and FTD the 4300xx connection events: those are what Microsoft's parsers read.
 
   Rows of those sources still reaching the other tables
-    The fortigate route takes traffic events. Its other FortiGate events (UTM, system, VPN, user and
-    dns-action traffic) stay where they went before by design, so FortiGate traffic alone is counted
-    here.
+    The fortigate route takes traffic events. Its other FortiGate events (UTM, system, VPN, user and dns-action
+    traffic) stay where they went before by design, so FortiGate traffic alone is counted here.
     (no rows)
   Control         581 rows of any source reached those tables in the same window
   ✓ None, while 581 other rows arrived: each event is stored once
@@ -678,8 +677,18 @@ What Verify printed in the lab re-run on 21 December 2026, after Apply added `ce
   DCRLogErrors for this rule
   ✓ None, and the rule's error logging sends here, so no row was refused.
 
-  Result: PASS
+   PASS
 ```
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-apply-verify.gif" alt="Apply, then Verify 21 minutes later, by an account with Monitoring Contributor on the rule, the workspace and the endpoint: the rule saved and read back, then rows from each route, none still reaching the old tables, and PASS." loading="lazy" />
+  <figcaption>Apply, then Verify 21 minutes later, by an account with Monitoring Contributor on the rule, the workspace and the endpoint: the rule saved and read back, then rows from each route, none still reaching the old tables, and PASS.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-verify-pass.webp" alt="Verify PASS in the same run: rows from each route, Microsoft's ASIM parser returning the moved FortiGate and PAN-OS rows, none of those sources still reaching the old tables beside 581 rows of others, and no DCRLogErrors." loading="lazy" />
+  <figcaption>Verify PASS in the same run: rows from each route, Microsoft's ASIM parser returning the moved FortiGate and PAN-OS rows, none of those sources still reaching the old tables beside 581 rows of others, and no DCRLogErrors.</figcaption>
+</figure>
 
 What Verify printed for the run before it, in which 595 events were sent through a rule that held `asa`, `cef` and `fortigate` from the template and `sonicwall`, `syslog-vendors` and `findings` from this tool. That build ended the run `NOT YET` with exit code 1; the lines below are this release's, produced with the stand-in for Azure answering with the counts the lab measured; `[...]` marks lines left out:
 
@@ -744,6 +753,13 @@ A change is two commands, Plan then Apply. Name the whole list with `--routes`, 
 abstract-sentinel inplace routes --rule "$RULE"
 ```
 
+`inplace routes` prints each route in full, column map included. The menu's step 3, Sources and routes (`abstract-sentinel inplace`, then `2` and `3`), shows the same routes as one table:
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-routes-table.webp" alt="abstract-sentinel inplace, step 3 Sources and routes: every route, what it takes, the table it writes, its status, its events in 24 hours and whether it is on." loading="lazy" />
+  <figcaption>abstract-sentinel inplace, step 3 Sources and routes: every route, what it takes, the table it writes, its status, its events in 24 hours and whether it is on.</figcaption>
+</figure>
+
 Besides the three above there are `asa`, `ftd`, `sonicwall` and the catalog's routes; the list is on [Routes and vendor catalog](/absec-destinations/microsoft-sentinel/routes/). For CEF, `--cef` takes one vendor, a comma list, or `all`.
 
 **Add one later.** Name the new route. Every route the rule holds stays, with the scope it has:
@@ -802,8 +818,8 @@ abstract-sentinel inplace apply --rule "$RULE" --routes none
 ```
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-routes-none.webp" alt="--routes none in the lab re-run: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned." loading="lazy" />
-  <figcaption>--routes none in the lab re-run: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-routes-none.webp" alt="--routes none, with the rule's name typed at the question: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned." loading="lazy" />
+  <figcaption>--routes none, with the rule's name typed at the question: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned.</figcaption>
 </figure>
 
 `--routes none` needs no backup: what the tool added is recorded in a tag on the rule itself. A route the template installed stays, and the plan says so: `Route cef was not added by this tool (the template's, or an earlier change with no record here); it stays as it is.` The rule is then the template's again.
