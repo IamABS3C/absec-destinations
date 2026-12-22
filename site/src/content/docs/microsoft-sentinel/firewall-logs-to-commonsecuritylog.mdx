@@ -431,6 +431,33 @@ The rule and the start of the issues, captured in the lab on 20 December 2026 on
                      Content hub).
 ```
 
+What 1.3.0 prints, read-only, on a lab rule with ASIM dataflows and no route of this tool yet. These pictures are 1.3.0's own output, with names and ids replaced by placeholders.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-assess.gif" alt="abstract-sentinel assess as it runs, changing nothing: Connect, then each section down to the issues." loading="lazy" />
+  <figcaption>abstract-sentinel assess as it runs, changing nothing: Connect, then each section down to the issues.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-assess-permissions.webp" alt="assess: the permissions, read at the rule, the workspace, the endpoint and the workspace's resource group, for an account that holds every one of them." loading="lazy" />
+  <figcaption>assess: the permissions, read at the rule, the workspace, the endpoint and the workspace's resource group, for an account that holds every one of them.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-assess-summary.webp" alt="assess: the rule against Azure's limits, rows from Abstract per table in the last 24 hours, ingestion errors, workspace limits, split tables and Sentinel health." loading="lazy" />
+  <figcaption>assess: the rule against Azure's limits, rows from Abstract per table in the last 24 hours, ingestion errors, workspace limits, split tables and Sentinel health.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-sources.webp" alt="The sources table: each source, its Events/24h, its share in CEF, where it lands today and the route that can take it." loading="lazy" />
+  <figcaption>The sources table: each source, its Events/24h, its share in CEF, where it lands today and the route that can take it.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-assess-issues.webp" alt="The issues: severity, area and fix. Each INFO sources line names a source and the route that is not in the rule yet." loading="lazy" />
+  <figcaption>The issues: severity, area and fix. Each INFO sources line names a source and the route that is not in the rule yet.</figcaption>
+</figure>
+
 For this change, read four things:
 
 - **The permission rows.** `Change: Routes on the rule` and the two `Rule save` rows under it must be `yes` for Apply to save the rule; see [The rights a save of the rule needs](#the-rights-a-save-of-the-rule-needs). The three `Change: Reader update` rows decide whether Apply can update Abstract's readers.
@@ -453,6 +480,21 @@ abstract-sentinel inplace plan --rule "$RULE" --routes cef,fortigate,palo-syslog
 ```
 
 Plan writes nothing to Azure. It shows the change and writes the whole new rule to `dcr-new-<rule name>.json` in `abstract-sentinel-reports/inplace` for review.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-plan.gif" alt="inplace plan --what-if for cef and fortigate as it runs: the plan is printed and nothing is sent to Azure." loading="lazy" />
+  <figcaption>inplace plan --what-if for cef and fortigate as it runs: the plan is printed and nothing is sent to Azure.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-plan.webp" alt="inplace plan for cef, fortigate and palo-syslog, read-only: the three routes into CommonSecurityLog, 10 dataflows now and 13 after, the store-once line, the checks, and yes on all three permission rows." loading="lazy" />
+  <figcaption>inplace plan for cef, fortigate and palo-syslog, read-only: the three routes into CommonSecurityLog, 10 dataflows now and 13 after, the store-once line, the checks, and yes on all three permission rows.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-check-no.webp" alt="The same check for an account with Monitoring Contributor on the rule alone, from the lab re-run of 21 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs." loading="lazy" />
+  <figcaption>The same check for an account with Monitoring Contributor on the rule alone, from the lab re-run of 21 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs.</figcaption>
+</figure>
 
 | Route | Takes | Writes |
 |---|---|---|
@@ -497,6 +539,18 @@ Apply builds the plan again, then asks you to type the rule's name. Add `--yes` 
 3. It reads the rule back and says whether it matches the plan.
 4. It updates Abstract's readers, after saving each one in `readers-backup-<UTC time>`. A reader your account may not change is left, named, and counted in the exit code.
 5. It prints when to run Verify, 20 minutes after Apply, when a route of this tool is on the rule, and the command that rolls back.
+
+The two ends an account can reach, from the lab re-run of 21 December 2026. These pictures are 1.3.0's own output, with names and ids replaced by placeholders.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-apply-exit5.webp" alt="Monitoring Contributor on the rule alone: Plan said where Apply would stop, and Apply stopped before the change with exit code 5. No backup was saved and nothing was sent to Azure." loading="lazy" />
+  <figcaption>Monitoring Contributor on the rule alone: Plan said where Apply would stop, and Apply stopped before the change with exit code 5. No backup was saved and nothing was sent to Azure.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-apply-exit7.webp" alt="Monitoring Contributor on the rule, the workspace and the endpoint: the rule saved and read back, the hunting query and the parser updated, and the four analytics rules this account may not change left, with exit code 7." loading="lazy" />
+  <figcaption>Monitoring Contributor on the rule, the workspace and the endpoint: the rule saved and read back, the hunting query and the parser updated, and the four analytics rules this account may not change left, with exit code 7.</figcaption>
+</figure>
 
 The Apply step of the lab run of 20 December 2026, which added more routes than the three above. Names and ids are replaced with placeholders. That build printed `Run Verify after` 15 minutes after Apply; this release prints it 20 minutes after:
 
@@ -747,6 +801,11 @@ abstract-sentinel inplace plan --rule "$RULE" --routes none
 abstract-sentinel inplace apply --rule "$RULE" --routes none
 ```
 
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-routes-none.webp" alt="--routes none in the lab re-run: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned." loading="lazy" />
+  <figcaption>--routes none in the lab re-run: the plan takes out cef, fortigate and palo-syslog, 13 dataflows become 10, and the rule is read back as planned.</figcaption>
+</figure>
+
 `--routes none` needs no backup: what the tool added is recorded in a tag on the rule itself. A route the template installed stays, and the plan says so: `Route cef was not added by this tool (the template's, or an earlier change with no record here); it stays as it is.` The rule is then the template's again.
 
 **A route the template installed.** The tool does not take one out, and does not narrow it. Asked to, with `--remove-routes cef` or a `--routes` list that leaves it out, Plan stops with `Route cef is in the rule from the template or an earlier change, and there is no backup here from before it, so this tool cannot take it out`. The reason is in the same line: the template writes a route into its own dataflow and into the selections of the other dataflows, and the tool takes out what it added itself.
@@ -756,6 +815,11 @@ abstract-sentinel inplace apply --rule "$RULE" --routes none
 ```bash
 abstract-sentinel inplace readers --yes --rule "$RULE"
 ```
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-readers.webp" alt="inplace readers --yes, run by an account with Microsoft Sentinel Contributor after the exit 7 above: the four analytics rules now read csl-acs and csl-cef." loading="lazy" />
+  <figcaption>inplace readers --yes, run by an account with Microsoft Sentinel Contributor after the exit 7 above: the four analytics rules now read csl-acs and csl-cef.</figcaption>
+</figure>
 
 It reads the routes on the rule, shows each reader it will change, checks your permissions, saves each reader, and changes nothing else. A second run changes nothing.
 
@@ -773,6 +837,11 @@ abstract-sentinel inplace errors on --rule "$RULE"
 ```bash
 abstract-sentinel inplace check --rule "$RULE"
 ```
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-check.webp" alt="inplace check on a rule with no route of this tool: the vendors in the workspace, the Microsoft solution for each and the route that can take it, then the content and the result (exit code 3 when it found something new)." loading="lazy" />
+  <figcaption>inplace check on a rule with no route of this tool: the vendors in the workspace, the Microsoft solution for each and the route that can take it, then the content and the result (exit code 3 when it found something new).</figcaption>
+</figure>
 
 - If the exclusion line was removed, or no longer matches the routes, `assess` reports a `store-once` issue. When the line was removed, Plan then Apply puts it back.
 - If a dataflow this tool added, or the exclusion line, was changed and not removed, `inplace check` says how many were `changed or removed outside it since Apply`, with exit code 3. Plan leaves a changed dataflow as it is. To correct it, roll back to the backup Apply saved, then run Plan and Apply again.
