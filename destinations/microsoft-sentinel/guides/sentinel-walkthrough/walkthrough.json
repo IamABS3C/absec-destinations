@@ -105,7 +105,7 @@
       ],
       "default_source": "template default (nativeVendors empty); the catch-all is always on",
       "what": "Pick the vendors whose Microsoft tables you want filled. Everything else goes to AbstractEventLogs_CL.",
-      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management. On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
+      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
       "parameters": [
         "nativeVendors",
         "laneFamilies"
@@ -290,6 +290,126 @@
           "catalog_default": true,
           "opt_in": null,
           "status": null
+        },
+        {
+          "value": "palo-syslog",
+          "label": "Palo Alto PAN-OS (syslog CSV)",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: Palo Alto PAN-OS. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Palo Alto PAN-OS",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
+        },
+        {
+          "value": "fortigate",
+          "label": "FortiGate traffic",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: Fortinet FortiGate Next-Generation Firewall connector. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Fortinet FortiGate Next-Generation Firewall connector",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
+        },
+        {
+          "value": "fortigate-all",
+          "label": "FortiGate (every event)",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: Fortinet FortiGate Next-Generation Firewall connector. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Fortinet FortiGate Next-Generation Firewall connector",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
+        },
+        {
+          "value": "ftd",
+          "label": "Cisco Firepower Threat Defense",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: Network Session Essentials. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Network Session Essentials",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
+        },
+        {
+          "value": "sonicwall",
+          "label": "SonicWall firewall",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: SonicWall Network Security. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "SonicWall Network Security",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
+        },
+        {
+          "value": "asa",
+          "label": "Cisco ASA (raw %ASA- line)",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl. Microsoft Content hub solution: Cisco ASA. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": false,
+          "lanes": [
+            "csl-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Cisco ASA",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "tested (lab)"
         },
         {
           "value": "csl-acs",
@@ -783,6 +903,12 @@
           "aws-vpcflow",
           "windows-securityevent",
           "csl-cef",
+          "palo-syslog",
+          "fortigate",
+          "fortigate-all",
+          "ftd",
+          "sonicwall",
+          "asa",
           "csl-acs",
           "zscaler-nss-web",
           "syslog",
@@ -818,6 +944,12 @@
           "aws-vpcflow",
           "windows-securityevent",
           "csl-cef",
+          "palo-syslog",
+          "fortigate",
+          "fortigate-all",
+          "ftd",
+          "sonicwall",
+          "asa",
           "csl-acs",
           "zscaler-nss-web",
           "syslog",
@@ -4085,6 +4217,12 @@
           "aws-vpcflow",
           "windows-securityevent",
           "csl-cef",
+          "palo-syslog",
+          "fortigate",
+          "fortigate-all",
+          "ftd",
+          "sonicwall",
+          "asa",
           "csl-acs",
           "zscaler-nss-web",
           "syslog",
@@ -4155,7 +4293,7 @@
           ]
         }
       },
-      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management. On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
+      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
       "downloads": [],
       "sets": [],
       "screenshots": [
@@ -4210,6 +4348,12 @@
                 "aws-vpcflow",
                 "windows-securityevent",
                 "csl-cef",
+                "palo-syslog",
+                "fortigate",
+                "fortigate-all",
+                "ftd",
+                "sonicwall",
+                "asa",
                 "csl-acs",
                 "zscaler-nss-web",
                 "syslog",
@@ -4586,6 +4730,60 @@
           }
         },
         {
+          "file": "lanes/palo-syslog.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "palo-syslog"
+            ]
+          }
+        },
+        {
+          "file": "lanes/fortigate.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "fortigate"
+            ]
+          }
+        },
+        {
+          "file": "lanes/fortigate-all.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "fortigate-all"
+            ]
+          }
+        },
+        {
+          "file": "lanes/ftd.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "ftd"
+            ]
+          }
+        },
+        {
+          "file": "lanes/sonicwall.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "sonicwall"
+            ]
+          }
+        },
+        {
+          "file": "lanes/asa.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "asa"
+            ]
+          }
+        },
+        {
           "file": "lanes/csl-acs.dataflow.json",
           "note": "The dataflow that fills this vendor's table.",
           "applies_when": {
@@ -4661,6 +4859,12 @@
               "aws-vpcflow",
               "windows-securityevent",
               "csl-cef",
+              "palo-syslog",
+              "fortigate",
+              "fortigate-all",
+              "ftd",
+              "sonicwall",
+              "asa",
               "csl-acs",
               "zscaler-nss-web",
               "syslog",
@@ -6544,6 +6748,12 @@
         "aws-vpcflow",
         "windows-securityevent",
         "csl-cef",
+        "palo-syslog",
+        "fortigate",
+        "fortigate-all",
+        "ftd",
+        "sonicwall",
+        "asa",
         "csl-acs",
         "syslog",
         "syslog-appliances",
@@ -7095,8 +7305,14 @@
           "kql": "union isfuzzy=true CommonSecurityLog, Syslog\n| where TimeGenerated > ago(1d)\n| where CollectorHostName == 'Abstract'\n| summarize Rows = count() by Type",
           "applies_when": {
             "sources": [
+              "asa",
               "csl-acs",
               "csl-cef",
+              "fortigate",
+              "fortigate-all",
+              "ftd",
+              "palo-syslog",
+              "sonicwall",
               "syslog",
               "syslog-appliances",
               "zscaler-nss-web"
@@ -7269,8 +7485,8 @@
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors",
         "__ABSTRACT_READ_ASIM__": "parserReadsAsim"
       },
-      "sha256": "bc71c12c3d319602be0532c9480b040da3520ca80cdfe050b4ff35bfb8183bac",
-      "bytes": 16181,
+      "sha256": "7336d1d0af74adf8b90e5b0fbd37a75b087b3224115c1433e4731ea1239cf5aa",
+      "bytes": 16240,
       "shell_placeholders": [],
       "used_by": [
         "content-parser"
@@ -7377,8 +7593,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "e98d9216df3699b733e36603a737992a4849e5b2d732679f4dafedd4f76bec48",
-      "bytes": 7875,
+      "sha256": "7ad1f49e13b68e8e49fc3029f52961951c0a6c1e05e712d2b416babea0612d4a",
+      "bytes": 7941,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7395,8 +7611,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "cb16fce5d2dd4738f8e394400115d7d09dec0d41254bc6313e21214e556e0a5f",
-      "bytes": 8602,
+      "sha256": "1c0c9c8c7c022ae91e0da6774a68e88b84ce63b53655846c69fbdb4f99f29461",
+      "bytes": 8682,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7487,7 +7703,7 @@
         "cli": "irm https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.ps1 | iex"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.ps1, byte for byte",
-      "sha256": "6162176eebfc637bed3974a65e1573e833b657ec5cf396f6761dfa1d90ff0810",
+      "sha256": "08bea22b1beebff4f56a2da27755b313afa9fb23238b6c1d5c26a8e008f58adc",
       "bytes": 2837,
       "shell_placeholders": [],
       "used_by": []
@@ -7500,7 +7716,7 @@
         "cli": "curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | bash"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/scripts/abstract-sentinel-menu.sh, byte for byte",
-      "sha256": "ed845592977f4e2e4a6475e429a7cb196a8defda3269e0fb79b0f01098955e1a",
+      "sha256": "018251038a256e56971d75da251db61ee458df0aa2a55faa79c8dff94a741b7a",
       "bytes": 2993,
       "shell_placeholders": [],
       "used_by": []
@@ -7886,8 +8102,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "88f7177ce8bc1ab6a33a3c42742fcf07158f1992f44b5c95cfa713316bbf62b4",
-      "bytes": 1734893,
+      "sha256": "1b08a345dd8a1ecfbf637efb6171c32ffb6e144302378115d6e0d9beaa1092c1",
+      "bytes": 1812969,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -7916,8 +8132,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "b0356b91060ed293e6ff813a03651e24084e736b9a98158a0a11b4bd73d09da1",
-      "bytes": 431474,
+      "sha256": "cb7923115877b6387d7ec55cda69a0039b3587cc9eeafd2b4f4da9c1f76906e6",
+      "bytes": 474294,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -7954,6 +8170,26 @@
       "shell_placeholders": [],
       "used_by": [
         "abstract-settings"
+      ]
+    },
+    "lanes/asa.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Cisco ASA (raw %ASA- line) lane (asa): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "asa"
+        ]
+      },
+      "sha256": "7f33a6d49653b9afd292ce09e38f6be97fd58ffebde6ac1ca5484e12abbb45a1",
+      "bytes": 32788,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
       ]
     },
     "lanes/asim-alert.dataflow.json": {
@@ -8156,6 +8392,66 @@
         "rule-main"
       ]
     },
+    "lanes/fortigate-all.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The FortiGate (every event) lane (fortigate-all): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "fortigate-all"
+        ]
+      },
+      "sha256": "255a6ac4879f6bba9a11e2c18b82865468e6e172b7253bbf04d56aa713652f9e",
+      "bytes": 32647,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/fortigate.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The FortiGate traffic lane (fortigate): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "fortigate"
+        ]
+      },
+      "sha256": "43714ede4ae1bb42f3cc4b85cf935904cc1e779745dfa8c85336dc72e928f5e9",
+      "bytes": 33173,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/ftd.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Cisco Firepower Threat Defense lane (ftd): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "ftd"
+        ]
+      },
+      "sha256": "bd11cfdcfa8436240ba6b6cff778ca5dc654e10f655252ac5dbc374f0ebc97ad",
+      "bytes": 32852,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/okta.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The Okta lane (okta): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -8171,6 +8467,46 @@
       },
       "sha256": "166b5848713e538219b81855876da0f1a869daedb1f500a7e9b55626c6ae2a2d",
       "bytes": 27685,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/palo-syslog.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Palo Alto PAN-OS (syslog CSV) lane (palo-syslog): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "palo-syslog"
+        ]
+      },
+      "sha256": "a59363298d6cc03090a5d7cf7f5fa850b3457aef80db975b6130f1f3e3eab1f1",
+      "bytes": 33035,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/sonicwall.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The SonicWall firewall lane (sonicwall): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "sonicwall"
+        ]
+      },
+      "sha256": "49946ab70f7babeb46eb787ec13bc77d6cd6c8766052e4c598fbfc85b9bd395d",
+      "bytes": 32498,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8436,8 +8772,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "66c1f1a26941f7d6660b5c48d466bd4b962134aadcc4ffb473b8cb5286baa787",
-      "bytes": 10231,
+      "sha256": "1e00e8800e2d30004457571c73e6d00152d32ee75d65ee05a050cd2ed4945127",
+      "bytes": 10311,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8478,8 +8814,8 @@
       "page_sets": {
         "properties.enabled": "'high-or-critical' in options.enabledAnalyticsRules"
       },
-      "sha256": "f1156983113f5ddcec133a3636e400d3075de03d544a5133ba7ee2c74e6ca8b2",
-      "bytes": 7359,
+      "sha256": "20fc6541b5771d640f6e0b15d11c7dbd9e64ecb63913418c7a4992d551369176",
+      "bytes": 7425,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8517,8 +8853,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "78a282b0715111bcf9befb9cfeeb12ad801ef22f991e97bc8c206a3b489be615",
-      "bytes": 9641,
+      "sha256": "12aa8029034481866d4d4ae0f20dfc3118cc59f328397088e20cdea750134797",
+      "bytes": 9721,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8568,8 +8904,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-csl.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-csl"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "52274c6f9d8f01d438e5d144bdf1bff2926fd614764c2b167db546f617f77936",
-      "bytes": 27384,
+      "sha256": "f89d53ada481542cd8f5bc4cd06be156cae50c6e2ffb95f8bfc4872aa55914ba",
+      "bytes": 98084,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -9162,6 +9498,7 @@
       "aws-vpcflow",
       "windows-securityevent",
       "csl-cef",
+      "csl-vendors",
       "csl-acs",
       "zscaler-nss-web",
       "syslog",
@@ -9188,6 +9525,80 @@
         "outputStream": "Microsoft-CommonSecurityLog",
         "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
         "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw matches regex @'CEF:\\s?\\d+\\|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _cefAt = indexof(_raw, 'CEF:')\n| extend _prefix = substring(_raw, 0, _cefAt), _cef = replace(@'^CEF:\\s+', 'CEF:', replace(';', ' ', substring(_raw, _cefAt)))\n| extend _cef = replace(@'^CEF:(\\d+)\\|SmartDefense\\|Check Point\\|', @'CEF:\\1|Check Point|SmartDefense|Check Point|', replace(@'^CEF:(\\d+)\\|\\|', @'CEF:\\1|', _cef))\n| extend d = parse_cef_dictionary(_cef)['Extension'], _h = extract_all(@'((?:[^|\\\\]|\\\\.)*)\\|', _cef)\n| extend _ext = extract(@'^CEF:\\d+(?:\\|(?:[^|\\\\]|\\\\.)*){6}\\|(.*)$', 1, _cef)\n| extend _addl = replace(@'^;', '', replace(@'(?:^|;)(?:DeviceEventClassID|act|app|c6a1|c6a1Label|c6a2|c6a2Label|c6a3|c6a3Label|c6a4|c6a4Label|cat|cfp1|cfp1Label|cfp2|cfp2Label|cfp3|cfp3Label|cfp4|cfp4Label|cn1|cn1Label|cn2|cn2Label|cn3|cn3Label|cnt|cs1|cs1Label|cs2|cs2Label|cs3|cs3Label|cs4|cs4Label|cs5|cs5Label|cs6|cs6Label|destinationDnsDomain|destinationServiceName|destinationTranslatedAddress|destinationTranslatedPort|deviceCustomDate1|deviceCustomDate1Label|deviceCustomDate2|deviceCustomDate2Label|deviceDirection|deviceDnsDomain|deviceExternalId|deviceFacility|deviceInboundInterface|deviceNtDomain|deviceOutboundInterface|devicePayloadId|deviceProcessName|deviceTranslatedAddress|dhost|dmac|dntdom|dpid|dpriv|dproc|dpt|dst|dtz|duid|duser|dvc|dvchost|dvcmac|dvcpid|end|externalId|fileCreateTime|fileHash|fileId|fileModificationTime|filePath|filePermission|fileType|flexDate1|flexDate1Label|flexNumber1|flexNumber1Label|flexNumber2|flexNumber2Label|flexString1|flexString1Label|flexString2|flexString2Label|fname|fsize|in|msg|oldFileCreateTime|oldFileHash|oldFileId|oldFileModificationTime|oldFileName|oldFilePath|oldFilePermission|oldFileSize|oldFileType|out|outcome|proto|reason|request|requestClientApplication|requestContext|requestCookies|requestMethod|rt|shost|smac|sntdom|sourceDnsDomain|sourceServiceName|sourceTranslatedAddress|sourceTranslatedPort|spid|spriv|sproc|spt|src|start|suid|suser|type)=[^;]*', '', strcat(';', replace(@' ([A-Za-z0-9_.-]+)=', @';\\1=', _ext))))\n| extend _h5424 = extract(@'^<\\d{1,3}>\\d\\s+\\S+\\s+(\\S+)', 1, _prefix), _h3164 = extract(@'^(?:<\\d{1,3}>)?[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d\\s+(\\S+)', 1, _prefix)\n| extend _act = tolower(tostring(d['act']))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = replace(@'\\\\(.)', @'\\1', tostring(_h[1])),\n    DeviceProduct = replace(@'\\\\(.)', @'\\1', tostring(_h[2])),\n    DeviceVersion = replace(@'\\\\(.)', @'\\1', tostring(_h[3])),\n    DeviceEventClassID = replace(@'\\\\(.)', @'\\1', tostring(_h[4])),\n    Activity = replace(@'\\\\(.)', @'\\1', tostring(_h[5])),\n    LogSeverity = replace(@'\\\\(.)', @'\\1', tostring(_h[6])),\n    Computer = case(_h5424 != '', _h5424, _h3164 != '', _h3164, isnotempty(host_name), host_name, tostring(d['dvchost'])),\n    CollectorHostName = 'Abstract',\n    EventCount = iif(isnull(toint(d['cnt'])), toint(1), toint(d['cnt'])),\n    ExtID = tostring(d['externalId']),\n    AdditionalExtensions = _addl,\n    SimplifiedDeviceAction = case(_act in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _act startswith 'reset', 'Deny', _act in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted'), 'Allow', tostring(d['act'])),\n    DeviceAction = tostring(d['act']),\n    ApplicationProtocol = tostring(d['app']),\n    DeviceCustomIPv6Address1 = tostring(d['c6a1']),\n    DeviceCustomIPv6Address1Label = tostring(d['c6a1Label']),\n    DeviceCustomIPv6Address2 = tostring(d['c6a2']),\n    DeviceCustomIPv6Address2Label = tostring(d['c6a2Label']),\n    DeviceCustomIPv6Address3 = tostring(d['c6a3']),\n    DeviceCustomIPv6Address3Label = tostring(d['c6a3Label']),\n    DeviceCustomIPv6Address4 = tostring(d['c6a4']),\n    DeviceCustomIPv6Address4Label = tostring(d['c6a4Label']),\n    DeviceEventCategory = tostring(d['cat']),\n    DeviceCustomFloatingPoint1 = toreal(d['cfp1']),\n    DeviceCustomFloatingPoint1Label = tostring(d['cfp1Label']),\n    DeviceCustomFloatingPoint2 = toreal(d['cfp2']),\n    DeviceCustomFloatingPoint2Label = tostring(d['cfp2Label']),\n    DeviceCustomFloatingPoint3 = toreal(d['cfp3']),\n    DeviceCustomFloatingPoint3Label = tostring(d['cfp3Label']),\n    DeviceCustomFloatingPoint4 = toreal(d['cfp4']),\n    DeviceCustomFloatingPoint4Label = tostring(d['cfp4Label']),\n    DeviceCustomNumber1 = toint(d['cn1']),\n    DeviceCustomNumber1Label = tostring(d['cn1Label']),\n    DeviceCustomNumber2 = toint(d['cn2']),\n    DeviceCustomNumber2Label = tostring(d['cn2Label']),\n    DeviceCustomNumber3 = toint(d['cn3']),\n    DeviceCustomNumber3Label = tostring(d['cn3Label']),\n    DeviceCustomString1 = tostring(d['cs1']),\n    DeviceCustomString1Label = tostring(d['cs1Label']),\n    DeviceCustomString2 = tostring(d['cs2']),\n    DeviceCustomString2Label = tostring(d['cs2Label']),\n    DeviceCustomString3 = tostring(d['cs3']),\n    DeviceCustomString3Label = tostring(d['cs3Label']),\n    DeviceCustomString4 = tostring(d['cs4']),\n    DeviceCustomString4Label = tostring(d['cs4Label']),\n    DeviceCustomString5 = tostring(d['cs5']),\n    DeviceCustomString5Label = tostring(d['cs5Label']),\n    DeviceCustomString6 = tostring(d['cs6']),\n    DeviceCustomString6Label = tostring(d['cs6Label']),\n    DestinationDnsDomain = tostring(d['destinationDnsDomain']),\n    DestinationServiceName = tostring(d['destinationServiceName']),\n    DestinationTranslatedAddress = tostring(d['destinationTranslatedAddress']),\n    DestinationTranslatedPort = toint(d['destinationTranslatedPort']),\n    DeviceCustomDate1 = tostring(d['deviceCustomDate1']),\n    DeviceCustomDate1Label = tostring(d['deviceCustomDate1Label']),\n    DeviceCustomDate2 = tostring(d['deviceCustomDate2']),\n    DeviceCustomDate2Label = tostring(d['deviceCustomDate2Label']),\n    CommunicationDirection = tostring(d['deviceDirection']),\n    DeviceDnsDomain = tostring(d['deviceDnsDomain']),\n    DeviceExternalID = tostring(d['deviceExternalId']),\n    DeviceFacility = tostring(d['deviceFacility']),\n    DeviceInboundInterface = tostring(d['deviceInboundInterface']),\n    DeviceNtDomain = tostring(d['deviceNtDomain']),\n    DeviceOutboundInterface = tostring(d['deviceOutboundInterface']),\n    DevicePayloadId = tostring(d['devicePayloadId']),\n    ProcessName = tostring(d['deviceProcessName']),\n    DeviceTranslatedAddress = tostring(d['deviceTranslatedAddress']),\n    DestinationHostName = tostring(d['dhost']),\n    DestinationMACAddress = tostring(d['dmac']),\n    DestinationNTDomain = tostring(d['dntdom']),\n    DestinationProcessId = toint(d['dpid']),\n    DestinationUserPrivileges = tostring(d['dpriv']),\n    DestinationProcessName = tostring(d['dproc']),\n    DestinationPort = toint(d['dpt']),\n    DestinationIP = tostring(d['dst']),\n    DeviceTimeZone = tostring(d['dtz']),\n    DestinationUserID = tostring(d['duid']),\n    DestinationUserName = tostring(d['duser']),\n    DeviceAddress = tostring(d['dvc']),\n    DeviceName = tostring(d['dvchost']),\n    DeviceMacAddress = tostring(d['dvcmac']),\n    ProcessID = toint(d['dvcpid']),\n    EndTime = todatetime(d['end']),\n    ExternalID = toint(d['externalId']),\n    FileCreateTime = tostring(d['fileCreateTime']),\n    FileHash = tostring(d['fileHash']),\n    FileID = tostring(d['fileId']),\n    FileModificationTime = tostring(d['fileModificationTime']),\n    FilePath = tostring(d['filePath']),\n    FilePermission = tostring(d['filePermission']),\n    FileType = tostring(d['fileType']),\n    FlexDate1 = tostring(d['flexDate1']),\n    FlexDate1Label = tostring(d['flexDate1Label']),\n    FlexNumber1 = toint(d['flexNumber1']),\n    FlexNumber1Label = tostring(d['flexNumber1Label']),\n    FlexNumber2 = toint(d['flexNumber2']),\n    FlexNumber2Label = tostring(d['flexNumber2Label']),\n    FlexString1 = tostring(d['flexString1']),\n    FlexString1Label = tostring(d['flexString1Label']),\n    FlexString2 = tostring(d['flexString2']),\n    FlexString2Label = tostring(d['flexString2Label']),\n    FileName = tostring(d['fname']),\n    FileSize = toint(d['fsize']),\n    ReceivedBytes = tolong(d['in']),\n    Message = tostring(d['msg']),\n    OldFileCreateTime = tostring(d['oldFileCreateTime']),\n    OldFileHash = tostring(d['oldFileHash']),\n    OldFileID = tostring(d['oldFileId']),\n    OldFileModificationTime = tostring(d['oldFileModificationTime']),\n    OldFileName = tostring(d['oldFileName']),\n    OldFilePath = tostring(d['oldFilePath']),\n    OldFilePermission = tostring(d['oldFilePermission']),\n    OldFileSize = toint(d['oldFileSize']),\n    OldFileType = tostring(d['oldFileType']),\n    SentBytes = tolong(d['out']),\n    EventOutcome = tostring(d['outcome']),\n    Protocol = tostring(d['proto']),\n    Reason = tostring(d['reason']),\n    RequestURL = tostring(d['request']),\n    RequestClientApplication = tostring(d['requestClientApplication']),\n    RequestContext = tostring(d['requestContext']),\n    RequestCookies = tostring(d['requestCookies']),\n    RequestMethod = tostring(d['requestMethod']),\n    ReceiptTime = tostring(d['rt']),\n    SourceHostName = tostring(d['shost']),\n    SourceMACAddress = tostring(d['smac']),\n    SourceNTDomain = tostring(d['sntdom']),\n    SourceDnsDomain = tostring(d['sourceDnsDomain']),\n    SourceServiceName = tostring(d['sourceServiceName']),\n    SourceTranslatedAddress = tostring(d['sourceTranslatedAddress']),\n    SourceTranslatedPort = toint(d['sourceTranslatedPort']),\n    SourceProcessId = toint(d['spid']),\n    SourceUserPrivileges = tostring(d['spriv']),\n    SourceProcessName = tostring(d['sproc']),\n    SourcePort = toint(d['spt']),\n    SourceIP = tostring(d['src']),\n    StartTime = todatetime(d['start']),\n    SourceUserID = tostring(d['suid']),\n    SourceUserName = tostring(d['suser']),\n    EventType = toint(d['type'])\n"
+      },
+      {
+        "name": "csl-vendors",
+        "option": "palo-syslog",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tostring(event.original) matches regex @'(?:^|\\s)1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tostring(event.original) matches regex @'(?:^|\\s)1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tostring(event.original) matches regex @'(?:^|\\s)1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,')",
+        "exclusiveWith": [
+          "csl-acs"
+        ]
+      },
+      {
+        "name": "csl-vendors",
+        "option": "fortigate",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate' and extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, tostring(event.original)) == 'traffic' and tolower(tostring(action)) != 'dns')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate' and extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, tostring(event.original)) == 'traffic' and tolower(tostring(action)) != 'dns')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate' and extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, tostring(event.original)) == 'traffic' and tolower(tostring(action)) != 'dns')",
+        "exclusiveWith": [
+          "csl-acs",
+          "fortigate-all"
+        ]
+      },
+      {
+        "name": "csl-vendors",
+        "option": "fortigate-all",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate')",
+        "exclusiveWith": [
+          "csl-acs",
+          "fortigate"
+        ]
+      },
+      {
+        "name": "csl-vendors",
+        "option": "ftd",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) in ('firepower', 'ftd') and tostring(event.original) contains '%FTD-')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) in ('firepower', 'ftd') and tostring(event.original) contains '%FTD-')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'cisco' and tolower(product) in ('firepower', 'ftd') and tostring(event.original) contains '%FTD-')",
+        "exclusiveWith": [
+          "csl-acs"
+        ]
+      },
+      {
+        "name": "csl-vendors",
+        "option": "sonicwall",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'sonicwall')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'sonicwall')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'sonicwall')",
+        "exclusiveWith": [
+          "csl-acs"
+        ]
+      },
+      {
+        "name": "csl-vendors",
+        "option": "asa",
+        "family": "csl",
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa' and tostring(event.original) contains '%ASA-')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa' and tostring(event.original) contains '%ASA-')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'cisco' and tolower(product) == 'asa' and tostring(event.original) contains '%ASA-')",
+        "exclusiveWith": [
+          "csl-acs"
+        ]
       },
       {
         "name": "csl-acs",
@@ -9390,7 +9801,13 @@
         "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Origin_IDs'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Identities'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['Identity_Types'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['Direction'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Protocol'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Packet_Size'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['Source_IP'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Source_Port'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['Destination_IP'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Destination_Port'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Data_Center'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Rule_ID'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['FQDNS'] = tostring(''), ['Destination_List_IDs'] = tostring(''), ['First_Packet_Timestamp'] = tostring(''), ['Last_Packet_Timestamp'] = tostring(''), ['Packets_Sent'] = tostring(''), ['Packets_Received'] = tostring(''), ['Bytes_Sent'] = tostring(''), ['Bytes_Received'] = tostring(''), ['FW_Event_ID'] = tostring(''), ['Destination_Country'] = tostring(''), ['AWS_Region'] = tostring(''), ['App_ID'] = tostring(''), ['Private_App_ID'] = tostring(''), ['Private_Flow'] = tostring(''), ['Posture_ID'] = tostring(''), ['CASI_Category_IDs'] = parse_json('null'), ['Traffic_Source'] = tostring(''), ['Content_Category_IDs'] = tostring(''), ['Content_Category_List_IDs'] = tostring(''), ['Organization_ID'] = tostring(''), ['Egress_IP'] = tostring(''), ['Egress'] = tostring(''), ['Event_Correlation_ID'] = tostring(''), ['Destination_SGT_Origin_ID'] = tostring(''), ['Fw_Block_Reason'] = tostring('');\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , OriginIds = ['Origin_IDs'] , IdentityType = ['Identity_Types'] , PacketSize = ['Packet_Size'] , SourceIp = ['Source_IP'] , SourcePort = ['Source_Port'] , DestinationIp = ['Destination_IP'] , DestinationPort = ['Destination_Port'] , DataCenter = ['Data_Center'] , RuleId = ['Rule_ID'] , Fqdns = ['FQDNS'] , DestinationListIds = ['Destination_List_IDs'] , FirstPacketTimestamp = ['First_Packet_Timestamp'] , LastPacketTimestamp = ['Last_Packet_Timestamp'] , PacketsSent = ['Packets_Sent'] , PacketsReceived = ['Packets_Received'] , BytesSent = ['Bytes_Sent'] , BytesReceived = ['Bytes_Received'] , FwEventId = ['FW_Event_ID'] , DestinationCountry = ['Destination_Country'] , AwsRegion = ['AWS_Region'] , AppId = ['App_ID'] , PrivateAppGroupId = ['Private_App_ID'] , PrivateFlow = ['Private_Flow'] , PostureId = ['Posture_ID'] , CasiCategoryIds = ['CASI_Category_IDs'] , TrafficSource = ['Traffic_Source'] , ContentCategoryIds = ['Content_Category_IDs'] , ContentCategoryListIds = ['Content_Category_List_IDs'] , OrganizationId = ['Organization_ID'] , EgressIp = ['Egress_IP'] , EventCorrelationId = ['Event_Correlation_ID'] , DestinationSgtOriginId = ['Destination_SGT_Origin_ID'] , FwBlockReason = ['Fw_Block_Reason'] | project TimeGenerated , Timestamp , OriginIds , Identities , IdentityType , Direction , Protocol , PacketSize , SourceIp , SourcePort , DestinationIp , DestinationPort , DataCenter , RuleId , Action , Fqdns , DestinationListIds , FirstPacketTimestamp , LastPacketTimestamp , PacketsSent , PacketsReceived , BytesSent , BytesReceived , FwEventId , DestinationCountry , AwsRegion , AppId , PrivateAppGroupId , PrivateFlow , PostureId , CasiCategoryIds , TrafficSource , ContentCategoryIds , ContentCategoryListIds , OrganizationId , EgressIp , Egress , EventCorrelationId , DestinationSgtOriginId , FwBlockReason"
       }
     ],
-    "switchLanes": {},
+    "switchLanes": {
+      "csl-vendors": {
+        "token": "__VENDOR_TERMS__",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(1,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n"
+      }
+    },
     "routes": [
       {
         "name": "AuditEvent",
@@ -9794,6 +10211,114 @@
         }
       ],
       "gives_source": "tools/sentinel_playbook/catalog.py SOURCES (options with this lane)",
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "palo-syslog",
+      "label": "Palo Alto PAN-OS (syslog CSV)",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Palo Alto PAN-OS"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-paloaltopanos",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-paloaltopanos"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "fortigate",
+      "label": "FortiGate traffic",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Fortinet FortiGate Next-Generation Firewall connector"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-fortinetfortigate",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-fortinetfortigate"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "fortigate-all",
+      "label": "FortiGate (every event)",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Fortinet FortiGate Next-Generation Firewall connector"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-fortinetfortigate",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-fortinetfortigate"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "ftd",
+      "label": "Cisco Firepower Threat Defense",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Network Session Essentials"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-networksession",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-networksession"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "sonicwall",
+      "label": "SonicWall firewall",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "SonicWall Network Security"
+      ],
+      "content_id": "sonicwall-inc.sonicwall-networksecurity-azure-sentinal",
+      "content_ids": [
+        "sonicwall-inc.sonicwall-networksecurity-azure-sentinal"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "asa",
+      "label": "Cisco ASA (raw %ASA- line)",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Cisco ASA"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-ciscoasa",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-ciscoasa"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
       "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
     },
     {
@@ -10337,6 +10862,12 @@
       "aws-vpcflow",
       "windows-securityevent",
       "csl-cef",
+      "palo-syslog",
+      "fortigate",
+      "fortigate-all",
+      "ftd",
+      "sonicwall",
+      "asa",
       "csl-acs",
       "syslog",
       "syslog-appliances",
@@ -10369,6 +10900,30 @@
     },
     {
       "where": "content_hub.windows-securityevent.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.palo-syslog.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.fortigate.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.fortigate-all.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.ftd.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.sonicwall.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.asa.gives",
       "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
     },
     {
