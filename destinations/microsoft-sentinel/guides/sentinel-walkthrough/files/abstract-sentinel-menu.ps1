@@ -19,13 +19,13 @@ $base = if ($env:ABSTRACT_SENTINEL_BASE) { $env:ABSTRACT_SENTINEL_BASE } else { 
 $i = [array]::IndexOf([string[]]@($args | ForEach-Object { "$_" }), '-TemplateBase')
 if ($i -ge 0 -and $i + 1 -lt $args.Count) { $base = [string]$args[$i + 1] }
 if (-not $base -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../../_cli/abstract-sentinel/manifest.json'))) { $base = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path }
-if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.3.0/destinations/microsoft-sentinel/templates' }
+if (-not $base) { $base = 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.5.0/destinations/microsoft-sentinel/templates' }
 if (-not (Get-Module -ListAvailable -Name AbstractSentinel)) {
     $env:ABSTRACT_SENTINEL_BASE = $base
     $env:ABSTRACT_SENTINEL_NO_START = '1'
     # install.ps1 runs only when it has the sha256 built into this menu (security review B2): the file is fetched once,
     # hashed as bytes, and that same file is what runs.
-    $want = 'c098b2c5a22bff4dba142c4329a1aa8d1938009cd260bf18c29624c821fba9ca'
+    $want = 'c26fef7f0f42bc0a93dd3fe4d25fc328ae3e1d3d42efec5ed4b9b801e6e52d28'
     $file = Join-Path ([IO.Path]::GetTempPath()) ("abstract-sentinel-install-" + [guid]::NewGuid() + '.ps1')
     try {
         if ($base -match '^https?://') { Invoke-WebRequest -Uri "$base/_cli/abstract-sentinel/install.ps1" -OutFile $file -UseBasicParsing }

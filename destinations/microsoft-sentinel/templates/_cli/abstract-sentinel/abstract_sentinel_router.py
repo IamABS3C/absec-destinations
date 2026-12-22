@@ -51,7 +51,7 @@ confirmation.
 """
 import argparse, datetime, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, textwrap, time, urllib.parse, uuid
 
-VERSION = "1.3.0"
+VERSION = "1.5.0"
 # Data Collection Rules: the template's version (azuredeploy.json and family-dcr.bicep emit 2024-03-11), the newest GA
 # in the template reference (learn.microsoft.com/azure/templates/microsoft.insights/datacollectionrules).
 API = "2024-03-11"
