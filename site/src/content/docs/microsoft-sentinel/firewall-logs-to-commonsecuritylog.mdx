@@ -4,7 +4,7 @@ description: Assess an installed Abstract Sentinel solution and move Fortinet an
 ---
 
 :::note
-This page describes `abstract-sentinel` 1.3.0, the released installer. An install of 1.2.2 or earlier has no `assess` and no `inplace` command: run `abstract-sentinel update` to get 1.3.0.
+`assess` and `inplace` came with `abstract-sentinel` 1.3.0. An install of 1.2.2 or earlier has no `assess` and no `inplace` command: run `abstract-sentinel update` to get the newest version.
 :::
 
 ## Who this is for and what changes
@@ -34,7 +34,7 @@ Two limits to know before you start:
 - The Azure CLI (`az`), signed in with `az login`. The in-place commands work through `az`, in PowerShell too.
 - Python 3.9 or later.
 
-Azure Cloud Shell has all three, in Bash and in PowerShell.
+Azure Cloud Shell has all three, in Bash and in PowerShell. Windows PowerShell 5.1 cannot run the tool.
 
 **In Azure**
 
@@ -51,7 +51,7 @@ The tool makes direct changes to single resources, so the right to run a templat
 | `inplace apply` or `inplace readers`, the readers | Writes Abstract's analytics rules, hunting queries and parser, and its workbooks when they hold the route list | `Microsoft.SecurityInsights/alertRules/write`, `Microsoft.OperationalInsights/workspaces/savedSearches/write`, `Microsoft.Insights/workbooks/write` | The workspace; the workspace's resource group for workbooks | Microsoft Sentinel Contributor on the workspace's resource group. On the workspace alone it covers the rules, hunting queries and parser, and the workbooks then need Workbook Contributor on the resource group. Monitoring Contributor on the workspace covers the hunting queries and the parser, not the rules (measured in the lab) |
 | `inplace verify` | Queries the workspace, reads the rule's diagnostic settings | `Microsoft.OperationalInsights/workspaces/query/read` and `Microsoft.OperationalInsights/workspaces/query/*/read` | The workspace | Log Analytics Reader |
 | `inplace rollback` | One write of the rule, checked by Azure in the same three places | `Microsoft.Insights/dataCollectionRules/write` on the rule, `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace and `Microsoft.Insights/dataCollectionEndpoints/write` on the data collection endpoint | The rule, the workspace it sends to and the data collection endpoint it names | Monitoring Contributor on all three |
-| `inplace errors on` (optional) | One diagnostic setting on the rule, which sends to the workspace | `Microsoft.Insights/diagnosticSettings/write` | The rule | Monitoring Contributor on the rule. Azure may also ask for `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace; that is not measured |
+| `inplace errors on` (optional) | One diagnostic setting on the rule, which sends to the workspace | `Microsoft.Insights/diagnosticSettings/write` | The rule | Monitoring Contributor on the rule and on the workspace. Without `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace Azure refuses the setting (measured on 22 December 2026) |
 | `inplace rules --enable` (optional) | Creates Microsoft analytics rules from their templates | `Microsoft.SecurityInsights/alertRules/write` | The workspace | Microsoft Sentinel Contributor |
 
 Deny assignments and Azure Policy can still refuse a change these roles allow; Plan asks Azure Policy before anything is sent.
@@ -77,7 +77,7 @@ The check before each change asks about both linked rights, each on a row of its
 
 **With rights on the rule alone**
 
-With Monitoring Contributor on the rule and nothing else, `inplace connect`, `assess` and `inplace plan` run. Connect keeps Azure's line for the refused workspace read, says it goes on with the rule alone, and lists what is skipped. `inplace apply` and `inplace rollback` stop before the backup and the write with exit code 5: the check answers `no` for the two linked rights, and Plan says so before you run them. `inplace errors on` exited 0 in the lab for that account on a rule whose error logging was already on, so no setting was written; whether writing the setting needs a right on the workspace is not measured, and the check prints `could not tell` for it.
+With Monitoring Contributor on the rule and nothing else, `inplace connect`, `assess` and `inplace plan` run. Connect keeps Azure's line for the refused workspace read, says it goes on with the rule alone, and lists what is skipped. `inplace apply` and `inplace rollback` stop before the backup and the write with exit code 5: the check answers `no` for the two linked rights, and Plan says so before you run them. `inplace errors on` needs the right on the workspace as well: without it Azure refused the setting in the lab on 22 December 2026, and from 1.5.1 the check answers `no` and the command stops before the change with exit code 5.
 
 | Skipped | Why | What that means |
 |---|---|---|
@@ -142,7 +142,7 @@ Before each change the tool reads your permissions for exactly that change and p
 
 - `no` for the change itself, or for one of its linked rights: the command that makes the change stops before it saves a backup or writes anything, with exit code 5, and names the role, the scope, the built-in roles that carry the action, the Azure action for a custom role and Microsoft's page. `inplace plan` is a read: it shows the `no`, exits 0, and its last lines say that Apply would stop and why.
 - `no` for a part Apply can leave (the readers): the tool says the part is left, and goes on.
-- `could not tell`: your permissions at that place could not be read, and the reason is printed. The change is tried and Azure answers. A linked right the lab has not measured (the one for `inplace errors on`) is answered `could not tell`, never `no`, when your account lacks the action.
+- `could not tell`: your permissions at that place could not be read, and the reason is printed. The change is tried and Azure answers. A linked right the lab has not measured is answered `could not tell`, never `no`, when your account lacks the action.
 - `--skip-permission-check` leaves the check out, so a wrong `no` can never be a dead end.
 
 What Apply printed in the lab re-run on 21 December 2026 for an account with Monitoring Contributor on the rule and nothing else. Plan prints the same check and ends at the line `Apply would stop here`, with exit code 0. Names are replaced by placeholders, and `[...]` marks lines left out, among them the lab notes under each right, which this release words differently:
@@ -492,8 +492,8 @@ Plan writes nothing to Azure. It shows the change and writes the whole new rule 
 </figure>
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-check-no.webp" alt="The same check for an account with Monitoring Contributor on the rule alone, from the lab re-run of 21 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs." loading="lazy" />
-  <figcaption>The same check for an account with Monitoring Contributor on the rule alone, from the lab re-run of 21 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-check-no.webp" alt="The same check for an account with Monitoring Contributor on the rule alone, from the lab run of abstract-sentinel 1.5.0 on 22 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs." loading="lazy" />
+  <figcaption>The same check for an account with Monitoring Contributor on the rule alone, from the lab run of abstract-sentinel 1.5.0 on 22 December 2026: no on the workspace and on the endpoint, each with the role and the custom-role action it needs.</figcaption>
 </figure>
 
 | Route | Takes | Writes |
@@ -540,7 +540,7 @@ Apply builds the plan again, then asks you to type the rule's name. Add `--yes` 
 4. It updates Abstract's readers, after saving each one in `readers-backup-<UTC time>`. A reader your account may not change is left, named, and counted in the exit code.
 5. It prints when to run Verify, 20 minutes after Apply, when a route of this tool is on the rule, and the command that rolls back.
 
-The two ends an account can reach, from the lab re-run of 21 December 2026. These pictures are 1.3.0's own output, with names and ids replaced by placeholders.
+The two ends an account can reach, from the lab run of abstract-sentinel 1.5.0 on 22 December 2026. These pictures are 1.5.0's own output, with names and ids replaced by placeholders.
 
 <figure>
   <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-apply-exit5.webp" alt="Monitoring Contributor on the rule alone: Plan said where Apply would stop, and Apply stopped before the change with exit code 5. No backup was saved and nothing was sent to Azure." loading="lazy" />
@@ -743,6 +743,35 @@ It asks you to type the rule's name (`--yes` skips the question), writes the sav
 
 Roll back puts the rule back. It leaves Abstract's readers as Apply changed them, which does no harm: they also look in `CommonSecurityLog` for rows with `CollectorHostName` `Abstract`, and find none. [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/) lists what a rollback covers and every remove command.
 
+### 8. Or run the steps from a page in your browser (optional)
+
+`abstract-sentinel` 1.5.0 adds a launcher. `abstract-sentinel gui` opens a page in the browser of this computer with Assess, Change in place (plan, apply, verify and roll back), Updates and Reports. Home draws the sources, the rule, the tables and the workspace from the newest assess report in the folder. Each button runs the same `abstract-sentinel` command you would type, with the same permission check, plan, typed confirmation, backup and read-back. The page never answers the confirmation for you: to apply or roll back, you type the rule's name. The command line stays the main way to run every step.
+
+```bash
+abstract-sentinel gui --what-if
+```
+
+- `--what-if` makes every action from the page stop before a change. Leave it out to make the change.
+- `--port N` picks the port. The default is 8765, and 8080 is refused. When the port is in use, the launcher says so and names another one to try.
+- It needs PowerShell 7.2 or later and two PowerShell modules, Pode and Pode.Web. When they are missing, it asks before it installs them for your user. The command line without the launcher does not need them.
+- It listens on 127.0.0.1 alone, so the page opens on the computer it runs on and nowhere else. The address it prints carries a one-time key. Stop it with Ctrl+C.
+- In Azure Cloud Shell, open it with Web preview on the same port. Running the launcher through Web preview has not been tried yet.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-home.webp" alt="abstract-sentinel 1.5.0, gui, Home: the sources Abstract sends, the Abstract Data Collection Rule, the tables with their rows in the last 24 hours and the workspace, from the newest assess report." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Home: the sources Abstract sends, the Abstract Data Collection Rule, the tables with their rows in the last 24 hours and the workspace, from the newest assess report.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-assess.webp" alt="abstract-sentinel 1.5.0, gui, Assess: the counts by severity, your permissions, and the issues of the newest assess report, each with its fix." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Assess: the counts by severity, your permissions, and the issues of the newest assess report, each with its fix.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-plan.webp" alt="abstract-sentinel 1.5.0, gui, Change in place, started with --what-if: the plan for --add-routes palo-syslog,ftd, the command it ran, two routes to add, 10 dataflows now and 12 after, and 2 of 2 checks. Nothing is sent to Azure." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Change in place, started with --what-if: the plan for --add-routes palo-syslog,ftd, the command it ran, two routes to add, 10 dataflows now and 12 after, and 2 of 2 checks. Nothing is sent to Azure.</figcaption>
+</figure>
+
 ## Change it later
 
 A change is two commands, Plan then Apply. Name the whole list with `--routes`, or name what changes with `--add-routes` and `--remove-routes`.
@@ -839,7 +868,7 @@ abstract-sentinel inplace readers --yes --rule "$RULE"
 
 It reads the routes on the rule, shows each reader it will change, checks your permissions, saves each reader, and changes nothing else. A second run changes nothing.
 
-**Turn the rule's error logging on.** With it off, an empty `DCRLogErrors` proves nothing. It writes one diagnostic setting on the rule, which Monitoring Contributor on the rule carries. The setting sends to the workspace, and whether Azure also asks for a right there is not measured: the check prints `could not tell` for that row when your account lacks it, and the change is tried:
+**Turn the rule's error logging on.** With it off, an empty `DCRLogErrors` proves nothing. It writes one diagnostic setting on the rule, which Monitoring Contributor on the rule carries. The setting sends to the workspace, and Azure also asks for a right there, which Monitoring Contributor on the workspace carries. Without it the check answers `no` for that row and `errors on` stops before the change with exit code 5 (from 1.5.1):
 
 ```bash
 abstract-sentinel inplace errors --rule "$RULE"
@@ -1073,7 +1102,7 @@ What a script can rely on. The table is the tool's own: the help, [Permissions f
 
 ## Not proven in the lab yet
 
-Three lab runs stand behind this page. On 20 December 2026 an account with every right ran Plan, Apply and the reader update with the routes `cef`, `fortigate`, `asa`, `palo-syslog`, `ftd` and `syslog-vendors`. On 21 December 2026 a test account with restricted roles ran that day's build against a rule that held the template's `asa`, `cef` and `fortigate` routes, and the faults it found were corrected. Later that day a second test account re-ran the corrected build against a rule deployed with ASIM dataflows and no CommonSecurityLog route. This release corrects two lines of output and three cosmetic lines the re-run found; those corrections are tested offline and have not been run in Azure.
+Four lab runs stand behind this page. On 20 December 2026 an account with every right ran Plan, Apply and the reader update with the routes `cef`, `fortigate`, `asa`, `palo-syslog`, `ftd` and `syslog-vendors`. On 21 December 2026 a test account with restricted roles ran that day's build against a rule that held the template's `asa`, `cef` and `fortigate` routes, and the faults it found were corrected. Later that day a second test account re-ran the corrected build against a rule deployed with ASIM dataflows and no CommonSecurityLog route. This release corrects two lines of output and three cosmetic lines the re-run found; those corrections are tested offline and have not been run in Azure. On 22 December 2026 a test account ran `abstract-sentinel` 1.5.0 again for the pictures of the check, Apply and the reader update, and ran `inplace errors on` with the setting absent.
 
 **Measured in the re-run, with Monitoring Contributor on the rule, the workspace and the endpoint and nothing else**
 
@@ -1092,6 +1121,11 @@ Three lab runs stand behind this page. On 20 December 2026 an account with every
 - A table change was stopped by the check, and refused by Azure when sent with `--skip-permission-check`; the retention stayed as it was.
 - A plan on a rule deployed with the template's `csl-acs` option, refused on 20 December, was accepted with `--add-routes` and applied.
 
+**Measured on 22 December 2026, with the error-logging setting absent**
+
+- `inplace errors on` with Monitoring Contributor on the rule alone: the build of that day tried the write, and Azure refused it with `LinkedAuthorizationFailed`, naming `Microsoft.OperationalInsights/workspaces/sharedKeys/action` on the workspace. It exited 1 and no setting was written. From 1.5.1 the check answers `no` for that row and stops before the change with exit code 5.
+- With Monitoring Contributor on the rule and on the workspace, the check answered `yes` for both rows and the setting was created, sending `LogErrors` to the workspace; exit 0. Run again, it said the setting already sends to the workspace. No right on the data collection endpoint was needed.
+
 **Corrected after the re-run, and not run in Azure since**
 
 - The count in Assess, Discover and `inplace check`. That build printed `Fortinet Fortigate (4 events/24h)` where 12 FortiGate events had arrived: it counted the Abstract table alone.
@@ -1104,7 +1138,6 @@ Three lab runs stand behind this page. On 20 December 2026 an account with every
 - A refusal by Azure itself on the build with the check: the check stopped every Apply that Azure would have refused.
 - Exit code 6 from Verify.
 - One assignment of Monitoring Contributor on the resource group, and a custom role. Both are inferred from the role definitions.
-- `inplace errors on` writing its setting with rights on the rule. It ran once, for the account with a role on the rule alone, on a rule whose error logging was already on: it exited 0 and no setting was written. Whether Azure asks for a right on the workspace when the setting is written is not measured. Microsoft Learn says the workspace action lets a user use a workspace as a destination for diagnostic settings, so it is likely.
 - Roll back onto a rule that differs from its backup under the three assignments alone. In the re-run Roll back started from a rule that already equalled its backup, so it proved the save and the read-back, not a change of dataflows.
 - A reader write refused by Azure itself, and Assess between an exit 7 and `inplace readers`, where it lists a `readers` issue. Both are tested offline.
 - A write Azure refuses because the rule changed since it was read. Each save is sent with that condition, and the saves of 21 December were accepted.
@@ -1116,6 +1149,6 @@ Three lab runs stand behind this page. On 20 December 2026 an account with every
 
 **Samples on this page**
 
-The Plan check and the stop with exit code 5, the Apply that exited 7 and the Verify that ended `PASS` are captured from the lab re-run on 21 December 2026, with ids and names replaced; each sample says which of its lines this release prints differently. Azure's lines for the refused workspace read, the two refused saves of the rule and the refused table change are captured from the run before it. The tool's lines around those are this release's, produced with a stand-in for Azure. The samples for Azure Policy and a deny assignment use a stand-in written in the shape of Azure's message.
+The Plan check and the stop with exit code 5, the Apply that exited 7 and the Verify that ended `PASS` are captured from the lab re-run on 21 December 2026, with ids and names replaced; each sample says which of its lines this release prints differently. Azure's lines for the refused workspace read, the two refused saves of the rule and the refused table change are captured from the run before it. The tool's lines around those are this release's, produced with a stand-in for Azure. The pictures of the check, the stop with exit code 5, the Apply that exited 7 and the reader update are abstract-sentinel 1.5.0's own output from the lab run of 22 December 2026. The samples for Azure Policy and a deny assignment use a stand-in written in the shape of Azure's message.
 
 Every flag is on the [command-line reference](/absec-destinations/cli/). The steps behind them are on [Change in place](/absec-destinations/microsoft-sentinel/change-in-place/).
