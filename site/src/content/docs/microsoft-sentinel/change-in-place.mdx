@@ -4,7 +4,7 @@ description: Change the routes and the Abstract content on a workspace without r
 ---
 
 :::note
-Change in place is part of `abstract-sentinel` 1.3.0, the released installer. An install of 1.2.2 or earlier does not have it: run `abstract-sentinel update` to get 1.3.0.
+Change in place came with `abstract-sentinel` 1.3.0. An install of 1.2.2 or earlier does not have it: run `abstract-sentinel update` to get the newest version.
 :::
 
 Some workspaces had the solution template run once and cannot run it again: a change board, a deployment stack someone else owns, or a rule edited since. `abstract-sentinel inplace` changes what the template set up without running a template or any deployment. No step calls `Microsoft.Resources/deployments` or a deployment stack.
@@ -35,18 +35,47 @@ Before each change the tool reads your permissions for that change and prints ye
 
 `--what-if` stops each step before it changes anything. Backups, state and reports go in the report folder under `inplace`. In Azure Cloud Shell keep the report folder in `clouddrive`, or they are deleted with the session.
 
-## What the steps look like
+## From a page in your browser (optional)
 
-The pictures are `abstract-sentinel` 1.3.0's own output, with names and ids replaced by placeholders.
+`abstract-sentinel` 1.5.0 adds a launcher. `abstract-sentinel gui` opens a page in the browser of this computer with Assess, Change in place (plan, apply, verify and roll back), Updates and Reports. Home draws the sources, the rule, the tables and the workspace from the newest assess report in the folder. Each button runs the same `abstract-sentinel` command you would type, with the same permission check, plan, typed confirmation, backup and read-back. The page never answers the confirmation for you: to apply or roll back, you type the rule's name. The command line stays the main way to run every step.
+
+```bash
+abstract-sentinel gui --what-if
+```
+
+- `--what-if` makes every action from the page stop before a change. Leave it out to make the change.
+- `--port N` picks the port. The default is 8765, and 8080 is refused. When the port is in use, the launcher says so and names another one to try.
+- It needs PowerShell 7.2 or later and two PowerShell modules, Pode and Pode.Web. When they are missing, it asks before it installs them for your user. The command line without the launcher does not need them.
+- It listens on 127.0.0.1 alone, so the page opens on the computer it runs on and nowhere else. The address it prints carries a one-time key. Stop it with Ctrl+C.
+- In Azure Cloud Shell, open it with Web preview on the same port. Running the launcher through Web preview has not been tried yet.
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-menu-c.webp" alt="Main menu C, Change in place, opens the same steps and starts with Connect." loading="lazy" />
-  <figcaption>Main menu C, Change in place, opens the same steps and starts with Connect.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-home.webp" alt="abstract-sentinel 1.5.0, gui, Home: the sources Abstract sends, the Abstract Data Collection Rule, the tables with their rows in the last 24 hours and the workspace, from the newest assess report." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Home: the sources Abstract sends, the Abstract Data Collection Rule, the tables with their rows in the last 24 hours and the workspace, from the newest assess report.</figcaption>
 </figure>
 
 <figure>
-  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-menu.webp" alt="abstract-sentinel inplace: the rule it is connected to, then every step. Each step is also a command." loading="lazy" />
-  <figcaption>abstract-sentinel inplace: the rule it is connected to, then every step. Each step is also a command.</figcaption>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-assess.webp" alt="abstract-sentinel 1.5.0, gui, Assess: the counts by severity, your permissions, and the issues of the newest assess report, each with its fix." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Assess: the counts by severity, your permissions, and the issues of the newest assess report, each with its fix.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/launcher-plan.webp" alt="abstract-sentinel 1.5.0, gui, Change in place, started with --what-if: the plan for --add-routes palo-syslog,ftd, the command it ran, two routes to add, 10 dataflows now and 12 after, and 2 of 2 checks. Nothing is sent to Azure." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.0, gui, Change in place, started with --what-if: the plan for --add-routes palo-syslog,ftd, the command it ran, two routes to add, 10 dataflows now and 12 after, and 2 of 2 checks. Nothing is sent to Azure.</figcaption>
+</figure>
+
+## What the steps look like
+
+The pictures are `abstract-sentinel`'s own output, with names and ids replaced by placeholders: 1.5.1 for the menus; 1.5.0 for the launcher, the check of your permissions, the two ends of Apply and the reader update; 1.3.0 for the other steps.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-menu-c.webp" alt="abstract-sentinel 1.5.1, main menu C, Change in place, opens the same steps and starts with Connect." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.1, main menu C, Change in place, opens the same steps and starts with Connect.</figcaption>
+</figure>
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-menu.webp" alt="abstract-sentinel 1.5.1, inplace: the rule it is connected to, then every step. Each step is also a command." loading="lazy" />
+  <figcaption>abstract-sentinel 1.5.1, inplace: the rule it is connected to, then every step. Each step is also a command.</figcaption>
 </figure>
 
 <figure>

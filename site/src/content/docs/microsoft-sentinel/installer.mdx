@@ -1,13 +1,16 @@
 ---
 title: Guided installer
-description: abstract-sentinel, one PowerShell 7 tool with an interactive menu, full command-line flags, and Sentinel Discovery.
+description: abstract-sentinel, one tool for PowerShell 7.2 or later with an interactive menu, full command-line flags, a local launcher page, and Sentinel Discovery.
 ---
 
-`abstract-sentinel` is one PowerShell 7.2+ tool (`AbstractSentinel`) for setting up, updating, checking, diagnosing, and removing Abstract Security for Microsoft Sentinel. It replaces the separate solution and Discovery menu scripts with one module that provides both an interactive menu and command-line flags.
+`abstract-sentinel` is one tool for PowerShell 7.2 or later (`AbstractSentinel`) for setting up, updating, checking, diagnosing, and removing Abstract Security for Microsoft Sentinel. It replaces the separate solution and Discovery menu scripts with one module that provides both an interactive menu and command-line flags.
 
 - **One tool for deployment and Discovery**: Sentinel setup and Sentinel Discovery (inventory, SOC assessment, export, and workbook) run from the same tool.
 - **Two Azure engines**: runs with Azure CLI (`--engine cli`, default) or Az PowerShell (`--engine az`). Both deploy the same templates.
 - **Preview before change**: every template deployment runs Azure `what-if` and every REST change prints a plan before asking to apply.
+- **PowerShell 7.2 or later**: Windows PowerShell 5.1 cannot run it. Azure Cloud Shell has PowerShell 7, and the Bash start installs it for your user when it is missing.
+- **A home screen**: since 1.4.0 the menu opens on five tiles, a Next step card (the Set up checklist before anything is set up) and the menu grouped into Set up, Change, Check and Remove. The tiles and the card read nothing but the files in the folder, never Azure. Type `/` to search the menu and the in-place steps. Since 1.5.1 each list ends with one `‹ Back` line, and `‹ Main menu` two or more screens deep.
+- **A local launcher page**: since 1.5.0, `abstract-sentinel gui` opens a page in the browser of this computer that runs Assess, Change in place, Updates and Reports through the same commands. It is optional. See [Change in place](/absec-destinations/microsoft-sentinel/change-in-place/#from-a-page-in-your-browser-optional).
 
 ## One-line starts
 
@@ -75,6 +78,7 @@ abstract-sentinel playbooks test --playbook Abstract-Enrich-Incident --yes
 | `versions` | — | Compares what is installed with the latest version, per item |
 | `updates` | — | Checks this tool against the newest release, each installed template item against that release's templates, and then runs `inplace check`. Changes nothing |
 | `browse` | `KIND` | Pick lists of what exists in Azure, such as workspaces, Data Collection Rules, and Key Vaults |
+| `gui` | `[--port N]` | The launcher: a page on 127.0.0.1 in the browser of this computer (default port 8765; 8080 is refused) that runs Assess, Change in place, Updates and Reports through this tool. Needs PowerShell 7.2 or later and the Pode and Pode.Web modules, which it offers to install for your user after asking |
 | `bundle` | — | Zips the logs, the settings (no secrets), and the deployments' operations |
 | `remove` | `--items a,b` | Deletes the items you name, after a preview. See [Remove and roll back](/absec-destinations/microsoft-sentinel/remove/) |
 | `uninstall` | `[--tables]` | Deletes the content; the workspace, tables, endpoint, and rules stay unless you confirm each table by name |
