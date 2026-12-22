@@ -149,7 +149,7 @@ param lakeRetentionDays int = 365
 // ---------------------------------------------------------------------------
 // Vendor tables
 // ---------------------------------------------------------------------------
-@description('Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft\'s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management. On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer\'s remove command, abstract-sentinel remove, removes what an earlier run made. For example [\'okta\', \'csl-cef\']. The default is none.')
+@description('Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft\'s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer\'s remove command, abstract-sentinel remove, removes what an earlier run made. For example [\'okta\', \'csl-cef\']. The default is none.')
 param nativeVendors array = []
 
 @description('Gives families of vendor tables a Data Collection Rule of their own, <main rule>-<family>, on the same endpoint: csl, syslog, windows, cloud, endpoint, saas. A family rule holds its vendors\' tables, keeps what they select, gets the app role and DCRLogErrors, and needs its own Abstract destination (output laneDataCollectionRules). We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Vendors that run on their family rule and nowhere else always need theirs. An untagged rule of that name is refused rather than replaced. Removing a family later does not delete its rule. Remove it with the installer\'s remove command, abstract-sentinel remove. You find rules under Monitor > Data Collection Rules. For example [\'endpoint\', \'cloud\']. The default is none.')
@@ -312,11 +312,18 @@ param abstractClientSecretUri string = ''
 // ---------------------------------------------------------------------------
 // Derived values
 // ---------------------------------------------------------------------------
-var nativeCatalog = concat(loadJsonContent('content/native-vendors.json').vendors, loadJsonContent('content/native-lanes.generated.json').lanes)
+var nativeLanesFile = loadJsonContent('content/native-lanes.generated.json')
+var nativeCatalog = concat(loadJsonContent('content/native-vendors.json').vendors, nativeLanesFile.lanes)
+// A switch lane (csl-vendors): its options that are on fold into one dataflow, their terms joined with ' or ' in catalog
+// order in place of the lane's token (gen_lanes.py writes the template; dcr_model.compose is the same fold).
+var switchLanes = nativeLanesFile.?switchLanes ?? {}
 // Enabled lanes in precedence order (content/lane-precedence.json): earlier lanes win an event several lanes select.
 var lanePrecedence = loadJsonContent('content/lane-precedence.json').order
 // A catalog lane is turned on by its option (its nativeVendors name): one option can turn on several dataflows.
-var enabledNative = flatten(map(lanePrecedence, name => filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option))))
+var enabledNative = flatten(map(lanePrecedence, name => !contains(switchLanes, name) ? filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)) : map(take(filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)), 1), on => union(on, {
+  selectKql: replace(switchLanes[name].selectKql, switchLanes[name].token, join(map(filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)), vendor => vendor.switchKql), ' or '))
+  transformKql: replace(switchLanes[name].transformKql, switchLanes[name].token, join(map(filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)), vendor => vendor.switchKql), ' or '))
+}))))
 // Lanes whose family is in laneFamilies run on that family's own rule; the rest stay on the main rule. With laneFamilies
 // empty, mainNative is enabledNative and the main rule is exactly what it was before families existed.
 var mainNative = filter(enabledNative, vendor => !contains(laneFamilies, vendor.family))
@@ -356,7 +363,7 @@ var nativeSelection = (excludeNativeVendorsFromAsim && !empty(mainNative)) ? '${
 // Everything the main rule's vendor tables take, whatever excludeNativeVendorsFromAsim says: with fallbackTable set, a
 // vendor event goes to its vendor table and not to the fallback table (whenNeeded).
 var mainSelectionAll = empty(mainNative) ? '' : '${matchLaneKey ? '${mainLaneKeyIn} or ' : ''}${join(map(mainNative, vendor => '(${vendor.selectKql})'), ' or ')}'
-var checkedNativeFlows = (dataFlowCount == 0 && deployDataPlane) ? fail('fallbackTable off leaves the main Data Collection Rule with no dataflow, so nothing would be stored. Choose ASIM schemas, a vendor table on the main rule or a lake table, or use whenNeeded.') : oktaDomainUnsafe ? fail('oktaDomain must be a domain name such as example.okta.com, with no quotes, spaces, backslashes, | or ;.') : !empty(unknownFamilies) ? fail('laneFamilies has unsupported values ${string(unknownFamilies)}. Supported: ${string(laneFamilyOrder)}.') : !empty(familyOnlyOff) ? fail('These nativeVendors run on their family\'s own Data Collection Rule and no other; add the family to laneFamilies: ${string(familyOnlyOff)}.') : length(unknownVendors) > 0 ? fail('nativeVendors has unsupported values ${string(unknownVendors)}. Supported: ${string(map(nativeCatalog, c => c.option))}.') : (dataFlowCount > 20 ? fail('The Data Collection Rule would have ${dataFlowCount} dataflows; Azure allows 20. Remove ASIM schemas or entries from nativeVendors.') : nativeFlows)
+var checkedNativeFlows = (dataFlowCount == 0 && deployDataPlane) ? fail('fallbackTable off leaves the main Data Collection Rule with no dataflow, so nothing would be stored. Choose ASIM schemas, a vendor table on the main rule or a lake table, or use whenNeeded.') : oktaDomainUnsafe ? fail('oktaDomain must be a domain name such as example.okta.com, with no quotes, spaces, backslashes, | or ;.') : !empty(unknownFamilies) ? fail('laneFamilies has unsupported values ${string(unknownFamilies)}. Supported: ${string(laneFamilyOrder)}.') : !empty(clashingVendors) ? fail('nativeVendors turns on options that cannot run together: ${string(clashingVendors)}. csl-acs and the firewall options palo-syslog, fortigate, fortigate-all, ftd, sonicwall and asa both map Cisco ASA and FortiGate, and fortigate and fortigate-all overlap: keep one side of each.') : !empty(familyOnlyOff) ? fail('These nativeVendors run on their family\'s own Data Collection Rule and no other; add the family to laneFamilies: ${string(familyOnlyOff)}.') : length(unknownVendors) > 0 ? fail('nativeVendors has unsupported values ${string(unknownVendors)}. Supported: ${string(map(nativeCatalog, c => c.option))}.') : (dataFlowCount > 20 ? fail('The Data Collection Rule would have ${dataFlowCount} dataflows; Azure allows 20. Remove ASIM schemas or entries from nativeVendors.') : nativeFlows)
 
 // One rule per lane family in laneFamilies that has an enabled lane, in this order. Within a family rule, each lane takes
 // only what no earlier lane of that rule takes (lane-precedence.json), as on the main rule. A family rule has no
@@ -370,6 +377,10 @@ var laneFamilyOrder = [
   'saas'
 ]
 var unknownFamilies = filter(laneFamilies, f => !contains(laneFamilyOrder, f))
+// Options that refuse to run together (exclusiveWith names a lane, or another option): csl-acs and the csl-vendors
+// firewall options both map Cisco ASA and FortiGate, and fortigate and fortigate-all overlap (dcr_model.clashes).
+var enabledEntries = filter(nativeCatalog, vendor => contains(nativeVendors, vendor.option))
+var clashingVendors = map(filter(enabledEntries, vendor => !empty(filter(enabledEntries, other => (other.name != vendor.name && contains(vendor.?exclusiveWith ?? [], other.name)) || contains(vendor.?exclusiveWith ?? [], other.option)))), vendor => vendor.option)
 var familyOnlyOff = map(filter(enabledNative, vendor => (vendor.?familyOnly ?? false) && !contains(laneFamilies, vendor.family)), vendor => '${vendor.option} (family ${vendor.family})')
 var familyPlan = filter(map(laneFamilyOrder, f => {
   family: f

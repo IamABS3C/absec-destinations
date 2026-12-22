@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Abstract Security for Microsoft Sentinel: the Bash start for abstract-sentinel 1.5.1.
+# Abstract Security for Microsoft Sentinel: the Bash start for abstract-sentinel 1.6.0.
 #
 #   curl -fsSL <base>/_cli/abstract-sentinel/install.sh | bash                          the menu
 #   curl -fsSL <base>/_cli/abstract-sentinel/install.sh | bash -s -- --start discovery  the same tool, at Discovery
@@ -35,11 +35,11 @@ case "$START" in ''|[a-z]*) ;; *) printf 'abstract-sentinel: --start takes a sec
 case "$START" in *[!a-z-]*) printf 'abstract-sentinel: --start takes a section name\n' >&2; exit 2 ;; esac
 
 PS_VERSION="7.6.2"
-VERSION="1.5.1"
+VERSION="1.6.0"
 # The sha256 of the install.ps1 built with this file. install.sh runs install.ps1 only when it matches.
-INSTALL_PS1_SHA256="1d7069ecdf0060d5b0781dfce299da14be5b21e202f972d4584212d71ad14d3e"
+INSTALL_PS1_SHA256="997d8fa54b299632b5314b33d13cac3b35224ab188da82f71b7f1857da9addc5"
 RAW_HOST="https://raw.githubusercontent.com"
-RAW_PATH="/IamABS3C/absec-destinations/abstract-sentinel-v1.5.1/destinations/microsoft-sentinel/templates"
+RAW_PATH="/IamABS3C/absec-destinations/abstract-sentinel-v1.6.0/destinations/microsoft-sentinel/templates"
 BASE="${ABSTRACT_SENTINEL_BASE:-$RAW_HOST$RAW_PATH}"
 BASE="${BASE%/}"
 # A web address must be https (a local folder is fine): the files are checked against the manifest, which comes from the same

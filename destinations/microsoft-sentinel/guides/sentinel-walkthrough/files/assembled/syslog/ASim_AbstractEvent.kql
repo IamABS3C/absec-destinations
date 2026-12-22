@@ -10,7 +10,7 @@
 //   - each vendor table whose events are stored only there (the store-once option
 //     and excludeNativeVendorsFromAsim both on, with or without the ASIM routes):
 //     OktaV2_CL (okta), CommonSecurityLog
-//     and Syslog rows with CollectorHostName 'Abstract' (csl-cef, csl-acs, syslog),
+//     and Syslog rows with CollectorHostName 'Abstract' (csl-cef, csl-acs, csl-vendors, syslog),
 //     AWSCloudTrail (aws-cloudtrail), CrowdStrikeHostsV2_CL (crowdstrike-hosts), and
 //     Abstract rows in ASimAlertEventLogs, ASimDhcpEventLogs and
 //     ASimUserManagementActivityLogs. OktaV2_CL, AWSCloudTrail and
@@ -137,7 +137,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             'aggregation_count', EventCount), _row);
     // The routes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
     let laneRows = union isfuzzy=true
-            (CommonSecurityLog | where (set_has_element(nativeVendors, 'csl-cef') or set_has_element(nativeVendors, 'csl-acs') or set_has_element(nativeVendors, 'zscaler-nss-web')) and CollectorHostName == 'Abstract'
+            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web']))) > 0) and CollectorHostName == 'Abstract'
                 | extend _v = DeviceVendor, _p = DeviceProduct, _t = Activity, _r = DeviceAction, _s = LogSeverity, _m = Message,
                     _src = SourceIP, _dst = DestinationIP, _sp = SourcePort, _dp = DestinationPort, _dvc = DeviceName, _u = SourceUserName, _src_t = 'CommonSecurityLog'),
             (Syslog | where (set_has_element(nativeVendors, 'syslog') or set_has_element(nativeVendors, 'syslog-appliances')) and CollectorHostName == 'Abstract'
