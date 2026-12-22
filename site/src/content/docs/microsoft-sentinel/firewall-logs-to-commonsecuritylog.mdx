@@ -3,8 +3,77 @@ title: Firewall logs to CommonSecurityLog
 description: Assess an installed Abstract Sentinel solution and move Fortinet and Palo Alto logs into CommonSecurityLog with abstract-sentinel, or by hand in the Azure portal, without running the template.
 ---
 
+Fortinet and Palo Alto logs from Abstract land in `AbstractEventLogs_CL` and the ASIM tables today. Three commands move them into Microsoft's `CommonSecurityLog` table, where Microsoft's Fortinet and Palo Alto content reads them. Nothing is redeployed: the tool edits the Abstract Data Collection Rule, saves a backup before it does, and every record is still stored once.
+
+## Three steps
+
+**Before you start:** your account needs **Monitoring Contributor** on the Abstract Data Collection Rule, on the workspace it sends to and on its data collection endpoint. Open **Azure Cloud Shell** (Bash) from the portal's top bar; it has everything the tool needs and is signed in already.
+
+### Step 1: Install the tool
+
+```bash
+cd ~/clouddrive
+curl -sL https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/_cli/abstract-sentinel/install.sh | ABSTRACT_SENTINEL_NO_START=1 bash
+```
+
+### Step 2: Move the logs
+
+```bash
+abstract-sentinel inplace apply --add-routes cef,fortigate,palo-syslog
+```
+
+The tool finds the Abstract rule (when there is more than one, it lists them and asks which), shows what will change, and checks your permissions. Then it asks you to type the rule's name. Nothing is changed until you do.
+
+<figure>
+  <img src="/absec-destinations/sentinel-walkthrough/shots/inplace-plan.webp" alt="The plan Apply shows before it asks: three routes into CommonSecurityLog, the dataflows now and after, the checks, and yes on all three permission rows." loading="lazy" />
+  <figcaption>What Apply shows before it asks you to type the rule's name.</figcaption>
+</figure>
+
+### Step 3: Check it, 20 minutes later
+
+A saved rule takes about 15 minutes to take effect. Apply prints the time to run this:
+
+```bash
+abstract-sentinel inplace verify
+```
+
+`PASS` means Fortinet and Palo Alto rows are in `CommonSecurityLog` and no longer reach the old tables. You are done.
+
+**To undo it**, run the `abstract-sentinel inplace rollback` command that Apply printed at the end, from the same folder. It names the backup Apply saved just before this change, so routes you added earlier stay.
+
+## If it stops
+
+| It says | What to do |
+|---|---|
+| `no` in the permission check, and Apply stops with exit code 5 | Ask for the role it names, on the resource it names. Nothing was changed |
+| `These readers were not updated`, exit code 7 | The logs moved. Someone with **Microsoft Sentinel Contributor** runs the `inplace readers` command it prints, so Abstract's rules and parser see them |
+| `too recent to judge`, or `no rows yet`, exit code 6 | Run `verify` again after the time it names, once the firewalls have sent traffic |
+| `NOT YET`, exit code 1 | Read the lines above it; [If something goes wrong](#if-something-goes-wrong) lists each one |
+
+## Or run the template again
+
+When you can run a template deployment in the resource group (Contributor there), the solution template makes the same change. Since release 1.6.0 each firewall route is a `nativeVendors` option of the template, and of the Deploy to Azure form:
+
+| Option | Takes |
+|---|---|
+| `csl-cef` | CEF from any vendor, Palo Alto and Fortinet CEF included |
+| `palo-syslog` | Palo Alto PAN-OS in the default syslog (CSV) format |
+| `fortigate` | FortiGate traffic events (key=value) |
+| `fortigate-all` | Every FortiGate event (key=value); pick it or `fortigate`, not both |
+| `ftd` | Cisco Firepower Threat Defense (`%FTD-` syslog) |
+| `sonicwall` | SonicWall firewall (key=value) |
+| `asa` | Cisco ASA with the raw `%ASA-` line |
+
+Run the template with the same parameters as last time, plus these options in `nativeVendors`. Keep `excludeAsimFromAbstractTable` as it was, so each record is still stored once. Three things to know before you do:
+
+- **The template writes the whole rule.** A route the tool added and that is not in `nativeVendors` is taken off. List every route you want, or run `abstract-sentinel inplace assess` afterwards: it names the routes the rule holds, the template's included, and `inplace apply` adds back any that are missing.
+- **These options cannot run with `csl-acs`.** `csl-acs` maps Cisco ASA, FortiGate and F5 ASM from Abstract's fields; take it out and pick `asa` and `fortigate` instead. F5 ASM then stays where it was.
+- **Analytics rules follow `enabledAnalyticsRules`.** A rule that is not in that list is turned off on every run. Put in it the rules that are on today.
+
+Each route is also its own Deploy to Azure piece, listed on [Deploy methods](/absec-destinations/microsoft-sentinel/deploy/): it creates a separate rule for that vendor, which needs an Abstract destination of its own.
+
 :::note
-`assess` and `inplace` came with `abstract-sentinel` 1.3.0. An install of 1.2.2 or earlier has no `assess` and no `inplace` command: run `abstract-sentinel update` to get the newest version.
+The rest of this page is reference, for when you need more than the three steps: each step on its own, the exact rights, the same change by hand in the portal, and what the lab measured. `assess` and `inplace` need `abstract-sentinel` 1.3.0 or later; `abstract-sentinel update` brings an older install up to date. A rule named by `--rule` is used as it is; without it, the tool finds the rule as above.
 :::
 
 ## Who this is for and what changes
@@ -13,13 +82,7 @@ This page is for the administrator of a workspace where the Abstract Sentinel so
 
 On an install without the template's CommonSecurityLog vendor options, Fortinet and Palo Alto records land in `AbstractEventLogs_CL` and in the ASIM tables, such as `ASimNetworkSessionLogs`, `ASimAuditEventLogs` and `ASimWebSessionLogs`. After the change on this page they land in Microsoft's `CommonSecurityLog` table, in the columns Microsoft's Fortinet and Palo Alto content reads. Nothing changes in Abstract, and no template or deployment runs: the change is an edit of one Data Collection Rule.
 
-Each record is still stored once:
-
-- **What the tool does.** Apply adds one dataflow per route, and puts one exclusion line in front of every other dataflow that reads the Abstract stream, so a record a route takes stops going to the other tables. It then reads the rule back and compares it with the plan. Verify counts rows of the moved sources that still reach the old tables, beside a control count of all rows there.
-- **What the lab measured.** In the 1.3.0 lab run on 20 December 2026, 595 events were sent through a rule with these routes and three more applied. All 595 landed, each in one table: 399 in `CommonSecurityLog`, 144 in `Syslog` and 52 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 399 on a deliberate duplicate), 0 landed in the wrong table, and the 595 events left 0 rows in `DCRLogErrors`. FortiGate was 12 of 12 and Palo Alto 10 of 10 (5 PAN-OS syslog, 5 CEF) in `CommonSecurityLog`. This is a lab measurement, not a measurement of your workspace.
-- **What the second lab run measured.** On 21 December 2026 the same 595 events were sent through a rule holding the template's `asa`, `cef` and `fortigate` routes and this tool's `sonicwall`, `syslog-vendors` and `findings`. All 595 landed, each in one table: 294 in `CommonSecurityLog`, 144 in `Syslog` and 157 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 294 on a deliberate duplicate), 0 landed in the wrong table and `DCRLogErrors` stayed empty. FortiGate was 12 of 12 in `CommonSecurityLog`, through the template's own route, and Palo Alto CEF was 5 of 5 there. The 5 PAN-OS syslog events stayed in `AbstractEventLogs_CL`, because that rule had no `palo-syslog` route.
-- **Palo Alto needs the route for its format.** PAN-OS syslog (the CSV format) moves with `palo-syslog`, and Palo Alto CEF moves with `cef`. A rule with one and not the other moves that format alone. The commands on this page name both.
-- **What the re-run measured.** Later on 21 December 2026 the corrected build ran against a rule deployed with ASIM dataflows and no CommonSecurityLog route, under an account holding Monitoring Contributor on the rule, the workspace and the endpoint and nothing else. Apply added the three routes below. The same 595 events, sent 12 minutes later, all landed, each once. The 14 events the three routes take (FortiGate traffic 4, PAN-OS syslog 5, Palo Alto CEF 5) were in `CommonSecurityLog` and in no other table; before the change the same 14 were in `ASimNetworkSessionLogs` (9) and `AbstractEventLogs_CL` (5). The other 581 landed where they did before, 0 were stored twice, `DCRLogErrors` stayed empty, and Verify ended `PASS`. `--routes none` then returned the rule to its starting dataflows, and a control send landed as it did before the change.
+Each record is still stored once. Apply adds one dataflow per route, and puts one exclusion line in front of every other dataflow that reads the Abstract stream, so a record a route takes stops going to the other tables. It then reads the rule back and compares it with the plan. Verify counts rows of the moved sources that still reach the old tables, beside a control count of all rows there. What the lab measured is under [What the lab measured](#what-the-lab-measured).
 
 Two limits to know before you start:
 
@@ -1052,7 +1115,7 @@ Errors for the rule are in `DCRLogErrors`; the query is on [Troubleshooting](/ab
 | `Change in place works through the Azure CLI (az).` | `az` is not installed | Install the Azure CLI and run `az login`, or use Cloud Shell |
 | `Change in place needs Python 3.9 or later` | No `python3` or `python` was found | Install Python, or use Cloud Shell |
 | `This manifest has no in-place tool` | The tool reads its files from a release before 1.3.0 | `abstract-sentinel update` |
-| `No rule chosen. Pass --rule <DCR resource id>.` | No rule was named and the folder has no record of one | Pass `--rule` |
+| `No rule chosen. Pass --rule <DCR resource id>.` | No rule was named, the folder has no record of one, and there was no terminal to ask which rule (`--non-interactive`, or a script) | Pass `--rule` |
 | `The rule has no Custom-AbstractEventLogs_CL stream; this is not the Abstract rule.` | `--rule` names another rule | Copy the Resource ID of the Abstract rule |
 | `Unknown routes` | A name in `--routes` is not a route | `abstract-sentinel inplace routes` lists them |
 | `Route ... is in the rule already ...; it is kept as it is.` | The template, or an earlier change with no record, put that route in | Nothing. It is a note, and the plan goes on |
@@ -1099,6 +1162,13 @@ What a script can rely on. The table is the tool's own: the help, [Permissions f
 | 5 | Stopped before a change: you declined, --non-interactive ran without --yes, or the check of your permissions answered no. | 5 |
 | 6 | inplace verify could not judge: too early, or a route it could not prove, named with the reason. | 2 from verify |
 | 7 | inplace apply changed the routes and left Abstract's readers, or could not check them. inplace readers finishes that part. | 4 from apply |
+
+## What the lab measured
+
+- **What the lab measured.** In the 1.3.0 lab run on 20 December 2026, 595 events were sent through a rule with these routes and three more applied. All 595 landed, each in one table: 399 in `CommonSecurityLog`, 144 in `Syslog` and 52 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 399 on a deliberate duplicate), 0 landed in the wrong table, and the 595 events left 0 rows in `DCRLogErrors`. FortiGate was 12 of 12 and Palo Alto 10 of 10 (5 PAN-OS syslog, 5 CEF) in `CommonSecurityLog`. This is a lab measurement, not a measurement of your workspace.
+- **What the second lab run measured.** On 21 December 2026 the same 595 events were sent through a rule holding the template's `asa`, `cef` and `fortigate` routes and this tool's `sonicwall`, `syslog-vendors` and `findings`. All 595 landed, each in one table: 294 in `CommonSecurityLog`, 144 in `Syslog` and 157 in `AbstractEventLogs_CL`. 0 were stored twice (the same check returned 294 on a deliberate duplicate), 0 landed in the wrong table and `DCRLogErrors` stayed empty. FortiGate was 12 of 12 in `CommonSecurityLog`, through the template's own route, and Palo Alto CEF was 5 of 5 there. The 5 PAN-OS syslog events stayed in `AbstractEventLogs_CL`, because that rule had no `palo-syslog` route.
+- **Palo Alto needs the route for its format.** PAN-OS syslog (the CSV format) moves with `palo-syslog`, and Palo Alto CEF moves with `cef`. A rule with one and not the other moves that format alone. The commands on this page name both.
+- **What the re-run measured.** Later on 21 December 2026 the corrected build ran against a rule deployed with ASIM dataflows and no CommonSecurityLog route, under an account holding Monitoring Contributor on the rule, the workspace and the endpoint and nothing else. Apply added the three routes below. The same 595 events, sent 12 minutes later, all landed, each once. The 14 events the three routes take (FortiGate traffic 4, PAN-OS syslog 5, Palo Alto CEF 5) were in `CommonSecurityLog` and in no other table; before the change the same 14 were in `ASimNetworkSessionLogs` (9) and `AbstractEventLogs_CL` (5). The other 581 landed where they did before, 0 were stored twice, `DCRLogErrors` stayed empty, and Verify ended `PASS`. `--routes none` then returned the rule to its starting dataflows, and a control send landed as it did before the change.
 
 ## Not proven in the lab yet
 

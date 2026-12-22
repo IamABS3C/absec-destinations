@@ -35,7 +35,7 @@ union isfuzzy=true
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = "Okta", EventMessage, SrcIpAddr, ActorUsername,
             AbstractInsightId = EventOriginalUid, SourceTable = "OktaV2_CL", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
     (CommonSecurityLog
-        | where set_has_element(_nv, 'csl-cef') or set_has_element(_nv, 'csl-acs') or set_has_element(_nv, 'zscaler-nss-web')
+        | where array_length(set_intersect(_nv, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web']))) > 0
         | where TimeGenerated > ago(lookback)
         | where CollectorHostName == "Abstract" and (toint(LogSeverity) >= 7 or LogSeverity in~ ("high", "very-high", "critical"))
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = DeviceProduct, EventMessage = Activity, SrcIpAddr = SourceIP,
