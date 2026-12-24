@@ -284,7 +284,7 @@ function Get-AbsBannerDetails {
         "$(Get-AbsColour 'bold')$(Get-AbsColour 'white')abstract$off"
         "$(Get-AbsColour 'bold')$(Get-AbsColour 'pink')SECURITY FOR MICROSOFT SENTINEL$off"
         ''
-        "${dim}Version$off       $script:AbsVersion, engine $(Get-AbsEngineLabel)$upd"
+        "${dim}Version$off       $script:AbsVersion$(if ($script:S.InMemory['channel'] -and $script:S.InMemory['channel'].Live) { " ($(Get-AbsChannelLabel $script:S.InMemory['channel']))" }), engine $(Get-AbsEngineLabel)$upd"
         "${dim}Account$off       $(if ($a) { $a.User } else { 'not signed in' })"
         "${dim}Workspace$off     $ws"
         "${dim}Subscription$off  $(if ($a) { $a.SubscriptionName } else { '-' })")
@@ -1075,9 +1075,9 @@ function Invoke-AbsLogQuery {
 
 
 # =====================================================================================================================
-# The manifest: every file of the tool and every template it deploys, each with its sha256. Read from the folder the
-# module was installed from (a checkout, or the public repository). A sha256 is an integrity check against a damaged or
-# partial download, not a signature.
+# The manifest: every file of the tool and every template it deploys, each with its sha256. Read from the base the module
+# was installed from: a checkout, or the destinations repository's branch, read at one commit per run (channel.ps1).
+# A sha256 is an integrity check against a damaged, partial or mixed download, not a signature.
 # =====================================================================================================================
 function Get-AbsDefaultBase {
     [CmdletBinding()]
@@ -1088,34 +1088,96 @@ function Get-AbsDefaultBase {
     if (Test-Path -LiteralPath $src) { $b = (Get-Content -LiteralPath $src -Raw).Trim(); if ($b) { return $b.TrimEnd('/') } }
     $local = Join-Path $PSScriptRoot '../..'
     if (Test-Path -LiteralPath (Join-Path $local '_cli/abstract-sentinel/manifest.json')) { return (Resolve-Path -LiteralPath $local).Path }
-    return 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/abstract-sentinel-v1.6.1/destinations/microsoft-sentinel/templates'   # from tools/templates/links.py at build time
+    return 'https://raw.githubusercontent.com' + '/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates'   # from tools/templates/links.py at build time
 }
 function Test-AbsIsUrl([string]$Base) { return $Base -match '^https?://' }
-# Release pinning. A public install reads the files of one release tag (they never change) and checks the manifest against
-# manifest.json.sha256, an asset of the GitHub release of that tag: a channel apart from the files themselves. Each file is
-# then checked against the manifest. What this proves: the files are the ones the release named. What it does not: it is
-# not a code signature, and someone who can publish releases in the repository can publish a matching pair.
-$script:Release = @{ Mirror = 'IamABS3C/absec-destinations'; Tag = 'abstract-sentinel-v1.6.1'; RawHost = 'https://raw.githubusercontent.com'; SubPath = 'destinations/microsoft-sentinel/templates' }
-function Get-AbsReleaseBase([string]$Tag) { "$($script:Release.RawHost)/$($script:Release.Mirror)/$Tag/$($script:Release.SubPath)" }
-function Get-AbsBaseTag([string]$Base) { $m = [regex]::Match($Base, '/(abstract-sentinel-v[0-9][0-9A-Za-z\.\-]*)/'); if ($m.Success) { return $m.Groups[1].Value }; return '' }
-function Test-AbsManifestChecksum {
-    # 'verified', 'not a release' (a folder or another address: nothing published to check against), or a throw.
+# ---------------------------------------------------------------------------------------------------------------------
+# The live channel (written by build_cli.py into install.ps1 and into the module, so both ask the same way).
+# Every install and every run reads the destinations repository's branch at ONE commit: the one the branch points at when
+# the run starts. The base the tool is given names the branch path (.../<mirror>/<branch>/...); the run reads
+# .../<mirror>/<commit>/... instead, so the raw cache of the branch path, which can lag a few minutes, never mixes two
+# versions in one run. Nothing the build writes names a commit.
+# ---------------------------------------------------------------------------------------------------------------------
+function Get-AbsChannel { return @{ Mirror = 'IamABS3C/absec-destinations'; Branch = 'main' } }
+function Test-AbsResolverUrl([string]$Url) {
+    # https, or plain http to this machine only (a test server); never a user part or a space.
+    return ($Url -match '^https://[^@\s]+$') -or ($Url -match '^http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/[^@\s]*)?$')
+}
+function Get-AbsAdvertisedRef {
+    # The commit a git smart-HTTP ref advertisement names for refs/heads/<Branch>, or ''. The advertisement is pkt-lines
+    # (info/refs?service=git-upload-pack): each line starts with its 4-hex length, the first ref carries the capabilities
+    # after a NUL.
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$Base, [string]$ManifestPath)
-    $tag = Get-AbsBaseTag $Base
-    if (-not (Test-AbsIsUrl $Base) -or -not $tag) { Write-AbsLog "manifest checksum: not a release base ($Base)"; return 'not a release' }
-    $url = "https://github.com/$($script:Release.Mirror)/releases/download/$tag/manifest.json.sha256"
-    $want = ''
-    try { $c = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop).Content; if ($c -is [byte[]]) { $c = [Text.Encoding]::UTF8.GetString($c) }; $want = ([string]$c).Trim().Split(' ')[0].ToLowerInvariant() } catch { $want = '' }
-    if (-not $want) {
-        if ($env:ABSTRACT_SENTINEL_ALLOW_UNVERIFIED -eq '1') { Write-AbsLog "manifest checksum: $url not published; allowed by ABSTRACT_SENTINEL_ALLOW_UNVERIFIED"; return 'not published' }
-        throw "The release $tag publishes no manifest checksum ($url). Nothing was read from it. Set ABSTRACT_SENTINEL_ALLOW_UNVERIFIED=1 to read it anyway."
+    param([string]$Body, [string]$Branch)
+    $m = [regex]::Match(($Body -replace "`0", "`n"), '(?m)([0-9a-f]{40}) refs/heads/' + [regex]::Escape($Branch) + '$')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ''
+}
+function Resolve-AbsCommit {
+    # @{ Sha; Via }: the commit the branch points at now. Asked in order: ABSTRACT_SENTINEL_COMMIT (an operator's own pin),
+    # git ls-remote, the ref advertisement over HTTPS, then the REST API (Accept: application/vnd.github.sha). Sha is ''
+    # when none answered (offline, or GitHub refused): the caller reads the branch path itself and says so.
+    [OutputType([hashtable])]
+    [CmdletBinding()]
+    param()
+    $c = Get-AbsChannel
+    if ($env:ABSTRACT_SENTINEL_COMMIT) {
+        if ($env:ABSTRACT_SENTINEL_COMMIT -notmatch '^[0-9a-f]{40}$') { throw 'ABSTRACT_SENTINEL_COMMIT must be a full 40-character commit.' }
+        return @{ Sha = $env:ABSTRACT_SENTINEL_COMMIT; Via = 'ABSTRACT_SENTINEL_COMMIT' }
     }
-    $got = Get-AbsSha256 $ManifestPath
-    if ($got -ne $want) { throw "The manifest of $tag does not match its published checksum (sha256 $got, release asset $want). Nothing was read from it." }
-    Write-AbsLog "manifest checksum verified for $tag"
-    return 'verified'
+    $gh = if ($env:ABSTRACT_SENTINEL_GITHUB) { $env:ABSTRACT_SENTINEL_GITHUB.TrimEnd('/') } else { 'https://github.com' }
+    $api = if ($env:ABSTRACT_SENTINEL_GITHUB_API) { $env:ABSTRACT_SENTINEL_GITHUB_API.TrimEnd('/') } else { 'https://api.github.com' }
+    foreach ($u in $gh, $api) { if (-not (Test-AbsResolverUrl $u)) { throw "ABSTRACT_SENTINEL_GITHUB and ABSTRACT_SENTINEL_GITHUB_API must be https:// (got $u)." } }
+    if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
+        $prompt = $env:GIT_TERMINAL_PROMPT
+        $env:GIT_TERMINAL_PROMPT = '0'
+        try {
+            $o = & git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=15 ls-remote "$gh/$($c.Mirror)" "refs/heads/$($c.Branch)" 2>$null
+            $m = [regex]::Match([string](@($o) -join "`n"), '(?m)^([0-9a-f]{40})\s+refs/heads/' + [regex]::Escape($c.Branch) + '$')
+            if ($m.Success) { return @{ Sha = $m.Groups[1].Value; Via = 'git' } }
+        } catch { Write-Verbose "git ls-remote: $($_.Exception.Message)" }
+        finally { $env:GIT_TERMINAL_PROMPT = $prompt }
+    }
+    try {
+        $r = Invoke-WebRequest -Uri "$gh/$($c.Mirror).git/info/refs?service=git-upload-pack" -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $body = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }
+        $s = Get-AbsAdvertisedRef -Body $body -Branch $c.Branch
+        if ($s) { return @{ Sha = $s; Via = 'refs' } }
+    } catch { Write-Verbose "ref advertisement: $($_.Exception.Message)" }
+    try {
+        $r = Invoke-WebRequest -Uri "$api/repos/$($c.Mirror)/commits/$($c.Branch)" -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'abstract-sentinel' } -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $s = $(if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }).Trim()
+        if ($s -match '^[0-9a-f]{40}$') { return @{ Sha = $s; Via = 'api' } }
+    } catch { Write-Verbose "commits API: $($_.Exception.Message)" }
+    return @{ Sha = ''; Via = '' }
+}
+function Get-AbsPinnedBase {
+    # The base one run reads, from the base it was given: @{ Channel; Base; Commit; Via; Live }. A web address that names
+    # the branch path of the destinations repository is the live channel and is read at one commit (Live, and Commit '' when
+    # no commit could be read: then the branch path itself). Any other base (a folder, a commit, another address) is read as
+    # it is.
+    [OutputType([hashtable])]
+    [CmdletBinding()]
+    param([string]$Channel)
+    $c = Get-AbsChannel
+    $Channel = $Channel.TrimEnd('/')
+    $mark = "/$($c.Mirror)/$($c.Branch)/"
+    $i = "$Channel/".IndexOf($mark, [StringComparison]::Ordinal)
+    # Live only over https (or plain http to this machine, a test server): an update installs what this address serves.
+    if ($i -lt 0 -or -not (Test-AbsResolverUrl $Channel)) { return @{ Channel = $Channel; Base = $Channel; Commit = ''; Via = ''; Live = $false } }
+    $r = Resolve-AbsCommit
+    if (-not $r.Sha) { return @{ Channel = $Channel; Base = $Channel; Commit = ''; Via = ''; Live = $true } }
+    $pinned = "$Channel/".Substring(0, $i) + "/$($c.Mirror)/$($r.Sha)/" + "$Channel/".Substring($i + $mark.Length)
+    return @{ Channel = $Channel; Base = $pinned.TrimEnd('/'); Commit = $r.Sha; Via = $r.Via; Live = $true }
+}
+function Get-AbsChannelLabel([hashtable]$Pin) {
+    # How a run names what it reads: "main @ 1a2b3c4", "main (no commit could be read)", or the base itself.
+    if (-not $Pin) { return '' }
+    $b = (Get-AbsChannel).Branch
+    if ($Pin.Live -and $Pin.Commit) { return "$b @ $($Pin.Commit.Substring(0, 7))" }
+    if ($Pin.Live) { return "$b (no commit could be read, so the branch path itself)" }
+    return [string]$Pin.Base
 }
 function Get-AbsCacheDir {
     $d = if ($env:ABSTRACT_SENTINEL_HOME) { $env:ABSTRACT_SENTINEL_HOME } else { Join-Path $HOME '.abstract-sentinel' }
@@ -1161,8 +1223,8 @@ function Import-AbsManifest {
     [CmdletBinding()]
     param([string]$Base)
     $f = Get-AbsRemoteFile -Base $Base -RelativePath '_cli/abstract-sentinel/manifest.json' -NoCache
-    try { $script:S.InMemory['manifest-checksum'] = Test-AbsManifestChecksum -Base $Base -ManifestPath $f }
-    catch { if (Test-AbsIsUrl $Base) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }; throw }
+    # The manifest's own sha256 is what identifies the files a run read (with the commit): the version is a label.
+    $script:S.InMemory['manifest-sha256'] = Get-AbsSha256 $f
     $m = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json -Depth 100
     if (Test-AbsIsUrl $Base) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
     if ($m.name -ne 'abstract-sentinel') { throw "The manifest at $Base is not the abstract-sentinel manifest." }
@@ -4180,8 +4242,8 @@ function Get-AbsDcrErrorsNote {
     }
 }
 function Get-AbsTemplateReleaseLine {
-    # The template release stamped on the Abstract rule (its abstract-sentinel-release tag, from 1.3.0) and the newest
-    # release. '' when no Abstract rule is in the settings.
+    # The template release stamped on the Abstract rule (its abstract-sentinel-release tag, from 1.3.0) and what this run
+    # reads (the branch at one commit). '' when no Abstract rule is in the settings.
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$Newest)
@@ -4190,12 +4252,9 @@ function Get-AbsTemplateReleaseLine {
     $rule = Get-AbsArm "$id`?api-version=2023-03-11"
     $stamp = ''
     if ($rule -and $rule.PSObject.Properties['tags'] -and $rule.tags -and $rule.tags.PSObject.Properties['abstract-sentinel-release']) { $stamp = [string]$rule.tags.'abstract-sentinel-release' }
-    if (-not $Newest) {
-        $nx = $script:S.InMemory['newest-release']
-        $Newest = if ($nx) { [string]$nx.Version } elseif (-not $script:S.NoUpdateCheck) { (Get-AbsLatestRelease) -replace '^abstract-sentinel-v', '' } else { '' }
-    }
+    if (-not $Newest) { $Newest = Get-AbsChannelLabel $script:S.InMemory['channel'] }
     $d = if ($stamp) { "deployed by template release $stamp" } else { 'deployed by a template release before 1.3.0 (no stamp on the rule)' }
-    $n = if ($Newest) { "newest release $Newest" } else { 'the newest release could not be read' }
+    $n = if ($Newest) { "this run reads $Newest" } else { 'what this run reads is not known' }
     return "$d; $n"
 }
 
@@ -4476,7 +4535,9 @@ function Get-AbsInPlaceScript {
     param()
     $c = if ($script:S.Manifest.PSObject.Properties['inplace']) { $script:S.Manifest.inplace } else { $null }
     if (-not $c) { throw 'This manifest has no in-place tool (it came with abstract-sentinel 1.3.0). Update the tool: abstract-sentinel update' }
-    $dir = Join-Path (Get-AbsCacheDir) ('inplace-' + $script:S.Manifest.version)
+    # One folder per manifest: two runs at two commits never share one.
+    $key = [string]$script:S.InMemory['manifest-sha256']
+    $dir = Join-Path (Get-AbsCacheDir) ('inplace-' + $(if ($key) { $key.Substring(0, 16) } else { $script:S.Manifest.version }))
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     foreach ($n in @(@($c.files) + @('abstract-logo-white.svg', 'abstract-logo-black.svg') | Select-Object -Unique)) {
         Copy-Item -LiteralPath (Get-AbsToolFile $n) -Destination (Join-Path $dir $n) -Force
@@ -4504,26 +4565,34 @@ function Copy-AbsCatalog {
     return $Destination
 }
 function Get-AbsNewestCatalog {
-    # For check: the newest release's catalog, read and checked like any release, in its own folder. Returns
-    # @{ Dir; Version } with Version '' when this tool is the newest, or $null when the newest release could not be read
-    # (offline, or the tool runs from a folder rather than a release).
+    # For check: the newest catalog. Every run reads the branch at the commit it points at now, so the catalog this run
+    # copied is the newest: @{ Dir; Version = '' }; check compares it with the folder's baseline (Get-AbsCatalogBaseline).
+    # $null when the run reads a folder or another address, not the branch.
     [CmdletBinding()]
     param([string]$CurrentCatalog)
-    $base = [string]$script:S.ManifestSource
-    if (-not (Test-AbsIsUrl $base) -or -not (Get-AbsBaseTag $base)) { return $null }
-    $tag = Get-AbsLatestRelease
-    if (-not $tag) { return $null }
-    $ver = $tag -replace '^abstract-sentinel-v', ''
-    if (-not (Test-AbsNewer $ver $script:AbsVersion)) { return @{ Dir = $CurrentCatalog; Version = '' } }
-    try {
-        $nb = Get-AbsReleaseBase $tag
-        $f = Get-AbsRemoteFile -Base $nb -RelativePath '_cli/abstract-sentinel/manifest.json' -NoCache
-        try { [void](Test-AbsManifestChecksum -Base $nb -ManifestPath $f); $m = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json -Depth 100 }
-        finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-        if (-not $m.PSObject.Properties['catalog']) { return @{ Dir = ''; Version = $ver } }
-        $d = Copy-AbsCatalog -Manifest $m -Base $nb -Destination (Join-Path (Get-AbsCacheDir) "catalog-$ver")
-        return @{ Dir = $d; Version = $ver }
-    } catch { Write-AbsCheck "The newest release ($tag) could not be read: $($_.Exception.Message)"; return $null }
+    $pin = $script:S.InMemory['channel']
+    if (-not $pin -or -not $pin.Live -or -not $pin.Commit) { return $null }
+    return @{ Dir = $CurrentCatalog; Version = ''; Label = (Get-AbsChannelLabel $pin) }
+}
+function Get-AbsCatalogBaseline {
+    # The catalog this in-place folder last set the rule up with (saved after an Apply, or after the first run here): the
+    # baseline check compares the newest catalog against, so routes added on main since then are listed. '' when none.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$Work)
+    $d = Join-Path $Work 'catalog-baseline'
+    if (Test-Path -LiteralPath (Join-Path $d 'routes.json')) { return $d }
+    return ''
+}
+function Save-AbsCatalogBaseline {
+    # After an Apply that succeeded, or the first in-place run in this folder: the catalog of this run becomes the baseline.
+    [CmdletBinding()]
+    param([string]$Work, [string]$Catalog, [switch]$OnlyWhenMissing)
+    if (-not $Catalog -or -not (Test-Path -LiteralPath (Join-Path $Catalog 'routes.json'))) { return }
+    $d = Join-Path $Work 'catalog-baseline'
+    if ($OnlyWhenMissing -and (Get-AbsCatalogBaseline -Work $Work)) { return }
+    if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+    Copy-Item -LiteralPath $Catalog -Destination $d -Recurse
 }
 function Get-AbsInPlaceRuleId {
     # The rule from the settings when it exists; otherwise '' and the tool lists the rules that take Abstract events.
@@ -4590,6 +4659,9 @@ function Invoke-AbsInPlace {
         if ($n) {
             $psi.Environment['ABSTRACT_SENTINEL_CATALOG_NEXT'] = [string]$n.Dir
             if ($n.Version) { $psi.Environment['ABSTRACT_SENTINEL_NEXT_VERSION'] = [string]$n.Version }
+            if ($n.Label) { $psi.Environment['ABSTRACT_SENTINEL_CHANNEL_LABEL'] = [string]$n.Label }
+            # The newest catalog is this run's: compare it with the one this folder last set the rule up with ('' = none yet).
+            $psi.Environment['ABSTRACT_SENTINEL_CATALOG_BASE'] = (Get-AbsCatalogBaseline -Work $work)
         }
     }
     # The same safety boundary as every other write of this tool: a preview writes nothing, and protected groups are
@@ -4598,6 +4670,10 @@ function Invoke-AbsInPlace {
     $psi.Environment['ABSTRACT_SENTINEL_PROTECTED_GROUPS'] = (@(Get-AbsProtectedGroups) -join ',')
     $p = [System.Diagnostics.Process]::Start($psi)
     $p.WaitForExit()
+    if (-not $script:S.WhatIf -and (Test-Path -LiteralPath $cat)) {
+        if ($Action -eq 'apply' -and $p.ExitCode -eq 0) { Save-AbsCatalogBaseline -Work $work -Catalog $cat }
+        else { Save-AbsCatalogBaseline -Work $work -Catalog $cat -OnlyWhenMissing }
+    }
     $out = Get-AbsInPlaceResult -Action $Action -Code $p.ExitCode
     $code = $out.Code
     $result = $out.Result
@@ -4728,7 +4804,7 @@ function Start-AbsRunLog {
     if (-not $PSCmdlet.ShouldProcess($p, 'create log')) { return }
     [void](New-AbsPrivateFile -Path $p)
     $script:S.LogPath = $p
-    Write-AbsLog "start abstract-sentinel $script:AbsVersion engine=$($script:S.Engine) command=$($script:S.Command) base=$($script:S.ManifestSource)"
+    Write-AbsLog "start abstract-sentinel $script:AbsVersion ($(Get-AbsChannelLabel $script:S.InMemory['channel'])) engine=$($script:S.Engine) command=$($script:S.Command) base=$($script:S.ManifestSource)"
     if ($script:S.Transcript) {
         # The transcript is written to a private temporary file and copied into the report folder, redacted, at the end.
         # Created private (600) first, then appended to, so it is never readable by others, not even for a moment.
@@ -4752,6 +4828,7 @@ function Complete-AbsRun {
     $a = $script:S.Account
     $rec = [ordered]@{
         tool = 'abstract-sentinel'; version = $script:AbsVersion; manifest = $(if ($script:S.Manifest) { $script:S.Manifest.version } else { '' }); templatesFrom = $script:S.ManifestSource
+        commit = $(if ($script:S.InMemory['channel']) { [string]$script:S.InMemory['channel'].Commit } else { '' }); manifestSha256 = [string]$script:S.InMemory['manifest-sha256']
         engine = (Get-AbsEngineLabel); command = $script:S.Command; started = $script:S.Started.ToString('o'); ended = (Get-Date).ToUniversalTime().ToString('o')
         exitCode = $script:S.ExitCode; whatIf = $script:S.WhatIf
         account = $(if ($a) { [ordered]@{ user = $a.User; subscriptionId = $a.SubscriptionId; subscription = $a.SubscriptionName; tenantId = $a.TenantId } } else { $null })
@@ -4952,9 +5029,12 @@ function Clear-AbsTranscript {
 
 
 # =====================================================================================================================
-# U. Update: the manifest in the public repository names the latest version and the sha256 of every file. The tool
-# checks it, downloads the new version beside the running one (never over it), verifies every file, and only then tells
-# PowerShell to use it. New templates need no tool update: they are read from the same manifest each run.
+# U. Update: live from the destinations repository's branch. Each run reads the manifest of the commit the branch points
+# at (channel.ps1); when the installed tool's files differ from that manifest, the run installs them in place before it
+# does anything else (staged, every sha256 checked, the previous copy kept under ~/.abstract-sentinel/previous) and starts
+# again in the new code. No tag, no version bump and no prompt: ABSTRACT_SENTINEL_NO_AUTO_UPDATE=1 turns it off, and then
+# abstract-sentinel update installs it on request. Templates, routes, vendors and content need no tool update: every run
+# reads them from the same commit's manifest.
 # =====================================================================================================================
 function Get-AbsModuleRoot {
     $first = ($env:PSModulePath -split [IO.Path]::PathSeparator | Where-Object { $_ -and $_ -like "$HOME*" } | Select-Object -First 1)
@@ -4967,38 +5047,30 @@ function Test-AbsNewer([string]$Remote, [string]$Local) {
     if ([System.Management.Automation.SemanticVersion]::TryParse($Remote, [ref]$r) -and [System.Management.Automation.SemanticVersion]::TryParse($Local, [ref]$l)) { return $r -gt $l }
     try { return [version]$Remote -gt [version]$Local } catch { return $false }
 }
-function Get-AbsUpdateRefusal([string]$Remote, [string]$Local) {
-    # Why an update to $Remote is refused, or '' (security review B2): a prerelease or a version older than the running
-    # one installs when the operator sets ABSTRACT_SENTINEL_ALLOW_PRERELEASE=1 or ABSTRACT_SENTINEL_ALLOW_DOWNGRADE=1,
-    # the same switches install.ps1 reads.
-    $r = $null; $l = $null
-    if (-not [System.Management.Automation.SemanticVersion]::TryParse($Remote, [ref]$r)) { return '' }
-    if (($r.PreReleaseLabel -or $r.BuildLabel) -and $env:ABSTRACT_SENTINEL_ALLOW_PRERELEASE -ne '1') {
-        return "Version $Remote is a prerelease, so it was not installed. To install it, set ABSTRACT_SENTINEL_ALLOW_PRERELEASE=1 and run the update again."
-    }
-    if ([System.Management.Automation.SemanticVersion]::TryParse($Local, [ref]$l) -and $r -lt $l -and $env:ABSTRACT_SENTINEL_ALLOW_DOWNGRADE -ne '1') {
-        return "The manifest offers $Remote, older than the running $Local, so nothing was installed. To go back to it, set ABSTRACT_SENTINEL_ALLOW_DOWNGRADE=1 and run the update again."
-    }
-    return ''
-}
-function Get-AbsLatest {
-    # The version the manifest at the base offers, or '' when it cannot be read (offline is not an error). The manifest nests
-    # deeper than 5 levels: a shallow parse failed on every manifest, so no update was ever found.
+function Get-AbsToolDrift {
+    # The files of the tool in $Folder that differ from the manifest (missing or another sha256): their paths.
     [CmdletBinding()]
-    [OutputType([string])]
-    param([string]$Base)
-    try {
-        if (Test-AbsIsUrl $Base) {
-            $r = Invoke-WebRequest -Uri ($Base.TrimEnd('/') + '/_cli/abstract-sentinel/manifest.json') -UseBasicParsing -TimeoutSec 8 -ErrorAction Stop
-            return [string](($r.Content | ConvertFrom-Json -Depth 100).version)
-        }
-        return [string]((Get-Content -LiteralPath (Join-Path $Base '_cli/abstract-sentinel/manifest.json') -Raw | ConvertFrom-Json -Depth 100).version)
-    } catch { Write-AbsLog "update check: $($_.Exception.Message)"; return '' }
+    [OutputType([string[]])]
+    param([object]$Manifest, [string]$Folder)
+    return @(@($Manifest.files) | Where-Object { $p = Join-Path $Folder $_.path; -not (Test-Path -LiteralPath $p) -or (Get-AbsSha256 $p) -ne $_.sha256 } | ForEach-Object { [string]$_.path })
 }
+function Test-AbsLiveManifest {
+    # Whether a manifest belongs to a tool that follows the branch live (build_cli.py writes "channel": {mirror, branch}).
+    # A manifest without it is an older, tag-pinned build (main reverted, or an old commit named): installing it over a
+    # live copy would leave a tool that never reads main again, so the update declines it.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([object]$Manifest)
+    $c = if ($Manifest -and $Manifest.PSObject.Properties['channel']) { $Manifest.channel } else { $null }
+    return [bool]($c -and $c.PSObject.Properties['branch'] -and [string]$c.branch)
+}
+function Get-AbsHomeDir { if ($env:ABSTRACT_SENTINEL_HOME) { return $env:ABSTRACT_SENTINEL_HOME }; return (Join-Path $HOME '.abstract-sentinel') }
 function Install-AbsSentinelVersion {
-    # Download every file the manifest lists into a new version folder, verify each sha256, then publish the folder.
+    # Download every file the manifest lists into a staging folder, verify each sha256, then put the folder in place as
+    # AbstractSentinel/<version>. An older copy there is moved to ~/.abstract-sentinel/previous/<version>-<time> (the three
+    # newest are kept); when it cannot be moved (in use), the new copy goes beside it as <version>-<time>.
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$Base, [object]$Manifest, [string]$Root = '')
+    param([string]$Base, [object]$Manifest, [string]$Root = '', [string]$Channel = '', [string]$Commit = '', [string]$ManifestSha256 = '')
     if (-not $Root) { $Root = Get-AbsModuleRoot }
     $dest = Join-Path (Join-Path $Root 'AbstractSentinel') $Manifest.version
     $stage = Join-Path ([IO.Path]::GetTempPath()) ('abstract-sentinel-' + [guid]::NewGuid().ToString('n'))
@@ -5012,81 +5084,125 @@ function Install-AbsSentinelVersion {
             $got = Get-AbsSha256 $to
             if ($got -ne $f.sha256) { throw "$($f.path) does not match the manifest (sha256 $got, expected $($f.sha256)). Nothing was installed." }
         }
-        Set-Content -LiteralPath (Join-Path $stage 'install-source.txt') -Value $Base -Encoding utf8
+        Set-Content -LiteralPath (Join-Path $stage 'install-source.txt') -Value $(if ($Channel) { $Channel } else { $Base }) -Encoding utf8
+        if ($Commit -or $ManifestSha256) { Set-Content -LiteralPath (Join-Path $stage 'install-commit.txt') -Value "$(if ($Commit) { $Commit } else { 'unresolved' }) $ManifestSha256" -Encoding utf8 }
         if (-not $PSCmdlet.ShouldProcess($dest, 'install abstract-sentinel')) { return '' }
         if (Test-Path -LiteralPath $dest) {
-            $same = @($Manifest.files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dest $_.path)) -or (Get-AbsSha256 (Join-Path $dest $_.path)) -ne $_.sha256 }).Count -eq 0
-            if ($same) { Copy-Item -LiteralPath (Join-Path $stage 'install-source.txt') -Destination $dest -Force; return $dest }
-            $dest = "$dest-" + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+            if (-not @(Get-AbsToolDrift -Manifest $Manifest -Folder $dest).Count) {
+                foreach ($n in 'install-source.txt', 'install-commit.txt') { if (Test-Path -LiteralPath (Join-Path $stage $n)) { Copy-Item -LiteralPath (Join-Path $stage $n) -Destination $dest -Force } }
+                return $dest
+            }
+            # The swap is two renames inside the module root (one file system): the checked copy is moved beside the
+            # module folder first, so a failure before the swap leaves the installed copy untouched, and a failure of the
+            # swap itself moves the installed copy back. Only then is the old copy moved to ~/.abstract-sentinel/previous.
+            $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+            $incoming = Join-Path $Root ".abstract-sentinel-incoming-$($Manifest.version)-$stamp"
+            $old = Join-Path $Root ".abstract-sentinel-old-$($Manifest.version)-$stamp"
+            Move-Item -LiteralPath $stage -Destination $incoming -ErrorAction Stop
+            try { Move-Item -LiteralPath $dest -Destination $old -ErrorAction Stop }
+            catch {
+                Write-AbsLog "the copy in $dest is in use ($($_.Exception.Message)); installing beside it"
+                $dest = "$dest-$stamp"
+                Move-Item -LiteralPath $incoming -Destination $dest -ErrorAction Stop
+                return $dest
+            }
+            try { Move-Item -LiteralPath $incoming -Destination $dest -ErrorAction Stop }
+            catch {
+                $why = $_.Exception.Message
+                Move-Item -LiteralPath $old -Destination $dest -ErrorAction Stop
+                Remove-Item -LiteralPath $incoming -Recurse -Force -ErrorAction SilentlyContinue
+                throw "The new copy could not be put in place ($why); the installed copy was restored in $dest."
+            }
+            $prevDir = Join-Path (Get-AbsHomeDir) 'previous'
+            try {
+                New-Item -ItemType Directory -Path $prevDir -Force | Out-Null
+                Move-Item -LiteralPath $old -Destination (Join-Path $prevDir "$($Manifest.version)-$stamp") -ErrorAction Stop
+                Write-AbsLog "previous copy kept in $(Join-Path $prevDir "$($Manifest.version)-$stamp")"
+                @(Get-ChildItem -LiteralPath $prevDir -Directory -Filter "$($Manifest.version)-*" | Sort-Object Name -Descending | Select-Object -Skip 3) | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+            } catch { Write-AbsLog "the previous copy stays in $old ($($_.Exception.Message))" }
+            return $dest
         }
         New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
         Move-Item -LiteralPath $stage -Destination $dest
         return $dest
     } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue } }
 }
-function Get-AbsLatestRelease {
-    # The newest abstract-sentinel release tag of the public repository (GitHub releases), or '' (offline is not an error).
+function Sync-AbsInstalledTool {
+    # At the start of a run, before anything else: when this module is an installed copy (install-source.txt beside it)
+    # and the run reads the live branch at a commit, install that commit's tool files in place when they differ. Returns
+    # the folder it installed, or ''. With ABSTRACT_SENTINEL_NO_AUTO_UPDATE=1 it only notes that an update is there.
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    $pin = $script:S.InMemory['channel']
+    if (-not $pin -or -not $pin.Live -or -not $pin.Commit) { return '' }
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install-source.txt'))) { return '' }   # a checkout, not an install
+    $drift = @(Get-AbsToolDrift -Manifest $script:S.Manifest -Folder $PSScriptRoot)
+    if (-not $drift.Count) { return '' }
+    $label = Get-AbsChannelLabel $pin
+    if (-not (Test-AbsLiveManifest $script:S.Manifest)) {
+        [Console]::Error.WriteLine("abstract-sentinel: $label serves an older build that does not follow main, so this copy was not replaced.")
+        return ''
+    }
+    if ($env:ABSTRACT_SENTINEL_NO_AUTO_UPDATE -eq '1') { $script:S.UpdateAvailable = $label; Write-AbsLog "tool differs from $label ($($drift -join ', ')); auto-update is off"; return '' }
+    $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
     try {
-        $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:Release.Mirror)/releases?per_page=30" -Headers @{ 'User-Agent' = 'abstract-sentinel' } -TimeoutSec 8 -ErrorAction Stop
-        $tags = @(@($r) | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -like 'abstract-sentinel-v*' } | ForEach-Object tag_name)
-        return [string]($tags | Sort-Object { [version](($_ -replace '^abstract-sentinel-v', '') -replace '-.*$', '') } | Select-Object -Last 1)
-    } catch { Write-AbsLog "releases not read: $($_.Exception.Message)"; return '' }
+        $dest = Install-AbsSentinelVersion -Base $script:S.ManifestSource -Manifest $script:S.Manifest -Root $root -Channel $pin.Channel -Commit $pin.Commit -ManifestSha256 ([string]$script:S.InMemory['manifest-sha256'])
+    } catch {
+        [Console]::Error.WriteLine("abstract-sentinel: could not update to $label ($($_.Exception.Message)); carrying on with the installed copy.")
+        $script:S.UpdateAvailable = $label
+        return ''
+    }
+    [Console]::Out.WriteLine("Updated abstract-sentinel to $label ($($drift.Count) file$(if ($drift.Count -ne 1) { 's' }) changed; the previous copy is in $(Join-Path (Get-AbsHomeDir) 'previous')).")
+    return $dest
 }
 function Update-AbsSentinelTool {
+    # The update command: compare the running tool with the manifest of this run's commit, and install it when it differs.
+    # A run already did this at its start unless ABSTRACT_SENTINEL_NO_AUTO_UPDATE=1, so this mostly confirms it is current.
     [CmdletBinding()]
     param([switch]$CheckOnly)
     Write-AbsHeading 'U. Update'
-    $base = $script:S.ManifestSource
-    # From a release, the update is the newest release tag: its files, checked against its own published checksum.
-    if (Get-AbsBaseTag $base) {
-        $tag = Get-AbsLatestRelease
-        if ($tag) { $base = Get-AbsReleaseBase $tag }
+    $pin = $script:S.InMemory['channel']
+    $label = Get-AbsChannelLabel $pin
+    Write-AbsInfo "Running $script:AbsVersion. Templates, routes and updates from $label."
+    if (-not $pin -or -not $pin.Live) { Write-AbsOk "This tool reads $($script:S.ManifestSource), not the branch: nothing to update."; Add-AbsStep 'update' 'tool' 'status' 'ok' 'not the branch'; return $true }
+    if (-not $pin.Commit) { Write-AbsCheck 'Could not ask GitHub which commit the branch is at, so the update was not checked.'; Add-AbsStep 'update' 'tool' 'status' 'warning' 'commit not read'; return $false }
+    $installed = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install-source.txt')
+    $drift = @(Get-AbsToolDrift -Manifest $script:S.Manifest -Folder $PSScriptRoot)
+    if (-not $drift.Count) { Write-AbsOk "abstract-sentinel is current with $label."; Add-AbsStep 'update' 'tool' 'status' 'ok' "current $label"; return $true }
+    Write-AbsCheck "$label changes $($drift.Count) file$(if ($drift.Count -ne 1) { 's' }) of this tool: $($drift -join ', ')"
+    if (-not (Test-AbsLiveManifest $script:S.Manifest)) {
+        Write-AbsCheck "$label serves an older build that does not follow main; this copy is kept."
+        Add-AbsStep 'update' 'tool' 'status' 'warning' "declined $label (no live channel)"; return $true
     }
-    $latest = Get-AbsLatest $base
-    Write-AbsInfo "Running $script:AbsVersion. Templates and updates from $base."
-    if (-not $latest) { Write-AbsCheck 'Could not read the manifest to check for an update.'; Add-AbsStep 'update' 'tool' 'status' 'warning' 'manifest not reachable'; return $false }
-    $refused = Get-AbsUpdateRefusal $latest $script:AbsVersion
-    if ($refused) { Write-AbsCheck $refused; Add-AbsStep 'update' 'tool' 'status' 'skipped' "refused $latest"; return $false }
-    $back = $env:ABSTRACT_SENTINEL_ALLOW_DOWNGRADE -eq '1' -and (Test-AbsNewer $script:AbsVersion $latest)
-    if (-not $back -and -not (Test-AbsNewer $latest $script:AbsVersion)) { Write-AbsOk "abstract-sentinel $script:AbsVersion is the latest ($latest)."; Add-AbsStep 'update' 'tool' 'status' 'ok' "latest $latest"; return $true }
-    Write-AbsCheck "Version $latest is available."
-    if ($CheckOnly) { $script:S.InMemory['newest-release'] = @{ Base = $base; Version = $latest }; Add-AbsStep 'update' 'tool' 'status' 'warning' "update available $latest"; return $true }
-    $m = Import-AbsManifest $base
-    Show-AbsPlan @("Download abstract-sentinel $latest ($(@($m.files).Count) files), check every sha256 against the manifest", "Install  it beside $script:AbsVersion (the running version is not overwritten)")
-    if (-not (Confirm-AbsChange "update abstract-sentinel to $latest")) { Add-AbsStep 'update' 'tool' 'install' 'skipped'; return $false }
-    try { $dest = Install-AbsSentinelVersion -Base $base -Manifest $m }
+    if ($CheckOnly -or -not $installed) {
+        $script:S.UpdateAvailable = $label
+        if (-not $installed) { Write-AbsInfo 'This copy runs from a checkout, so it is not updated in place.' }
+        Add-AbsStep 'update' 'tool' 'status' 'warning' "update available $label"; return $true
+    }
+    Show-AbsPlan @("Download the $(@($script:S.Manifest.files).Count) files of $label, check every sha256 against its manifest", "Install them in place of $PSScriptRoot (the previous copy is kept in $(Join-Path (Get-AbsHomeDir) 'previous'))")
+    if (-not (Confirm-AbsChange "update abstract-sentinel to $label")) { Add-AbsStep 'update' 'tool' 'install' 'skipped'; return $false }
+    try { $dest = Install-AbsSentinelVersion -Base $script:S.ManifestSource -Manifest $script:S.Manifest -Root (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Channel $pin.Channel -Commit $pin.Commit -ManifestSha256 ([string]$script:S.InMemory['manifest-sha256']) }
     catch { Write-AbsFail $_.Exception.Message; Add-AbsStep 'update' 'tool' 'install' 'failed' $_.Exception.Message; return $false }
-    Add-AbsStep 'update' 'tool' 'install' 'changed' "installed $latest in $dest"
-    Write-AbsOk "Installed $latest in $dest. Start a new PowerShell, or run: Import-Module AbstractSentinel -RequiredVersion $latest -Force"
+    Add-AbsStep 'update' 'tool' 'install' 'changed' "installed $label in $dest"
+    Write-AbsOk "Installed $label in $dest. The next run uses it."
     return $true
 }
 
 function Invoke-AbsUpdatesCheck {
-    # Read-only, one place for everything a release brings: the tool, the installed templates compared with the newest
-    # release's (its manifest checked like any release), and the routes, vendors and content on the rule (inplace check).
+    # Read-only, one place for everything new: the tool against this run's commit of the branch, the installed templates
+    # against that commit's catalog, and the routes, vendors and content on the rule (inplace check).
     # Returns $true when every check ran; the run exits 3 when any of them found an update.
     [CmdletBinding()]
     [OutputType([bool])]
     param([hashtable]$Flags = @{}, [string[]]$Rest = @())
-    $script:S.InMemory.Remove('newest-release')
     $toolOk = Update-AbsSentinelTool -CheckOnly
-    $nx = $script:S.InMemory['newest-release']
     Connect-AbsAzure | Out-Null
     $old = @()
-    $saved = @($script:S.Manifest, $script:S.ManifestSource)
-    try {
-        if ($nx) {
-            [void](Import-AbsManifest $nx.Base)
-            Write-AbsInfo "Templates compared with $($nx.Version), the newest release. To deploy them, update the tool: abstract-sentinel update"
-        }
-        $old = Show-AbsVersions                 # one array (Show-AbsVersions returns it whole)
-    } catch { Write-AbsCheck "The newest release's templates could not be read: $($_.Exception.Message)"; $toolOk = $false }
-    finally { $script:S.Manifest, $script:S.ManifestSource = $saved }
+    try { $old = Show-AbsVersions }               # one array (Show-AbsVersions returns it whole)
+    catch { Write-AbsCheck "The templates could not be compared: $($_.Exception.Message)"; $toolOk = $false }
     $inOk = Invoke-AbsInPlace -Action 'check' -Flags $Flags -Rest $Rest
-    if (($nx -or @($old).Count) -and $script:S.ExitCode -eq 0) { $script:S.ExitCode = 3 }
+    if (($script:S.UpdateAvailable -or @($old).Count) -and $script:S.ExitCode -eq 0) { $script:S.ExitCode = 3 }
     return ([bool]$toolOk -and [bool]$inOk)
 }
 
@@ -5109,7 +5225,7 @@ $script:HomeGroups = [ordered]@{
 }
 # What search (/ on the home) finds beyond the menu: the in-place steps, each as the command that runs it.
 $script:HomeSearch = @(
-    @('assess', 'Assess: permissions, rule limits, sources and content (read-only)'), @('check', 'Check for updates in the newest release (read-only)'),
+    @('assess', 'Assess: permissions, rule limits, sources and content (read-only)'), @('check', 'Check for updates on the branch (read-only)'),
     @('discover', 'Discover what Abstract sends and where it lands'), @('routes', 'Every route with its table and how far it was tested'),
     @('plan', 'Review the plan: dataflows before and after, limits, Azure Policy'), @('apply', 'Apply the routes: a backup, the change, a read-back'),
     @('verify', 'Verify the routes: rows per route, leftovers, errors'), @('rules', 'Microsoft analytics rules the routes feed'),
@@ -5981,8 +6097,8 @@ function Get-AbsGuiChildStart {
     # test double named in ABSTRACT_SENTINEL_GUI_CLI), in the folder the launcher was started from. The common flags carry
     # what the launcher itself was started with: the settings, the report folder, the template base, the engine, the
     # target flags (a rule typed in the form wins over a startup --rule) and --what-if, which then holds for every action
-    # whatever the form's Preview switch says. Updates reads the newest release, so it alone runs without
-    # --no-update-check. The environment makes Python write UTF-8 into the pipe the launcher reads.
+    # whatever the form's Preview switch says. Every child reads the commit the launcher read (Base is that commit), but
+    # Updates reads the branch again (LiveBase) and alone runs without --no-update-check. The environment makes Python write UTF-8 into the pipe the launcher reads.
     [CmdletBinding()]
     param([hashtable]$Context, [string[]]$Arguments)
     if ($Arguments -contains '--yes') { throw 'The launcher never sends --yes.' }
@@ -5991,7 +6107,9 @@ function Get-AbsGuiChildStart {
     if (@($Arguments)[0] -ne 'updates') { $common.Add('--no-update-check') }
     if ($Context['SettingsPath']) { $common.Add('--settings'); $common.Add($Context['SettingsPath']) }
     if ($Context['ReportDir']) { $common.Add('--report-dir'); $common.Add($Context['ReportDir']) }
-    if ($Context['Base']) { $common.Add('--base'); $common.Add($Context['Base']) }
+    # Updates reads the branch again (LiveBase, unpinned), so a commit published after the launcher started is seen.
+    $childBase = if (@($Arguments)[0] -eq 'updates' -and $Context['LiveBase']) { $Context['LiveBase'] } else { $Context['Base'] }
+    if ($childBase) { $common.Add('--base'); $common.Add($childBase) }
     if ($Context['Engine']) { $common.Add('--engine'); $common.Add($Context['Engine']) }
     $target = if ($Context['Target']) { $Context['Target'] } else { @{} }
     foreach ($k in $script:GuiTargetFlags) {
@@ -6156,7 +6274,7 @@ function Get-AbsGuiShell {
     $nb = @($State.Backups).Count
     $stub = if ($Context.Stub) { '<span class="abs-stub">Test double in use: no Azure calls</span>' } else { '' }
     if ($Context.WhatIf) { $stub += '<span class="abs-stub">Started with --what-if: every action stops before a change</span>' }
-    [void]$sb.Append(('<footer class="abs-status">{0}<span>{1}</span><span>{2} restore point{3}</span>{4}<span class="abs-grow"></span><span class="abs-mono">v{5}</span><span><kbd>&#8984;K</kbd> search</span><span><kbd>?</kbd> keys</span></footer>' -f $signed, (ConvertTo-AbsHtml $assess), $nb, $(if ($nb -ne 1) { 's' } else { '' }), $stub, (ConvertTo-AbsHtml $script:AbsVersion)))
+    [void]$sb.Append(('<footer class="abs-status">{0}<span>{1}</span><span>{2} restore point{3}</span>{4}<span class="abs-grow"></span><span class="abs-mono">v{5}</span><span><kbd>&#8984;K</kbd> search</span><span><kbd>?</kbd> keys</span></footer>' -f $signed, (ConvertTo-AbsHtml $assess), $nb, $(if ($nb -ne 1) { 's' } else { '' }), $stub, (ConvertTo-AbsHtml ($script:AbsVersion + $(if ($Context.Channel) { ', ' + $Context.Channel })))))
     # The search palette's entries: every page, and the in-place steps the home's search finds.
     [void]$sb.Append('<div class="abs-palette" hidden><div class="abs-palette-box"><input type="text" placeholder="Search pages and steps" aria-label="Search"><ul>')
     [void]$sb.Append('<li data-href="/pages/Home" data-scope="Pages"><i class="mdi mdi-view-grid-outline"></i>Home<small>Estate map</small></li>')
@@ -6430,7 +6548,7 @@ function Get-AbsGuiPageElement {
             $out.Add((New-PodeWebRaw -Id 'abs-more' -Value ('<div class="abs-main"><section class="abs-card" id="more"><h2>More in-place steps, in the terminal</h2><ul class="abs-cmds">' + $more + '</ul></section></div>')))
         }
         'Updates' {
-            $out.Add((New-PodeWebRaw -Id 'abs-upd' -Value ('<div class="abs-main">' + (Get-AbsGuiHeader 'Updates' 'Read-only: this tool against the newest release, each template item against the catalog, then the in-place check.') + '</div>')))
+            $out.Add((New-PodeWebRaw -Id 'abs-upd' -Value ('<div class="abs-main">' + (Get-AbsGuiHeader 'Updates' 'Read-only: this tool against the newest commit of the branch, each template item against the catalog, then the in-place check.') + '</div>')))
             $out.Add((New-AbsGuiForm -Action 'updates' -Submit 'Check for updates (read-only)' -Fields @()))
             $out.Add((New-PodeWebRaw -Id 'abs-out-updates' -Value '<div class="abs-main abs-out-slot"></div>'))
         }
@@ -6675,7 +6793,9 @@ function Invoke-AbsGui {
             RunId = [guid]::NewGuid().ToString('n'); Port = $port; Origin = "http://127.0.0.1:$port"
             Key = (New-AbsGuiKey); RequestKey = (New-AbsGuiKey); UrlKey = $urlKey; UrlKeyUsed = $false; Busy = $false
             SettingsPath = (& $full $script:S.SettingsPath); ReportDir = $report; Cwd = $cwd; Target = $target; WhatIf = [bool]$script:S.WhatIf
-            Base = $(if ($Flags['base'] -and ([string]$Flags['base']) -notmatch '^[a-z][a-z0-9+.-]*://') { & $full ([string]$Flags['base']) } else { [string]$Flags['base'] }); Engine = $script:S.Engine; SignedIn = [bool]$acct; Subscription = $(if ($acct) { [string]$acct.SubscriptionName } else { '' })
+            Base = $(if ($Flags['base'] -and ([string]$Flags['base']) -notmatch '^[a-z][a-z0-9+.-]*://') { & $full ([string]$Flags['base']) } elseif ($Flags['base']) { [string]$Flags['base'] } elseif (Test-AbsIsUrl $script:S.ManifestSource) { [string]$script:S.ManifestSource } else { '' })
+            LiveBase = $(if ($script:S.InMemory['channel'] -and $script:S.InMemory['channel'].Live) { [string]$script:S.InMemory['channel'].Channel } else { '' })
+            Channel = (Get-AbsChannelLabel $script:S.InMemory['channel']); Engine = $script:S.Engine; SignedIn = [bool]$acct; Subscription = $(if ($acct) { [string]$acct.SubscriptionName } else { '' })
             Pwsh = (Get-Process -Id $PID).Path; Wrapper = $wrapper; Stub = $stub; Folder = (Split-Path -Parent $mod.Path); Module = $modPath; Work = $work
         })
     foreach ($k in 'Key', 'RequestKey', 'UrlKey') { Register-AbsSecret $ctx[$k] }
@@ -6822,7 +6942,7 @@ Sections and actions
              rollback [BACKUP.json]. Backups, state and reports go in <report folder>/inplace. Needs Python 3.9+ and az.
              --what-if previews: each step stops before it changes anything. Exit 3: assess found a high issue, or
              check found updates; exit 6: verify could not judge (too early, or a route it could not prove).
-             check (read-only) compares the newest release with this tool and the workspace: new and changed routes,
+             check (read-only) compares the newest commit of the branch with the workspace: new and changed routes,
              vendors Discover sees and the route each can take, content new or changed in the catalog, and content
              installed here that was changed by hand.
   assess     the same as inplace assess
@@ -6833,7 +6953,7 @@ Sections and actions
   bundle     zips the logs, the settings (no secrets), every call's correlation id and the deployments' operations
   routing    which events go to which table under the fallback table choice, and the measured volume effect
   versions   what is installed against the latest, per item, and the template release stamped on the Abstract rule
-  updates    everything new: this tool against the newest release, each template item against the catalog
+  updates    everything new: this tool against the newest commit, each template item against the catalog
              (workbooks, data collection endpoint and rule, playbooks, automation), then inplace check. Read-only.
   browse     KIND    pick lists of what exists in Azure, with Create new, View, Update and Delete. KIND: tenant,
              subscription, resource-group, workspace, sentinel, dce, dcr, keyvault, app, service-principal,
@@ -6860,7 +6980,7 @@ Options
   --what-if                a preview: run Azure what-if and stop before any change
   --non-interactive        never ask; take defaults; a change without --yes stops with exit code 5
   --no-color | --plain     plain text, no colour and no rich menu (also NO_COLOR, TERM=dumb and redirected output)
-  --no-update-check        do not check for a new version
+  --no-update-check        do not update this tool in place at the start (ABSTRACT_SENTINEL_NO_AUTO_UPDATE=1 does the same)
   --verbose | --debug      say more; --debug shows every Azure call and its correlation id (stderr, and the log)
   --transcript             also write a transcript of the session (secrets removed) beside the log
   --banner compact|default|full   the banner layout (default: by terminal width)
@@ -7110,18 +7230,23 @@ function Initialize-AbsRun {
     $eng = if ($Flags['engine']) { $Flags['engine'] } elseif ($env:ABSTRACT_SENTINEL_ENGINE) { $env:ABSTRACT_SENTINEL_ENGINE } else { $s.Settings.engine }
     if ($eng -notin 'cli', 'az') { throw "--engine is cli (Azure CLI) or az (Az PowerShell), not '$eng'." }
     $s.Engine = $eng; $s.Settings.engine = $eng
+    # One commit for the whole run: the branch is read at the commit it points at now (channel.ps1).
     $base = if ($Flags['base']) { $Flags['base'] } else { Get-AbsDefaultBase }
-    [void](Import-AbsManifest $base)
+    $pin = Get-AbsPinnedBase $base
+    $s.InMemory['channel'] = $pin
+    [void](Import-AbsManifest $pin.Base)
+    # An installed copy updates itself before anything else, and the run starts again in the new code (Invoke-AbstractSentinel).
+    # Never for a read-only check or a preview: updates and update --check report what is waiting, and --what-if changes nothing.
+    $readOnly = $Command -match '^updates( |$)' -or ($Command -match '^update( |$)' -and $Flags['check']) -or $s.WhatIf
+    if (-not $s.NoUpdateCheck -and -not $readOnly) {
+        $updated = Sync-AbsInstalledTool
+        if ($updated) { $s.InMemory['self-updated'] = $updated; return }
+    }
     Initialize-AbsOutput
     if ($Command -notmatch '^list') { Start-AbsRunLog }
-    # The manifest read above is the latest at the base: no second download for the update check.
-    if (-not $s.NoUpdateCheck -and (Test-AbsIsUrl $base)) {
-        # A release base: the newest release tag says whether there is an update. Another address: its manifest's version.
-        $l = if (Get-AbsBaseTag $base) { (Get-AbsLatestRelease) -replace '^abstract-sentinel-v', '' } else { [string]$s.Manifest.version }
-        if ($l -and (Test-AbsNewer $l $script:AbsVersion)) { $s.UpdateAvailable = $l }
-        # The home says "Tool is current" only after this check answered.
-        if ($l) { $s.InMemory['update-checked'] = $true }
-    }
+    if ($pin.Live -and -not $pin.Commit) { Write-AbsLog 'the commit of the branch could not be read: reading the branch path itself' }
+    # The home says "Tool is current" only after the commit was read and the tool compared with it.
+    if (-not $s.NoUpdateCheck -and $pin.Live -and $pin.Commit) { $s.InMemory['update-checked'] = $true }
 
 }
 
@@ -7597,11 +7722,25 @@ function Invoke-AbstractSentinel {
     $script:AbsArgv = $argv
     try { $p = ConvertFrom-AbsArgs $argv } catch { [Console]::Error.WriteLine($_.Exception.Message); $early = 2 }
     if ($null -eq $early -and ($p.Flags['help'] -or $p.Command -in 'help', '-h')) { [Console]::Out.WriteLine($script:Help); $early = 0 }
-    if ($null -eq $early -and $p.Command -eq 'version') { [Console]::Out.WriteLine("abstract-sentinel $script:AbsVersion"); $early = 0 }
+    if ($null -eq $early -and $p.Command -eq 'version') {
+        $label = try { Get-AbsChannelLabel (Get-AbsPinnedBase $(if ($p.Flags['base']) { [string]$p.Flags['base'] } else { Get-AbsDefaultBase })) } catch { '' }
+        [Console]::Out.WriteLine("abstract-sentinel $script:AbsVersion$(if ($label) { " ($label)" })"); $early = 0
+    }
     if ($null -eq $early -and $p.Flags['legacy-menu']) { $LegacyMenu = $p.Flags['legacy-menu'] }
     if ($null -eq $early) { try { $p = Convert-AbsLegacy $p $(if ($LegacyMenu) { $LegacyMenu } else { 'sentinel' }) } catch { [Console]::Error.WriteLine($_.Exception.Message); $early = 2 } }
     $cmd = if ($null -eq $early -and $p.Command) { $p.Command } else { 'menu' }
     if ($null -eq $early) { try { Initialize-AbsRun -Flags $p.Flags -Command ((@($cmd, $p.Action) | Where-Object { $_ }) -join ' ') } catch { [Console]::Error.WriteLine("abstract-sentinel: $($_.Exception.Message)"); $early = 2 } }
+    if ($null -eq $early -and $script:S.InMemory['self-updated']) {
+        # The tool was just updated in place: run the same arguments in the new code, at the same commit, with no second update.
+        $held = @($env:ABSTRACT_SENTINEL_NO_AUTO_UPDATE, $env:ABSTRACT_SENTINEL_COMMIT)
+        $env:ABSTRACT_SENTINEL_NO_AUTO_UPDATE = '1'
+        $env:ABSTRACT_SENTINEL_COMMIT = [string]$script:S.InMemory['channel'].Commit
+        try {
+            $mod = Import-Module (Join-Path $script:S.InMemory['self-updated'] 'AbstractSentinel.psd1') -Force -Global -PassThru -ErrorAction Stop
+            $early = & $mod { param($a, $l) Invoke-AbstractSentinel -PassThru -LegacyMenu $l -Arguments $a } $argv $LegacyMenu
+        } finally { $env:ABSTRACT_SENTINEL_NO_AUTO_UPDATE, $env:ABSTRACT_SENTINEL_COMMIT = $held }
+        if ($null -eq $early) { $early = 0 }
+    }
     if ($null -ne $early) { if ($PassThru) { return $early }; return }
     $code = 0
     # Any error a step writes stops the run with exit code 1 (it was non-terminating before, so a run could print errors and
