@@ -5059,9 +5059,10 @@ def step_check(ctx, report_dir="."):
              "the tool: abstract-sentinel update" % nxt_ver)
         found.append("tool %s" % nxt_ver)
     elif os.environ.get("ABSTRACT_SENTINEL_CATALOG_NEXT") is not None and nxt["dir"]:
-        ok("This is the newest release.")
+        label = os.environ.get("ABSTRACT_SENTINEL_CHANNEL_LABEL", "")
+        ok("These are the newest routes, vendors and content%s, read this run." % (" (%s)" % label if label else ""))
     else:
-        info("The newest release could not be read, so this shows the catalog this tool came with.")
+        info("The branch could not be read at a commit, so this shows the catalog this run read.")
 
     h2("Routes on this rule")
     have = lanes_in(ctx.live["properties"]["dataFlows"])
@@ -5090,20 +5091,29 @@ def step_check(ctx, report_dir="."):
                 info("Also on the rule, and not this tool's to compare: %s (the template's, or an earlier change)." % ", ".join(theirs))
 
     h2("Routes in the catalog")
-    cur_r = data_entries()
-    if nxt["routes"]:
+    cur_r, cur_kit, since = data_entries(), KIT, "in the newest release"
+    # Live from main, the newest catalog is this run's own, so it is compared with the catalog this in-place folder last
+    # set the rule up with (ABSTRACT_SENTINEL_CATALOG_BASE; empty when none is recorded yet).
+    base_env = os.environ.get("ABSTRACT_SENTINEL_CATALOG_BASE")
+    base = read_catalog(base_env) if base_env else None
+    if base_env is not None and not (base and base["routes"]):
+        info("No earlier catalog is recorded for this rule here, so routes added on main since it was set up cannot be "
+             "listed yet. This run records one; the next check compares against it.")
+    elif nxt["routes"]:
+        if base:
+            cur_r, cur_kit, since = data_entries(base["routes"].get("inplace") or {}), base["routes"].get("kit") or {}, "since this rule was last set up here"
         new, changed, gone = catalog_diff(cur_r, data_entries(nxt["routes"].get("inplace") or {}), route_key)
         # The built-in routes build from the template's own routes (kit): a change there changes those routes.
-        _, kit_changed, _ = catalog_diff(KIT, nxt["routes"].get("kit") or {}, lambda e: json.dumps(e, sort_keys=True))
+        _, kit_changed, _ = catalog_diff(cur_kit, nxt["routes"].get("kit") or {}, lambda e: json.dumps(e, sort_keys=True))
         changed = sorted(set(changed) | {r for k in kit_changed for r in KIT_USERS.get(k, [k])})
-        rows = [{"route": x, "state": "new in the newest release"} for x in new]
-        rows += [{"route": x, "state": "changed in the newest release"} for x in changed]
-        rows += [{"route": x, "state": "no longer in the newest release (left as it is)"} for x in gone]
+        rows = [{"route": x, "state": "new %s" % since} for x in new]
+        rows += [{"route": x, "state": "changed %s" % since} for x in changed]
+        rows += [{"route": x, "state": "no longer in the catalog %s (left as it is)" % since} for x in gone]
         if rows:
             table(rows, ["route", "state"], ["Route", "State"])
             found += ["route %s" % r["route"] for r in rows]
         else:
-            ok("No route was added or changed in the newest release.")
+            ok("No route was added or changed %s." % since)
     info("%d routes in this catalog: %s" % (len(ORDER), ", ".join(ORDER)))
 
     h2("Vendors")

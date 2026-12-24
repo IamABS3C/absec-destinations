@@ -21,9 +21,12 @@ What it writes into --out (the folder the workflow uploads with actions/upload-p
   dl/sentinel/latest.json                            the newest version that is not a prerelease
 
 Released means confirmed, not tagged: a version is released once main's install.sh has named it (first-parent history of
-HEAD). scripts/publish-destinations.sh pushes the tag BEFORE release_cli.py asks for the typed confirmation, and moves main
-only after the release is made and checked, so a declined or failed release leaves a tag that main never names. Such a tag
-is never served, and never latest. A version main named whose tag is missing, or a shallow checkout, stops the build.
+HEAD). The publisher of 1.6.1 and earlier pushed the tag before the release was confirmed, so a declined or failed release
+left a tag that main never named. Such a tag is never served, and never latest. A version main named whose tag is missing,
+or a shallow checkout, stops the build.
+
+Since 1.6.1 install.sh names no version: it follows main live (RAW_PATH ".../<repo>/main/...", one commit per run), and
+no new version is frozen. The versions main named before then are still served here, unchanged, for anyone pinned to one.
 
 Never deleting a released version: before it writes anything it reads the index the live site serves now (--previous, by
 default <site-url>dl/sentinel/index.json). A released version listed there must be in the new build with the same manifest
@@ -57,8 +60,9 @@ SKIP_IN_KIT = ("destinations/_channel",)            # this tool: published so th
 TEMPLATES = "destinations/microsoft-sentinel/templates"
 MANIFEST = f"{TEMPLATES}/_cli/abstract-sentinel/manifest.json"
 INSTALL_SH = f"{TEMPLATES}/_cli/abstract-sentinel/install.sh"
-# The line of install.sh that names its version, as release_check.version_of_install_sh and publish-destinations.sh read it.
+# The line of install.sh that names its version (1.6.1 and earlier), and the line of a live install.sh, which follows main.
 NAMED_RE = re.compile(r'^RAW_PATH="[^"]*/abstract-sentinel-v([0-9][0-9A-Za-z.\-]*)/', re.M)
+LIVE_RE = re.compile(r'^RAW_PATH="/[^"/]+/[^"/]+/main/', re.M)
 TAG_RE = re.compile(r"^abstract-sentinel-v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 DL = "dl/sentinel"
 SIZE_FAIL = 950 * 1024 * 1024                         # GitHub Pages refuses a site over 1 GB
@@ -102,9 +106,9 @@ def released_versions(repo: Path) -> list[str]:
         m = NAMED_RE.search(text)
         if m and TAG_RE.match("abstract-sentinel-v" + m.group(1)):
             named.add(m.group(1))
-        elif i == 0:
+        elif i == 0 and not LIVE_RE.search(text):
             raise ChannelError([f"main's {INSTALL_SH} names no version (no RAW_PATH=\".../abstract-sentinel-v<version>/\"), "
-                                "so no release can be read; if its format changed, update NAMED_RE here"])
+                                "and does not follow main (RAW_PATH=\".../main/...\"), so no release can be read; if its format changed, update NAMED_RE or LIVE_RE here"])
     tags = set(_git(repo, "tag", "-l", "abstract-sentinel-v*").decode().split())
     missing = sorted((v for v in named if f"abstract-sentinel-v{v}" not in tags), key=version_key)
     if missing:

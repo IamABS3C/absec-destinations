@@ -852,12 +852,12 @@ output abstractDestinations array = checkedCreateDestination ? abstractDestinati
 var commandClient = createApp ? '--client-id ${appClientId}' : !empty(abstractClientId) ? '--client-id ${abstractClientId}' : (empty(principalId) ? '--app-name YOUR_ABSTRACT_APP_NAME' : '--client-id "$(az ad sp show --id ${principalId} --query appId -o tsv)"')
 var commandSecret = !empty(appClientSecretUri) ? ' --client-secret-uri ${appClientSecretUri}' : (!empty(abstractClientSecretUri) ? ' --client-secret-uri ${abstractClientSecretUri}' : '')
 var commandApiKey = !empty(playbookSecretUri) ? ' --api-key-uri ${split(playbookSecretUri, '?')[0]}' : ''
-// How to stay current: the release this template is and its tag, the abstract-sentinel command that lists what a newer
-// release brings (the installed tool knows its own source, so no address is written here), where the install line is when
-// the tool is not installed, and why later changes go through it.
+// How to stay current: the release label of this template and the branch the tool follows, the abstract-sentinel command
+// that lists what is new (the installed tool knows its own source, so no address is written here), where the install line
+// is when the tool is not installed, and why later changes go through it.
 output checkForUpdates object = {
   release: release.release
-  tag: release.tag
+  channel: release.channel
   update: release.update
   note: release.note
 }
