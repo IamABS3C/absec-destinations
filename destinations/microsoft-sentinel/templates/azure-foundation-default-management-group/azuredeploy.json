@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-08-01/tenantDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.47.16.16243",
+      "templateHash": "8240810919345326152"
+    }
+  },
+  "parameters": {
+    "defaultManagementGroupId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 90,
+      "metadata": {
+        "description": "ID (not display name) of the management group new subscriptions should land in: the group the log-streaming policies are assigned to. To undo, pass the tenant ID, which is the root management group's ID."
+      }
+    },
+    "requireAuthorizationForGroupCreation": {
+      "type": "bool",
+      "metadata": {
+        "description": "Current value of the tenant's \"require write permissions for creating new management groups\" setting. It is written together with the default group, so pass what the tenant has today unless you mean to change it."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Management/managementGroups/settings",
+      "apiVersion": "2023-04-01",
+      "name": "[format('{0}/{1}', tenant().tenantId, 'default')]",
+      "properties": {
+        "defaultManagementGroup": "[format('/providers/Microsoft.Management/managementGroups/{0}', parameters('defaultManagementGroupId'))]",
+        "requireAuthorizationForGroupCreation": "[parameters('requireAuthorizationForGroupCreation')]"
+      }
+    }
+  ],
+  "outputs": {
+    "rootManagementGroupId": {
+      "type": "string",
+      "value": "[tenantResourceId('Microsoft.Management/managementGroups', tenant().tenantId)]"
+    },
+    "defaultManagementGroup": {
+      "type": "string",
+      "value": "[reference(tenantResourceId('Microsoft.Management/managementGroups/settings', tenant().tenantId, 'default'), '2023-04-01').defaultManagementGroup]"
+    },
+    "requireAuthorizationForGroupCreation": {
+      "type": "bool",
+      "value": "[parameters('requireAuthorizationForGroupCreation')]"
+    }
+  }
+}

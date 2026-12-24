@@ -1,0 +1,92 @@
+{
+ "frame": {
+  "title": "One subscription's Activity Log reaches Abstract",
+  "subtitle": "A single diagnostic setting streams the Activity Log to the Event Hub you already deployed",
+  "cloud_label": "Your Azure subscription",
+  "height": 540,
+  "abstract_y": 161,
+  "abstract_sublabel": "reads the consumer group\nparses to ACS",
+  "integration_y": 367
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "Activity Log, one subscription",
+   "nodes": [
+    {
+     "id": "act",
+     "label": "Activity Log",
+     "sublabel": "every create, update, delete\nand RBAC change",
+     "icon": "azure:management_governance/Activity_Log",
+     "x": 60,
+     "y": 170,
+     "existing": true
+    },
+    {
+     "id": "setting",
+     "label": "Diagnostic setting",
+     "sublabel": "abstract-activity-logs\ncategories you choose",
+     "icon": "azure:management_governance/Diagnostics_Settings",
+     "x": 330,
+     "y": 170,
+     "builds": [
+      "Microsoft.Insights/diagnosticSettings@"
+     ]
+    },
+    {
+     "id": "hub",
+     "label": "Event hub",
+     "sublabel": "abs-prod-activity\n(foundation template)",
+     "icon": "azure:iot/Event_Hubs",
+     "x": 600,
+     "y": 170,
+     "existing": true
+    },
+    {
+     "id": "listen",
+     "label": "Listen access",
+     "sublabel": "SAS listen rule or role\n(foundation template)",
+     "icon": "azure:security/Keys",
+     "x": 870,
+     "y": 360,
+     "existing": true
+    }
+   ],
+   "edges": [
+    {
+     "from": "act",
+     "to": "setting",
+     "label": "Activity Log events"
+    },
+    {
+     "from": "setting",
+     "to": "hub",
+     "label": "streams to the hub",
+     "label_x": -0.1
+    },
+    {
+     "from": "hub",
+     "to": "abstract",
+     "label": "consume",
+     "label_x": -0.2
+    },
+    {
+     "from": "abs-integration",
+     "to": "listen",
+     "label": "authenticates with",
+     "tone": "amber",
+     "dashed": true,
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0.2
+    }
+   ]
+  }
+ ]
+}

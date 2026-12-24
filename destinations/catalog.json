@@ -3,6 +3,113 @@
  "repo": "IamABS3C/absec-destinations",
  "templates": [
   {
+   "folder": "destinations/microsoft-sentinel/templates/azure-access-app-registration-logic-app",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-access-app-registration-logic-app",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-app-registration-logic-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-app-registration-logic-app%2FcreateUiDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-logic-app"
+   },
+   "presets": [],
+   "role": "access",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "The recommended path for per-subscription app registrations: one Logic App in one resource group, running as one pre-consented identity, calls Microsoft Graph directly when a subscription is created or tagged. Same outcome as the policy path with one identity to audit, no per-subscription compute and a single run history.",
+   "title": "Abstract access to new subscriptions: app registrations by Logic App",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-access-app-registration-management-group-policy",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-access-app-registration-management-group-policy",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-app-registration-management-group-policy%2Fazuredeploy.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-app-registration-management-group-policy%2FuiFormDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-management-group-policy"
+   },
+   "presets": [],
+   "role": "access",
+   "scope": "management-group",
+   "site_guide": null,
+   "summary": "Azure Policy cannot create Entra objects, so this policy deploys a deployment script that runs as a pre-consented managed identity and calls Microsoft Graph. Each in-scope subscription gets its own app, credential and subscription-scoped RBAC. The event-driven automation path is safer for most customers.",
+   "title": "Abstract access to tagged subscriptions: app registrations by Policy",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-access-key-vault-secrets-reader",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-access-key-vault-secrets-reader",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-key-vault-secrets-reader%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-key-vault-secrets-reader%2FcreateUiDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-key-vault-secrets-reader"
+   },
+   "presets": [],
+   "role": "access",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "A small helper that grants one role to one principal on an existing Key Vault. The Sentinel destination templates call it as a module to give their identities Key Vault Secrets Officer or Secrets User on the vault that holds the client secret.",
+   "title": "Read access to a Key Vault: one role assignment",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-access-lighthouse-delegation",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-access-lighthouse-delegation",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-lighthouse-delegation%2Fazuredeploy.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-access-lighthouse-delegation%2FuiFormDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-lighthouse-delegation"
+   },
+   "presets": [],
+   "role": "access",
+   "scope": "subscription",
+   "site_guide": null,
+   "summary": "For organizations with more than one Microsoft Entra tenant. Delegates one subscription to your own central operations tenant (never an Abstract tenant) with Azure Lighthouse, so that tenant's team can assign the log-streaming policies, grant their remediation identities, and run remediation tasks without guest accounts. Abstract does not use this delegation; it reads each Event Hub with its own Listen rule or app registration.",
+   "title": "Central operations access: one subscription, by Lighthouse",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-access-m365-graph-apps",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "script"
+   ],
+   "id": "azure-access-m365-graph-apps",
+   "links": {
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-m365-graph-apps"
+   },
+   "presets": [],
+   "role": "access",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "Creates the two Entra app registrations the Microsoft 365 API and Microsoft Graph API integrations sign in as, one app per integration, each consented only to its own API: App 1 holds the Office 365 Management APIs permissions ActivityFeed.Read and ActivityFeed.ReadDlp, and App 2 holds every Microsoft Graph application permission a Graph API 1.8.3 switch uses. Both apps are single tenant and tenant-wide; the resource group is only where the deployment runs. Uses the Microsoft Graph Bicep extension, so it deploys from Azure CLI or PowerShell. No client secret is created: add one to each app in the Entra admin center and type it straight into Abstract.",
+   "title": "Microsoft 365 and Graph apps",
+   "vendor": "microsoft-sentinel"
+  },
+  {
    "folder": "destinations/azure-event-hubs/templates/azure-destination-event-hub",
    "for_customers": true,
    "formats": [
@@ -175,6 +282,155 @@
    "site_guide": "sentinel-walkthrough",
    "summary": "One Azure deployment sets up everything Abstract needs to deliver data into Microsoft Sentinel, and the Abstract content that uses it. The Azure side is the Azure Sentinel Destination template, reused as a module: a new or existing workspace with Microsoft Sentinel, a Data Collection Endpoint, the AbstractEventLogs_CL table, a Data Collection Rule with Monitoring Metrics Publisher for the Abstract app on that rule only, and DCR error logging. On the same rule it adds the routes you choose: Microsoft's ASim tables, a store-once option, a lower-cost Auxiliary-plan lake table, and vendor-native tables filled with Microsoft's own connector transformation (Okta into OktaV2_CL). The Sentinel content package Abstract Security for Microsoft Sentinel (not a Content hub listing) is installed with it: a data connector tile, the ASim_AbstractEvent parser, six analytics rules (disabled), four hunting queries, four workbooks that link to each other, three playbooks and their automation rules. Every content item has its own switch.",
    "title": "Abstract Security for Microsoft Sentinel: one-deploy solution",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-foundation-default-management-group",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "script"
+   ],
+   "id": "azure-foundation-default-management-group",
+   "links": {
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-foundation-default-management-group"
+   },
+   "presets": [],
+   "role": "foundation",
+   "scope": "tenant",
+   "site_guide": null,
+   "summary": "A brand-new subscription lands in the root management group by default, outside the group the log-streaming policies are assigned to, so it misses them. This sets the tenant's default management group for new subscriptions to that group. Policy then evaluates each new subscription as it arrives and turns on its Activity Log stream and Defender for Cloud export without anyone running a template for it.",
+   "title": "New subscriptions land in your onboarding management group",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-foundation-event-hub",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-foundation-event-hub",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-foundation-event-hub%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-foundation-event-hub%2FcreateUiDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-foundation-event-hub"
+   },
+   "presets": [],
+   "role": "foundation",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "Azure Monitor cannot send diagnostic data directly to a third party, so every Azure onboarding starts here: an Event Hubs namespace with one hub per log source, a consumer group Abstract reads from, and a checkpoint storage account. Deploy it first; the Activity Log, Entra ID and policy templates consume its outputs.",
+   "title": "Azure first step: Event Hub for streamed Azure logs",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-monitoring-event-hub-health-alerts",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-monitoring-event-hub-health-alerts",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-monitoring-event-hub-health-alerts%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-monitoring-event-hub-health-alerts%2FcreateUiDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-monitoring-event-hub-health-alerts"
+   },
+   "presets": [],
+   "role": "monitoring",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "Event Hubs publishes no consumer-lag metric, so when the Abstract consumer stalls, incoming traffic keeps arriving, nothing errors, and retention quietly expires the backlog. These alert rules watch for outgoing traffic collapsing while incoming continues, plus the producer-side and capacity failures.",
+   "title": "Azure alerts on your Event Hubs namespace",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-source-activity-log-subscription",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-source-activity-log-subscription",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-source-activity-log-subscription%2Fazuredeploy.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-source-activity-log-subscription%2FuiFormDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-source-activity-log-subscription"
+   },
+   "presets": [],
+   "role": "source",
+   "scope": "subscription",
+   "site_guide": null,
+   "summary": "The pilot path: streams one subscription's Activity Log, every ARM create, update and delete and every RBAC change, to the Abstract Event Hub. Use it to prove the pipeline on one subscription, then move to the management-group policy for the estate.",
+   "title": "Activity Log to Abstract: one subscription",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-source-all-logs-management-group-policy",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "portal-ui",
+    "script"
+   ],
+   "id": "azure-source-all-logs-management-group-policy",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-source-all-logs-management-group-policy%2Fazuredeploy.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-source-all-logs-management-group-policy%2FuiFormDefinition.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-source-all-logs-management-group-policy"
+   },
+   "presets": [],
+   "role": "source",
+   "scope": "management-group",
+   "site_guide": null,
+   "summary": "Assign once at a management group and every subscription in it, today's and every one added later, streams to the Abstract Event Hub and drifts back into compliance if a setting is removed. Covers the Activity Log, resource logs, Azure SQL auditing and Defender for Cloud export, each a separate Azure mechanism.",
+   "title": "Activity and resource logs to Abstract: management group, by Policy",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-source-entra-id-logs-tenant",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "script"
+   ],
+   "id": "azure-source-entra-id-logs-tenant",
+   "links": {
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-source-entra-id-logs-tenant"
+   },
+   "presets": [],
+   "role": "source",
+   "scope": "tenant",
+   "site_guide": null,
+   "summary": "Entra ID activity logs are a single tenant-level diagnostic setting on the microsoft.aadiam provider, not Azure Monitor resource logs. Azure Policy cannot manage them, and a portal deployment at tenant scope is still pending proof, so for now one CLI command onboards identity telemetry for the whole organisation.",
+   "title": "Entra ID sign-in and audit logs to Abstract",
+   "vendor": "microsoft-sentinel"
+  },
+  {
+   "folder": "destinations/microsoft-sentinel/templates/azure-source-vnet-flow-logs",
+   "for_customers": true,
+   "formats": [
+    "bicep",
+    "arm",
+    "script"
+   ],
+   "id": "azure-source-vnet-flow-logs",
+   "links": {
+    "deploy_to_azure": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2Fazure-source-vnet-flow-logs%2Fazuredeploy.json",
+    "repo": "https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-source-vnet-flow-logs"
+   },
+   "presets": [],
+   "role": "source",
+   "scope": "resource-group",
+   "site_guide": null,
+   "summary": "Flow logs never pass through an Event Hub: Network Watcher writes them to Blob Storage. This template builds the path the Azure Network Flow Log integration reads, for the virtual networks of one region: a storage account kept for flow logs with a queue, an Event Grid subscription that puts a message on the queue each time a flow log file is written, and one virtual network flow log per network. Abstract reads the queue, then only the new part of each file.",
+   "title": "Virtual network flow logs to Abstract",
    "vendor": "microsoft-sentinel"
   }
  ],
