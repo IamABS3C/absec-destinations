@@ -105,7 +105,7 @@
       ],
       "default_source": "template default (nativeVendors empty); the catch-all is always on",
       "what": "Pick the vendors whose Microsoft tables you want filled. Everything else goes to AbstractEventLogs_CL.",
-      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
+      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
       "parameters": [
         "nativeVendors",
         "laneFamilies"
@@ -450,6 +450,146 @@
           "catalog_default": true,
           "opt_in": null,
           "status": null
+        },
+        {
+          "value": "akamai-siem",
+          "label": "Akamai SIEM",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Akamai Security Events. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Akamai Security Events",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "aruba-clearpass",
+          "label": "Aruba ClearPass",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Aruba ClearPass. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Aruba ClearPass",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "netscaler",
+          "label": "Citrix NetScaler WAF",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Citrix Web App Firewall. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Citrix Web App Firewall",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "cyberark-privilege-cloud",
+          "label": "CyberArk Privilege Cloud",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: CyberArk Enterprise Password Vault (EPV) Events. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "CyberArk Enterprise Password Vault (EPV) Events",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "delinea-secret-server",
+          "label": "Delinea Secret Server",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Delinea Secret Server. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Delinea Secret Server",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "dragos",
+          "label": "Dragos Platform",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Dragos. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Dragos",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "illumio",
+          "label": "Illumio Core",
+          "what": "Writes CommonSecurityLog so Microsoft's content for it works.",
+          "detail": "Writes CommonSecurityLog. Lane family csl (always on its own family rule). Microsoft Content hub solution: Illumio Core. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "CommonSecurityLog"
+          ],
+          "family": "csl",
+          "family_only": true,
+          "lanes": [
+            "csl-acs-vendors"
+          ],
+          "new_tables": [],
+          "solution": "Illumio Core",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
         },
         {
           "value": "syslog",
@@ -989,6 +1129,13 @@
           "asa",
           "csl-acs",
           "zscaler-nss-web",
+          "akamai-siem",
+          "aruba-clearpass",
+          "netscaler",
+          "cyberark-privilege-cloud",
+          "delinea-secret-server",
+          "dragos",
+          "illumio",
           "syslog",
           "syslog-appliances",
           "cisco-umbrella",
@@ -1033,6 +1180,13 @@
           "asa",
           "csl-acs",
           "zscaler-nss-web",
+          "akamai-siem",
+          "aruba-clearpass",
+          "netscaler",
+          "cyberark-privilege-cloud",
+          "delinea-secret-server",
+          "dragos",
+          "illumio",
           "syslog",
           "syslog-appliances",
           "cisco-umbrella",
@@ -1551,6 +1705,13 @@
         "aws-vpcflow": "cloud",
         "windows-securityevent": "windows",
         "zscaler-nss-web": "csl",
+        "akamai-siem": "csl",
+        "aruba-clearpass": "csl",
+        "netscaler": "csl",
+        "cyberark-privilege-cloud": "csl",
+        "delinea-secret-server": "csl",
+        "dragos": "csl",
+        "illumio": "csl",
         "syslog-appliances": "syslog",
         "cisco-umbrella": "saas",
         "proofpoint-tap": "saas",
@@ -4672,6 +4833,13 @@
           "asa",
           "csl-acs",
           "zscaler-nss-web",
+          "akamai-siem",
+          "aruba-clearpass",
+          "netscaler",
+          "cyberark-privilege-cloud",
+          "delinea-secret-server",
+          "dragos",
+          "illumio",
           "syslog",
           "syslog-appliances",
           "cisco-umbrella",
@@ -4743,7 +4911,7 @@
           ]
         }
       },
-      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
+      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
       "downloads": [],
       "sets": [],
       "screenshots": [
@@ -4806,6 +4974,13 @@
                 "asa",
                 "csl-acs",
                 "zscaler-nss-web",
+                "akamai-siem",
+                "aruba-clearpass",
+                "netscaler",
+                "cyberark-privilege-cloud",
+                "delinea-secret-server",
+                "dragos",
+                "illumio",
                 "syslog",
                 "syslog-appliances",
                 "cisco-umbrella",
@@ -5255,6 +5430,69 @@
           }
         },
         {
+          "file": "lanes/akamai-siem.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "akamai-siem"
+            ]
+          }
+        },
+        {
+          "file": "lanes/aruba-clearpass.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "aruba-clearpass"
+            ]
+          }
+        },
+        {
+          "file": "lanes/netscaler.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "netscaler"
+            ]
+          }
+        },
+        {
+          "file": "lanes/cyberark-privilege-cloud.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "cyberark-privilege-cloud"
+            ]
+          }
+        },
+        {
+          "file": "lanes/delinea-secret-server.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "delinea-secret-server"
+            ]
+          }
+        },
+        {
+          "file": "lanes/dragos.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "dragos"
+            ]
+          }
+        },
+        {
+          "file": "lanes/illumio.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "illumio"
+            ]
+          }
+        },
+        {
           "file": "lanes/syslog.dataflow.json",
           "note": "The dataflow that fills this vendor's table.",
           "applies_when": {
@@ -5347,6 +5585,13 @@
               "asa",
               "csl-acs",
               "zscaler-nss-web",
+              "akamai-siem",
+              "aruba-clearpass",
+              "netscaler",
+              "cyberark-privilege-cloud",
+              "delinea-secret-server",
+              "dragos",
+              "illumio",
               "syslog",
               "syslog-appliances",
               "cisco-umbrella",
@@ -5419,9 +5664,16 @@
             "any": [
               {
                 "sources": [
+                  "akamai-siem",
+                  "aruba-clearpass",
                   "aws-vpcflow",
                   "cisco-umbrella",
                   "crowdstrike-fdr",
+                  "cyberark-privilege-cloud",
+                  "delinea-secret-server",
+                  "dragos",
+                  "illumio",
+                  "netscaler",
                   "proofpoint-pod",
                   "proofpoint-tap",
                   "syslog-appliances",
@@ -5536,7 +5788,14 @@
               },
               {
                 "sources": [
-                  "zscaler-nss-web"
+                  "zscaler-nss-web",
+                  "akamai-siem",
+                  "aruba-clearpass",
+                  "netscaler",
+                  "cyberark-privilege-cloud",
+                  "delinea-secret-server",
+                  "dragos",
+                  "illumio"
                 ]
               }
             ]
@@ -7244,6 +7503,13 @@
         "sonicwall",
         "asa",
         "csl-acs",
+        "akamai-siem",
+        "aruba-clearpass",
+        "netscaler",
+        "cyberark-privilege-cloud",
+        "delinea-secret-server",
+        "dragos",
+        "illumio",
         "syslog",
         "syslog-appliances",
         "cisco-umbrella",
@@ -7797,12 +8063,19 @@
           "kql": "union isfuzzy=true CommonSecurityLog, Syslog\n| where TimeGenerated > ago(1d)\n| where CollectorHostName == 'Abstract'\n| summarize Rows = count() by Type",
           "applies_when": {
             "sources": [
+              "akamai-siem",
+              "aruba-clearpass",
               "asa",
               "csl-acs",
               "csl-cef",
+              "cyberark-privilege-cloud",
+              "delinea-secret-server",
+              "dragos",
               "fortigate",
               "fortigate-all",
               "ftd",
+              "illumio",
+              "netscaler",
               "palo-syslog",
               "sonicwall",
               "syslog",
@@ -7977,8 +8250,8 @@
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors",
         "__ABSTRACT_READ_ASIM__": "parserReadsAsim"
       },
-      "sha256": "9af0022dbb522c071af21dbf9b48b01249c1423f901fa13819d45bd6bdd7f7fd",
-      "bytes": 17692,
+      "sha256": "d7ddd26aa962d06148fa9b039cf280a3386147fc159f6b1b56385015c48afb40",
+      "bytes": 17849,
       "shell_placeholders": [],
       "used_by": [
         "content-parser"
@@ -8085,8 +8358,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "c6aac620715b50131886b3cd56d788d0e1f736a7951c5451cfcedee7ec6b2614",
-      "bytes": 8811,
+      "sha256": "c7ea745f584d7dd1a9abdfe6d5119f857522c8ae5d2998a365362a983ef71c3c",
+      "bytes": 8951,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -8103,8 +8376,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "119bf2e941299ac185354834e8b95b0761b8a39a2848e78e2df6dc8c35413b42",
-      "bytes": 9591,
+      "sha256": "6db75bcf3550e52504198da6ea6e5a4d95672215a663763ad1b5b7c65944b30c",
+      "bytes": 9747,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -8594,8 +8867,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "87d13faa44ee9807defed6dea95f0617ddc3ea1425b8628ddd9d1290b61cc556",
-      "bytes": 1875265,
+      "sha256": "cb42eef296e8e6e1bece6de9b1573ef1804839cb6e3293ffe344bdd2df4ccb4e",
+      "bytes": 1908170,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -8624,8 +8897,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "f2d74e2c6b363348d8ad86af8de8863f56a78a80b347468f1822f657d5ee7018",
-      "bytes": 497181,
+      "sha256": "2415fd46210101ff59d5029f5edfd2c61135b65286c566da9b7a9f7a0b38870c",
+      "bytes": 536464,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -8662,6 +8935,46 @@
       "shell_placeholders": [],
       "used_by": [
         "abstract-settings"
+      ]
+    },
+    "lanes/akamai-siem.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Akamai SIEM lane (akamai-siem): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "akamai-siem"
+        ]
+      },
+      "sha256": "cab6bf9a78b5154ae0949a2f53850ed09a33dadd6168c37ac1327870468129b1",
+      "bytes": 18882,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/aruba-clearpass.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Aruba ClearPass lane (aruba-clearpass): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "aruba-clearpass"
+        ]
+      },
+      "sha256": "5a594c0e3d3d5575563c85060cb9439d02be1df8d6cbce52a9d67777e14672b8",
+      "bytes": 18929,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
       ]
     },
     "lanes/asa.dataflow.json": {
@@ -8884,6 +9197,66 @@
         "rule-main"
       ]
     },
+    "lanes/cyberark-privilege-cloud.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The CyberArk Privilege Cloud lane (cyberark-privilege-cloud): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "cyberark-privilege-cloud"
+        ]
+      },
+      "sha256": "0224eac93b9f0f28046c07c767eeebb14684f6a5f3ec0d29265612ba94513d4c",
+      "bytes": 18944,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/delinea-secret-server.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Delinea Secret Server lane (delinea-secret-server): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "delinea-secret-server"
+        ]
+      },
+      "sha256": "bdb0c2b67301b12b2120ecb5bcdc003f74c258c50dc15871c92c2028df985152",
+      "bytes": 18932,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/dragos.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Dragos Platform lane (dragos): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "dragos"
+        ]
+      },
+      "sha256": "dcfa4457b9451a4ba78403c95296852a1f32c5c74bf904ebc66770e76c97a302",
+      "bytes": 18914,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/fortigate-all.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The FortiGate (every event) lane (fortigate-all): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -8939,6 +9312,46 @@
       },
       "sha256": "b54267ef2073da54183b2cea1083b73e462d22e2754e452415b959ec7258b428",
       "bytes": 32908,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/illumio.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Illumio Core lane (illumio): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "illumio"
+        ]
+      },
+      "sha256": "da2eedbd8940b1d19d52c74e2eefc956ca81976236602c35352e688acd3cf721",
+      "bytes": 18933,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/netscaler.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Citrix NetScaler WAF lane (netscaler): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "netscaler"
+        ]
+      },
+      "sha256": "e7f4a6d40b1c667610d41cd85480cc7faa3124fe17b0b113fd315d7c4ad10513",
+      "bytes": 18904,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9324,8 +9737,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "637e9d8b0c4d8ae18dffc22f237a752667aa6d2ef71e74a4aa96d38189eaa974",
-      "bytes": 11220,
+      "sha256": "43c9a3116693f3fb739c7897e2e590626e60848f5cf84bd7bdd4c1552849735e",
+      "bytes": 11376,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -9366,8 +9779,8 @@
       "page_sets": {
         "properties.enabled": "'high-or-critical' in options.enabledAnalyticsRules"
       },
-      "sha256": "20fc6541b5771d640f6e0b15d11c7dbd9e64ecb63913418c7a4992d551369176",
-      "bytes": 7425,
+      "sha256": "89e4116d15b96f70fb5378d865d65fc3188f2bfcf9c0f44ee055fa685f7e3ea5",
+      "bytes": 7565,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -9405,8 +9818,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "57d3dc67554a04dd0ea229e30b35c4c94695564f77641542716710caa514b890",
-      "bytes": 10630,
+      "sha256": "3f562797917cc1dcbd6fcdb2cfecb878677cd8e685ae66890dbca5f48f35eedc",
+      "bytes": 10786,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -9456,8 +9869,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-csl.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-csl"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "b50b9c235866ac0e4d04164ddff1a43f5f05777bf589313384cc306c52a7e1fe",
-      "bytes": 97900,
+      "sha256": "33161f381184f0b6e942d3f32d312e9d8274d591e6cca5224cf78200d400430b",
+      "bytes": 149823,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -10473,6 +10886,7 @@
       "csl-vendors",
       "csl-acs",
       "zscaler-nss-web",
+      "csl-acs-vendors",
       "syslog",
       "syslog-appliances",
       "cisco-umbrella-web",
@@ -10744,6 +11158,76 @@
         "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'cloud nss feed' and isnotempty(tostring(url.original)) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _l = parse_json(tostring(labels))\n| extend _action = tostring(_l.action)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = 'Zscaler',\n    DeviceProduct = 'NSSWeblog',\n    DeviceAction = _action,\n    SimplifiedDeviceAction = case(_action =~ 'Blocked', 'Deny', _action =~ 'Allowed', 'Allow', _action),\n    Activity = tostring(_l.activity),\n    ApplicationProtocol = tostring(network.protocol),\n    DestinationHostName = tostring(destination.domain),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, source_address),\n    SourcePort = toint(source_port),\n    SourceTranslatedAddress = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    SentBytes = tolong(http.request.bytes),\n    ReceivedBytes = tolong(http.response.bytes),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(_l.http_method),\n    RequestClientApplication = tostring(user_agent),\n    SourceUserName = case(isnotempty(tostring(user.email)), tostring(user.email), user_name),\n    ExtID = tostring(ext.recordid),\n    FileType = tostring(_l.file_type),\n    FileName = tostring(_l.file_name),\n    Message = tostring(_l.message),\n    AdditionalExtensions = strcat('datacenter=', tostring(ext.datacenter), ';datacentercity=', tostring(ext.datacentercity), ';datacentercountry=', tostring(ext.datacentercountry), ';location=', tostring(ext.location), ';ssldecrypted=', tostring(ext.ssldecrypted)),\n    CollectorHostName = 'Abstract'\n"
       },
       {
+        "name": "csl-acs-vendors",
+        "option": "akamai-siem",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'akamai' and tolower(product) == 'siem')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "aruba-clearpass",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "netscaler",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'citrix' and tolower(product) == 'netscaler')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'citrix' and tolower(product) == 'netscaler')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'citrix' and tolower(product) == 'netscaler')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "cyberark-privilege-cloud",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "delinea-secret-server",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'delinea' and tolower(product) == 'secret server')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'delinea' and tolower(product) == 'secret server')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'delinea' and tolower(product) == 'secret server')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "dragos",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform')"
+      },
+      {
+        "name": "csl-acs-vendors",
+        "option": "illumio",
+        "family": "csl",
+        "familyOnly": true,
+        "outputStream": "Microsoft-CommonSecurityLog",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+        "switchKql": "(tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')"
+      },
+      {
         "name": "syslog-appliances",
         "option": "syslog-appliances",
         "family": "syslog",
@@ -10848,6 +11332,11 @@
         "token": "__VENDOR_TERMS__",
         "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
         "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original), _v = tolower(vendor), _p = tolower(product)\n| extend _lane = case(_v == 'cisco' and _p == 'asa', 'asa', _v == 'cisco', 'ftd', _v == 'fortinet', 'fortinet', _v == 'f5 networks', 'f5asm', _v == 'sonicwall', 'sonicwall', 'palo')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _dir = tolower(tostring(network.direction)), _dev = case(isnotempty(host_name), host_name, extract('devname=[^A-Za-z0-9]*([A-Za-z0-9._-]+)', 1, _raw))\n| extend _cSev = extract(@'%(?:ASA|FTD)-(\\d)-\\d+', 1, _raw), _cId = extract(@'%(?:ASA|FTD)-\\d-(\\d+)', 1, _raw), _asaMsg = extract(@'%ASA-\\d-\\d+:\\s*(.*)$', 1, _raw)\n| extend _ftd = extract(@'(%FTD-\\d-\\d+:.*)$', 1, _raw), _ftdHost = extract(@'(\\S+)\\s*:?\\s+%FTD-', 1, _raw)\n| extend _type = toupper(tostring(event.dataset)), _tid = tostring(threat.group_id), _sev = tolower(tostring(event.severity))\n| extend _c = split(extract(@'(?:^|\\s)(\\d+,\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d,[^,]*,(?:TRAFFIC|THREAT),.*)$', 1, _raw), ',')\n| extend _rep = toint(case(isnotempty(tostring(ext.repeat_count)), tostring(ext.repeat_count), tostring(_c[23])))\n| extend _urlCat = case(isnotempty(tostring(ext.url_category)), tostring(ext.url_category), _type == 'TRAFFIC', tostring(_c[37]), '')\n| extend _sw = iif(_lane == 'sonicwall', extract(@'(?:^|\\s)(id=.*)$', 1, _raw), '')\n| extend _swKv = replace(@'^;', '', replace(@' ([A-Za-z_][A-Za-z0-9_]*)=', @';\\1=', strcat(' ', _sw)))\n| extend _swAct = trim(@'\"', extract(@'(?:^|\\s)fw_action=(\"[^\"]*\"|\\S+)', 1, _sw)), _swMsg = trim(@'\"', extract(@'(?:^|\\s)msg=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swProto = extract(@'(?:^|\\s)proto=(\\S+)', 1, _sw), _swNote = trim(@'\"', extract(@'(?:^|\\s)note=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swId = extract(@'(?:^|\\s)id=(\\S+)', 1, _sw), _swSn = extract(@'(?:^|\\s)sn=(\\S+)', 1, _sw), _swFw = extract(@'(?:^|\\s)fw=(\\S+)', 1, _sw)\n| extend _swM = extract(@'(?:^|\\s)m=(\\d+)', 1, _sw), _swPri = extract(@'(?:^|\\s)pri=(\\d+)', 1, _sw)\n| extend _swPolicy = trim(@'\"', extract(@'(?:^|\\s)rule=(\"[^\"]*\"|\\S+)', 1, _sw)), _swApp = trim(@'\"', extract(@'(?:^|\\s)app=(\"[^\"]*\"|\\S+)', 1, _sw))\n| extend _swUser = trim(@'\"', extract(@'(?:^|\\s)usr=(\"[^\"]*\"|\\S+)', 1, _sw)), _swSent = tolong(extract(@'(?:^|\\s)sent=(\\d+)', 1, _sw)), _swRcvd = tolong(extract(@'(?:^|\\s)rcvd=(\\d+)', 1, _sw))\n| extend _act = case(_lane == 'sonicwall', _swAct, tostring(action))\n| extend _actl = tolower(_act)\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_lane in ('asa', 'ftd'), 'Cisco', _lane == 'fortinet', 'Fortinet', _lane == 'f5asm', 'F5', _lane == 'sonicwall', 'SonicWall', 'Palo Alto Networks'),\n    DeviceProduct = case(_lane == 'asa', 'ASA', _lane == 'ftd', 'FTD', _lane == 'fortinet', 'Fortigate', _lane == 'f5asm', 'ASM', _lane == 'sonicwall', 'Firewall', 'PAN-OS'),\n    DeviceEventClassID = case(_lane in ('asa', 'ftd'), _cId, _lane == 'sonicwall', iif(isnotempty(_swM), _swM, tostring(event.code)), _lane == 'palo', iif(_type == 'THREAT' and isnotempty(_tid), _tid, tostring(message)), isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(_lane == 'asa', _cId, _lane == 'sonicwall', _swMsg, _lane == 'palo', _type, isnotempty(message), tostring(message), _lane == 'ftd', _cId, tostring(action)),\n    LogSeverity = case(_lane in ('asa', 'ftd'), _cSev, _lane == 'sonicwall', _swPri, _lane == 'palo', case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''), isnotempty(severity), severity, tostring(event.severity)),\n    Message = case(_lane == 'asa', _asaMsg, _lane == 'ftd', _ftd, _lane == 'sonicwall', _swMsg, _lane == 'palo', '', tostring(message)),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'denied', 'drop', 'dropped', 'drop-icmp', 'drop icmp', 'block', 'blocked', 'block-url', 'block-continue', 'block-override', 'reject', 'rejected', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass', 'trust', 'forward', 'alert', 'continue', 'override'), 'Allow', _act),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    SourceTranslatedAddress = case(isnotempty(tostring(source.nat.ipv4)), tostring(source.nat.ipv4), tostring(source.nat.ipv6)),\n    SourceTranslatedPort = toint(source.nat.port),\n    DestinationTranslatedAddress = case(isnotempty(tostring(destination.nat.ipv4)), tostring(destination.nat.ipv4), tostring(destination.nat.ipv6)),\n    DestinationTranslatedPort = toint(destination.nat.port),\n    Protocol = case(_lane == 'ftd', tostring(network.protocol), isnotempty(_swProto), _swProto, tostring(network.transport)),\n    ApplicationProtocol = case(_lane == 'ftd', extract(@'ApplicationProtocol: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swApp, _lane == 'palo', tostring(network.application), tostring(network.protocol)),\n    SourceUserName = case(isnotempty(user_name), user_name, _swUser),\n    DestinationUserName = tostring(user.target.name),\n    Computer = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', _swSn, _lane == 'palo', iif(isnotempty(tostring(log.syslog.hostname)), tostring(log.syslog.hostname), host_name), _dev),\n    DeviceName = case(_lane == 'ftd', iif(isnotempty(_ftdHost), _ftdHost, host_name), _lane == 'sonicwall', iif(isnotempty(_swId), _swId, host_name), _lane == 'palo', host_name, _dev),\n    DeviceAddress = _swFw,\n    DeviceExternalID = case(_lane == 'ftd', extract(@'DeviceUUID: ([^,]*)', 1, _raw), _lane == 'sonicwall', _swSn, _lane == 'palo', tostring(device.id), ''),\n    DeviceInboundInterface = case(_lane == 'ftd', extract(@'IngressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.ingress_interface)), tostring(ext.ingress_interface), tostring(_c[18])), ''),\n    DeviceOutboundInterface = case(_lane == 'ftd', extract(@'EgressInterface: ([^,]*)', 1, _raw), _lane == 'palo', iif(isnotempty(tostring(ext.egress_interface)), tostring(ext.egress_interface), tostring(_c[19])), ''),\n    DeviceCustomString1Label = iif(_lane in ('ftd', 'palo'), 'Rule', ''),\n    DeviceCustomString1 = case(_lane == 'sonicwall', _swPolicy, _lane in ('ftd', 'palo'), tostring(rule.name), ''),\n    DeviceCustomString2Label = iif(_lane == 'palo', 'URL Category', ''),\n    DeviceCustomString2 = iif(_lane == 'palo', _urlCat, ''),\n    DeviceCustomString3Label = iif(_lane == 'palo', 'Virtual System', ''),\n    DeviceCustomString3 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.virtual_system)), tostring(ext.virtual_system), tostring(_c[15])), ''),\n    DeviceCustomString4Label = iif(_lane == 'palo', 'Source Zone', ''),\n    DeviceCustomString4 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.source_zone)), tostring(ext.source_zone), tostring(_c[16])), ''),\n    DeviceCustomString5Label = iif(_lane == 'palo', 'Destination Zone', ''),\n    DeviceCustomString5 = iif(_lane == 'palo', iif(isnotempty(tostring(ext.destination_zone)), tostring(ext.destination_zone), tostring(_c[17])), ''),\n    DeviceCustomString6Label = iif(_lane == 'palo', 'LogProfile', ''),\n    DeviceCustomString6 = case(_lane == 'sonicwall', _swNote, _lane == 'palo', iif(isnotempty(tostring(ext.log_forwarding_profile)), tostring(ext.log_forwarding_profile), tostring(_c[20])), ''),\n    DeviceCustomNumber1Label = iif(_lane == 'palo', 'SessionID', ''),\n    DeviceCustomNumber1 = iif(_lane == 'palo', toint(iif(isnotempty(tostring(ext.session_id)), tostring(ext.session_id), tostring(_c[22]))), toint('')),\n    EventCount = iif(_lane == 'palo' and isnotnull(_rep), _rep, toint(1)),\n    SentBytes = iif(_lane == 'sonicwall', _swSent, tolong(network.egress_bytes)),\n    ReceivedBytes = iif(_lane == 'sonicwall', _swRcvd, tolong(network.ingress_bytes)),\n    DeviceEventCategory = case(_lane == 'fortinet', extract('[ ]type=[^A-Za-z0-9]*([A-Za-z0-9_-]+)', 1, _raw), _lane == 'palo', _urlCat, ''),\n    CommunicationDirection = case(_lane in ('fortinet', 'f5asm') and _dir in ('inbound', 'ingress'), '0', _lane in ('fortinet', 'f5asm') and _dir in ('outbound', 'egress'), '1', ''),\n    RequestURL = tostring(url.original),\n    RequestMethod = tostring(http.request.method),\n    RequestClientApplication = tostring(user_agent),\n    FileName = tostring(file.name),\n    FileHash = tostring(file.hash.sha256),\n    AdditionalExtensions = _swKv,\n    Reason = iif(_lane == 'sonicwall', _swNote, tostring(event.reason)),\n    ExtID = case(_lane == 'ftd', extract(@'ConnectionID: ([^,]*)', 1, _raw), _lane == 'sonicwall', extract(@'(?:^|\\s)n=(\\d+)', 1, _sw), _lane == 'palo', tostring(event.id), ''),\n    CollectorHostName = 'Abstract'\n"
+      },
+      "csl-acs-vendors": {
+        "token": "__VENDOR_TERMS__",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+        "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and (__VENDOR_TERMS__) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n"
       }
     },
     "routes": [
@@ -11442,6 +11931,130 @@
       "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
     },
     {
+      "option": "akamai-siem",
+      "label": "Akamai SIEM",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Akamai Security Events"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-akamai",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-akamai"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "aruba-clearpass",
+      "label": "Aruba ClearPass",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Aruba ClearPass"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-arubaclearpass",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-arubaclearpass"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "netscaler",
+      "label": "Citrix NetScaler WAF",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Citrix Web App Firewall"
+      ],
+      "content_id": "citrix.citrix_waf_mss",
+      "content_ids": [
+        "citrix.citrix_waf_mss"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "cyberark-privilege-cloud",
+      "label": "CyberArk Privilege Cloud",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "CyberArk Enterprise Password Vault (EPV) Events"
+      ],
+      "content_id": null,
+      "content_ids": [],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "delinea-secret-server",
+      "label": "Delinea Secret Server",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Delinea Secret Server"
+      ],
+      "content_id": "delineainc1653506022260.delinea_secret_server_mss",
+      "content_ids": [
+        "delineainc1653506022260.delinea_secret_server_mss"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "dragos",
+      "label": "Dragos Platform",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Dragos"
+      ],
+      "content_id": "dragosinc1734451815609.microsoft-sentinel-solution-dragos",
+      "content_ids": [
+        "dragosinc1734451815609.microsoft-sentinel-solution-dragos"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "illumio",
+      "label": "Illumio Core",
+      "tables": [
+        "CommonSecurityLog"
+      ],
+      "solutions": [
+        "Illumio Core"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-illumiocore",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-illumiocore"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
       "option": "syslog",
       "label": "Syslog (Linux, Nutanix, Infoblox)",
       "tables": [
@@ -11969,6 +12582,13 @@
       "sonicwall",
       "asa",
       "csl-acs",
+      "akamai-siem",
+      "aruba-clearpass",
+      "netscaler",
+      "cyberark-privilege-cloud",
+      "delinea-secret-server",
+      "dragos",
+      "illumio",
       "syslog",
       "syslog-appliances",
       "cisco-umbrella",
@@ -12031,6 +12651,38 @@
     },
     {
       "where": "content_hub.zscaler-nss-web.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.akamai-siem.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.aruba-clearpass.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.netscaler.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.cyberark-privilege-cloud.content_id",
+      "what": "No contentId recorded for 'CyberArk Enterprise Password Vault (EPV) Events'."
+    },
+    {
+      "where": "content_hub.cyberark-privilege-cloud.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.delinea-secret-server.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.dragos.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.illumio.gives",
       "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
     },
     {

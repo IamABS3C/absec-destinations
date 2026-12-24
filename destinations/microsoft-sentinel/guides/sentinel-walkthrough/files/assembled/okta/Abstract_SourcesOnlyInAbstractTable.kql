@@ -33,7 +33,7 @@ let AbstractRows = (start: datetime, end: datetime) {
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Okta", Product = "Okta", SourceTable = "OktaV2_CL",
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
         (CommonSecurityLog
-            | where array_length(set_intersect(_nv, dynamic(["csl-cef", "csl-acs", "csl-vendors", "asa", "fortigate", "fortigate-all", "ftd", "palo-syslog", "sonicwall", "zscaler-nss-web"]))) > 0
+            | where array_length(set_intersect(_nv, dynamic(["csl-cef", "csl-acs", "csl-vendors", "asa", "fortigate", "fortigate-all", "ftd", "palo-syslog", "sonicwall", "zscaler-nss-web", "csl-acs-vendors", "akamai-siem", "aruba-clearpass", "netscaler", "cyberark-privilege-cloud", "delinea-secret-server", "dragos", "illumio"]))) > 0
             | where TimeGenerated between (start .. end)
             | where CollectorHostName == "Abstract"
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = DeviceVendor, Product = DeviceProduct, SourceTable = "CommonSecurityLog",

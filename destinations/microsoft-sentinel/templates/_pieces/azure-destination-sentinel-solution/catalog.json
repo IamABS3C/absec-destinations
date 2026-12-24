@@ -721,6 +721,244 @@
    ]
   },
   {
+   "id": "vendor-akamai-siem",
+   "group": "vendor",
+   "label": "Akamai SIEM",
+   "what": "Creates the Data Collection Rule abstract-dcr-akamai-siem for Akamai SIEM on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-akamai-siem/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-akamai-siem/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-akamai-siem",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-akamai-siem%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-akamai-siem%2FcreateUiDefinition.json",
+   "option": "akamai-siem",
+   "family": "csl",
+   "rule": "abstract-dcr-akamai-siem",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-aruba-clearpass",
+   "group": "vendor",
+   "label": "Aruba ClearPass",
+   "what": "Creates the Data Collection Rule abstract-dcr-aruba-clearpass for Aruba ClearPass on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-aruba-clearpass/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-aruba-clearpass/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-aruba-clearpass",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-aruba-clearpass%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-aruba-clearpass%2FcreateUiDefinition.json",
+   "option": "aruba-clearpass",
+   "family": "csl",
+   "rule": "abstract-dcr-aruba-clearpass",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-netscaler",
+   "group": "vendor",
+   "label": "Citrix NetScaler WAF",
+   "what": "Creates the Data Collection Rule abstract-dcr-netscaler for Citrix NetScaler WAF on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-netscaler/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-netscaler/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-netscaler",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-netscaler%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-netscaler%2FcreateUiDefinition.json",
+   "option": "netscaler",
+   "family": "csl",
+   "rule": "abstract-dcr-netscaler",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'citrix' and tolower(product) == 'netscaler')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'citrix' and tolower(product) == 'netscaler')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-cyberark-privilege-cloud",
+   "group": "vendor",
+   "label": "CyberArk Privilege Cloud",
+   "what": "Creates the Data Collection Rule abstract-dcr-cyberark-privilege-cloud for CyberArk Privilege Cloud on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-cyberark-privilege-cloud/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-cyberark-privilege-cloud/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-cyberark-privilege-cloud",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-cyberark-privilege-cloud%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-cyberark-privilege-cloud%2FcreateUiDefinition.json",
+   "option": "cyberark-privilege-cloud",
+   "family": "csl",
+   "rule": "abstract-dcr-cyberark-privilege-cloud",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-delinea-secret-server",
+   "group": "vendor",
+   "label": "Delinea Secret Server",
+   "what": "Creates the Data Collection Rule abstract-dcr-delinea-secret-server for Delinea Secret Server on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-delinea-secret-server/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-delinea-secret-server/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-delinea-secret-server",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-delinea-secret-server%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-delinea-secret-server%2FcreateUiDefinition.json",
+   "option": "delinea-secret-server",
+   "family": "csl",
+   "rule": "abstract-dcr-delinea-secret-server",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'delinea' and tolower(product) == 'secret server')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'delinea' and tolower(product) == 'secret server')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-dragos",
+   "group": "vendor",
+   "label": "Dragos Platform",
+   "what": "Creates the Data Collection Rule abstract-dcr-dragos for Dragos Platform on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-dragos/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-dragos/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-dragos",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-dragos%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-dragos%2FcreateUiDefinition.json",
+   "option": "dragos",
+   "family": "csl",
+   "rule": "abstract-dcr-dragos",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-illumio",
+   "group": "vendor",
+   "label": "Illumio Core",
+   "what": "Creates the Data Collection Rule abstract-dcr-illumio for Illumio Core on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-illumio/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-illumio/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-illumio",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-illumio%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-illumio%2FcreateUiDefinition.json",
+   "option": "illumio",
+   "family": "csl",
+   "rule": "abstract-dcr-illumio",
+   "tables": [
+    "CommonSecurityLog"
+   ],
+   "createsTables": [],
+   "flows": [
+    {
+     "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
    "id": "vendor-syslog-appliances",
    "group": "vendor",
    "label": "Syslog (ISC BIND, Sophos XG, Veeam)",
@@ -938,7 +1176,7 @@
    "id": "family-csl",
    "group": "family",
    "label": "Family rule csl: CEF and other CommonSecurityLog sources",
-   "what": "Creates the family rule abstract-dcr-csl for every vendor of the family: CEF sources, Cisco ASA, FortiGate and F5 ASM, Zscaler NSS web logs. Each goes into its own table. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "what": "Creates the family rule abstract-dcr-csl for every vendor of the family: CEF sources, Cisco ASA, FortiGate and F5 ASM, Zscaler NSS web logs, Akamai SIEM, Aruba ClearPass, Citrix NetScaler WAF, CyberArk Privilege Cloud, Delinea Secret Server, Dragos Platform, Illumio Core. Each goes into its own table. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "inputs": [
     "workspaceName",
@@ -955,7 +1193,14 @@
    "vendors": [
     "csl-cef",
     "csl-acs",
-    "zscaler-nss-web"
+    "zscaler-nss-web",
+    "akamai-siem",
+    "aruba-clearpass",
+    "netscaler",
+    "cyberark-privilege-cloud",
+    "delinea-secret-server",
+    "dragos",
+    "illumio"
    ],
    "tables": [
     "CommonSecurityLog"
@@ -975,7 +1220,11 @@
      "outputStream": "Microsoft-CommonSecurityLog"
     },
     {
-     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'cloud nss feed' and isnotempty(tostring(url.original)) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem') or (tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass') or (tolower(vendor) == 'citrix' and tolower(product) == 'netscaler') or (tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud') or (tolower(vendor) == 'delinea' and tolower(product) == 'secret server') or (tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform') or (tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'cloud nss feed' and isnotempty(tostring(url.original)) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend _v = tolower(vendor)\n| extend _acsVendor = case(_v == 'akamai', 'akamai', _v == 'aruba networks', 'aruba', _v == 'citrix', 'citrix', _v == 'cyberark', 'cyberark', _v == 'delinea', 'delinea', _v == 'dragos', 'dragos', _v == 'illumio', 'illumio', '')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend _action = tolower(tostring(action))\n| extend _dir = tolower(tostring(network.direction))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = case(_acsVendor == 'akamai', 'Akamai', _acsVendor == 'aruba', 'Aruba Networks', _acsVendor == 'citrix', 'Citrix', _acsVendor == 'cyberark', 'Cyber-Ark', _acsVendor == 'delinea', 'Delinea Software', _acsVendor == 'dragos', 'Dragos', 'Illumio'),\n    DeviceProduct = case(_acsVendor == 'akamai', 'akamai_siem', _acsVendor == 'aruba', 'ClearPass', _acsVendor == 'citrix', 'NetScaler', _acsVendor == 'cyberark', 'Vault', _acsVendor == 'delinea', 'Secret Server', _acsVendor == 'dragos', 'Platform', tostring(product)),\n    DeviceEventClassID = case(isnotempty(tostring(event.code)), tostring(event.code), tostring(event.id)),\n    Activity = case(isnotempty(message), message, tostring(action)),\n    LogSeverity = case(isnotempty(severity), severity, tostring(event.severity)),\n    Message = message,\n    DeviceAction = tostring(action),\n    SimplifiedDeviceAction = case(_action in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _action startswith 'reset', 'Deny', _action in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted', 'pass'), 'Allow', tostring(action)),\n    SourceIP = case(isnotempty(source_ipv4), source_ipv4, isnotempty(source_ipv6), source_ipv6, source_address),\n    SourcePort = toint(source_port),\n    DestinationIP = case(isnotempty(dest_ipv4), dest_ipv4, isnotempty(dest_ipv6), dest_ipv6, dest_address),\n    DestinationPort = toint(dest_port),\n    Protocol = tostring(network.transport),\n    ApplicationProtocol = tostring(network.protocol),\n    SourceUserName = user_name,\n    Computer = host_name,\n    DeviceName = host_name,\n    RequestURL = tostring(url.original),\n    SentBytes = tolong(network.egress_bytes),\n    ReceivedBytes = tolong(network.ingress_bytes),\n    CommunicationDirection = case(_dir in ('inbound', 'ingress'), '0', _dir in ('outbound', 'egress'), '1', ''),\n    Reason = tostring(event.reason),\n    CollectorHostName = 'Abstract'\n",
+     "outputStream": "Microsoft-CommonSecurityLog"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'cisco' and tolower(product) == 'asa') or (tolower(vendor) == 'fortinet' and tolower(product) == 'fortigate') or (tolower(vendor) == 'f5 networks' and tolower(product) == 'big-ip' and tolower(tostring(event.module)) == 'asm')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'cloud nss feed' and isnotempty(tostring(url.original)) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and ((tolower(vendor) == 'akamai' and tolower(product) == 'siem') or (tolower(vendor) == 'aruba networks' and tolower(product) == 'clearpass') or (tolower(vendor) == 'citrix' and tolower(product) == 'netscaler') or (tolower(vendor) == 'cyberark' and tolower(product) == 'cyberark cloud') or (tolower(vendor) == 'delinea' and tolower(product) == 'secret server') or (tolower(vendor) == 'dragos' and tolower(product) == 'dragos platform') or (tolower(vendor) == 'illumio' and tolower(product) == 'policy compute engine')) and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
      "outputStream": "Custom-AbstractEventLogs_CL"
     }
    ]
@@ -1951,6 +2200,114 @@
    "option": "tailscale",
    "solutions": [
     "Tailscale (CCF)"
+   ]
+  },
+  {
+   "id": "hub-akamai-siem",
+   "group": "hub",
+   "label": "Content hub solutions for Akamai SIEM",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Akamai SIEM data. They are Akamai Security Events. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-akamai-siem/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-akamai-siem/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-akamai-siem",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-akamai-siem%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-akamai-siem%2FcreateUiDefinition.json",
+   "option": "akamai-siem",
+   "solutions": [
+    "Akamai Security Events"
+   ]
+  },
+  {
+   "id": "hub-aruba-clearpass",
+   "group": "hub",
+   "label": "Content hub solutions for Aruba ClearPass",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Aruba ClearPass data. They are Aruba ClearPass. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-aruba-clearpass/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-aruba-clearpass/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-aruba-clearpass",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-aruba-clearpass%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-aruba-clearpass%2FcreateUiDefinition.json",
+   "option": "aruba-clearpass",
+   "solutions": [
+    "Aruba ClearPass"
+   ]
+  },
+  {
+   "id": "hub-netscaler",
+   "group": "hub",
+   "label": "Content hub solutions for Citrix NetScaler WAF",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Citrix NetScaler WAF data. They are Citrix Web App Firewall. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-netscaler/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-netscaler/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-netscaler",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-netscaler%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-netscaler%2FcreateUiDefinition.json",
+   "option": "netscaler",
+   "solutions": [
+    "Citrix Web App Firewall"
+   ]
+  },
+  {
+   "id": "hub-delinea-secret-server",
+   "group": "hub",
+   "label": "Content hub solutions for Delinea Secret Server",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Delinea Secret Server data. They are Delinea Secret Server. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-delinea-secret-server/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-delinea-secret-server/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-delinea-secret-server",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-delinea-secret-server%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-delinea-secret-server%2FcreateUiDefinition.json",
+   "option": "delinea-secret-server",
+   "solutions": [
+    "Delinea Secret Server"
+   ]
+  },
+  {
+   "id": "hub-dragos",
+   "group": "hub",
+   "label": "Content hub solutions for Dragos Platform",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Dragos Platform data. They are Dragos. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-dragos/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-dragos/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-dragos",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-dragos%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-dragos%2FcreateUiDefinition.json",
+   "option": "dragos",
+   "solutions": [
+    "Dragos"
+   ]
+  },
+  {
+   "id": "hub-illumio",
+   "group": "hub",
+   "label": "Content hub solutions for Illumio Core",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Illumio Core data. They are Illumio Core. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-illumio/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-illumio/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-illumio",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-illumio%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-illumio%2FcreateUiDefinition.json",
+   "option": "illumio",
+   "solutions": [
+    "Illumio Core"
    ]
   },
   {
