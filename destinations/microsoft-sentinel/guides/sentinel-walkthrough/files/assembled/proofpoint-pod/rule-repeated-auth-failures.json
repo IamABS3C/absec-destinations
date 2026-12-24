@@ -1,0 +1,65 @@
+{
+  "kind": "Scheduled",
+  "properties": {
+    "displayName": "Abstract Security - Repeated auth failures followed by success",
+    "enabled": false,
+    "severity": "High",
+    "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+    "query": "// Abstract Security - Repeated auth failures followed by success.\n// Reads the tables directly and calls no workspace function.\n// Authentication events are in ASimAuthenticationEventLogs when the ASIM dataflows are on, and in the\n// Abstract table otherwise (or in both, when the one-copy option is off); one row per Abstract event id.\n// Sign-ins that a route stores in Syslog are read from the rows Abstract wrote there (CollectorHostName 'Abstract'), whichever\n// route wrote them, so a store-once deployment that moves them out of the Abstract table still counts them:\n//  - Cisco ISE: ISE's own category, CISE_Passed_Authentications (success) or CISE_Failed_Attempts (failure), from the first\n//    part of each message (part 0), read from ProcessName or from the start of SyslogMessage. The account is User-Name (or\n//    UserName). The source is the client: Remote-Address, else the guest portal's IpAddress, else an IPv4\n//    Calling-Station-ID, else the network device that asked (Device IP Address), the field Microsoft's ASIM parser for\n//    Cisco ISE maps first. A part with no account or no source is not a sign-in the rule can pair, and is left out.\n//  - OpenSSH (sshd): \"Accepted <method> for <user> from <address>\" and \"Failed <method> for [invalid user] <user> from\n//    <address>\", the formats Microsoft's ASIM parser for sshd reads.\n// When the deployment stores a vendor's events only in that vendor's table (excludeNativeVendorsFromAsim), that table is read too,\n// and so are the sign-ins a vendor family's own rule writes: the FDR route's ASim rows (no AbstractEventId), AWS console\n// sign-ins the aws-cloudtrail route writes (ConsoleLogin, its result in responseElements.ConsoleLogin, the account its IAM\n// user name or else its ARN, the source sourceIPAddress), SecurityEvent logons (4624 success, 4625 failure) with\n// SourceSystem 'Abstract', and Okta sign-ins.\nlet lookback = 1h;\nlet _nv = dynamic([\"proofpoint-pod-message\",\"proofpoint-pod-maillog\"]);\nlet auth = union isfuzzy=true\n    (AbstractEventLogs_CL\n        | where TimeGenerated > ago(lookback)\n        | extend _category = tolower(tostring(event.category)), _outcome = tolower(tostring(event.outcome))\n        | where _category has \"authentication\" or _category has \"session\" or tolower(action) has_any (\"login\", \"logon\", \"auth\")\n        | project TimeGenerated, AbstractEventId = acs_id, SrcIpAddr = coalesce(source_ipv4, source_ipv6, source_address),\n            ActorUsername = coalesce(user_name, user_id), EventProduct = product,\n            EventResult = case(_outcome in (\"success\", \"succeeded\", \"allowed\", \"allow\"), \"Success\",\n                               _outcome in (\"failure\", \"failed\", \"fail\", \"denied\", \"blocked\", \"deny\"), \"Failure\", \"NA\"),\n            SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (ASimAuthenticationEventLogs\n        | where TimeGenerated > ago(lookback)\n        | where isnotnull(AdditionalFields.AbstractEventId) or (set_has_element(_nv, 'crowdstrike-fdr-auth') and EventProduct == \"Falcon Data Replicator\")\n        | project TimeGenerated, AbstractEventId = coalesce(tostring(AdditionalFields.AbstractEventId), tostring(column_ifexists(\"EventOriginalUid\", \"\"))), SrcIpAddr,\n            ActorUsername = TargetUsername, EventProduct, EventResult, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (Syslog\n        | where TimeGenerated > ago(lookback)\n        | where CollectorHostName == \"Abstract\"\n        | extend _line = iff(ProcessName startswith \"CISE_\" or ProcessName == \"sshd\", strcat(ProcessName, \" \", SyslogMessage), SyslogMessage)\n        | extend _ise = extract(@\"^(CISE_Passed_Authentications|CISE_Failed_Attempts)\\s+(\\d+)\\s+\\d+\\s+0\\s\", 1, _line),\n            _iseId = extract(@\"^CISE_\\w+\\s+(\\d+)\\s\", 1, _line),\n            _ssh = extract(@\"^sshd(?:\\[\\d+\\])?:?\\s+(Accepted|Failed)\\s\", 1, _line)\n        | where isnotempty(_ise) or isnotempty(_ssh)\n        | extend SrcIpAddr = iff(isnotempty(_ise),\n                coalesce(extract(@\",\\s*Remote-Address=([^,\\s]+)\", 1, _line), extract(@\",\\s*IpAddress=([^,\\s]+)\", 1, _line),\n                    extract(@\",\\s*Calling-Station-ID=(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})(?:,|$)\", 1, _line),\n                    extract(@\",\\s*Device IP Address=([^,\\s]+)\", 1, _line)),\n                extract(@\"\\sfrom\\s+(\\S+)\\s+port\\s\", 1, _line)),\n            ActorUsername = iff(isnotempty(_ise),\n                coalesce(extract(@\",\\s*User-Name=([^,]+)\", 1, _line), extract(@\",\\s*UserName=([^,]+)\", 1, _line)),\n                extract(@\"\\s(?:Accepted|Failed)\\s+\\S+\\s+for\\s+(?:invalid user\\s+)?(\\S+)\\s+from\\s\", 1, _line))\n        | where isnotempty(SrcIpAddr) and isnotempty(ActorUsername)\n        | project TimeGenerated, AbstractEventId = iff(isnotempty(_ise), strcat(\"cisco-ise:\", Computer, \":\", _iseId), \"\"), SrcIpAddr,\n            ActorUsername, EventProduct = iff(isnotempty(_ise), \"Cisco ISE\", \"OpenSSH\"),\n            EventResult = iff(_ise == \"CISE_Passed_Authentications\" or _ssh == \"Accepted\", \"Success\", \"Failure\"),\n            SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (AWSCloudTrail\n        | where set_has_element(_nv, 'aws-cloudtrail')\n        | where TimeGenerated > ago(lookback)\n        | where EventName == \"ConsoleLogin\"\n        | extend _login = tostring(parse_json(ResponseElements).ConsoleLogin)\n        | where _login in (\"Success\", \"Failure\")\n        | project TimeGenerated, AbstractEventId = tostring(AwsEventId), SrcIpAddr = SourceIpAddress,\n            ActorUsername = coalesce(UserIdentityUserName, UserIdentityArn), EventProduct = \"AWS console\", EventResult = _login,\n            SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (SecurityEvent\n        | where set_has_element(_nv, 'windows-securityevent')\n        | where TimeGenerated > ago(lookback)\n        | where SourceSystem == \"Abstract\" and EventID in (4624, 4625)\n        | project TimeGenerated, AbstractEventId = EventOriginId, SrcIpAddr = IpAddress, ActorUsername = TargetUserName, EventProduct = \"Windows\",\n            EventResult = iff(EventID == 4625, \"Failure\", \"Success\"), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))),\n    (OktaV2_CL\n        | where set_has_element(_nv, 'okta')\n        | where TimeGenerated > ago(lookback)\n        | where EventOriginalType has_any (\"user.session.start\", \"user.authentication\")\n        | project TimeGenerated, AbstractEventId = EventOriginalUid, SrcIpAddr, ActorUsername, EventProduct = \"Okta\", EventResult, SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")))\n    | extend _key = iff(isempty(AbstractEventId), strcat(tostring(TimeGenerated), SrcIpAddr, ActorUsername, EventResult), AbstractEventId)\n    | summarize arg_max(TimeGenerated, *) by _key;\nlet failures = auth\n    | where EventResult == \"Failure\"\n    | summarize Failures = count(), FailUsers = make_set(ActorUsername, 25) by SrcIpAddr, bin(TimeGenerated, 10m)\n    | where Failures >= 10;\nlet successes = auth\n    | where EventResult == \"Success\"\n    | project SuccessTime = TimeGenerated, SrcIpAddr, ActorUsername, AbstractInsightId = AbstractEventId, EventProduct, SentinelScope_CF;\nfailures\n| join kind=inner successes on SrcIpAddr\n| where SuccessTime between (TimeGenerated .. (TimeGenerated + 10m))\n| where set_has_element(FailUsers, ActorUsername)\n| project SuccessTime, SrcIpAddr, ActorUsername, Failures, EventProduct, AbstractInsightId, SentinelScope_CF\n| sort by Failures desc\n",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT1H",
+    "suppressionEnabled": false,
+    "tactics": [
+      "CredentialAccess"
+    ],
+    "techniques": [
+      "T1110"
+    ],
+    "incidentConfiguration": {
+      "createIncident": true,
+      "groupingConfiguration": {
+        "enabled": true,
+        "reopenClosedIncident": false,
+        "lookbackDuration": "PT5H",
+        "matchingMethod": "Selected",
+        "groupByEntities": [
+          "IP",
+          "Account"
+        ],
+        "groupByAlertDetails": [],
+        "groupByCustomDetails": []
+      }
+    },
+    "eventGroupingSettings": {
+      "aggregationKind": "AlertPerResult"
+    },
+    "customDetails": {
+      "AbstractInsightId": "AbstractInsightId",
+      "FailureCount": "Failures",
+      "SrcIpAddr": "SrcIpAddr"
+    },
+    "entityMappings": [
+      {
+        "entityType": "IP",
+        "fieldMappings": [
+          {
+            "identifier": "Address",
+            "columnName": "SrcIpAddr"
+          }
+        ]
+      },
+      {
+        "entityType": "Account",
+        "fieldMappings": [
+          {
+            "identifier": "Name",
+            "columnName": "ActorUsername"
+          }
+        ]
+      }
+    ]
+  }
+}
