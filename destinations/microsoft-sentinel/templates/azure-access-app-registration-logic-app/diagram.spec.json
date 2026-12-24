@@ -1,0 +1,165 @@
+{
+ "frame": {
+  "title": "A Logic App creates one Abstract app registration per subscription",
+  "subtitle": "One pre-consented identity runs it when a subscription appears, and secrets go to your Key Vault",
+  "cloud_label": "Your resource group",
+  "height": 680,
+  "abstract_y": 200,
+  "no_data_path": true
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "App registrations, by Logic App",
+   "nodes": [
+    {
+     "id": "topic",
+     "label": "Subscription events",
+     "sublabel": "Event Grid system topic\noptional, off by default",
+     "icon": "azure:integration/Event_Grid_Topics",
+     "x": 60,
+     "y": 100,
+     "builds": [
+      "Microsoft.EventGrid/systemTopics@"
+     ]
+    },
+    {
+     "id": "ident",
+     "label": "Managed identity",
+     "sublabel": "user-assigned, consented\nfor Microsoft Graph",
+     "icon": "azure:identity/Managed_Identities",
+     "x": 60,
+     "y": 330,
+     "existing": true
+    },
+    {
+     "id": "wf",
+     "label": "Onboarding Logic App",
+     "sublabel": "abstract-appreg-onboarder",
+     "icon": "azure:iot/Logic_Apps",
+     "x": 330,
+     "y": 200,
+     "builds": [
+      "Microsoft.Logic/workflows@"
+     ]
+    },
+    {
+     "id": "app",
+     "label": "App registration",
+     "sublabel": "one per subscription, named\nfor its id, made at run time",
+     "icon": "azure:identity/App_Registrations",
+     "x": 600,
+     "y": 200,
+     "builds": [
+      "Abstract-"
+     ]
+    },
+    {
+     "id": "kv",
+     "label": "Key Vault",
+     "sublabel": "holds each client secret",
+     "icon": "azure:security/Key_Vaults",
+     "x": 870,
+     "y": 90,
+     "existing": true
+    },
+    {
+     "id": "rbac",
+     "label": "Subscription roles",
+     "sublabel": "Reader and Event Hubs\nData Receiver",
+     "icon": "azure:security/Keys",
+     "x": 870,
+     "y": 330,
+     "builds": [
+      "Microsoft.Authorization/roleAssignments"
+     ]
+    },
+    {
+     "id": "renew",
+     "label": "Renewal Logic App",
+     "sublabel": "daily, renews secrets\nnearing expiry (optional)",
+     "icon": "azure:iot/Logic_Apps",
+     "x": 330,
+     "y": 500,
+     "builds": [
+      "Microsoft.Logic/workflows@"
+     ]
+    },
+    {
+     "id": "alert",
+     "label": "Failure alert",
+     "sublabel": "action group to a webhook\n(optional)",
+     "icon": "azure:management_governance/Alerts",
+     "x": 60,
+     "y": 500,
+     "builds": [
+      "Microsoft.Insights/actionGroups@"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "topic",
+     "to": "wf",
+     "label": "subscription created",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.3
+     ],
+     "label_x": -0.3
+    },
+    {
+     "from": "ident",
+     "to": "wf",
+     "label": "runs as",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.7
+     ],
+     "label_x": -0.3
+    },
+    {
+     "from": "wf",
+     "to": "app",
+     "label": "creates",
+     "label_x": -0.1
+    },
+    {
+     "from": "app",
+     "to": "kv",
+     "label": "client secret",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.5
+     ]
+    },
+    {
+     "from": "app",
+     "to": "rbac",
+     "label": "roles on that subscription",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.5
+     ],
+     "label_x": 0.3
+    }
+   ]
+  }
+ ]
+}

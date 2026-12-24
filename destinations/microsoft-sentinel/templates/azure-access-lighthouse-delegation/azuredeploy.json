@@ -1,0 +1,145 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.47.16.16243",
+      "templateHash": "13419325263823904455"
+    }
+  },
+  "parameters": {
+    "managingTenantId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "Tenant ID of the managing tenant: your own organization's central operations tenant. It is never an Abstract tenant: Abstract does not use this delegation. It must differ from this subscription's own tenant."
+      }
+    },
+    "offerName": {
+      "type": "string",
+      "defaultValue": "Central log onboarding",
+      "maxLength": 64,
+      "metadata": {
+        "description": "Name shown for this delegation in both tenants (Service providers and My customers pages)."
+      }
+    },
+    "offerDescription": {
+      "type": "string",
+      "defaultValue": "Lets the central operations tenant assign and remediate the policies that stream this subscription's logs to its Event Hubs.",
+      "metadata": {
+        "description": "Description shown with the delegation."
+      }
+    },
+    "operatorsPrincipalId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "Object ID of a security group (recommended) or service principal in the MANAGING tenant that operates the log onboarding."
+      }
+    },
+    "operatorsDisplayName": {
+      "type": "string",
+      "defaultValue": "Log onboarding operators",
+      "metadata": {
+        "description": "Display name for operatorsPrincipalId, shown on the delegation."
+      }
+    },
+    "allowManagingTenantToRemove": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Give the operators group the Managed Services Registration assignment Delete Role so the managing tenant can remove this delegation itself. Without it only this tenant can remove it."
+      }
+    },
+    "remediationPrincipalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object ID of a principal in the MANAGING tenant that may assign roles to the policy assignments' managed identities in this tenant (User Access Administrator, limited by Lighthouse to delegatedRoleDefinitionIds). Leave empty to grant those roles locally instead."
+      }
+    },
+    "remediationDisplayName": {
+      "type": "string",
+      "defaultValue": "Log onboarding remediation",
+      "metadata": {
+        "description": "Display name for remediationPrincipalId."
+      }
+    },
+    "delegatedRoleDefinitionIds": {
+      "type": "array",
+      "defaultValue": [
+        "749f88d5-cbae-40b8-bcfc-e573ddc772fa"
+      ],
+      "metadata": {
+        "description": "Built-in role IDs remediationPrincipalId may assign to managed identities in this tenant. The default, Monitoring Contributor, is what the Activity Log policy needs. Add Contributor (b24988ac-6180-42a0-ab88-20f7382dd24c) for the Defender for Cloud export policy. User Access Administrator and Owner are refused by Lighthouse."
+      }
+    }
+  },
+  "variables": {
+    "copy": [
+      {
+        "name": "operatorAuthorizations",
+        "count": "[length(concat(createArray(variables('roles').reader, variables('roles').monitoringContributor, variables('roles').resourcePolicyContributor), if(parameters('allowManagingTenantToRemove'), createArray(variables('roles').registrationAssignmentDelete), createArray())))]",
+        "input": {
+          "principalId": "[parameters('operatorsPrincipalId')]",
+          "principalIdDisplayName": "[parameters('operatorsDisplayName')]",
+          "roleDefinitionId": "[concat(createArray(variables('roles').reader, variables('roles').monitoringContributor, variables('roles').resourcePolicyContributor), if(parameters('allowManagingTenantToRemove'), createArray(variables('roles').registrationAssignmentDelete), createArray()))[copyIndex('operatorAuthorizations')]]"
+        }
+      }
+    ],
+    "roles": {
+      "reader": "acdd72a7-3385-48ef-bd42-f606fba81ae7",
+      "monitoringContributor": "749f88d5-cbae-40b8-bcfc-e573ddc772fa",
+      "resourcePolicyContributor": "36243c78-bf99-498c-9df9-86d9f8d28608",
+      "registrationAssignmentDelete": "91c1777a-f3dc-4fae-b103-61d183457e46",
+      "userAccessAdministrator": "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9"
+    },
+    "remediationAuthorizations": "[if(empty(parameters('remediationPrincipalId')), createArray(), createArray(createObject('principalId', parameters('remediationPrincipalId'), 'principalIdDisplayName', parameters('remediationDisplayName'), 'roleDefinitionId', variables('roles').userAccessAdministrator, 'delegatedRoleDefinitionIds', parameters('delegatedRoleDefinitionIds'))))]",
+    "definitionName": "[guid(parameters('managingTenantId'), parameters('offerName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.ManagedServices/registrationDefinitions",
+      "apiVersion": "2022-10-01",
+      "name": "[variables('definitionName')]",
+      "properties": {
+        "registrationDefinitionName": "[parameters('offerName')]",
+        "description": "[parameters('offerDescription')]",
+        "managedByTenantId": "[parameters('managingTenantId')]",
+        "authorizations": "[concat(variables('operatorAuthorizations'), variables('remediationAuthorizations'))]"
+      }
+    },
+    {
+      "type": "Microsoft.ManagedServices/registrationAssignments",
+      "apiVersion": "2022-10-01",
+      "name": "[guid(subscription().id, variables('definitionName'))]",
+      "properties": {
+        "registrationDefinitionId": "[subscriptionResourceId('Microsoft.ManagedServices/registrationDefinitions', variables('definitionName'))]"
+      },
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.ManagedServices/registrationDefinitions', variables('definitionName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "registrationDefinitionId": {
+      "type": "string",
+      "value": "[subscriptionResourceId('Microsoft.ManagedServices/registrationDefinitions', variables('definitionName'))]"
+    },
+    "registrationAssignmentId": {
+      "type": "string",
+      "value": "[subscriptionResourceId('Microsoft.ManagedServices/registrationAssignments', guid(subscription().id, variables('definitionName')))]"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "value": "[subscription().subscriptionId]"
+    },
+    "managingTenantId": {
+      "type": "string",
+      "value": "[parameters('managingTenantId')]"
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+ "frame": {
+  "title": "Entra ID sign-in and audit logs reach Abstract",
+  "subtitle": "One tenant-level diagnostic setting streams the identity logs to the Event Hub you already deployed",
+  "cloud_label": "Your Azure tenant",
+  "height": 540,
+  "abstract_y": 161,
+  "abstract_sublabel": "reads the consumer group\nparses to ACS",
+  "integration_y": 367
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "Entra ID logs, tenant",
+   "nodes": [
+    {
+     "id": "entra",
+     "label": "Entra ID logs",
+     "sublabel": "sign-ins, audit and the\ncategories you choose",
+     "icon": "azure:identity/Azure_Active_Directory",
+     "x": 60,
+     "y": 170,
+     "existing": true
+    },
+    {
+     "id": "setting",
+     "label": "Tenant diagnostic setting",
+     "sublabel": "abstract-entra-logstream\n(microsoft.aadiam)",
+     "icon": "azure:management_governance/Diagnostics_Settings",
+     "x": 330,
+     "y": 170,
+     "builds": [
+      "microsoft.aadiam/diagnosticSettings@"
+     ]
+    },
+    {
+     "id": "hub",
+     "label": "Event hub",
+     "sublabel": "abs-prod-entra\n(foundation template)",
+     "icon": "azure:iot/Event_Hubs",
+     "x": 600,
+     "y": 170,
+     "existing": true
+    },
+    {
+     "id": "listen",
+     "label": "Listen access",
+     "sublabel": "SAS listen rule or role\n(foundation template)",
+     "icon": "azure:security/Keys",
+     "x": 870,
+     "y": 360,
+     "existing": true
+    }
+   ],
+   "edges": [
+    {
+     "from": "entra",
+     "to": "setting",
+     "label": "identity logs"
+    },
+    {
+     "from": "setting",
+     "to": "hub",
+     "label": "streams to the hub",
+     "label_x": -0.1
+    },
+    {
+     "from": "hub",
+     "to": "abstract",
+     "label": "consume",
+     "label_x": -0.2
+    },
+    {
+     "from": "abs-integration",
+     "to": "listen",
+     "label": "authenticates with",
+     "tone": "amber",
+     "dashed": true,
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0.2
+    }
+   ]
+  }
+ ]
+}

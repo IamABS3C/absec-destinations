@@ -1,0 +1,185 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json#",
+  "view": {
+    "kind": "Form",
+    "properties": {
+      "title": "Central operations access: one subscription, by Lighthouse",
+      "steps": [
+        {
+          "name": "basics",
+          "label": "Basics",
+          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-access-lighthouse-delegation/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Central operations access: one subscription, by Lighthouse**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. For organizations with more than one Microsoft Entra tenant. Delegates one subscription to your central operations tenant with Azure Lighthouse, so that tenant's team can assign the log-streaming policies, grant their remediation identities, and run remediation tasks without guest accounts. Abstract does not use this delegation; it reads each Event Hub with its own Listen rule or app registration.\n\nDeploy this **signed in to the tenant that owns the subscription**, as an Owner of it. It grants a group in your central operations tenant the built-in roles it needs to assign and remediate the log-streaming policies here. Nothing else in the subscription changes.",
+          "elements": [
+            {
+              "name": "providerInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "icon": "Info",
+                "text": "Before you start: register the Microsoft.ManagedServices resource provider on this subscription (Subscriptions, Resource providers, or az provider register --namespace Microsoft.ManagedServices --wait). The managing tenant is your own organization's operations tenant, a different tenant from this one, and never an Abstract tenant.",
+                "uri": "https://learn.microsoft.com/azure/lighthouse/how-to/onboard-customer"
+              }
+            },
+            {
+              "name": "resourceScope",
+              "type": "Microsoft.Common.ResourceScope",
+              "subscription": {
+                "resourceProviders": [
+                  "Microsoft.ManagedServices"
+                ]
+              },
+              "location": {
+                "label": "Deployment metadata region",
+                "toolTip": "Where the deployment record is stored. The delegation itself is not regional."
+              },
+              "instanceDetailsLabel": "Subscription to delegate"
+            },
+            {
+              "name": "abstractSupport",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "icon": "None",
+                "text": "Questions or help with this deployment: email support@abstract.security or use the contact page at https://www.abstract.security/contact-us.",
+                "uri": "https://www.abstract.security/contact-us"
+              }
+            }
+          ]
+        },
+        {
+          "name": "managing",
+          "label": "Managing tenant",
+          "description": "Who receives access, and which roles.",
+          "elements": [
+            {
+              "name": "managingTenantId",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Managing tenant ID",
+              "toolTip": "Tenant ID of your own organization's central operations tenant, never an Abstract tenant: Abstract does not use this delegation. Find it with az account show --query tenantId -o tsv while signed in there.",
+              "constraints": {
+                "required": true,
+                "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "validationMessage": "A tenant ID (GUID)."
+              },
+              "visible": true
+            },
+            {
+              "name": "offerName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Delegation name",
+              "defaultValue": "Central log onboarding",
+              "toolTip": "Shown on the Service providers page in this tenant and the My customers page in the managing tenant.",
+              "constraints": {
+                "required": true,
+                "regex": "^.{1,64}$",
+                "validationMessage": "1-64 characters."
+              },
+              "visible": true
+            },
+            {
+              "name": "operatorsPrincipalId",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Operators group object ID",
+              "toolTip": "Object ID of a security group in the managing tenant. It receives Reader, Monitoring Contributor and Resource Policy Contributor on this subscription. Use a group, not a person, so membership changes need no redeploy.",
+              "constraints": {
+                "required": true,
+                "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "validationMessage": "An object ID (GUID)."
+              },
+              "visible": true
+            },
+            {
+              "name": "operatorsDisplayName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Operators group display name",
+              "defaultValue": "Log onboarding operators",
+              "visible": true
+            },
+            {
+              "name": "allowManagingTenantToRemove",
+              "type": "Microsoft.Common.CheckBox",
+              "label": "Let the managing tenant remove this delegation",
+              "defaultValue": true,
+              "toolTip": "Adds the Managed Services Registration assignment Delete Role for the operators group. Without it only this tenant can remove the delegation."
+            },
+            {
+              "name": "roleNote",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "icon": "Info",
+                "text": "Azure Lighthouse accepts built-in roles only, never Owner, and never a role with DataActions, so Azure Event Hubs Data Owner cannot be delegated. Grant Event Hub rights in the tenant that owns the hub.",
+                "uri": "https://learn.microsoft.com/azure/lighthouse/concepts/tenants-users-roles"
+              }
+            }
+          ]
+        },
+        {
+          "name": "remediation",
+          "label": "Remediation",
+          "description": "Optional: let the managing tenant grant roles to the policy remediation identities in this tenant.",
+          "elements": [
+            {
+              "name": "remediationPrincipalId",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Remediation principal object ID (optional)",
+              "toolTip": "A group or service principal in the managing tenant. It receives User Access Administrator, which Lighthouse limits to assigning the roles below to managed identities in this tenant. Leave empty to grant those roles locally instead.",
+              "constraints": {
+                "required": false,
+                "regex": "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "validationMessage": "Empty, or an object ID (GUID)."
+              },
+              "visible": true
+            },
+            {
+              "name": "remediationDisplayName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Remediation principal display name",
+              "defaultValue": "Log onboarding remediation",
+              "visible": true
+            },
+            {
+              "name": "delegatedRoleDefinitionIds",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Roles it may assign to remediation identities",
+              "multiselect": true,
+              "defaultValue": [
+                "749f88d5-cbae-40b8-bcfc-e573ddc772fa"
+              ],
+              "toolTip": "Monitoring Contributor is what the Activity Log policy needs. Contributor is what the Defender for Cloud export policy needs.",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Monitoring Contributor (Activity Log policy)",
+                    "value": "749f88d5-cbae-40b8-bcfc-e573ddc772fa"
+                  },
+                  {
+                    "label": "Contributor (Defender for Cloud export policy)",
+                    "value": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+                  }
+                ]
+              },
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "kind": "Subscription",
+      "subscriptionId": "[steps('basics').resourceScope.subscription.subscriptionId]",
+      "location": "[steps('basics').resourceScope.location.name]",
+      "parameters": {
+        "managingTenantId": "[steps('managing').managingTenantId]",
+        "offerName": "[steps('managing').offerName]",
+        "operatorsPrincipalId": "[steps('managing').operatorsPrincipalId]",
+        "operatorsDisplayName": "[steps('managing').operatorsDisplayName]",
+        "allowManagingTenantToRemove": "[steps('managing').allowManagingTenantToRemove]",
+        "remediationPrincipalId": "[steps('remediation').remediationPrincipalId]",
+        "remediationDisplayName": "[steps('remediation').remediationDisplayName]",
+        "delegatedRoleDefinitionIds": "[steps('remediation').delegatedRoleDefinitionIds]"
+      }
+    }
+  }
+}

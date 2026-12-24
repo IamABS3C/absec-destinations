@@ -1,0 +1,116 @@
+{
+ "frame": {
+  "title": "Alerts tell you when the Event Hub feed stalls",
+  "subtitle": "Alert rules watch the namespace for a stalled consumer, a stopped producer and capacity errors",
+  "cloud_label": "Your resource group",
+  "height": 560,
+  "abstract_y": 200,
+  "no_data_path": true
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "Pipeline health alerts",
+   "nodes": [
+    {
+     "id": "ns",
+     "label": "Event Hubs namespace",
+     "sublabel": "the one Abstract reads\n(foundation template)",
+     "icon": "azure:iot/Event_Hubs",
+     "x": 60,
+     "y": 200,
+     "existing": true
+    },
+    {
+     "id": "q",
+     "label": "Consumer-stalled rule",
+     "sublabel": "outgoing traffic collapses\nwhile incoming continues",
+     "icon": "azure:management_governance/Alerts",
+     "x": 330,
+     "y": 90,
+     "builds": [
+      "Microsoft.Insights/scheduledQueryRules@"
+     ]
+    },
+    {
+     "id": "m",
+     "label": "Four metric alerts",
+     "sublabel": "ingestion stopped, throttled,\nuser errors, quota exceeded",
+     "icon": "azure:management_governance/Alerts",
+     "x": 330,
+     "y": 330,
+     "builds": [
+      "Microsoft.Insights/metricAlerts@"
+     ]
+    },
+    {
+     "id": "ag",
+     "label": "Action group",
+     "sublabel": "your notifications, if you\npass one (optional)",
+     "icon": "azure:management_governance/Monitor",
+     "x": 600,
+     "y": 200,
+     "existing": true
+    }
+   ],
+   "edges": [
+    {
+     "from": "ns",
+     "to": "q",
+     "label": "watches",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.5
+     ],
+     "label_x": 0.6
+    },
+    {
+     "from": "ns",
+     "to": "m",
+     "label": "watches",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.5
+     ],
+     "label_x": 0.6
+    },
+    {
+     "from": "q",
+     "to": "ag",
+     "label": "notifies",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.3
+     ],
+     "label_x": -0.3
+    },
+    {
+     "from": "m",
+     "to": "ag",
+     "label": "notifies",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0,
+      0.7
+     ],
+     "label_x": -0.3
+    }
+   ]
+  }
+ ]
+}

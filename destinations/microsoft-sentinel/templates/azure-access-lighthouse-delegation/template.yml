@@ -1,0 +1,125 @@
+id: azure-access-lighthouse-delegation
+title: 'Central operations access: one subscription, by Lighthouse'
+cloud: azure
+role: access
+scope: subscription
+summary: For organizations with more than one Microsoft Entra tenant. Delegates one subscription to your own central
+  operations tenant (never an Abstract tenant) with Azure Lighthouse, so that tenant's team can assign the log-streaming policies, grant
+  their remediation identities, and run remediation tasks without guest accounts. Abstract does not use this
+  delegation; it reads each Event Hub with its own Listen rule or app registration.
+formats:
+- bicep
+- arm
+- portal-ui
+- script
+depends_on: []
+permissions:
+- role: Owner (or any role with Microsoft.Authorization/roleAssignments/write)
+  where: The subscription being delegated, in its own tenant
+  why: 'Deployer: Creating a Lighthouse registration assignment is a delegation of access, which Azure requires
+    an Owner-level right for.'
+- role: Microsoft.ManagedServices resource provider registered
+  where: The subscription being delegated
+  why: 'Deployer: Register it once with az provider register --namespace Microsoft.ManagedServices --wait (needs
+    the /register/action right, which Contributor and Owner hold).'
+- role: Reader, Monitoring Contributor and Resource Policy Contributor (built-in, delegated)
+  where: The delegated subscription, from the managing tenant
+  why: 'Operators group: Read resources, create and read diagnostic settings, create policy assignments and
+    remediation tasks at subscription scope. Lighthouse accepts only built-in roles without DataActions.'
+- role: Managed Services Registration assignment Delete Role (optional, delegated)
+  where: The delegated subscription, from the managing tenant
+  why: 'Operators group: Lets the managing tenant remove this delegation itself (allowManagingTenantToRemove).'
+- role: User Access Administrator limited to delegatedRoleDefinitionIds (optional, delegated)
+  where: The delegated subscription, from the managing tenant
+  why: 'Remediation principal: Assigns only the listed built-in roles, and only to managed identities in this
+    tenant, which is what a DeployIfNotExists assignment created from the managing tenant needs.'
+creates:
+- One Azure Lighthouse registration definition naming the managing tenant and the authorizations
+- One registration assignment that applies it to this subscription
+never_touches:
+- Any other subscription; delegate each one, or use the management-group policy route described in the design
+- Resources, diagnostic settings and policy assignments in the subscription; it only grants access to manage them
+- Microsoft Entra ID, users and groups in either tenant
+- Event Hubs and their keys; roles with DataActions, such as Azure Event Hubs Data Owner, cannot be delegated
+prerequisites:
+- The managing tenant ID, and the object ID of a security group (not an individual user) in that tenant
+- Microsoft.ManagedServices registered on the subscription
+- The managing tenant must be a different tenant from the subscription's own tenant
+- Decide whether the managing tenant may remove the delegation (allowManagingTenantToRemove); if not, only
+  this tenant can remove it
+parameters:
+- name: managingTenantId
+  type: string
+  required: true
+  description: Tenant ID of the managing tenant, your own organization's central operations tenant. It is never
+    an Abstract tenant; Abstract does not use this delegation. It must differ from this subscription's own tenant.
+  find_it: az account show --query tenantId -o tsv   # run while signed in to the managing tenant
+- name: offerName
+  type: string
+  required: false
+  description: Name shown for this delegation in both tenants (Service providers and My customers pages).
+  default: Central log onboarding
+- name: offerDescription
+  type: string
+  required: false
+  description: Description shown with the delegation.
+  default: Lets the central operations tenant assign and remediate the policies that stream this subscription's
+    logs to its Event Hubs.
+- name: operatorsPrincipalId
+  type: string
+  required: true
+  description: Object ID of a security group (recommended) or service principal in the managing tenant that operates
+    the log onboarding.
+  find_it: az ad group show --group "<group name>" --query id -o tsv   # in the managing tenant
+- name: operatorsDisplayName
+  type: string
+  required: false
+  description: Display name for operatorsPrincipalId, shown on the delegation.
+  default: Log onboarding operators
+- name: allowManagingTenantToRemove
+  type: bool
+  required: false
+  description: Give the operators group the Managed Services Registration assignment Delete Role so the managing
+    tenant can remove this delegation itself. Without it only this tenant can remove it.
+  default: true
+- name: remediationPrincipalId
+  type: string
+  required: false
+  description: Object ID of a principal in the managing tenant that may assign roles to the policy assignments'
+    managed identities in this tenant (User Access Administrator, limited by Lighthouse to delegatedRoleDefinitionIds).
+    Leave empty to grant those roles locally instead.
+  default: ''
+- name: remediationDisplayName
+  type: string
+  required: false
+  description: Display name for remediationPrincipalId.
+  default: Log onboarding remediation
+- name: delegatedRoleDefinitionIds
+  type: array
+  required: false
+  description: Built-in role IDs remediationPrincipalId may assign to managed identities in this tenant. The default,
+    Monitoring Contributor, is what the Activity Log policy needs. Add Contributor (b24988ac-6180-42a0-ab88-20f7382dd24c)
+    for the Defender for Cloud export policy. User Access Administrator and Owner are refused by Lighthouse.
+  default:
+  - 749f88d5-cbae-40b8-bcfc-e573ddc772fa
+outputs:
+- registrationDefinitionId
+- registrationAssignmentId
+- subscriptionId
+- managingTenantId
+verify:
+- check: The delegation exists in this tenant
+  command: az managedservices assignment list --include-definition true --query "[].{name:properties.registrationDefinition.properties.registrationDefinitionName,managedBy:properties.registrationDefinition.properties.managedByTenantId,state:properties.provisioningState}"
+    -o table
+  healthy: One row with the offer name, the managing tenant ID and state Succeeded.
+- check: The managing tenant sees the subscription
+  command: az account list --refresh --query "[?id=='<subscription-id>'].{name:name,tenant:tenantId,home:homeTenantId}"
+    -o table   # signed in to the managing tenant as a member of the operators group
+  healthy: The subscription is listed; tenantId is the managing tenant and homeTenantId is the subscription's
+    own tenant.
+cost: Azure Lighthouse has no charge.
+when_to_use: Your Azure estate spans more than one Microsoft Entra tenant and one central team operates log onboarding
+  for all of them.
+when_not_to_use: 'A single tenant: assign the management-group policy directly. Also not a way to give Abstract
+  access; Abstract reads each Event Hub with its own rule or app registration.'
+live_test: static

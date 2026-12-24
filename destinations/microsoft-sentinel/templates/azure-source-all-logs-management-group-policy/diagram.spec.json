@@ -1,0 +1,119 @@
+{
+ "frame": {
+  "title": "Azure logs from every subscription reach Abstract",
+  "subtitle": "Policy assigned once at the management group turns on log streaming everywhere, and keeps it on",
+  "cloud_label": "Your management group",
+  "height": 660,
+  "abstract_y": 291,
+  "abstract_sublabel": "reads the consumer group\nparses to ACS",
+  "integration_y": 497
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "All logs, management group policy",
+   "nodes": [
+    {
+     "id": "policy",
+     "label": "Azure Policy",
+     "sublabel": "definition and assignments, a managed\nidentity and remediation roles each",
+     "icon": "azure:management_governance/Policy",
+     "x": 60,
+     "y": 100,
+     "builds": [
+      "Microsoft.Authorization/policyDefinitions@",
+      "Microsoft.Authorization/policyAssignments@",
+      "Microsoft.Authorization/roleAssignments@"
+     ]
+    },
+    {
+     "id": "subs",
+     "label": "Subscriptions and resources",
+     "sublabel": "today's and every one added later",
+     "icon": "azure:general/Subscriptions",
+     "x": 60,
+     "y": 300,
+     "existing": true
+    },
+    {
+     "id": "diag",
+     "label": "Diagnostic settings",
+     "sublabel": "created by the policy where\nthey are missing",
+     "icon": "azure:management_governance/Diagnostics_Settings",
+     "x": 330,
+     "y": 300,
+     "builds": [
+      "Microsoft.Insights/diagnosticSettings"
+     ]
+    },
+    {
+     "id": "hub",
+     "label": "Event hubs",
+     "sublabel": "activity and per-region resource\nhubs (foundation template)",
+     "icon": "azure:iot/Event_Hubs",
+     "x": 600,
+     "y": 300,
+     "existing": true
+    },
+    {
+     "id": "listen",
+     "label": "Listen access",
+     "sublabel": "SAS listen rule or role\n(foundation template)",
+     "icon": "azure:security/Keys",
+     "x": 870,
+     "y": 490,
+     "existing": true
+    }
+   ],
+   "edges": [
+    {
+     "from": "subs",
+     "to": "diag",
+     "label": "logs"
+    },
+    {
+     "from": "policy",
+     "to": "diag",
+     "label": "deploys if missing",
+     "exit": [
+      1,
+      0.5
+     ],
+     "entry": [
+      0.5,
+      0
+     ],
+     "label_x": 0.3
+    },
+    {
+     "from": "diag",
+     "to": "hub",
+     "label": "streams to the hubs",
+     "label_x": -0.1
+    },
+    {
+     "from": "hub",
+     "to": "abstract",
+     "label": "consume",
+     "label_x": -0.2
+    },
+    {
+     "from": "abs-integration",
+     "to": "listen",
+     "label": "authenticates with",
+     "tone": "amber",
+     "dashed": true,
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ],
+     "label_x": 0.2
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,190 @@
+{
+ "frame": {
+  "title": "Every Azure log stream lands in one Event Hubs namespace",
+  "subtitle": "One hub per log source, a consumer group Abstract reads, and a checkpoint store for its offsets",
+  "cloud_label": "Your Azure subscription",
+  "height": 620,
+  "abstract_y": 140,
+  "abstract_sublabel": "reads the consumer group\nparses to ACS",
+  "integration_y": 447
+ },
+ "theme": "dark",
+ "pages": [
+  {
+   "name": "Event Hub source",
+   "groups": [
+    {
+     "id": "ns",
+     "label": "Event Hubs namespace",
+     "kind": "plain",
+     "color": "#2e9bf0",
+     "parent": "cloud",
+     "x": 330,
+     "y": 70,
+     "w": 520,
+     "h": 230
+    }
+   ],
+   "nodes": [
+    {
+     "id": "entra",
+     "label": "Entra ID logs",
+     "sublabel": "tenant diagnostic setting\n(its own template)",
+     "icon": "azure:identity/Azure_Active_Directory",
+     "x": 60,
+     "y": 80,
+     "existing": true
+    },
+    {
+     "id": "activity",
+     "label": "Activity Log",
+     "sublabel": "per subscription\n(its own template)",
+     "icon": "azure:management_governance/Activity_Log",
+     "x": 60,
+     "y": 260,
+     "existing": true
+    },
+    {
+     "id": "resource",
+     "label": "Resource logs",
+     "sublabel": "by Azure Policy\n(its own template)",
+     "icon": "azure:management_governance/Policy",
+     "x": 60,
+     "y": 440,
+     "existing": true
+    },
+    {
+     "id": "hubs",
+     "label": "Event hubs",
+     "sublabel": "one per log source",
+     "icon": "azure:iot/Event_Hubs",
+     "parent": "ns",
+     "x": 60,
+     "y": 90,
+     "builds": [
+      "Microsoft.EventHub/namespaces@",
+      "Microsoft.EventHub/namespaces/eventhubs@"
+     ]
+    },
+    {
+     "id": "cg",
+     "label": "Consumer group",
+     "sublabel": "abstract, on every hub",
+     "icon": "azure:iot/Event_Hubs",
+     "parent": "ns",
+     "x": 320,
+     "y": 90,
+     "builds": [
+      "Microsoft.EventHub/namespaces/eventhubs/consumergroups@"
+     ]
+    },
+    {
+     "id": "pe",
+     "label": "Private endpoints",
+     "sublabel": "optional",
+     "icon": "azure:networking/Private_Endpoint",
+     "x": 520,
+     "y": 440,
+     "builds": [
+      "Microsoft.Network/privateEndpoints@"
+     ]
+    },
+    {
+     "id": "listen",
+     "label": "Listen access",
+     "sublabel": "SAS listen rule\nor Data Receiver role",
+     "icon": "azure:security/Keys",
+     "x": 930,
+     "y": 440,
+     "builds": [
+      "Microsoft.EventHub/namespaces/authorizationRules@",
+      "Microsoft.Authorization/roleAssignments@"
+     ]
+    },
+    {
+     "id": "ckpt",
+     "label": "Checkpoint storage",
+     "sublabel": "private blob container",
+     "icon": "azure:storage/Storage_Accounts",
+     "x": 930,
+     "y": 230,
+     "builds": [
+      "Microsoft.Storage/storageAccounts@",
+      "Microsoft.Storage/storageAccounts/blobServices/containers@"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "entra",
+     "to": "hubs",
+     "label": "",
+     "entry": [
+      0,
+      0.25
+     ]
+    },
+    {
+     "from": "activity",
+     "to": "hubs",
+     "label": "",
+     "entry": [
+      0,
+      0.5
+     ]
+    },
+    {
+     "from": "resource",
+     "to": "hubs",
+     "label": "diagnostic settings",
+     "entry": [
+      0,
+      0.75
+     ],
+     "label_x": -0.6
+    },
+    {
+     "from": "hubs",
+     "to": "cg",
+     "label": ""
+    },
+    {
+     "from": "cg",
+     "to": "abstract",
+     "label": "consume (AMQP)",
+     "label_x": -0.2
+    },
+    {
+     "from": "abstract",
+     "to": "ckpt",
+     "label": "offsets",
+     "tone": "muted",
+     "dashed": true,
+     "exit": [
+      0,
+      0.9
+     ],
+     "entry": [
+      1,
+      0.5
+     ]
+    },
+    {
+     "from": "abs-integration",
+     "to": "listen",
+     "label": "authenticates with",
+     "tone": "amber",
+     "dashed": true,
+     "exit": [
+      0,
+      0.5
+     ],
+     "entry": [
+      1,
+      0.5
+     ]
+    }
+   ]
+  }
+ ]
+}

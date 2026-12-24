@@ -1,0 +1,140 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "armEndpoint": {
+      "type": "String",
+      "metadata": {
+        "description": "Azure Resource Manager endpoint of the cloud the workflow runs in; the template passes environment().resourceManager."
+      }
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Http",
+      "inputs": {
+        "schema": {
+          "type": "array"
+        }
+      }
+    }
+  },
+  "actions": {
+    "Is_subscription_validation": {
+      "type": "If",
+      "expression": {
+        "and": [
+          {
+            "equals": [
+              "@first(triggerBody())?['eventType']",
+              "Microsoft.EventGrid.SubscriptionValidationEvent"
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "Answer_validation": {
+          "type": "Response",
+          "kind": "Http",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "validationResponse": "@first(triggerBody())?['data']?['validationCode']"
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Accept_events": {
+            "type": "Response",
+            "kind": "Http",
+            "inputs": {
+              "statusCode": 202
+            }
+          },
+          "For_each_event": {
+            "type": "Foreach",
+            "foreach": "@triggerBody()",
+            "runAfter": {
+              "Accept_events": [
+                "Succeeded"
+              ]
+            },
+            "actions": {
+              "Task_name": {
+                "type": "Compose",
+                "inputs": "@concat('auto-', last(split(items('For_each_event')?['data']?['policyAssignmentId'], '/')), '-', if(empty(items('For_each_event')?['data']?['policyDefinitionReferenceId']), 'policy', take(items('For_each_event')?['data']?['policyDefinitionReferenceId'], 40)), '-', formatDateTime(utcNow(), 'yyyyMMddHH'))"
+              },
+              "Has_reference": {
+                "type": "If",
+                "runAfter": {
+                  "Task_name": [
+                    "Succeeded"
+                  ]
+                },
+                "expression": {
+                  "and": [
+                    {
+                      "not": {
+                        "equals": [
+                          "@empty(items('For_each_event')?['data']?['policyDefinitionReferenceId'])",
+                          true
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "actions": {
+                  "Remediate_initiative_member": {
+                    "type": "Http",
+                    "inputs": {
+                      "method": "PUT",
+                      "uri": "@{concat(parameters('armEndpoint'), 'subscriptions/', items('For_each_event')?['data']?['subscriptionId'], '/providers/Microsoft.PolicyInsights/remediations/', outputs('Task_name'), '?api-version=2021-10-01')}",
+                      "body": {
+                        "properties": {
+                          "policyAssignmentId": "@{items('For_each_event')?['data']?['policyAssignmentId']}",
+                          "policyDefinitionReferenceId": "@{items('For_each_event')?['data']?['policyDefinitionReferenceId']}",
+                          "resourceDiscoveryMode": "ExistingNonCompliant",
+                          "resourceCount": 50000
+                        }
+                      },
+                      "authentication": {
+                        "type": "ManagedServiceIdentity",
+                        "audience": "@parameters('armEndpoint')"
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {
+                    "Remediate_policy": {
+                      "type": "Http",
+                      "inputs": {
+                        "method": "PUT",
+                        "uri": "@{concat(parameters('armEndpoint'), 'subscriptions/', items('For_each_event')?['data']?['subscriptionId'], '/providers/Microsoft.PolicyInsights/remediations/', outputs('Task_name'), '?api-version=2021-10-01')}",
+                        "body": {
+                          "properties": {
+                            "policyAssignmentId": "@{items('For_each_event')?['data']?['policyAssignmentId']}",
+                            "resourceDiscoveryMode": "ExistingNonCompliant",
+                            "resourceCount": 50000
+                          }
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "@parameters('armEndpoint')"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "outputs": {}
+}
