@@ -23,8 +23,8 @@
 //     CollectorHostName 'Abstract' (zscaler-nss-web, syslog-appliances), the
 //     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
 //     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
-//     (aws-vpcflow) and the three CiscoUmbrella*_CL tables (cisco-umbrella). The last
-//     four carry no Abstract marker either, as OktaV2_CL.
+//     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella) and the Proofpoint
+//     and Tailscale vendor tables. The last five carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
 // The deployment fills in false and ["asim-user-management"]
 // from the routes it built, so the parser never counts one event twice.
@@ -165,6 +165,16 @@ let ASim_AbstractEvent = (disabled: bool = false) {
                     _src = tostring(coalesce(column_ifexists('InternalClientIp', ''), column_ifexists('InternalIp', ''), column_ifexists('SourceIp', ''))),
                     _dst = tostring(column_ifexists('DestinationIp', '')), _sp = toint(column_ifexists('SourcePort', '')), _dp = toint(column_ifexists('DestinationPort', '')),
                     _dvc = '', _u = tostring(coalesce(column_ifexists('PolicyIdentityLabel', ''), column_ifexists('MostGranularIdentity', ''), column_ifexists('Identities', ''))), _src_t = Type),
+            // Vendor tables of the Proofpoint TAP, Proofpoint on Demand and Tailscale routes (Microsoft's own tables, no Abstract
+            // marker), read when the deployment turned that route on.
+            (union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL
+                | extend _o = case(Type startswith 'ProofPointTAP', 'proofpoint-tap-', Type startswith 'ProofpointPOD', 'proofpoint-pod-', 'tailscale-')
+                | where indexof(tostring(nativeVendors), _o) >= 0
+                | extend _v = iff(_o == 'tailscale-', 'Tailscale', 'Proofpoint'), _p = case(_o == 'proofpoint-tap-', 'TAP', _o == 'proofpoint-pod-', 'Proofpoint on Demand', 'Tailscale'),
+                    _t = tostring(coalesce(column_ifexists('classification', ''), column_ifexists('EventType', ''))), _r = tostring(column_ifexists('threatStatus', '')), _s = '',
+                    _m = tostring(coalesce(column_ifexists('subject', ''), column_ifexists('Action', ''))),
+                    _src = tostring(coalesce(column_ifexists('clickIP', ''), column_ifexists('senderIP', ''), tostring(column_ifexists('connection', dynamic(null)).ip))),
+                    _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = '', _src_t = Type),
             (datatable(TimeGenerated: datetime, _id: string)[] | where false)
         | extend _row = pack_all()
         | extend

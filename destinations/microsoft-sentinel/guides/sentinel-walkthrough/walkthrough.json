@@ -105,7 +105,7 @@
       ],
       "default_source": "template default (nativeVendors empty); the catch-all is always on",
       "what": "Pick the vendors whose Microsoft tables you want filled. Everything else goes to AbstractEventLogs_CL.",
-      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
+      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
       "parameters": [
         "nativeVendors",
         "laneFamilies"
@@ -520,6 +520,84 @@
           "status": null
         },
         {
+          "value": "proofpoint-tap",
+          "label": "Proofpoint TAP (clicks and messages)",
+          "what": "Writes ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL so Microsoft's content for it works.",
+          "detail": "Writes ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: ProofPointTap. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "ProofPointTAPClicksBlockedV2_CL",
+            "ProofPointTAPClicksPermittedV2_CL",
+            "ProofPointTAPMessagesBlockedV2_CL",
+            "ProofPointTAPMessagesDeliveredV2_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "proofpoint-tap-clicks-blocked",
+            "proofpoint-tap-clicks-permitted",
+            "proofpoint-tap-messages-blocked",
+            "proofpoint-tap-messages-delivered"
+          ],
+          "new_tables": [
+            "ProofPointTAPClicksBlockedV2_CL",
+            "ProofPointTAPClicksPermittedV2_CL",
+            "ProofPointTAPMessagesBlockedV2_CL",
+            "ProofPointTAPMessagesDeliveredV2_CL"
+          ],
+          "solution": "ProofPointTap",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "proofpoint-pod",
+          "label": "Proofpoint on Demand (messages, mail log)",
+          "what": "Writes ProofpointPODMessage_CL, ProofpointPODMailLog_CL so Microsoft's content for it works.",
+          "detail": "Writes ProofpointPODMessage_CL, ProofpointPODMailLog_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: Proofpoint On demand(POD) Email Security. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "ProofpointPODMessage_CL",
+            "ProofpointPODMailLog_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "proofpoint-pod-message",
+            "proofpoint-pod-maillog"
+          ],
+          "new_tables": [
+            "ProofpointPODMessage_CL",
+            "ProofpointPODMailLog_CL"
+          ],
+          "solution": "Proofpoint On demand(POD) Email Security",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "tailscale",
+          "label": "Tailscale audit",
+          "what": "Writes Tailscale_Audit_CL so Microsoft's content for it works.",
+          "detail": "Writes Tailscale_Audit_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: Tailscale (CCF). Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "Tailscale_Audit_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "tailscale-audit"
+          ],
+          "new_tables": [
+            "Tailscale_Audit_CL"
+          ],
+          "solution": "Tailscale (CCF)",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
           "value": "asim-dhcp",
           "label": "ASIM DHCP",
           "what": "Writes ASimDhcpEventLogs so Microsoft's content for it works.",
@@ -914,6 +992,9 @@
           "syslog",
           "syslog-appliances",
           "cisco-umbrella",
+          "proofpoint-tap",
+          "proofpoint-pod",
+          "tailscale",
           "asim-dhcp",
           "asim-user-management"
         ]
@@ -955,6 +1036,9 @@
           "syslog",
           "syslog-appliances",
           "cisco-umbrella",
+          "proofpoint-tap",
+          "proofpoint-pod",
+          "tailscale",
           "asim-dhcp",
           "asim-user-management"
         ]
@@ -1468,7 +1552,10 @@
         "windows-securityevent": "windows",
         "zscaler-nss-web": "csl",
         "syslog-appliances": "syslog",
-        "cisco-umbrella": "saas"
+        "cisco-umbrella": "saas",
+        "proofpoint-tap": "saas",
+        "proofpoint-pod": "saas",
+        "tailscale": "saas"
       },
       "family_order": [
         "csl",
@@ -3746,7 +3833,10 @@
             "sources": [
               "cisco-umbrella",
               "crowdstrike-hosts",
-              "okta"
+              "okta",
+              "proofpoint-pod",
+              "proofpoint-tap",
+              "tailscale"
             ]
           }
         ]
@@ -4066,6 +4156,363 @@
               }
             ]
           }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksBlockedV2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksBlockedV2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksBlockedV2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksPermittedV2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksPermittedV2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPClicksPermittedV2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesBlockedV2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesBlockedV2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesBlockedV2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesDeliveredV2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesDeliveredV2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofPointTAPMessagesDeliveredV2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-tap"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMessage_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMessage_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMessage_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMailLog_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMailLog_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ProofpointPODMailLog_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "proofpoint-pod"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Tailscale_Audit_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "tailscale"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Tailscale_Audit_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "tailscale"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Tailscale_Audit_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "tailscale"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
         }
       ],
       "advanced": "",
@@ -4227,7 +4674,10 @@
           "zscaler-nss-web",
           "syslog",
           "syslog-appliances",
-          "cisco-umbrella"
+          "cisco-umbrella",
+          "proofpoint-tap",
+          "proofpoint-pod",
+          "tailscale"
         ]
       },
       "needs": [
@@ -4293,7 +4743,7 @@
           ]
         }
       },
-      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
+      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
       "downloads": [],
       "sets": [],
       "screenshots": [
@@ -4358,7 +4808,10 @@
                 "zscaler-nss-web",
                 "syslog",
                 "syslog-appliances",
-                "cisco-umbrella"
+                "cisco-umbrella",
+                "proofpoint-tap",
+                "proofpoint-pod",
+                "tailscale"
               ]
             }
           ]
@@ -4829,6 +5282,33 @@
           }
         },
         {
+          "file": "lanes/proofpoint-tap.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "proofpoint-tap"
+            ]
+          }
+        },
+        {
+          "file": "lanes/proofpoint-pod.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "proofpoint-pod"
+            ]
+          }
+        },
+        {
+          "file": "lanes/tailscale.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "tailscale"
+            ]
+          }
+        },
+        {
           "file": "lanes/asim-dhcp.dataflow.json",
           "note": "The dataflow that fills this vendor's table.",
           "applies_when": {
@@ -4870,6 +5350,9 @@
               "syslog",
               "syslog-appliances",
               "cisco-umbrella",
+              "proofpoint-tap",
+              "proofpoint-pod",
+              "tailscale",
               "asim-dhcp",
               "asim-user-management"
             ]
@@ -4939,7 +5422,10 @@
                   "aws-vpcflow",
                   "cisco-umbrella",
                   "crowdstrike-fdr",
+                  "proofpoint-pod",
+                  "proofpoint-tap",
                   "syslog-appliances",
+                  "tailscale",
                   "windows-securityevent",
                   "zscaler-nss-web"
                 ]
@@ -5029,7 +5515,10 @@
               },
               {
                 "sources": [
-                  "cisco-umbrella"
+                  "cisco-umbrella",
+                  "proofpoint-tap",
+                  "proofpoint-pod",
+                  "tailscale"
                 ]
               }
             ]
@@ -6757,7 +7246,10 @@
         "csl-acs",
         "syslog",
         "syslog-appliances",
-        "cisco-umbrella"
+        "cisco-umbrella",
+        "proofpoint-tap",
+        "proofpoint-pod",
+        "tailscale"
       ],
       "advanced": "<p>Send each source to one rule, not to two.</p><p>Also routes by ext.abstract_lane, a key that a SET_FIELD function sets on the Abstract route. A record whose key names a vendor table dataflow on its rule, such as okta or crowdstrike-fdr-auth, goes to that table whatever its conditions say. Unstamped records route as they do with this off. It makes each transformation longer. We recommend it once your Abstract routes stamp the key, so that routing follows what Abstract decided. The table&#x27;s own later checks still apply, and a stamped record it refuses is stored nowhere. Off keeps the rules unchanged. To see which records carry the key, query AbstractEventLogs_CL | where isnotempty(ext.abstract_lane). The default is false.</p>",
       "downloads": [],
@@ -7485,8 +7977,8 @@
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors",
         "__ABSTRACT_READ_ASIM__": "parserReadsAsim"
       },
-      "sha256": "7336d1d0af74adf8b90e5b0fbd37a75b087b3224115c1433e4731ea1239cf5aa",
-      "bytes": 16240,
+      "sha256": "9af0022dbb522c071af21dbf9b48b01249c1423f901fa13819d45bd6bdd7f7fd",
+      "bytes": 17692,
       "shell_placeholders": [],
       "used_by": [
         "content-parser"
@@ -7593,8 +8085,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "7ad1f49e13b68e8e49fc3029f52961951c0a6c1e05e712d2b416babea0612d4a",
-      "bytes": 7941,
+      "sha256": "c6aac620715b50131886b3cd56d788d0e1f736a7951c5451cfcedee7ec6b2614",
+      "bytes": 8811,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -7611,8 +8103,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "1c0c9c8c7c022ae91e0da6774a68e88b84ce63b53655846c69fbdb4f99f29461",
-      "bytes": 8682,
+      "sha256": "119bf2e941299ac185354834e8b95b0761b8a39a2848e78e2df6dc8c35413b42",
+      "bytes": 9591,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -8102,8 +8594,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "e4abc0ee46e8634cb86477945de0604c033523acda2d903e7d7e443296771636",
-      "bytes": 1834781,
+      "sha256": "87d13faa44ee9807defed6dea95f0617ddc3ea1425b8628ddd9d1290b61cc556",
+      "bytes": 1875265,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -8132,8 +8624,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "e81370469cdc990af8a2791ae2fb5c04bbc94c577a89fdbe88ef2ed396cc2613",
-      "bytes": 474605,
+      "sha256": "f2d74e2c6b363348d8ad86af8de8863f56a78a80b347468f1822f657d5ee7018",
+      "bytes": 497181,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -8150,8 +8642,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors"
       },
-      "sha256": "5f236e1b38c6d7c7690d82b4a3b285af997afc77b3f6a7183961b4a09b3b8b07",
-      "bytes": 15139,
+      "sha256": "85256bdae429a9b8f0a51d911b303e4333b5301ecde9f3609839c6a7014aa968",
+      "bytes": 17608,
       "shell_placeholders": [],
       "used_by": [
         "content-connector"
@@ -8492,6 +8984,46 @@
         "rule-main"
       ]
     },
+    "lanes/proofpoint-pod.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Proofpoint on Demand (messages, mail log) lane (proofpoint-pod): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "6da3f6be9681dae50cf80790d86a7f83436770749f0485b5ec29d4419f88c8ce",
+      "bytes": 19132,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/proofpoint-tap.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Proofpoint TAP (clicks and messages) lane (proofpoint-tap): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "e8b101ca99428adf20c464623a56b4ff290d12766b77c3775c7682978d571d45",
+      "bytes": 37078,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/sonicwall.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The SonicWall firewall lane (sonicwall): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -8547,6 +9079,26 @@
       },
       "sha256": "d2ee8851a43eedc3a51104bd132c23e349d05165dab682042dbd9de16c020570",
       "bytes": 20185,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/tailscale.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Tailscale audit lane (tailscale): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "tailscale"
+        ]
+      },
+      "sha256": "f2492131817834fdd60a37301073e0be61939b67ba0ba6eb0ea2db3c2e185535",
+      "bytes": 16408,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -8772,8 +9324,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "1e00e8800e2d30004457571c73e6d00152d32ee75d65ee05a050cd2ed4945127",
-      "bytes": 10311,
+      "sha256": "637e9d8b0c4d8ae18dffc22f237a752667aa6d2ef71e74a4aa96d38189eaa974",
+      "bytes": 11220,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8853,8 +9405,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "12aa8029034481866d4d4ae0f20dfc3118cc59f328397088e20cdea750134797",
-      "bytes": 9721,
+      "sha256": "57d3dc67554a04dd0ea229e30b35c4c94695564f77641542716710caa514b890",
+      "bytes": 10630,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -8934,8 +9486,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-saas.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-saas"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "28bd3c5f3be631d30dba087fb02828fdef10f90091909a7dc8fb8e05841548b2",
-      "bytes": 29248,
+      "sha256": "4108222ca8239c9e50b182917b872397b7c0f81abfb5fb8a6dd8d82e2e7a5bf8",
+      "bytes": 52767,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -9316,6 +9868,426 @@
         "vendor-tables"
       ]
     },
+    "tables/ProofPointTAPClicksBlockedV2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPClicksBlockedV2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofPointTAPClicksBlockedV2_CL --plan Analytics --columns $(cat \"$DL/tables/ProofPointTAPClicksBlockedV2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "529c1023959043971e364fa08128317e5a2e87e8cdb478ddee6de58dd8bd755e",
+      "bytes": 284,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPClicksBlockedV2_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPClicksBlockedV2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "162ab3db2ffb4e1a661a465ada27793f9e0dd38def69d7048af737e262386c77",
+      "bytes": 1486,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPClicksBlockedV2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofPointTAPClicksBlockedV2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofPointTAPClicksBlockedV2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "69c1c7b913c6db17cf8e4626a9ed382d83bb2625fbb7c3092fee6066e695ec88",
+      "bytes": 2327,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPClicksPermittedV2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPClicksPermittedV2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofPointTAPClicksPermittedV2_CL --plan Analytics --columns $(cat \"$DL/tables/ProofPointTAPClicksPermittedV2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "529c1023959043971e364fa08128317e5a2e87e8cdb478ddee6de58dd8bd755e",
+      "bytes": 284,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPClicksPermittedV2_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPClicksPermittedV2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "3827378fb6f0a2421708a78aa3fc15dab9452d9aea6f71b0a0af8d74c9eab0ec",
+      "bytes": 1488,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPClicksPermittedV2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofPointTAPClicksPermittedV2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofPointTAPClicksPermittedV2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "1923cd9413d8842cbbfdef31e5e32bd016379e1d7e5da8c908b0133981087937",
+      "bytes": 2331,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesBlockedV2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPMessagesBlockedV2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofPointTAPMessagesBlockedV2_CL --plan Analytics --columns $(cat \"$DL/tables/ProofPointTAPMessagesBlockedV2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "e01e5f36f8b639b1292c9bfa1ede0a5f0815738328077b98ce76a3f96535e6e6",
+      "bytes": 548,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesBlockedV2_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPMessagesBlockedV2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "14de42d5510743c7933acde2af1545dce796927a4e9bca290604939db254d0c2",
+      "bytes": 2558,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesBlockedV2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofPointTAPMessagesBlockedV2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofPointTAPMessagesBlockedV2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "c78b76a92ed852db20c9d74331fc64b447416ebd8f6ebc9e7ac1bb499d1e6985",
+      "bytes": 3609,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesDeliveredV2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPMessagesDeliveredV2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofPointTAPMessagesDeliveredV2_CL --plan Analytics --columns $(cat \"$DL/tables/ProofPointTAPMessagesDeliveredV2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "e01e5f36f8b639b1292c9bfa1ede0a5f0815738328077b98ce76a3f96535e6e6",
+      "bytes": 548,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesDeliveredV2_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofPointTAPMessagesDeliveredV2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "8d3299e458c9129992beba16a7ebb0c05b097350bae07c887ff44058a4ded88d",
+      "bytes": 2560,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofPointTAPMessagesDeliveredV2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofPointTAPMessagesDeliveredV2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofPointTAPMessagesDeliveredV2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-tap"
+        ]
+      },
+      "sha256": "361977bb891f4082a1cf6d6208c2b216b2031d3b1270a41ff29b2e284373c97b",
+      "bytes": 3613,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMailLog_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofpointPODMailLog_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofpointPODMailLog_CL --plan Analytics --columns $(cat \"$DL/tables/ProofpointPODMailLog_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "eb97888612b030959d0c5473b0fd614e5b30bea26aae1dae002583325c262413",
+      "bytes": 116,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMailLog_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofpointPODMailLog_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "912f976da32eb51413faa3ad6ff23f51aee6520e4d3d06b135b8be9c3f509b37",
+      "bytes": 752,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMailLog_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofpointPODMailLog_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofpointPODMailLog_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "bc6faf49684404300bee651040651e765db5dc953cffd4c8eec09233dced8403",
+      "bytes": 1441,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMessage_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ProofpointPODMessage_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ProofpointPODMessage_CL --plan Analytics --columns $(cat \"$DL/tables/ProofpointPODMessage_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "83efcb0c7c45cb5f1b7dc1117e8d8e40d6e62073db9b9775e10a96a562b70ab2",
+      "bytes": 163,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMessage_CL.json": {
+      "category": "table-definition",
+      "what": "The ProofpointPODMessage_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "374362f903a0bd0e94907c8ae1dc41fbe44ddab8ef2201e1fd64f5b81db1d108",
+      "bytes": 923,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ProofpointPODMessage_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ProofpointPODMessage_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ProofpointPODMessage_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "proofpoint-pod"
+        ]
+      },
+      "sha256": "cfa424527825c885a25facc5ee2be2fcd9430561e133f076ca2a26915cf0338e",
+      "bytes": 1644,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Tailscale_Audit_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The Tailscale_Audit_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n Tailscale_Audit_CL --plan Analytics --columns $(cat \"$DL/tables/Tailscale_Audit_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "tailscale"
+        ]
+      },
+      "sha256": "747ec13097089b777106ef56d27a0a8760dcbbd681fb20ecde99d6c0ebfe9c0a",
+      "bytes": 182,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Tailscale_Audit_CL.json": {
+      "category": "table-definition",
+      "what": "The Tailscale_Audit_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "tailscale"
+        ]
+      },
+      "sha256": "be3443fefaf5af808117282d263bfe1516d127de617396a0fe5e87e55dd080c8",
+      "bytes": 999,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Tailscale_Audit_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates Tailscale_Audit_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/Tailscale_Audit_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "tailscale"
+        ]
+      },
+      "sha256": "062c61a3816339a2e20b56e3adb85345bfd9f19ea5de2dea0aade7527da2b3d6",
+      "bytes": 1731,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
     "workbook-assessment.json": {
       "category": "workbook",
       "what": "The Discovery & Assessment workbook (serialized data). Holds __WORKSPACE_RESOURCE_ID__, __SUBSCRIPTION_ID__ and __RESOURCE_GROUP__ (the links to the other three workbooks), which the guide's fill helper replaces.",
@@ -9506,6 +10478,13 @@
       "cisco-umbrella-web",
       "cisco-umbrella-dns",
       "cisco-umbrella-firewall",
+      "proofpoint-tap-clicks-blocked",
+      "proofpoint-tap-clicks-permitted",
+      "proofpoint-tap-messages-blocked",
+      "proofpoint-tap-messages-delivered",
+      "proofpoint-pod-message",
+      "proofpoint-pod-maillog",
+      "tailscale-audit",
       "asim-dhcp",
       "asim-user-management"
     ],
@@ -9799,6 +10778,69 @@
         "outputStream": "Custom-CiscoUmbrellaCloudFirewall_CL",
         "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'",
         "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'\n| extend _f = extract_all(@'\"((?:[^\"]|\"\")*)\"', tostring(event.original))\n| project ['Timestamp'] = replace(@'\"\"', @'\"', tostring(_f[0])), ['Origin_IDs'] = replace(@'\"\"', @'\"', tostring(_f[1])), ['Identities'] = replace(@'\"\"', @'\"', tostring(_f[2])), ['Identity_Types'] = replace(@'\"\"', @'\"', tostring(_f[3])), ['Direction'] = replace(@'\"\"', @'\"', tostring(_f[4])), ['Protocol'] = replace(@'\"\"', @'\"', tostring(_f[5])), ['Packet_Size'] = replace(@'\"\"', @'\"', tostring(_f[6])), ['Source_IP'] = replace(@'\"\"', @'\"', tostring(_f[7])), ['Source_Port'] = replace(@'\"\"', @'\"', tostring(_f[8])), ['Destination_IP'] = replace(@'\"\"', @'\"', tostring(_f[9])), ['Destination_Port'] = replace(@'\"\"', @'\"', tostring(_f[10])), ['Data_Center'] = replace(@'\"\"', @'\"', tostring(_f[11])), ['Rule_ID'] = replace(@'\"\"', @'\"', tostring(_f[12])), ['Action'] = replace(@'\"\"', @'\"', tostring(_f[13])), ['FQDNS'] = tostring(''), ['Destination_List_IDs'] = tostring(''), ['First_Packet_Timestamp'] = tostring(''), ['Last_Packet_Timestamp'] = tostring(''), ['Packets_Sent'] = tostring(''), ['Packets_Received'] = tostring(''), ['Bytes_Sent'] = tostring(''), ['Bytes_Received'] = tostring(''), ['FW_Event_ID'] = tostring(''), ['Destination_Country'] = tostring(''), ['AWS_Region'] = tostring(''), ['App_ID'] = tostring(''), ['Private_App_ID'] = tostring(''), ['Private_Flow'] = tostring(''), ['Posture_ID'] = tostring(''), ['CASI_Category_IDs'] = parse_json('null'), ['Traffic_Source'] = tostring(''), ['Content_Category_IDs'] = tostring(''), ['Content_Category_List_IDs'] = tostring(''), ['Organization_ID'] = tostring(''), ['Egress_IP'] = tostring(''), ['Egress'] = tostring(''), ['Event_Correlation_ID'] = tostring(''), ['Destination_SGT_Origin_ID'] = tostring(''), ['Fw_Block_Reason'] = tostring('');\nabstractSource | extend TimeGenerated = todatetime(tostring(Timestamp)) , OriginIds = ['Origin_IDs'] , IdentityType = ['Identity_Types'] , PacketSize = ['Packet_Size'] , SourceIp = ['Source_IP'] , SourcePort = ['Source_Port'] , DestinationIp = ['Destination_IP'] , DestinationPort = ['Destination_Port'] , DataCenter = ['Data_Center'] , RuleId = ['Rule_ID'] , Fqdns = ['FQDNS'] , DestinationListIds = ['Destination_List_IDs'] , FirstPacketTimestamp = ['First_Packet_Timestamp'] , LastPacketTimestamp = ['Last_Packet_Timestamp'] , PacketsSent = ['Packets_Sent'] , PacketsReceived = ['Packets_Received'] , BytesSent = ['Bytes_Sent'] , BytesReceived = ['Bytes_Received'] , FwEventId = ['FW_Event_ID'] , DestinationCountry = ['Destination_Country'] , AwsRegion = ['AWS_Region'] , AppId = ['App_ID'] , PrivateAppGroupId = ['Private_App_ID'] , PrivateFlow = ['Private_Flow'] , PostureId = ['Posture_ID'] , CasiCategoryIds = ['CASI_Category_IDs'] , TrafficSource = ['Traffic_Source'] , ContentCategoryIds = ['Content_Category_IDs'] , ContentCategoryListIds = ['Content_Category_List_IDs'] , OrganizationId = ['Organization_ID'] , EgressIp = ['Egress_IP'] , EventCorrelationId = ['Event_Correlation_ID'] , DestinationSgtOriginId = ['Destination_SGT_Origin_ID'] , FwBlockReason = ['Fw_Block_Reason'] | project TimeGenerated , Timestamp , OriginIds , Identities , IdentityType , Direction , Protocol , PacketSize , SourceIp , SourcePort , DestinationIp , DestinationPort , DataCenter , RuleId , Action , Fqdns , DestinationListIds , FirstPacketTimestamp , LastPacketTimestamp , PacketsSent , PacketsReceived , BytesSent , BytesReceived , FwEventId , DestinationCountry , AwsRegion , AppId , PrivateAppGroupId , PrivateFlow , PostureId , CasiCategoryIds , TrafficSource , ContentCategoryIds , ContentCategoryListIds , OrganizationId , EgressIp , Egress , EventCorrelationId , DestinationSgtOriginId , FwBlockReason"
+      },
+      {
+        "name": "proofpoint-tap-clicks-blocked",
+        "option": "proofpoint-tap",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofPointTAPClicksBlockedV2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked'\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n"
+      },
+      {
+        "name": "proofpoint-tap-clicks-permitted",
+        "option": "proofpoint-tap",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofPointTAPClicksPermittedV2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted'\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n"
+      },
+      {
+        "name": "proofpoint-tap-messages-blocked",
+        "option": "proofpoint-tap",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofPointTAPMessagesBlockedV2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked'\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n"
+      },
+      {
+        "name": "proofpoint-tap-messages-delivered",
+        "option": "proofpoint-tap",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofPointTAPMessagesDeliveredV2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered'\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n"
+      },
+      {
+        "name": "proofpoint-pod-message",
+        "option": "proofpoint-pod",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofpointPODMessage_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'\n| extend r = parse_json(tostring(event.original))\n| project ['guid'] = tostring(r['guid']), ['ts'] = tostring(r['ts']), ['connection'] = r['connection'], ['envelope'] = r['envelope'], ['msg'] = r['msg'], ['pps'] = r['pps'], ['metadata'] = r['metadata'], ['filter'] = r['filter'], ['msgParts'] = r['msgParts'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, connection, eventTime = todatetime(ts), envelope, pps, msg, guid, metadata, ['filter'] = ['filter'], msgParts"
+      },
+      {
+        "name": "proofpoint-pod-maillog",
+        "option": "proofpoint-pod",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ProofpointPODMailLog_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['data'] = tostring(r['data']), ['ts'] = tostring(r['ts']), ['metadata'] = r['metadata'], ['pps'] = r['pps'], ['sm'] = r['sm'], ['tls'] = r['tls'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, eventTime = todatetime(ts), data, id, pps, metadata, sm, tls"
+      },
+      {
+        "name": "tailscale-audit",
+        "option": "tailscale",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-Tailscale_Audit_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'\n| extend r = parse_json(tostring(event.original))\n| project ['eventTime'] = todatetime(r['eventTime']), ['eventGroupID'] = tostring(r['eventGroupID']), ['type'] = tostring(r['type']), ['actionDetails'] = tostring(r['actionDetails']), ['actor'] = r['actor'], ['action'] = tostring(r['action']), ['target'] = r['target'], ['origin'] = r['origin'], ['new'] = r['new'], ['old'] = r['old'];\nabstractSource | extend TimeGenerated = eventTime | extend EventTime = eventTime | extend EventGroupID = eventGroupID | extend EventType = type | extend ActionDetails = actionDetails | extend Actor = actor | extend Action = action | extend Target = target | extend Origin = origin | extend New = new | extend Old = old | project TimeGenerated, EventTime, EventGroupID, EventType, ActionDetails, Actor, Action, Target, Origin, New, Old"
       }
     ],
     "switchLanes": {
@@ -10492,6 +11534,64 @@
       "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
     },
     {
+      "option": "proofpoint-tap",
+      "label": "Proofpoint TAP (clicks and messages)",
+      "tables": [
+        "ProofPointTAPClicksBlockedV2_CL",
+        "ProofPointTAPClicksPermittedV2_CL",
+        "ProofPointTAPMessagesBlockedV2_CL",
+        "ProofPointTAPMessagesDeliveredV2_CL"
+      ],
+      "solutions": [
+        "ProofPointTap"
+      ],
+      "content_id": "proofpointinc1600438591120.azure-sentinel-proofpoint",
+      "content_ids": [
+        "proofpointinc1600438591120.azure-sentinel-proofpoint"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "proofpoint-pod",
+      "label": "Proofpoint on Demand (messages, mail log)",
+      "tables": [
+        "ProofpointPODMessage_CL",
+        "ProofpointPODMailLog_CL"
+      ],
+      "solutions": [
+        "Proofpoint On demand(POD) Email Security"
+      ],
+      "content_id": "proofpointinc1600438591120.azure-sentinel-proofpointpod",
+      "content_ids": [
+        "proofpointinc1600438591120.azure-sentinel-proofpointpod"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "tailscale",
+      "label": "Tailscale audit",
+      "tables": [
+        "Tailscale_Audit_CL"
+      ],
+      "solutions": [
+        "Tailscale (CCF)"
+      ],
+      "content_id": "noodlemctwoodle.azure-sentinel-solution-tailscale-ccf",
+      "content_ids": [
+        "noodlemctwoodle.azure-sentinel-solution-tailscale-ccf"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
       "option": "asim-dhcp",
       "label": "ASIM DHCP",
       "tables": [
@@ -10871,7 +11971,10 @@
       "csl-acs",
       "syslog",
       "syslog-appliances",
-      "cisco-umbrella"
+      "cisco-umbrella",
+      "proofpoint-tap",
+      "proofpoint-pod",
+      "tailscale"
     ],
     "lane_key": "Also routes by ext.abstract_lane, a key that a SET_FIELD function sets on the Abstract route. A record whose key names a vendor table dataflow on its rule, such as okta or crowdstrike-fdr-auth, goes to that table whatever its conditions say. Unstamped records route as they do with this off. It makes each transformation longer. We recommend it once your Abstract routes stamp the key, so that routing follows what Abstract decided. The table's own later checks still apply, and a stamped record it refuses is stored nowhere. Off keeps the rules unchanged. To see which records carry the key, query AbstractEventLogs_CL | where isnotempty(ext.abstract_lane). The default is false."
   },
@@ -10936,6 +12039,18 @@
     },
     {
       "where": "content_hub.cisco-umbrella.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.proofpoint-tap.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.proofpoint-pod.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.tailscale.gives",
       "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
     },
     {

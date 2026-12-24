@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "The Microsoft Sentinel workspace, in this resource group."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspaceName'), '/Tailscale_Audit_CL')]",
+      "properties": {
+        "plan": "Analytics",
+        "schema": {
+          "name": "Tailscale_Audit_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "datetime"
+            },
+            {
+              "name": "EventTime",
+              "type": "datetime"
+            },
+            {
+              "name": "EventGroupID",
+              "type": "string"
+            },
+            {
+              "name": "EventType",
+              "type": "string"
+            },
+            {
+              "name": "ActionDetails",
+              "type": "string"
+            },
+            {
+              "name": "Actor",
+              "type": "dynamic"
+            },
+            {
+              "name": "Action",
+              "type": "string"
+            },
+            {
+              "name": "Target",
+              "type": "dynamic"
+            },
+            {
+              "name": "Origin",
+              "type": "dynamic"
+            },
+            {
+              "name": "New",
+              "type": "dynamic"
+            },
+            {
+              "name": "Old",
+              "type": "dynamic"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

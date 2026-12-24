@@ -803,6 +803,138 @@
    ]
   },
   {
+   "id": "vendor-proofpoint-tap",
+   "group": "vendor",
+   "label": "Proofpoint TAP (clicks and messages)",
+   "what": "Creates the Data Collection Rule abstract-dcr-proofpoint-tap for Proofpoint TAP (clicks and messages) on the existing endpoint. It writes the matching Abstract events into ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, creates ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-tap/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-tap/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-proofpoint-tap",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-proofpoint-tap%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-proofpoint-tap%2FcreateUiDefinition.json",
+   "option": "proofpoint-tap",
+   "family": "saas",
+   "rule": "abstract-dcr-proofpoint-tap",
+   "tables": [
+    "ProofPointTAPClicksBlockedV2_CL",
+    "ProofPointTAPClicksPermittedV2_CL",
+    "ProofPointTAPMessagesBlockedV2_CL",
+    "ProofPointTAPMessagesDeliveredV2_CL"
+   ],
+   "createsTables": [
+    "ProofPointTAPClicksBlockedV2_CL",
+    "ProofPointTAPClicksPermittedV2_CL",
+    "ProofPointTAPMessagesBlockedV2_CL",
+    "ProofPointTAPMessagesDeliveredV2_CL"
+   ],
+   "flows": [
+    {
+     "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked'\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPClicksBlockedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked'))\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPClicksPermittedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted'))\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPMessagesBlockedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked'))\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPMessagesDeliveredV2_CL"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-proofpoint-pod",
+   "group": "vendor",
+   "label": "Proofpoint on Demand (messages, mail log)",
+   "what": "Creates the Data Collection Rule abstract-dcr-proofpoint-pod for Proofpoint on Demand (messages, mail log) on the existing endpoint. It writes the matching Abstract events into ProofpointPODMailLog_CL, ProofpointPODMessage_CL, creates ProofpointPODMessage_CL, ProofpointPODMailLog_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-pod/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-pod/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-proofpoint-pod",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-proofpoint-pod%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-proofpoint-pod%2FcreateUiDefinition.json",
+   "option": "proofpoint-pod",
+   "family": "saas",
+   "rule": "abstract-dcr-proofpoint-pod",
+   "tables": [
+    "ProofpointPODMailLog_CL",
+    "ProofpointPODMessage_CL"
+   ],
+   "createsTables": [
+    "ProofpointPODMessage_CL",
+    "ProofpointPODMailLog_CL"
+   ],
+   "flows": [
+    {
+     "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'\n| extend r = parse_json(tostring(event.original))\n| project ['guid'] = tostring(r['guid']), ['ts'] = tostring(r['ts']), ['connection'] = r['connection'], ['envelope'] = r['envelope'], ['msg'] = r['msg'], ['pps'] = r['pps'], ['metadata'] = r['metadata'], ['filter'] = r['filter'], ['msgParts'] = r['msgParts'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, connection, eventTime = todatetime(ts), envelope, pps, msg, guid, metadata, ['filter'] = ['filter'], msgParts",
+     "outputStream": "Custom-ProofpointPODMessage_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['data'] = tostring(r['data']), ['ts'] = tostring(r['ts']), ['metadata'] = r['metadata'], ['pps'] = r['pps'], ['sm'] = r['sm'], ['tls'] = r['tls'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, eventTime = todatetime(ts), data, id, pps, metadata, sm, tls",
+     "outputStream": "Custom-ProofpointPODMailLog_CL"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
+   "id": "vendor-tailscale",
+   "group": "vendor",
+   "label": "Tailscale audit",
+   "what": "Creates the Data Collection Rule abstract-dcr-tailscale for Tailscale audit on the existing endpoint. It writes the matching Abstract events into Tailscale_Audit_CL, creates Tailscale_Audit_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-tailscale/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/vendor-tailscale/createUiDefinition.json",
+   "deployment": "abstract-piece-vendor-tailscale",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-tailscale%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fvendor-tailscale%2FcreateUiDefinition.json",
+   "option": "tailscale",
+   "family": "saas",
+   "rule": "abstract-dcr-tailscale",
+   "tables": [
+    "Tailscale_Audit_CL"
+   ],
+   "createsTables": [
+    "Tailscale_Audit_CL"
+   ],
+   "flows": [
+    {
+     "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'\n| extend r = parse_json(tostring(event.original))\n| project ['eventTime'] = todatetime(r['eventTime']), ['eventGroupID'] = tostring(r['eventGroupID']), ['type'] = tostring(r['type']), ['actionDetails'] = tostring(r['actionDetails']), ['actor'] = r['actor'], ['action'] = tostring(r['action']), ['target'] = r['target'], ['origin'] = r['origin'], ['new'] = r['new'], ['old'] = r['old'];\nabstractSource | extend TimeGenerated = eventTime | extend EventTime = eventTime | extend EventGroupID = eventGroupID | extend EventType = type | extend ActionDetails = actionDetails | extend Actor = actor | extend Action = action | extend Target = target | extend Origin = origin | extend New = new | extend Old = old | project TimeGenerated, EventTime, EventGroupID, EventType, ActionDetails, Actor, Action, Target, Origin, New, Old",
+     "outputStream": "Custom-Tailscale_Audit_CL"
+    },
+    {
+     "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "outputStream": "Custom-AbstractEventLogs_CL"
+    }
+   ]
+  },
+  {
    "id": "family-csl",
    "group": "family",
    "label": "Family rule csl: CEF and other CommonSecurityLog sources",
@@ -1050,7 +1182,7 @@
    "id": "family-saas",
    "group": "family",
    "label": "Family rule saas: Okta and Cisco Umbrella",
-   "what": "Creates the family rule abstract-dcr-saas for every vendor of the family: Okta, Cisco Umbrella (web, DNS, firewall). Each goes into its own table, and creates OktaV2_CL, CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "what": "Creates the family rule abstract-dcr-saas for every vendor of the family: Okta, Cisco Umbrella (web, DNS, firewall), Proofpoint TAP (clicks and messages), Proofpoint on Demand (messages, mail log), Tailscale audit. Each goes into its own table, and creates OktaV2_CL, CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL, ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "inputs": [
     "workspaceName",
@@ -1066,19 +1198,36 @@
    "rule": "abstract-dcr-saas",
    "vendors": [
     "okta",
-    "cisco-umbrella"
+    "cisco-umbrella",
+    "proofpoint-tap",
+    "proofpoint-pod",
+    "tailscale"
    ],
    "tables": [
     "CiscoUmbrellaCloudFirewall_CL",
     "CiscoUmbrellaDNS_CL",
     "CiscoUmbrellaWebTraffic_CL",
-    "OktaV2_CL"
+    "OktaV2_CL",
+    "ProofPointTAPClicksBlockedV2_CL",
+    "ProofPointTAPClicksPermittedV2_CL",
+    "ProofPointTAPMessagesBlockedV2_CL",
+    "ProofPointTAPMessagesDeliveredV2_CL",
+    "ProofpointPODMailLog_CL",
+    "ProofpointPODMessage_CL",
+    "Tailscale_Audit_CL"
    ],
    "createsTables": [
     "OktaV2_CL",
     "CiscoUmbrellaWebTraffic_CL",
     "CiscoUmbrellaDNS_CL",
-    "CiscoUmbrellaCloudFirewall_CL"
+    "CiscoUmbrellaCloudFirewall_CL",
+    "ProofPointTAPClicksBlockedV2_CL",
+    "ProofPointTAPClicksPermittedV2_CL",
+    "ProofPointTAPMessagesBlockedV2_CL",
+    "ProofPointTAPMessagesDeliveredV2_CL",
+    "ProofpointPODMessage_CL",
+    "ProofpointPODMailLog_CL",
+    "Tailscale_Audit_CL"
    ],
    "flows": [
     {
@@ -1098,7 +1247,35 @@
      "outputStream": "Custom-CiscoUmbrellaCloudFirewall_CL"
     },
     {
-     "transformKql": "source\n| where not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",'))\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPClicksBlockedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked'))\n| extend r = parse_json(tostring(event.original))\n| project ['url'] = tostring(r['url']), ['classification'] = tostring(r['classification']), ['clickTime'] = todatetime(r['clickTime']), ['threatTime'] = todatetime(r['threatTime']), ['userAgent'] = tostring(r['userAgent']), ['campaignId'] = tostring(r['campaignId']), ['id'] = tostring(r['id']), ['clickIP'] = tostring(r['clickIP']), ['sender'] = tostring(r['sender']), ['recipient'] = tostring(r['recipient']), ['senderIP'] = tostring(r['senderIP']), ['GUID'] = tostring(r['GUID']), ['threatID'] = tostring(r['threatID']), ['threatURL'] = tostring(r['threatURL']), ['threatStatus'] = tostring(r['threatStatus']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPClicksPermittedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted'))\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPMessagesBlockedV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked'))\n| extend r = parse_json(tostring(event.original))\n| project ['spamScore'] = toint(r['spamScore']), ['phishScore'] = toint(r['phishScore']), ['threatsInfoMap'] = r['threatsInfoMap'], ['messageTime'] = todatetime(r['messageTime']), ['impostorScore'] = toint(r['impostorScore']), ['malwareScore'] = toint(r['malwareScore']), ['cluster'] = tostring(r['cluster']), ['subject'] = tostring(r['subject']), ['quarantineFolder'] = tostring(r['quarantineFolder']), ['quarantineRule'] = tostring(r['quarantineRule']), ['policyRoutes'] = r['policyRoutes'], ['modulesRun'] = r['modulesRun'], ['messageSize'] = toint(r['messageSize']), ['headerFrom'] = tostring(r['headerFrom']), ['headerReplyTo'] = tostring(r['headerReplyTo']), ['fromAddress'] = r['fromAddress'], ['ccAddresses'] = r['ccAddresses'], ['replyToAddress'] = r['replyToAddress'], ['toAddresses'] = r['toAddresses'], ['xmailer'] = r['xmailer'], ['messageParts'] = r['messageParts'], ['completelyRewritten'] = tobool(r['completelyRewritten']), ['id'] = tostring(r['id']), ['QID'] = tostring(r['QID']), ['GUID'] = tostring(r['GUID']), ['sender'] = tostring(r['sender']), ['recipient'] = r['recipient'], ['senderIP'] = tostring(r['senderIP']), ['messageID'] = tostring(r['messageID']);\nabstractSource\n| extend TimeGenerated = now()\n",
+     "outputStream": "Custom-ProofPointTAPMessagesDeliveredV2_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered'))\n| extend r = parse_json(tostring(event.original))\n| project ['guid'] = tostring(r['guid']), ['ts'] = tostring(r['ts']), ['connection'] = r['connection'], ['envelope'] = r['envelope'], ['msg'] = r['msg'], ['pps'] = r['pps'], ['metadata'] = r['metadata'], ['filter'] = r['filter'], ['msgParts'] = r['msgParts'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, connection, eventTime = todatetime(ts), envelope, pps, msg, guid, metadata, ['filter'] = ['filter'], msgParts",
+     "outputStream": "Custom-ProofpointPODMessage_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')) and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['data'] = tostring(r['data']), ['ts'] = tostring(r['ts']), ['metadata'] = r['metadata'], ['pps'] = r['pps'], ['sm'] = r['sm'], ['tls'] = r['tls'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, eventTime = todatetime(ts), data, id, pps, metadata, sm, tls",
+     "outputStream": "Custom-ProofpointPODMailLog_CL"
+    },
+    {
+     "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime') and not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')))\n| extend r = parse_json(tostring(event.original))\n| project ['eventTime'] = todatetime(r['eventTime']), ['eventGroupID'] = tostring(r['eventGroupID']), ['type'] = tostring(r['type']), ['actionDetails'] = tostring(r['actionDetails']), ['actor'] = r['actor'], ['action'] = tostring(r['action']), ['target'] = r['target'], ['origin'] = r['origin'], ['new'] = r['new'], ['old'] = r['old'];\nabstractSource | extend TimeGenerated = eventTime | extend EventTime = eventTime | extend EventGroupID = eventGroupID | extend EventType = type | extend ActionDetails = actionDetails | extend Actor = actor | extend Action = action | extend Target = target | extend Origin = origin | extend New = new | extend Old = old | project TimeGenerated, EventTime, EventGroupID, EventType, ActionDetails, Actor, Action, Target, Origin, New, Old",
+     "outputStream": "Custom-Tailscale_Audit_CL"
+    },
+    {
+     "transformKql": "source\n| where not((tostring(vendor) =~ 'okta' and isnotempty(tostring(parse_json(tostring(event.original)).uuid)) and isnotempty(tostring(parse_json(tostring(event.original)).eventType))) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"[a-zA-Z][a-zA-Z0-9+.-]*://') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"\\d+ \\(') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'umbrella' and tostring(event.original) matches regex @'^\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:[^\"]|\"\")*\",\"(?:OUTBOUND|INBOUND|BOTH)\",') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'clicksPermitted') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesBlocked') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'tap' and extract(@'\"action\"\\s*:\\s*\"([A-Za-z]+)\"', 1, tostring(event.original)) == 'messagesDelivered') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
      "outputStream": "Custom-AbstractEventLogs_CL"
     }
    ]
@@ -1720,6 +1897,60 @@
    "option": "cisco-umbrella",
    "solutions": [
     "CiscoUmbrella"
+   ]
+  },
+  {
+   "id": "hub-proofpoint-tap",
+   "group": "hub",
+   "label": "Content hub solutions for Proofpoint TAP (clicks and messages)",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Proofpoint TAP (clicks and messages) data. They are ProofPointTap. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-proofpoint-tap/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-proofpoint-tap/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-proofpoint-tap",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-proofpoint-tap%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-proofpoint-tap%2FcreateUiDefinition.json",
+   "option": "proofpoint-tap",
+   "solutions": [
+    "ProofPointTap"
+   ]
+  },
+  {
+   "id": "hub-proofpoint-pod",
+   "group": "hub",
+   "label": "Content hub solutions for Proofpoint on Demand (messages, mail log)",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Proofpoint on Demand (messages, mail log) data. They are Proofpoint On demand(POD) Email Security. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-proofpoint-pod/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-proofpoint-pod/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-proofpoint-pod",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-proofpoint-pod%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-proofpoint-pod%2FcreateUiDefinition.json",
+   "option": "proofpoint-pod",
+   "solutions": [
+    "Proofpoint On demand(POD) Email Security"
+   ]
+  },
+  {
+   "id": "hub-tailscale",
+   "group": "hub",
+   "label": "Content hub solutions for Tailscale audit",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Tailscale audit data. They are Tailscale (CCF). They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "inputs": [
+    "workspaceName"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hub-tailscale/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hub-tailscale/createUiDefinition.json",
+   "deployment": "abstract-piece-hub-tailscale",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-tailscale%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhub-tailscale%2FcreateUiDefinition.json",
+   "option": "tailscale",
+   "solutions": [
+    "Tailscale (CCF)"
    ]
   },
   {

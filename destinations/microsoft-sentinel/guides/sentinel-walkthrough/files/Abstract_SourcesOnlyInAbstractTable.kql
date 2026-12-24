@@ -69,6 +69,13 @@ let AbstractRows = (start: datetime, end: datetime) {
             | where tostring(_nv) contains "cisco-umbrella-"
             | where TimeGenerated between (start .. end)
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Cisco", Product = "Umbrella", SourceTable = Type,
+                SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
+        (union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL
+            | extend _o = case(Type startswith "ProofPointTAP", "proofpoint-tap-", Type startswith "ProofpointPOD", "proofpoint-pod-", "tailscale-")
+            | where indexof(tostring(_nv), _o) >= 0
+            | where TimeGenerated between (start .. end)
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = iff(_o == "tailscale-", "Tailscale", "Proofpoint"),
+                Product = case(_o == "proofpoint-tap-", "TAP", _o == "proofpoint-pod-", "Proofpoint on Demand", "Tailscale"), SourceTable = Type,
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
     | extend Vendor = iff(isempty(Vendor), "Unknown", Vendor), Product = iff(isempty(Product), "Unknown", Product)
 };
