@@ -20,25 +20,29 @@ param rbacWaitMinutes int = 15
 param azCliVersion string = '2.75.0'
 
 var sentinelContributorRoleId = 'ab8e14d6-4a74-4a29-9ba8-549422addade'
+// Nothing to install (no enabled route has a Content hub solution): the module creates nothing. main.bicep deploys it
+// whenever installContentHubSolutions is on, because the ids come from the routes plan's outputs.
+var installAny = !empty(contentIds)
 
-resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (installAny) {
   name: 'abstract-content-hub-${uniqueString(resourceGroup().id, workspaceName)}'
   location: location
   tags: tags
 }
 
 // Resource-group scope only: the identity can install content in this resource group's workspaces and nothing else.
-resource sentinelContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource sentinelContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (installAny) {
   name: guid(resourceGroup().id, identity.id, sentinelContributorRoleId)
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', sentinelContributorRoleId)
+    #disable-next-line BCP318
     principalId: identity.properties.principalId
     principalType: 'ServicePrincipal'
     description: 'Abstract Sentinel solution: install Content hub solutions for the enabled vendor tables'
   }
 }
 
-resource install 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
+resource install 'Microsoft.Resources/deploymentScripts@2023-08-01' = if (installAny) {
   name: 'abstract-content-hub-install-${uniqueString(resourceGroup().id, workspaceName)}'
   location: location
   tags: tags
@@ -69,8 +73,13 @@ resource install 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
   ]
 }
 
-output identityPrincipalId string = identity.properties.principalId
-output solutions array = install.properties.outputs.solutions
-output installed array = install.properties.outputs.installed
-output alreadyInstalled array = install.properties.outputs.alreadyInstalled
-output notInCatalog array = install.properties.outputs.notInCatalog
+#disable-next-line BCP318
+output identityPrincipalId string = installAny ? identity.properties.principalId : ''
+#disable-next-line BCP318
+output solutions array = installAny ? install.properties.outputs.solutions : []
+#disable-next-line BCP318
+output installed array = installAny ? install.properties.outputs.installed : []
+#disable-next-line BCP318
+output alreadyInstalled array = installAny ? install.properties.outputs.alreadyInstalled : []
+#disable-next-line BCP318
+output notInCatalog array = installAny ? install.properties.outputs.notInCatalog : []
