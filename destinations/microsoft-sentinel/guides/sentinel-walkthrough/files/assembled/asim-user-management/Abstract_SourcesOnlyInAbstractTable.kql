@@ -1,14 +1,6 @@
-// Shared by the health rules (build_content.py puts it in front of each one). Every Abstract row in a time range, from
-// wherever the deployment stored it, with its source (vendor and product) and table: the main rule's tables and every
-// vendor table, including those a vendor family's own rule writes. Reads the tables directly and calls no workspace function.
-// Ingested is when the row reached the workspace: the health rules judge
-// arrival by it, so late or backfilled events neither hide a new source nor look like a silence. Category is the ACS
-// event.category of rows kept in AbstractEventLogs_CL (empty elsewhere), or dns or dhcp when the row is what the DNS or
-// DHCP route selects (a DNS question name; the dhcp protocol with a dhcp action), since those carry the network category.
-// _nv is the deployment's vendor route list, bound once.
-// A route the in-place tool adds is read under the name of the table it writes (abstract-sentinel inplace widens _nv).
 let _nv = dynamic(["asim-user-management"]);
 let _fdr = tostring(_nv) contains "crowdstrike-fdr-";
+let _meraki = tostring(_nv) contains "meraki-";
 let AbstractRows = (start: datetime, end: datetime) {
     union isfuzzy=true
         (AbstractEventLogs_CL
@@ -19,12 +11,11 @@ let AbstractRows = (start: datetime, end: datetime) {
                         and tolower(tostring(column_ifexists("action", ""))) startswith "dhcp", "dhcp",
                     tolower(tostring(column_ifexists("event", dynamic(null)).category))),
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
-        // FDR rows (crowdstrike-fdr, Microsoft's transformations) carry no AbstractEventId.
         (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,
             ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,
             ASimDhcpEventLogs, ASimUserManagementActivityLogs
             | where TimeGenerated between (start .. end)
-            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == "Falcon Data Replicator")
+            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == "Falcon Data Replicator") or (_meraki and EventProduct == "Meraki")
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = tostring(EventVendor), Product = tostring(EventProduct), SourceTable = Type,
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
         (OktaV2_CL

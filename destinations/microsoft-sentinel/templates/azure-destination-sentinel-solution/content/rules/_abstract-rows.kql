@@ -9,6 +9,7 @@
 // A route the in-place tool adds is read under the name of the table it writes (abstract-sentinel inplace widens _nv).
 let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
 let _fdr = tostring(_nv) contains "crowdstrike-fdr-";
+let _meraki = tostring(_nv) contains "meraki-";
 let AbstractRows = (start: datetime, end: datetime) {
     union isfuzzy=true
         (AbstractEventLogs_CL
@@ -19,12 +20,12 @@ let AbstractRows = (start: datetime, end: datetime) {
                         and tolower(tostring(column_ifexists("action", ""))) startswith "dhcp", "dhcp",
                     tolower(tostring(column_ifexists("event", dynamic(null)).category))),
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
-        // FDR rows (crowdstrike-fdr, Microsoft's transformations) carry no AbstractEventId.
+        // FDR rows (crowdstrike-fdr) and Meraki rows (meraki), Microsoft's transformations, carry no AbstractEventId.
         (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,
             ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,
             ASimDhcpEventLogs, ASimUserManagementActivityLogs
             | where TimeGenerated between (start .. end)
-            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == "Falcon Data Replicator")
+            | where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == "Falcon Data Replicator") or (_meraki and EventProduct == "Meraki")
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = tostring(EventVendor), Product = tostring(EventProduct), SourceTable = Type,
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
         (OktaV2_CL
