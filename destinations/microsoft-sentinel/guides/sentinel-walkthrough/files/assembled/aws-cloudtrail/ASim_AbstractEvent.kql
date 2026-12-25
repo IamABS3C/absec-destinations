@@ -23,8 +23,9 @@
 //     CollectorHostName 'Abstract' (zscaler-nss-web, syslog-appliances), the
 //     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
 //     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
-//     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella) and the Proofpoint
-//     and Tailscale vendor tables. The last five carry no Abstract marker either, as OktaV2_CL.
+//     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella), the Proofpoint
+//     and Tailscale vendor tables, and the Cisco Meraki rows in the ASim tables (meraki, also
+//     Microsoft's transformations). The vendor tables carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
 // The deployment fills in false and ["aws-cloudtrail"]
 // from the routes it built, so the parser never counts one event twice.
@@ -36,6 +37,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
     let readAsim = false;
     let nativeVendors = dynamic(["aws-cloudtrail"]);
     let fdrOn = tostring(nativeVendors) contains 'crowdstrike-fdr-';
+    let merakiOn = tostring(nativeVendors) contains 'meraki-';
     let abstractRows = AbstractEventLogs_CL
         | extend AbstractEvent = iff(isnotnull(column_ifexists('AbstractEvent', dynamic(null))), column_ifexists('AbstractEvent', dynamic(null)), pack_all()), Message = tostring(column_ifexists('Message', ''))
         | extend e = AbstractEvent
@@ -79,6 +81,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
                 or (tostring(column_ifexists('Type', '')) == 'ASimUserManagementActivityLogs' and set_has_element(nativeVendors, 'asim-user-management')))
                 and isnotnull(_af.AbstractEventId))
             or (fdrOn and isnull(_af.AbstractEventId) and tostring(column_ifexists('EventProduct', '')) == 'Falcon Data Replicator')
+            or (merakiOn and isnull(_af.AbstractEventId) and tostring(column_ifexists('EventProduct', '')) == 'Meraki')
         | extend
             EventVendor      = tostring(column_ifexists('EventVendor', '')),
             EventProduct     = tostring(column_ifexists('EventProduct', '')),
