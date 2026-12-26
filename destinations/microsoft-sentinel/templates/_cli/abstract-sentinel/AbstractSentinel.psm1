@@ -1341,7 +1341,7 @@ function New-AbsSettings {
         workspace = [ordered]@{ name = ''; create = $false; retentionDays = 90 }
         identity = [ordered]@{ appName = 'Abstract-Sentinel-App'; clientId = ''; objectId = ''; createdByTool = $false; clientSecretKeyId = ''; replacedClientSecretKeyIds = @(); managedIdentityName = 'abstract-sentinel-identity' }
         keyVault = [ordered]@{ name = ''; apiKeySecretName = 'abstract-api-key'; clientSecretName = 'abstract-sentinel-client-secret' }
-        intake = [ordered]@{ dataCollectionEndpointName = 'abstract-dce'; dataCollectionRuleName = 'abstract-dcr'; vendors = @(); families = @(); storeOnce = $true; fallbackTable = 'whenNeeded'; asim = @(); lakeTable = ''; lakeCategories = @(); contentHub = $false }
+        intake = [ordered]@{ dataCollectionEndpointName = 'abstract-dce'; dataCollectionRuleName = 'abstract-dcr'; vendors = @(); families = @(); storeOnce = $true; fallbackTable = 'whenNeeded'; unroutedEvents = 'networkToCommonSecurityLog'; asim = @(); lakeTable = ''; lakeCategories = @(); contentHub = $false }
         content = [ordered]@{ choice = 'dataplane-content'; parts = @('connector', 'parsers', 'analytics-rules', 'hunting-queries', 'workbooks', 'automation-rules'); enableRules = $false }
         playbooks = [ordered]@{ install = $true; lookbackHours = 24; grantSentinelAutomationRole = $false }
         abstract = [ordered]@{ baseUrl = 'https://api.abstractsecurity.app'; vendorAccountId = ''; destinationName = ''; integrationId = 'default.azure_sentinel_destination.0_1_1'; active = $true; apiKeyDays = 90; destinationId = ''; familyDestinationIds = [ordered]@{}; adoptedDestinationIds = [ordered]@{}; createdKeyId = '' }
@@ -1399,8 +1399,12 @@ function Import-AbsSettings {
     # so the template follows its store-once setting, which a file without one had off.
     $legacy = -not ($raw.Contains('intake') -and $raw.intake -is [System.Collections.IDictionary] -and $raw.intake.Contains('fallbackTable'))
     if ($legacy) { $s.intake.storeOnce = $false }
+    # A file written before the unrouted-events choice keeps what its deployment did: no unroutedEvents is sent.
+    $legacyUnrouted = -not ($raw.Contains('intake') -and $raw.intake -is [System.Collections.IDictionary] -and $raw.intake.Contains('unroutedEvents'))
     Merge-AbsSettings -Into $s -From $raw
     if ($legacy) { $s.intake.fallbackTable = '' }
+    if ($legacyUnrouted) { $s.intake.unroutedEvents = '' }
+    if ($s.intake.unroutedEvents -notin $script:UnroutedChoices) { throw "Settings file ${Path}: intake.unroutedEvents is $(($script:UnroutedChoices | Where-Object { $_ }) -join ', '), not '$($s.intake.unroutedEvents)'." }
     if ($s.intake.fallbackTable -notin '', 'whenNeeded', 'always', 'off') { throw "Settings file ${Path}: intake.fallbackTable is whenNeeded, always or off, not '$($s.intake.fallbackTable)'." }
     return $s
 }
@@ -1414,6 +1418,9 @@ function Export-AbsSettings {
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     Set-Content -LiteralPath $Path -Value ($Settings | ConvertTo-Json -Depth 20) -Encoding utf8
 }
+
+# Where events no vendor table takes go (main.bicep unroutedEvents); empty sends nothing, so the template keeps its default.
+$script:UnroutedChoices = @('', 'networkToCommonSecurityLog', 'allToCommonSecurityLog', 'networkToCommonSecurityLogRestToBoth', 'allToAbstractTable')
 
 # The full template's parameters from the settings (and back). Secure parameters are never exported or imported.
 $script:SecureParams = @('abstractApiKey', 'abstractClientSecret')
@@ -1435,6 +1442,8 @@ function ConvertTo-AbsSolutionParameters {
     $P.nativeVendors = @($s.intake.vendors); $P.laneFamilies = @($s.intake.families)
     $P.excludeAsimFromAbstractTable = [bool]$s.intake.storeOnce -or $fb -eq 'whenNeeded'
     if ($fb) { $P.fallbackTable = $fb }
+    # Sent with content alone too: the parser reads the unrouted CommonSecurityLog rows when the data plane writes them.
+    if ($s.intake.unroutedEvents) { $P.unroutedEvents = [string]$s.intake.unroutedEvents }
     $schemas = @($s.intake.asim | Where-Object { $_ -and $_ -ne 'none' })
     if (-not $schemas.Count) { $P.enableAsim = $false } elseif ($schemas -contains 'all' -or $schemas -contains '*') { $P.enableAsim = $true; $P.asimSchemas = @('*') } else { $P.enableAsim = $true; $P.asimSchemas = $schemas }
     if ($dp) {
@@ -1485,6 +1494,8 @@ function Import-AbsArmParameters {
     $s.intake.storeOnce = if ($v.ContainsKey('excludeAsimFromAbstractTable')) { [bool]$v.excludeAsimFromAbstractTable } else { $false }
     # A parameters file without fallbackTable keeps its deployment's behaviour (empty: follow excludeAsimFromAbstractTable).
     $s.intake.fallbackTable = if ($v.ContainsKey('fallbackTable')) { [string]$v.fallbackTable } else { '' }
+    # Likewise unroutedEvents (empty: allToAbstractTable, as before the choice).
+    $s.intake.unroutedEvents = if ($v.ContainsKey('unroutedEvents')) { [string]$v.unroutedEvents } else { '' }
     if ($v.ContainsKey('enableAsim')) { $s.intake.asim = if ($v.enableAsim) { if ($v.ContainsKey('asimSchemas') -and @($v.asimSchemas) -notcontains '*') { @($v.asimSchemas) } else { @('all') } } else { @() } }
     if ($v.ContainsKey('lakeTableName')) { $s.intake.lakeTable = [string]$v.lakeTableName }
     if ($v.ContainsKey('lakeCategories')) { $s.intake.lakeCategories = @($v.lakeCategories) }
@@ -2431,6 +2442,7 @@ function Get-AbsItemParameters {
             'abstractDestinationActive' { $val = [bool]$s.abstract.active }
             'oktaDomain' { $val = $null }
             'fallbackTable' { $val = Get-AbsEffectiveFallback $s }
+            'unroutedEvents' { if ($s.intake.unroutedEvents) { $val = [string]$s.intake.unroutedEvents } }
             'grantSentinelAutomationRole' { $val = [bool]$s.playbooks.grantSentinelAutomationRole }
             'days' { $val = [int]$s.discovery.days }
             'assignSubscriptionReader' { $val = [bool]$s.discovery.subscriptionReader }
@@ -6988,6 +7000,9 @@ Options
   --input-file FILE        answer the menu's questions from FILE, one answer per line (for scripted runs)
   --fallback-table whenNeeded|always|off   which events also go to AbstractEventLogs_CL (default for a new setup:
                            whenNeeded). off stores nothing that no vendor, family, ASim or lake table takes
+  --unrouted-events networkToCommonSecurityLog|allToCommonSecurityLog|networkToCommonSecurityLogRestToBoth|allToAbstractTable
+                           where events go that no vendor table takes (default for a new setup: networkToCommonSecurityLog,
+                           the events whose category contains network, threat or web to CommonSecurityLog)
   --grant-automation-role  allow the one role grant this tool makes: Microsoft Sentinel Automation Contributor for Azure
                            Security Insights on the resource group, so automation rules can run the playbooks (off by default)
   --incremental            install the full template as plain deployments, not as the two deployment stacks
@@ -7064,7 +7079,7 @@ Examples
 $script:ValueFlags = @('settings', 'engine', 'report-dir', 'base', 'subscription', 'resource-group', 'workspace', 'location', 'choice', 'vendors', 'families',
     'asim', 'lake-table', 'lake-categories', 'vendor-account', 'destination-name', 'app-name', 'client-id', 'principal-id', 'key-vault', 'playbook', 'days',
     'param', 'items', 'file', 'out', 'action', 'piece', 'content', 'playbooks', 'remove', 'list', 'template-base', 'log', 'run-in', 'workspace-group',
-    'subscription-reader', 'output-folder', 'key-days', 'log-file', 'piece-parameters', 'legacy-menu', 'fallback-table', 'banner',
+    'subscription-reader', 'output-folder', 'key-days', 'log-file', 'piece-parameters', 'legacy-menu', 'fallback-table', 'unrouted-events', 'banner',
     'input-file', 'width', 'start', 'parameters-file', 'insight', 'src-ip', 'price-per-gb', 'reduction-pct', 'keep-pct',
     'rule', 'routes', 'add-routes', 'remove-routes', 'cef', 'fortigate', 'since', 'set', 'bundle', 'table', 'plan', 'retention', 'total-retention', 'port')
 $script:SwitchFlags = @('yes', 'what-if', 'non-interactive', 'no-color', 'no-update-check', 'create-workspace', 'store-once', 'content-hub', 'inactive', 'check', 'what-if-only', 'help', 'debug', 'verbose',
@@ -7168,6 +7183,12 @@ function Set-AbsFromFlags {
         $m = @('whenNeeded', 'always', 'off') | Where-Object { $_ -eq $fb } | Select-Object -First 1
         if (-not $m) { throw [System.ArgumentException]::new("--fallback-table is whenNeeded, always or off (not '$fb').") }
         $s.intake.fallbackTable = $m; $s.intake.storeOnce = $m -eq 'whenNeeded'
+    }
+    if ($Flags.ContainsKey('unrouted-events')) {
+        $ue = [string]$Flags['unrouted-events']
+        $m = $script:UnroutedChoices | Where-Object { $_ -and $_ -eq $ue } | Select-Object -First 1
+        if (-not $m) { throw [System.ArgumentException]::new("--unrouted-events is $(($script:UnroutedChoices | Where-Object { $_ }) -join ', ') (not '$ue').") }
+        $s.intake.unroutedEvents = $m
     }
     if ($Flags['incremental']) { $s.install.mode = 'incremental' }
     if ($Flags['grant-automation-role']) { $s.playbooks.grantSentinelAutomationRole = $true; $script:S.InMemory['flag:grant'] = $true }

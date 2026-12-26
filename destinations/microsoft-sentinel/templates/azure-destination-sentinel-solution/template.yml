@@ -357,6 +357,27 @@ parameters:
   - 'off'
   example: whenNeeded
   find_it: 'Your choice. Logs: AbstractEventLogs_CL | summarize count() by vendor, product'
+- name: unroutedEvents
+  type: string
+  required: false
+  description: 'Where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events
+    among them, those whose Abstract event.category contains network, threat or web, go to CommonSecurityLog, mapped from
+    Abstract fields, and the rest to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog.
+    networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both
+    tables. allToAbstractTable: all of them go to AbstractEventLogs_CL. Findings and events older than two days never
+    go to CommonSecurityLog: they follow fallbackTable. With enableAsim on, the main rule adds no CommonSecurityLog dataflow. It adds one
+    dataflow to the main rule and one to each family rule. Empty keeps allToAbstractTable, so a redeploy without this
+    value changes nothing. The portal form and abstract-sentinel send networkToCommonSecurityLog for a new deployment.
+    Default: empty. Example: networkToCommonSecurityLog.'
+  default: ''
+  allowed:
+  - ''
+  - networkToCommonSecurityLog
+  - allToCommonSecurityLog
+  - networkToCommonSecurityLogRestToBoth
+  - allToAbstractTable
+  example: networkToCommonSecurityLog
+  find_it: 'Your choice. Logs: CommonSecurityLog | where CollectorHostName == "Abstract" | summarize count() by DeviceVendor, DeviceProduct'
 - name: lakeTableName
   type: string
   required: false

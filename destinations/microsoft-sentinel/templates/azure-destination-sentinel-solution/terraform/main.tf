@@ -37,6 +37,7 @@ locals {
     asimSchemas                   = var.asimSchemas
     excludeAsimFromAbstractTable  = var.excludeAsimFromAbstractTable
     fallbackTable                 = var.fallbackTable
+    unroutedEvents                = var.unroutedEvents
     lakeTableName                 = var.lakeTableName
     lakeCategories                = var.lakeCategories
     lakeRetentionDays             = var.lakeRetentionDays

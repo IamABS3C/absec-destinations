@@ -29,6 +29,8 @@ param fallbackTable string = ''
 param excludeAsimFromAbstractTable bool = false
 param excludeNativeVendorsFromAsim bool = true
 param deployDataPlane bool = true
+// Where events no vendor route takes go (main.bicep unroutedEvents). Empty keeps the earlier behaviour: allToAbstractTable.
+param unroutedEvents string = ''
 
 // A catalog lane is turned on by its option (its nativeVendors name): one option can turn on several dataflows.
 var enabledNative = flatten(map(lanePrecedence, name => !contains(switchLanes, name) ? filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)) : map(take(filter(nativeCatalog, vendor => vendor.name == name && contains(nativeVendors, vendor.option)), 1), on => union(on, {
@@ -48,12 +50,46 @@ var nativeTables = map(filter(mainNative, vendor => contains(vendor, 'table')), 
 // of this rule) only what its conditions select, as without the key. laneKeyIn is "the key names a lane of this rule".
 var laneKey = 'tostring(ext.abstract_lane)'
 var mainLaneKeyIn = '${laneKey} in (${join(map(mainNative, vendor => '\'${vendor.name}\''), ', ')})'
-var nativeFlows = [for (vendor, i) in mainNative: {
+var laneFlows = [for (vendor, i) in mainNative: {
   transformKql: replace(matchLaneKey ? replace(vendor.transformKql, '| where ${vendor.selectKql}\n', '| where ${laneKey} == \'${vendor.name}\' or (not(${mainLaneKeyIn}) and ${i == 0 ? '(${vendor.selectKql})' : '(${vendor.selectKql}) and not(${join(map(take(mainNative, i), earlier => '(${earlier.selectKql})'), ' or ')})'})\n') : (i == 0 ? vendor.transformKql : replace(vendor.transformKql, '| where ${vendor.selectKql}\n', '| where (${vendor.selectKql}) and not(${join(map(take(mainNative, i), earlier => '(${earlier.selectKql})'), ' or ')})\n')), 'DomainName = ""', 'DomainName = "${oktaDomain}"')
   outputStream: vendor.outputStream
 }]
 // oktaDomain is spliced into a KQL string literal, so characters that would end or escape it are refused.
 var oktaDomainUnsafe = !empty(filter(['"', '\'', '\\', ' ', '\n', '\r', '|', ';'], c => contains(oktaDomain, c)))
+
+// Unrouted events (unroutedEvents): what no vendor route takes. networkToCommonSecurityLog sends the network and security
+// events among them (ACS event.category containing network, threat or web) to CommonSecurityLog, mapped from Abstract fields
+// as the csl-acs-vendors routes map them, and leaves the rest to the fallback table. allToCommonSecurityLog sends them all to
+// CommonSecurityLog; networkToCommonSecurityLogRestToBoth sends the network ones there and the rest to both tables;
+// allToAbstractTable (and empty) adds no dataflow. Findings never go to CommonSecurityLog, nor do events older than two days,
+// which the Logs Ingestion API refuses for it; they follow fallbackTable. On the main rule the dataflow is built only when no
+// ASim dataflow is: each dataflow reads the input on its own, so this one would have to repeat every ASim selection,
+// which is longer than Azure allows for a transformation. With ASim on, the ASim tables take what they map and the
+// fallback table the rest. A family rule has no ASim dataflow, so it gets one such dataflow whenever this is on.
+var unroutedMode = empty(unroutedEvents) ? 'allToAbstractTable' : unroutedEvents
+var unroutedOn = unroutedMode != 'allToAbstractTable'
+var unroutedCategories = [
+  'network'
+  'threat'
+  'web'
+]
+var unroutedNetworkKql = '(${join(map(unroutedCategories, c => 'tolower(tostring(event.category)) has \'${c}\''), ' or ')})'
+var unroutedGuardKql = 'tolower(case(isnotempty(acs_type), acs_type, tostring([\'type\']))) != \'finding\' and case(isnotnull([\'timestamp\']), [\'timestamp\'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)'
+// What the CommonSecurityLog dataflow takes before the routes and the lake are taken out, and what the fallback table
+// leaves to it (networkToCommonSecurityLogRestToBoth keeps a copy of the non-network events in the fallback table).
+var unroutedCslKql = unroutedMode == 'networkToCommonSecurityLog' ? '${unroutedGuardKql} and ${unroutedNetworkKql}' : unroutedGuardKql
+var unroutedDropKql = unroutedMode == 'allToCommonSecurityLog' ? unroutedGuardKql : '${unroutedGuardKql} and ${unroutedNetworkKql}'
+var unroutedLakeKql = '(${join(map(lakeCategories, c => 'tolower(tostring(event.category)) has \'${toLower(c)}\''), ' or ')})'
+var unroutedTemplate = loadTextContent('content/unrouted-commonsecuritylog.kql')
+var unroutedStream = 'Microsoft-CommonSecurityLog'
+var mainUnroutedOn = unroutedOn && asimFlowCount == 0
+var mainUnroutedFlows = mainUnroutedOn ? [
+  {
+    transformKql: replace(unroutedTemplate, '__UNROUTED__', join(concat([unroutedCslKql], empty(mainSelectionAll) ? [] : ['not(${mainSelectionAll})'], lakeFlowCount == 1 ? ['not(${unroutedLakeKql})'] : []), ' and '))
+    outputStream: unroutedStream
+  }
+] : []
+var nativeFlows = concat(laneFlows, mainUnroutedFlows)
 
 // Azure allows at most 20 dataflows per DCR: the fallback dataflow, the ASIM routes, the lake route and the vendor lanes.
 var asimRouteNames = loadJsonContent('../_modules/sentinel/sentinel-asim-routes.generated.json', '$.routes[*].name')
@@ -73,7 +109,7 @@ var nativeSelection = (excludeNativeVendorsFromAsim && !empty(mainNative)) ? '${
 // vendor event goes to its vendor table and not to the fallback table (whenNeeded).
 var mainSelectionAll = empty(mainNative) ? '' : '${matchLaneKey ? '${mainLaneKeyIn} or ' : ''}${join(map(mainNative, vendor => '(${vendor.selectKql})'), ' or ')}'
 // The checks run only where the rules are built (deployDataPlane), as they did when they lived in main.bicep.
-var checkedNativeFlows = (dataFlowCount == 0 && deployDataPlane) ? fail('fallbackTable off leaves the main Data Collection Rule with no dataflow, so nothing would be stored. Choose ASIM schemas, a vendor table on the main rule or a lake table, or use whenNeeded.') : oktaDomainUnsafe ? fail('oktaDomain must be a domain name such as example.okta.com, with no quotes, spaces, backslashes, | or ;.') : !empty(unknownFamilies) ? fail('laneFamilies has unsupported values ${string(unknownFamilies)}. Supported: ${string(laneFamilyOrder)}.') : !empty(clashingVendors) ? fail('nativeVendors turns on options that cannot run together: ${string(clashingVendors)}. csl-acs and the firewall options palo-syslog, fortigate, fortigate-all, ftd, sonicwall and asa both map Cisco ASA and FortiGate, and fortigate and fortigate-all overlap: keep one side of each.') : !empty(familyOnlyOff) ? fail('These nativeVendors run on their family\'s own Data Collection Rule and no other; add the family to laneFamilies: ${string(familyOnlyOff)}.') : length(unknownVendors) > 0 ? fail('nativeVendors has unsupported values ${string(unknownVendors)}. Supported: ${string(map(nativeCatalog, c => c.option))}.') : (dataFlowCount > 20 ? fail('The Data Collection Rule would have ${dataFlowCount} dataflows; Azure allows 20. Remove ASIM schemas or entries from nativeVendors.') : nativeFlows)
+var checkedNativeFlows = (dataFlowCount == 0 && deployDataPlane) ? fail('fallbackTable off leaves the main Data Collection Rule with no dataflow, so nothing would be stored. Choose ASIM schemas, a vendor table on the main rule or a lake table, or use whenNeeded.') : oktaDomainUnsafe ? fail('oktaDomain must be a domain name such as example.okta.com, with no quotes, spaces, backslashes, | or ;.') : !empty(unknownFamilies) ? fail('laneFamilies has unsupported values ${string(unknownFamilies)}. Supported: ${string(laneFamilyOrder)}.') : !empty(clashingVendors) ? fail('nativeVendors turns on options that cannot run together: ${string(clashingVendors)}. csl-acs and the firewall options palo-syslog, fortigate, fortigate-all, ftd, sonicwall and asa both map Cisco ASA and FortiGate, fortigate and fortigate-all overlap, and meraki and meraki-asim both take Cisco Meraki: keep one side of each.') : !empty(familyOnlyOff) ? fail('These nativeVendors run on their family\'s own Data Collection Rule and no other; add the family to laneFamilies: ${string(familyOnlyOff)}.') : length(unknownVendors) > 0 ? fail('nativeVendors has unsupported values ${string(unknownVendors)}. Supported: ${string(map(nativeCatalog, c => c.option))}.') : (!empty(filter(mainUnroutedFlows, flow => length(flow.transformKql) > 15360)) && deployDataPlane) ? fail('The CommonSecurityLog dataflow for unrouted events would be longer than the 15,360 characters Azure allows. Put some routes on a family rule (laneFamilies), or set unroutedEvents to allToAbstractTable.') : (dataFlowCount > 20 ? fail('The Data Collection Rule would have ${dataFlowCount} dataflows; Azure allows 20. Remove ASIM schemas or entries from nativeVendors.') : nativeFlows)
 
 // One rule per lane family in laneFamilies that has an enabled lane, in this order. Within a family rule, each lane takes
 // only what no earlier lane of that rule takes (lane-precedence.json), as on the main rule. A family rule has no
@@ -112,18 +148,38 @@ var familyFallbackFlows = map(familyPlan, plan => effectiveFallback == 'always' 
   }
 ] : effectiveFallback == 'whenNeeded' ? [
   {
-    transformKql: 'source\n| where ${matchLaneKey ? 'not(${laneKey} in (${join(map(filter(plan.lanes, lane => lane.outputStream != fallbackStream), lane => '\'${lane.name}\''), ', ')})) and ' : ''}not(${join(map(filter(plan.lanes, lane => lane.outputStream != fallbackStream), lane => '(${lane.selectKql})'), ' or ')})\n${substring(acsTransformKql, length('source\n'))}'
+    transformKql: 'source\n| where ${matchLaneKey ? 'not(${laneKey} in (${join(map(filter(plan.lanes, lane => lane.outputStream != fallbackStream), lane => '\'${lane.name}\''), ', ')})) and ' : ''}not(${join(map(filter(plan.lanes, lane => lane.outputStream != fallbackStream), lane => '(${lane.selectKql})'), ' or ')})${unroutedOn ? ' and not(${unroutedDropKql})' : ''}\n${substring(acsTransformKql, length('source\n'))}'
     outputStream: fallbackStream
   }
 ] : [])
-var familyFlows = empty(fallbackTable) ? familyLaneFlows : map(range(0, length(familyPlan)), k => concat(filter(familyLaneFlows[k], flow => flow.outputStream != fallbackStream), familyFallbackFlows[k]))
+var familyFlowsBase = empty(fallbackTable) ? familyLaneFlows : map(range(0, length(familyPlan)), k => concat(filter(familyLaneFlows[k], flow => flow.outputStream != fallbackStream), familyFallbackFlows[k]))
+// The family rule's CommonSecurityLog dataflow for unrouted events: what none of the rule's route dataflows takes. With
+// fallbackTable set, a route that writes the fallback table itself (crowdstrike-fdr-other) is not a dataflow, so its events
+// count as unrouted.
+var familyRouteLanes = map(familyPlan, plan => empty(fallbackTable) ? plan.lanes : filter(plan.lanes, lane => lane.outputStream != fallbackStream))
+var familyUnroutedFlows = map(range(0, length(familyPlan)), k => unroutedOn ? [
+  {
+    transformKql: replace(unroutedTemplate, '__UNROUTED__', join(concat([unroutedCslKql], (matchLaneKey && !empty(familyRouteLanes[k])) ? ['not(${laneKey} in (${join(map(familyRouteLanes[k], lane => '\'${lane.name}\''), ', ')}))'] : [], empty(familyRouteLanes[k]) ? [] : ['not(${join(map(familyRouteLanes[k], lane => '(${lane.selectKql})'), ' or ')})']), ' and '))
+    outputStream: unroutedStream
+  }
+] : [])
+var familyFlows = unroutedOn ? map(range(0, length(familyPlan)), k => concat(familyFlowsBase[k], familyUnroutedFlows[k])) : familyFlowsBase
 var oversizedFamilies = map(filter(range(0, length(familyPlan)), k => length(familyFlows[k]) > 20), k => '${familyPlan[k].family} (${length(familyFlows[k])})')
-var checkedFamilyFlows = (deployDataPlane && !empty(oversizedFamilies)) ? fail('A family rule would have more than 20 dataflows: ${string(oversizedFamilies)}.') : familyFlows
+// Azure refuses a transformation longer than 15,360 characters; the unrouted dataflows grow with the routes they leave out.
+var oversizedUnrouted = filter(flatten(familyUnroutedFlows), flow => length(flow.transformKql) > 15360)
+var checkedFamilyFlows = (deployDataPlane && !empty(oversizedFamilies)) ? fail('A family rule would have more than 20 dataflows: ${string(oversizedFamilies)}.') : (deployDataPlane && !empty(oversizedUnrouted)) ? fail('A family rule\'s CommonSecurityLog dataflow for unrouted events would be longer than the 15,360 characters Azure allows. Set unroutedEvents to allToAbstractTable.') : familyFlows
 
 // A family lane's events reach only its family rule, so the parser reads that lane's table, except when fallbackTable is
 // set to always: the family rule then copies every event to AbstractEventLogs_CL too, and reading both would count it twice.
 var familyCopiedToFallback = !empty(fallbackTable) && effectiveFallback == 'always'
 var parserNativeVendors = union((effectiveFallback != 'always' && (excludeNativeVendorsFromAsim || !empty(fallbackTable))) ? map(mainNative, vendor => vendor.name) : [], familyCopiedToFallback ? [] : map(familyNative, vendor => vendor.name))
+// The unrouted CommonSecurityLog rows are read under the name csl-unrouted, except where the same rule copies every event to
+// AbstractEventLogs_CL too (fallbackTable always), as for the routes above. With networkToCommonSecurityLogRestToBoth the
+// events other than network and security ones are in both tables, so the parser and the health rules see those twice.
+var unroutedRead = (mainUnroutedOn && effectiveFallback != 'always') || (unroutedOn && !empty(familyPlan) && !familyCopiedToFallback)
+var parserReadsAll = union(parserNativeVendors, unroutedRead ? [
+  'csl-unrouted'
+] : [])
 
 // Content hub solutions for the enabled vendor lanes, from content/content-hub-solutions.json (generated by
 // tools/sentinel-solution/form/build_forms.py from VENDOR_SOLUTIONS, the ids read from the Content hub catalog).
@@ -140,6 +196,13 @@ output nativeFlows array = deployDataPlane ? checkedNativeFlows : nativeFlows
 output nativeTables array = nativeTables
 output nativeSelection string = nativeSelection
 output mainSelectionAll string = mainSelectionAll
+// What the main rule's fallback dataflow leaves out besides the ASim tables and the lake (the data plane's
+// fallbackExcludeKql): with fallbackTable set, what the vendor tables take; with the unrouted CommonSecurityLog dataflow
+// on, also what it takes.
+output fallbackExclude string = mainUnroutedOn ? join(filter([
+  empty(fallbackTable) ? nativeSelection : mainSelectionAll
+  unroutedDropKql
+], s => !empty(s)), ' or ') : (empty(fallbackTable) ? '' : mainSelectionAll)
 // The family rules' streams, waited for once on a new workspace before the main rule.
 output familyStreams array = map(familyNative, vendor => vendor.outputStream)
 // One entry per family rule to build: its family, its dataflows (checked when deployDataPlane) and the tables it creates.
@@ -149,7 +212,7 @@ output families array = map(range(0, length(familyPlan)), k => {
   tables: map(filter(familyPlan[k].lanes, vendor => contains(vendor, 'table')), vendor => vendor.table)
 })
 output enabledNativeNames array = map(enabledNative, vendor => vendor.name)
-output parserNativeVendors array = parserNativeVendors
+output parserNativeVendors array = parserReadsAll
 output nativeVendorTables array = map(filter(enabledNative, vendor => contains(vendor, 'table')), vendor => vendor.table.name)
 output hubContentIds array = hubContentIds
 output hubSkippedLanes array = hubSkippedLanes

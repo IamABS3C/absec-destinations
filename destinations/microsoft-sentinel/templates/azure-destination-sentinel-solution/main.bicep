@@ -134,6 +134,16 @@ param excludeAsimFromAbstractTable bool = false
 ])
 param fallbackTable string = ''
 
+@description('Chooses where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat or web, go to CommonSecurityLog, mapped from Abstract fields (vendor, product, addresses, ports, action), and the rest go to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL, as before. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. Events in a lakeCategories category go to the lake. fallbackTable still decides whether AbstractEventLogs_CL also keeps a copy (always) or nothing (off). With enableAsim on, the main rule adds no CommonSecurityLog dataflow: the ASim tables take what they map and AbstractEventLogs_CL the rest. We recommend networkToCommonSecurityLog, so that firewall, proxy and threat events reach the table Microsoft\'s network content reads. It adds one dataflow to the main rule and one to each family rule. Empty keeps allToAbstractTable, so a redeploy without this value changes nothing. The portal form and abstract-sentinel send networkToCommonSecurityLog for a new deployment. Find: Logs, query CommonSecurityLog | where CollectorHostName == "Abstract". Default: empty. Example: networkToCommonSecurityLog.')
+@allowed([
+  ''
+  'networkToCommonSecurityLog'
+  'allToCommonSecurityLog'
+  'networkToCommonSecurityLogRestToBoth'
+  'allToAbstractTable'
+])
+param unroutedEvents string = ''
+
 @description('Name of a second custom table on the Auxiliary (data lake) plan, for events nothing alerts on; set with lakeCategories. Lake rows cost about 0.15 USD/GB (eastus list) against about 4.30 in Analytics, but rules, ASIM parsers and this content do not run on them, and /query returns no rows (use /search or a KQL job). Must end in _CL. Default: empty, lake off. Example: AbstractLake_CL.')
 param lakeTableName string = ''
 
@@ -149,7 +159,7 @@ param lakeRetentionDays int = 365
 // ---------------------------------------------------------------------------
 // Vendor tables
 // ---------------------------------------------------------------------------
-@description('Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft\'s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki (saas family), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio. We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer\'s remove command, abstract-sentinel remove, removes what an earlier run made. For example [\'okta\', \'csl-cef\']. The default is none.')
+@description('Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft\'s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki-asim (saas family; Cisco Meraki into ASimNetworkSessionLogs and ASimAuditEventLogs, opt-in), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio, meraki (Cisco Meraki into CommonSecurityLog; not with meraki-asim). We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer\'s remove command, abstract-sentinel remove, removes what an earlier run made. For example [\'okta\', \'csl-cef\']. The default is none.')
 param nativeVendors array = []
 
 @description('Gives families of vendor tables a Data Collection Rule of their own, <main rule>-<family>, on the same endpoint: csl, syslog, windows, cloud, endpoint, saas. A family rule holds its vendors\' tables, keeps what they select, gets the app role and DCRLogErrors, and needs its own Abstract destination (output laneDataCollectionRules). We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Vendors that run on their family rule and nowhere else always need theirs. An untagged rule of that name is refused rather than replaced. Removing a family later does not delete its rule. Remove it with the installer\'s remove command, abstract-sentinel remove. You find rules under Monitor > Data Collection Rules. For example [\'endpoint\', \'cloud\']. The default is none.')
@@ -427,6 +437,7 @@ module routesPlan 'routes-plan.bicep' = {
     excludeAsimFromAbstractTable: excludeAsimFromAbstractTable
     excludeNativeVendorsFromAsim: excludeNativeVendorsFromAsim
     deployDataPlane: deployDataPlane
+    unroutedEvents: unroutedEvents
   }
 }
 
@@ -471,7 +482,7 @@ module dataPlane '../azure-destination-sentinel/main.bicep' = if (deployDataPlan
     excludeAsimFromAbstractTable: excludeAsimFromAbstractTable
     asimExcludeKql: routesPlan.outputs.nativeSelection
     fallbackTable: fallbackTable
-    fallbackExcludeKql: empty(fallbackTable) ? '' : routesPlan.outputs.mainSelectionAll
+    fallbackExcludeKql: routesPlan.outputs.fallbackExclude
     lakeTableName: lakeTableName
     lakeCategories: lakeCategories
     lakeRetentionDays: lakeRetentionDays
