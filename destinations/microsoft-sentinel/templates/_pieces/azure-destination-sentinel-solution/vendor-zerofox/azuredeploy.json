@@ -1,0 +1,748 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for ZeroFox alerts"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-zerofox, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-zerofox"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "saas",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "ZeroFoxAlertPoller_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "alert_type_s",
+            "type": "string"
+          },
+          {
+            "name": "logs_s",
+            "type": "dynamic"
+          },
+          {
+            "name": "offending_content_url_s",
+            "type": "string"
+          },
+          {
+            "name": "asset_term_s",
+            "type": "string"
+          },
+          {
+            "name": "assignee_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_id_d",
+            "type": "int"
+          },
+          {
+            "name": "entity_name_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_image_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_labels_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_entity_group_id_d",
+            "type": "int"
+          },
+          {
+            "name": "entity_entity_group_name_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_term_s",
+            "type": "string"
+          },
+          {
+            "name": "content_created_at_t",
+            "type": "datetime"
+          },
+          {
+            "name": "id_d",
+            "type": "int"
+          },
+          {
+            "name": "severity_d",
+            "type": "int"
+          },
+          {
+            "name": "perpetrator_name_s",
+            "type": "string"
+          },
+          {
+            "name": "perpetrator_display_name_s",
+            "type": "string"
+          },
+          {
+            "name": "perpetrator_id_d",
+            "type": "int"
+          },
+          {
+            "name": "perpetrator_url_s",
+            "type": "string"
+          },
+          {
+            "name": "perpetrator_content_s",
+            "type": "string"
+          },
+          {
+            "name": "perpetrator_type_s",
+            "type": "string"
+          },
+          {
+            "name": "perpetrator_timestamp_t",
+            "type": "datetime"
+          },
+          {
+            "name": "perpetrator_network_s",
+            "type": "string"
+          },
+          {
+            "name": "rule_group_id_d",
+            "type": "int"
+          },
+          {
+            "name": "asset_id_d",
+            "type": "int"
+          },
+          {
+            "name": "asset_name_s",
+            "type": "string"
+          },
+          {
+            "name": "asset_image_s",
+            "type": "string"
+          },
+          {
+            "name": "asset_labels_s",
+            "type": "string"
+          },
+          {
+            "name": "asset_entity_group_id_d",
+            "type": "int"
+          },
+          {
+            "name": "asset_entity_group_name_s",
+            "type": "string"
+          },
+          {
+            "name": "entered_by_s",
+            "type": "string"
+          },
+          {
+            "name": "metadata_s",
+            "type": "string"
+          },
+          {
+            "name": "status_s",
+            "type": "string"
+          },
+          {
+            "name": "timestamp_t",
+            "type": "datetime"
+          },
+          {
+            "name": "rule_name_s",
+            "type": "string"
+          },
+          {
+            "name": "last_modified_t",
+            "type": "datetime"
+          },
+          {
+            "name": "protected_locations_s",
+            "type": "string"
+          },
+          {
+            "name": "darkweb_term_s",
+            "type": "string"
+          },
+          {
+            "name": "business_network_s",
+            "type": "string"
+          },
+          {
+            "name": "reviewed_b",
+            "type": "boolean"
+          },
+          {
+            "name": "escalated_b",
+            "type": "boolean"
+          },
+          {
+            "name": "network_s",
+            "type": "string"
+          },
+          {
+            "name": "protected_social_object_s",
+            "type": "string"
+          },
+          {
+            "name": "notes_s",
+            "type": "string"
+          },
+          {
+            "name": "reviews_s",
+            "type": "dynamic"
+          },
+          {
+            "name": "rule_id_d",
+            "type": "int"
+          },
+          {
+            "name": "entity_account_s",
+            "type": "string"
+          },
+          {
+            "name": "entity_email_receiver_id_s",
+            "type": "string"
+          },
+          {
+            "name": "tags_s",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s",
+          "outputStream": "Custom-ZeroFoxAlertPoller_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s",
+          "outputStream": "Custom-ZeroFoxAlertPoller_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s",
+          "outputStream": "Custom-ZeroFoxAlertPoller_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

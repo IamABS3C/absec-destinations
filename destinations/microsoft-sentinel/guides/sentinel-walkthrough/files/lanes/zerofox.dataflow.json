@@ -1,0 +1,277 @@
+{
+  "option": "zerofox",
+  "takes": "ZeroFox alerts",
+  "family": "saas",
+  "familyOnly": true,
+  "rule": "abstract-dcr-saas",
+  "alsoMoves": [],
+  "how": "For each entry in rules: copy abstract-dcr-checkpoint.template.json, replace its dataFlows array with that entry's dataFlows, and deploy it with dataCollectionRuleName set to that entry's name. An entry with changed false is the Check Point rule as it is. A rule other than abstract-dcr is new: give it the error logging and the role of steps 7 and 8, and its own Abstract destination.",
+  "tables": [
+    {
+      "name": "ZeroFoxAlertPoller_CL",
+      "plan": "Analytics",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "alert_type_s",
+          "type": "string"
+        },
+        {
+          "name": "logs_s",
+          "type": "dynamic"
+        },
+        {
+          "name": "offending_content_url_s",
+          "type": "string"
+        },
+        {
+          "name": "asset_term_s",
+          "type": "string"
+        },
+        {
+          "name": "assignee_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_id_d",
+          "type": "int"
+        },
+        {
+          "name": "entity_name_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_image_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_labels_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_entity_group_id_d",
+          "type": "int"
+        },
+        {
+          "name": "entity_entity_group_name_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_term_s",
+          "type": "string"
+        },
+        {
+          "name": "content_created_at_t",
+          "type": "datetime"
+        },
+        {
+          "name": "id_d",
+          "type": "int"
+        },
+        {
+          "name": "severity_d",
+          "type": "int"
+        },
+        {
+          "name": "perpetrator_name_s",
+          "type": "string"
+        },
+        {
+          "name": "perpetrator_display_name_s",
+          "type": "string"
+        },
+        {
+          "name": "perpetrator_id_d",
+          "type": "int"
+        },
+        {
+          "name": "perpetrator_url_s",
+          "type": "string"
+        },
+        {
+          "name": "perpetrator_content_s",
+          "type": "string"
+        },
+        {
+          "name": "perpetrator_type_s",
+          "type": "string"
+        },
+        {
+          "name": "perpetrator_timestamp_t",
+          "type": "datetime"
+        },
+        {
+          "name": "perpetrator_network_s",
+          "type": "string"
+        },
+        {
+          "name": "rule_group_id_d",
+          "type": "int"
+        },
+        {
+          "name": "asset_id_d",
+          "type": "int"
+        },
+        {
+          "name": "asset_name_s",
+          "type": "string"
+        },
+        {
+          "name": "asset_image_s",
+          "type": "string"
+        },
+        {
+          "name": "asset_labels_s",
+          "type": "string"
+        },
+        {
+          "name": "asset_entity_group_id_d",
+          "type": "int"
+        },
+        {
+          "name": "asset_entity_group_name_s",
+          "type": "string"
+        },
+        {
+          "name": "entered_by_s",
+          "type": "string"
+        },
+        {
+          "name": "metadata_s",
+          "type": "string"
+        },
+        {
+          "name": "status_s",
+          "type": "string"
+        },
+        {
+          "name": "timestamp_t",
+          "type": "datetime"
+        },
+        {
+          "name": "rule_name_s",
+          "type": "string"
+        },
+        {
+          "name": "last_modified_t",
+          "type": "datetime"
+        },
+        {
+          "name": "protected_locations_s",
+          "type": "string"
+        },
+        {
+          "name": "darkweb_term_s",
+          "type": "string"
+        },
+        {
+          "name": "business_network_s",
+          "type": "string"
+        },
+        {
+          "name": "reviewed_b",
+          "type": "boolean"
+        },
+        {
+          "name": "escalated_b",
+          "type": "boolean"
+        },
+        {
+          "name": "network_s",
+          "type": "string"
+        },
+        {
+          "name": "protected_social_object_s",
+          "type": "string"
+        },
+        {
+          "name": "notes_s",
+          "type": "string"
+        },
+        {
+          "name": "reviews_s",
+          "type": "dynamic"
+        },
+        {
+          "name": "rule_id_d",
+          "type": "int"
+        },
+        {
+          "name": "entity_account_s",
+          "type": "string"
+        },
+        {
+          "name": "entity_email_receiver_id_s",
+          "type": "string"
+        },
+        {
+          "name": "tags_s",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "abstract-dcr",
+      "changed": false,
+      "dataFlows": [
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| extend _lane = ((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| where not(_lane)\n| project-away _lane\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Microsoft-CommonSecurityLog",
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw matches regex @'CEF:\\s?\\d+\\|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _cefAt = indexof(_raw, 'CEF:')\n| extend _prefix = substring(_raw, 0, _cefAt), _cef = replace(@'^CEF:\\s+', 'CEF:', replace(';', ' ', substring(_raw, _cefAt)))\n| extend _cef = replace(@'^CEF:(\\d+)\\|SmartDefense\\|Check Point\\|', @'CEF:\\1|Check Point|SmartDefense|Check Point|', replace(@'^CEF:(\\d+)\\|\\|', @'CEF:\\1|', _cef))\n| extend d = parse_cef_dictionary(_cef)['Extension'], _h = extract_all(@'((?:[^|\\\\]|\\\\.)*)\\|', _cef)\n| extend _ext = extract(@'^CEF:\\d+(?:\\|(?:[^|\\\\]|\\\\.)*){6}\\|(.*)$', 1, _cef)\n| extend _addl = replace(@'^;', '', replace(@'(?:^|;)(?:DeviceEventClassID|act|app|c6a1|c6a1Label|c6a2|c6a2Label|c6a3|c6a3Label|c6a4|c6a4Label|cat|cfp1|cfp1Label|cfp2|cfp2Label|cfp3|cfp3Label|cfp4|cfp4Label|cn1|cn1Label|cn2|cn2Label|cn3|cn3Label|cnt|cs1|cs1Label|cs2|cs2Label|cs3|cs3Label|cs4|cs4Label|cs5|cs5Label|cs6|cs6Label|destinationDnsDomain|destinationServiceName|destinationTranslatedAddress|destinationTranslatedPort|deviceCustomDate1|deviceCustomDate1Label|deviceCustomDate2|deviceCustomDate2Label|deviceDirection|deviceDnsDomain|deviceExternalId|deviceFacility|deviceInboundInterface|deviceNtDomain|deviceOutboundInterface|devicePayloadId|deviceProcessName|deviceTranslatedAddress|dhost|dmac|dntdom|dpid|dpriv|dproc|dpt|dst|dtz|duid|duser|dvc|dvchost|dvcmac|dvcpid|end|externalId|fileCreateTime|fileHash|fileId|fileModificationTime|filePath|filePermission|fileType|flexDate1|flexDate1Label|flexNumber1|flexNumber1Label|flexNumber2|flexNumber2Label|flexString1|flexString1Label|flexString2|flexString2Label|fname|fsize|in|msg|oldFileCreateTime|oldFileHash|oldFileId|oldFileModificationTime|oldFileName|oldFilePath|oldFilePermission|oldFileSize|oldFileType|out|outcome|proto|reason|request|requestClientApplication|requestContext|requestCookies|requestMethod|rt|shost|smac|sntdom|sourceDnsDomain|sourceServiceName|sourceTranslatedAddress|sourceTranslatedPort|spid|spriv|sproc|spt|src|start|suid|suser|type)=[^;]*', '', strcat(';', replace(@' ([A-Za-z0-9_.-]+)=', @';\\1=', _ext))))\n| extend _h5424 = extract(@'^<\\d{1,3}>\\d\\s+\\S+\\s+(\\S+)', 1, _prefix), _h3164 = extract(@'^(?:<\\d{1,3}>)?[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d\\s+(\\S+)', 1, _prefix)\n| extend _act = tolower(tostring(d['act']))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = replace(@'\\\\(.)', @'\\1', tostring(_h[1])),\n    DeviceProduct = replace(@'\\\\(.)', @'\\1', tostring(_h[2])),\n    DeviceVersion = replace(@'\\\\(.)', @'\\1', tostring(_h[3])),\n    DeviceEventClassID = replace(@'\\\\(.)', @'\\1', tostring(_h[4])),\n    Activity = replace(@'\\\\(.)', @'\\1', tostring(_h[5])),\n    LogSeverity = replace(@'\\\\(.)', @'\\1', tostring(_h[6])),\n    Computer = case(_h5424 != '', _h5424, _h3164 != '', _h3164, isnotempty(host_name), host_name, tostring(d['dvchost'])),\n    CollectorHostName = 'Abstract',\n    EventCount = iif(isnull(toint(d['cnt'])), toint(1), toint(d['cnt'])),\n    ExtID = tostring(d['externalId']),\n    AdditionalExtensions = _addl,\n    SimplifiedDeviceAction = case(_act in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _act startswith 'reset', 'Deny', _act in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted'), 'Allow', tostring(d['act'])),\n    DeviceAction = tostring(d['act']),\n    ApplicationProtocol = tostring(d['app']),\n    DeviceCustomIPv6Address1 = tostring(d['c6a1']),\n    DeviceCustomIPv6Address1Label = tostring(d['c6a1Label']),\n    DeviceCustomIPv6Address2 = tostring(d['c6a2']),\n    DeviceCustomIPv6Address2Label = tostring(d['c6a2Label']),\n    DeviceCustomIPv6Address3 = tostring(d['c6a3']),\n    DeviceCustomIPv6Address3Label = tostring(d['c6a3Label']),\n    DeviceCustomIPv6Address4 = tostring(d['c6a4']),\n    DeviceCustomIPv6Address4Label = tostring(d['c6a4Label']),\n    DeviceEventCategory = tostring(d['cat']),\n    DeviceCustomFloatingPoint1 = toreal(d['cfp1']),\n    DeviceCustomFloatingPoint1Label = tostring(d['cfp1Label']),\n    DeviceCustomFloatingPoint2 = toreal(d['cfp2']),\n    DeviceCustomFloatingPoint2Label = tostring(d['cfp2Label']),\n    DeviceCustomFloatingPoint3 = toreal(d['cfp3']),\n    DeviceCustomFloatingPoint3Label = tostring(d['cfp3Label']),\n    DeviceCustomFloatingPoint4 = toreal(d['cfp4']),\n    DeviceCustomFloatingPoint4Label = tostring(d['cfp4Label']),\n    DeviceCustomNumber1 = toint(d['cn1']),\n    DeviceCustomNumber1Label = tostring(d['cn1Label']),\n    DeviceCustomNumber2 = toint(d['cn2']),\n    DeviceCustomNumber2Label = tostring(d['cn2Label']),\n    DeviceCustomNumber3 = toint(d['cn3']),\n    DeviceCustomNumber3Label = tostring(d['cn3Label']),\n    DeviceCustomString1 = tostring(d['cs1']),\n    DeviceCustomString1Label = tostring(d['cs1Label']),\n    DeviceCustomString2 = tostring(d['cs2']),\n    DeviceCustomString2Label = tostring(d['cs2Label']),\n    DeviceCustomString3 = tostring(d['cs3']),\n    DeviceCustomString3Label = tostring(d['cs3Label']),\n    DeviceCustomString4 = tostring(d['cs4']),\n    DeviceCustomString4Label = tostring(d['cs4Label']),\n    DeviceCustomString5 = tostring(d['cs5']),\n    DeviceCustomString5Label = tostring(d['cs5Label']),\n    DeviceCustomString6 = tostring(d['cs6']),\n    DeviceCustomString6Label = tostring(d['cs6Label']),\n    DestinationDnsDomain = tostring(d['destinationDnsDomain']),\n    DestinationServiceName = tostring(d['destinationServiceName']),\n    DestinationTranslatedAddress = tostring(d['destinationTranslatedAddress']),\n    DestinationTranslatedPort = toint(d['destinationTranslatedPort']),\n    DeviceCustomDate1 = tostring(d['deviceCustomDate1']),\n    DeviceCustomDate1Label = tostring(d['deviceCustomDate1Label']),\n    DeviceCustomDate2 = tostring(d['deviceCustomDate2']),\n    DeviceCustomDate2Label = tostring(d['deviceCustomDate2Label']),\n    CommunicationDirection = tostring(d['deviceDirection']),\n    DeviceDnsDomain = tostring(d['deviceDnsDomain']),\n    DeviceExternalID = tostring(d['deviceExternalId']),\n    DeviceFacility = tostring(d['deviceFacility']),\n    DeviceInboundInterface = tostring(d['deviceInboundInterface']),\n    DeviceNtDomain = tostring(d['deviceNtDomain']),\n    DeviceOutboundInterface = tostring(d['deviceOutboundInterface']),\n    DevicePayloadId = tostring(d['devicePayloadId']),\n    ProcessName = tostring(d['deviceProcessName']),\n    DeviceTranslatedAddress = tostring(d['deviceTranslatedAddress']),\n    DestinationHostName = tostring(d['dhost']),\n    DestinationMACAddress = tostring(d['dmac']),\n    DestinationNTDomain = tostring(d['dntdom']),\n    DestinationProcessId = toint(d['dpid']),\n    DestinationUserPrivileges = tostring(d['dpriv']),\n    DestinationProcessName = tostring(d['dproc']),\n    DestinationPort = toint(d['dpt']),\n    DestinationIP = tostring(d['dst']),\n    DeviceTimeZone = tostring(d['dtz']),\n    DestinationUserID = tostring(d['duid']),\n    DestinationUserName = tostring(d['duser']),\n    DeviceAddress = tostring(d['dvc']),\n    DeviceName = tostring(d['dvchost']),\n    DeviceMacAddress = tostring(d['dvcmac']),\n    ProcessID = toint(d['dvcpid']),\n    EndTime = todatetime(d['end']),\n    ExternalID = toint(d['externalId']),\n    FileCreateTime = tostring(d['fileCreateTime']),\n    FileHash = tostring(d['fileHash']),\n    FileID = tostring(d['fileId']),\n    FileModificationTime = tostring(d['fileModificationTime']),\n    FilePath = tostring(d['filePath']),\n    FilePermission = tostring(d['filePermission']),\n    FileType = tostring(d['fileType']),\n    FlexDate1 = tostring(d['flexDate1']),\n    FlexDate1Label = tostring(d['flexDate1Label']),\n    FlexNumber1 = toint(d['flexNumber1']),\n    FlexNumber1Label = tostring(d['flexNumber1Label']),\n    FlexNumber2 = toint(d['flexNumber2']),\n    FlexNumber2Label = tostring(d['flexNumber2Label']),\n    FlexString1 = tostring(d['flexString1']),\n    FlexString1Label = tostring(d['flexString1Label']),\n    FlexString2 = tostring(d['flexString2']),\n    FlexString2Label = tostring(d['flexString2Label']),\n    FileName = tostring(d['fname']),\n    FileSize = toint(d['fsize']),\n    ReceivedBytes = tolong(d['in']),\n    Message = tostring(d['msg']),\n    OldFileCreateTime = tostring(d['oldFileCreateTime']),\n    OldFileHash = tostring(d['oldFileHash']),\n    OldFileID = tostring(d['oldFileId']),\n    OldFileModificationTime = tostring(d['oldFileModificationTime']),\n    OldFileName = tostring(d['oldFileName']),\n    OldFilePath = tostring(d['oldFilePath']),\n    OldFilePermission = tostring(d['oldFilePermission']),\n    OldFileSize = toint(d['oldFileSize']),\n    OldFileType = tostring(d['oldFileType']),\n    SentBytes = tolong(d['out']),\n    EventOutcome = tostring(d['outcome']),\n    Protocol = tostring(d['proto']),\n    Reason = tostring(d['reason']),\n    RequestURL = tostring(d['request']),\n    RequestClientApplication = tostring(d['requestClientApplication']),\n    RequestContext = tostring(d['requestContext']),\n    RequestCookies = tostring(d['requestCookies']),\n    RequestMethod = tostring(d['requestMethod']),\n    ReceiptTime = tostring(d['rt']),\n    SourceHostName = tostring(d['shost']),\n    SourceMACAddress = tostring(d['smac']),\n    SourceNTDomain = tostring(d['sntdom']),\n    SourceDnsDomain = tostring(d['sourceDnsDomain']),\n    SourceServiceName = tostring(d['sourceServiceName']),\n    SourceTranslatedAddress = tostring(d['sourceTranslatedAddress']),\n    SourceTranslatedPort = toint(d['sourceTranslatedPort']),\n    SourceProcessId = toint(d['spid']),\n    SourceUserPrivileges = tostring(d['spriv']),\n    SourceProcessName = tostring(d['sproc']),\n    SourcePort = toint(d['spt']),\n    SourceIP = tostring(d['src']),\n    StartTime = todatetime(d['start']),\n    SourceUserID = tostring(d['suid']),\n    SourceUserName = tostring(d['suser']),\n    EventType = toint(d['type'])\n"
+        }
+      ]
+    },
+    {
+      "name": "abstract-dcr-saas",
+      "changed": true,
+      "dataFlows": [
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-ZeroFoxAlertPoller_CL",
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s"
+        }
+      ]
+    }
+  ],
+  "laneDataFlows": [
+    {
+      "streams": [
+        "Custom-AbstractEventLogs_CL"
+      ],
+      "destinations": [
+        "abstractSentinelWorkspace"
+      ],
+      "outputStream": "Custom-ZeroFoxAlertPoller_CL",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s"
+    }
+  ],
+  "selectKql": [
+    "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'"
+  ],
+  "generatedFrom": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json through tools/templates/armeval.py"
+}

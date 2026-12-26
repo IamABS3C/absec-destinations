@@ -10,6 +10,13 @@
 let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
 let _fdr = tostring(_nv) contains "crowdstrike-fdr-";
 let _meraki = tostring(_nv) contains "meraki-";
+let _vt = dynamic({"ProofPointTAPClicksBlockedV2_CL": ["proofpoint-tap-", "Proofpoint", "TAP"], "ProofPointTAPClicksPermittedV2_CL": ["proofpoint-tap-", "Proofpoint", "TAP"],
+    "ProofPointTAPMessagesBlockedV2_CL": ["proofpoint-tap-", "Proofpoint", "TAP"], "ProofPointTAPMessagesDeliveredV2_CL": ["proofpoint-tap-", "Proofpoint", "TAP"],
+    "ProofpointPODMessage_CL": ["proofpoint-pod-", "Proofpoint", "Proofpoint on Demand"], "ProofpointPODMailLog_CL": ["proofpoint-pod-", "Proofpoint", "Proofpoint on Demand"],
+    "Tailscale_Audit_CL": ["tailscale-", "Tailscale", "Tailscale"], "Jira_Audit_v2_CL": ["jira-", "Atlassian", "Jira"],
+    "ConfluenceAuditLogs_CL": ["confluence-", "Atlassian", "Confluence"], "SlackAuditV2_CL": ["slack-", "Slack", "Slack"], "Auth0Logs_CL": ["auth0-", "Auth0", "Auth0"],
+    "OpenAIAuditLogs_CL": ["openai-", "OpenAI", "OpenAI"], "KeeperSecurityEventNewLogs_CL": ["keeper-security-", "Keeper", "Keeper Security"],
+    "ZeroFoxAlertPoller_CL": ["zerofox-", "ZeroFOX", "Alerts"]});
 let AbstractRows = (start: datetime, end: datetime) {
     union isfuzzy=true
         (AbstractEventLogs_CL
@@ -71,12 +78,15 @@ let AbstractRows = (start: datetime, end: datetime) {
             | where TimeGenerated between (start .. end)
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Cisco", Product = "Umbrella", SourceTable = Type,
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
-        (union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL
-            | extend _o = case(Type startswith "ProofPointTAP", "proofpoint-tap-", Type startswith "ProofpointPOD", "proofpoint-pod-", "tailscale-")
-            | where indexof(tostring(_nv), _o) >= 0
+        // The SaaS vendor tables (Microsoft's own tables, no Abstract marker), one part for all of them: _vt gives each table
+        // its route (read when the route list holds a name starting with it) and the vendor and product of its rows, so a
+        // further table costs one name in the union and one entry in _vt, not a part of its own.
+        (union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL,
+            Jira_Audit_v2_CL, ConfluenceAuditLogs_CL, SlackAuditV2_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL
             | where TimeGenerated between (start .. end)
-            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = iff(_o == "tailscale-", "Tailscale", "Proofpoint"),
-                Product = case(_o == "proofpoint-tap-", "TAP", _o == "proofpoint-pod-", "Proofpoint on Demand", "Tailscale"), SourceTable = Type,
+            | extend _m = _vt[tostring(Type)]
+            | where indexof(tostring(_nv), strcat('"', tostring(_m[0]))) >= 0
+            | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = tostring(_m[1]), Product = tostring(_m[2]), SourceTable = Type,
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", "")))
     | extend Vendor = iff(isempty(Vendor), "Unknown", Vendor), Product = iff(isempty(Product), "Unknown", Product)
 };
