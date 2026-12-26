@@ -114,6 +114,16 @@ variable "fallbackTable" {
   }
 }
 
+variable "unroutedEvents" {
+  type        = string
+  default     = ""
+  description = "Where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat or web, go to CommonSecurityLog, mapped from Abstract fields, and the rest to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. With enableAsim on, the main rule adds no CommonSecurityLog dataflow. Empty keeps allToAbstractTable, so a redeploy without this value changes nothing. Default: empty. Example: networkToCommonSecurityLog."
+  validation {
+    condition     = contains(["", "networkToCommonSecurityLog", "allToCommonSecurityLog", "networkToCommonSecurityLogRestToBoth", "allToAbstractTable"], var.unroutedEvents)
+    error_message = "unroutedEvents is networkToCommonSecurityLog, allToCommonSecurityLog, networkToCommonSecurityLogRestToBoth, allToAbstractTable or empty."
+  }
+}
+
 variable "lakeTableName" {
   type        = string
   default     = ""

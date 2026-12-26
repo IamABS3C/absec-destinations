@@ -95,7 +95,7 @@ $script:ParameterGroups = @'
     "existingWorkspaceLocation", "tags", "principalId", "dataCollectionEndpointName", "dataCollectionRuleName",
     "customTablePlan", "customTableRetentionDays", "enableDcrErrorLogs", "deployDataPlane", "appMode",
     "appManagedIdentityResourceId", "appDisplayName", "appKeyVaultMode", "appKeyVaultName", "appSecretName"]},
-  {"group": "Routes and lane-family rules", "parameters": ["enableAsim", "asimSchemas", "excludeAsimFromAbstractTable", "fallbackTable",
+  {"group": "Routes and lane-family rules", "parameters": ["enableAsim", "asimSchemas", "excludeAsimFromAbstractTable", "fallbackTable", "unroutedEvents",
     "lakeTableName", "lakeCategories", "lakeRetentionDays", "nativeVendors", "laneFamilies", "matchLaneKey", "oktaDomain",
     "excludeNativeVendorsFromAsim", "installContentHubSolutions"]},
   {"group": "Content", "parameters": ["deployContent", "deployDataConnectors", "deployParsers", "deployAnalyticsRules",

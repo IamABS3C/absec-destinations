@@ -20,7 +20,7 @@ let AbstractRows = (start: datetime, end: datetime) {
                         and tolower(tostring(column_ifexists("action", ""))) startswith "dhcp", "dhcp",
                     tolower(tostring(column_ifexists("event", dynamic(null)).category))),
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
-        // FDR rows (crowdstrike-fdr) and Meraki rows (meraki), Microsoft's transformations, carry no AbstractEventId.
+        // FDR rows (crowdstrike-fdr) and Meraki rows (meraki-asim), Microsoft's transformations, carry no AbstractEventId.
         (union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,
             ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,
             ASimDhcpEventLogs, ASimUserManagementActivityLogs
@@ -34,7 +34,7 @@ let AbstractRows = (start: datetime, end: datetime) {
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = "Okta", Product = "Okta", SourceTable = "OktaV2_CL",
                 SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
         (CommonSecurityLog
-            | where array_length(set_intersect(_nv, dynamic(["csl-cef", "csl-acs", "csl-vendors", "asa", "fortigate", "fortigate-all", "ftd", "palo-syslog", "sonicwall", "zscaler-nss-web", "csl-acs-vendors", "akamai-siem", "aruba-clearpass", "netscaler", "cyberark-privilege-cloud", "delinea-secret-server", "dragos", "illumio"]))) > 0
+            | where array_length(set_intersect(_nv, dynamic(["csl-cef", "csl-acs", "csl-vendors", "asa", "fortigate", "fortigate-all", "ftd", "palo-syslog", "sonicwall", "zscaler-nss-web", "csl-acs-vendors", "akamai-siem", "aruba-clearpass", "netscaler", "cyberark-privilege-cloud", "delinea-secret-server", "dragos", "illumio", "meraki", "csl-unrouted"]))) > 0
             | where TimeGenerated between (start .. end)
             | where CollectorHostName == "Abstract"
             | project TimeGenerated, Ingested = ingestion_time(), Category = "", Vendor = DeviceVendor, Product = DeviceProduct, SourceTable = "CommonSecurityLog",

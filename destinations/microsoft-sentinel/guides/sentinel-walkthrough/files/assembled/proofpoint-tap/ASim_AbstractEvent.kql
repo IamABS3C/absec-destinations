@@ -24,7 +24,7 @@
 //     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
 //     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
 //     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella), the Proofpoint
-//     and Tailscale vendor tables, and the Cisco Meraki rows in the ASim tables (meraki, also
+//     and Tailscale vendor tables, and the Cisco Meraki rows in the ASim tables (meraki-asim, also
 //     Microsoft's transformations). The vendor tables carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
 // The deployment fills in false and ["proofpoint-tap-clicks-blocked","proofpoint-tap-clicks-permitted","proofpoint-tap-messages-blocked","proofpoint-tap-messages-delivered"]
@@ -140,7 +140,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             'aggregation_count', EventCount), _row);
     // The routes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
     let laneRows = union isfuzzy=true
-            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio']))) > 0) and CollectorHostName == 'Abstract'
+            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0) and CollectorHostName == 'Abstract'
                 | extend _v = DeviceVendor, _p = DeviceProduct, _t = Activity, _r = DeviceAction, _s = LogSeverity, _m = Message,
                     _src = SourceIP, _dst = DestinationIP, _sp = SourcePort, _dp = DestinationPort, _dvc = DeviceName, _u = SourceUserName, _src_t = 'CommonSecurityLog'),
             (Syslog | where (set_has_element(nativeVendors, 'syslog') or set_has_element(nativeVendors, 'syslog-appliances')) and CollectorHostName == 'Abstract'
