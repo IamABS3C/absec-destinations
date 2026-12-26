@@ -24,7 +24,8 @@
 //     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
 //     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
 //     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella), the Proofpoint
-//     and Tailscale vendor tables, and the Cisco Meraki rows in the ASim tables (meraki-asim, also
+//     and Tailscale vendor tables, the Jira, Confluence, Slack, Auth0, OpenAI, Keeper Security and
+//     ZeroFox vendor tables, and the Cisco Meraki rows in the ASim tables (meraki-asim, also
 //     Microsoft's transformations). The vendor tables carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
 // The deployment fills in false and ["meraki-security","meraki-configuration"]
@@ -178,6 +179,26 @@ let ASim_AbstractEvent = (disabled: bool = false) {
                     _m = tostring(coalesce(column_ifexists('subject', ''), column_ifexists('Action', ''))),
                     _src = tostring(coalesce(column_ifexists('clickIP', ''), column_ifexists('senderIP', ''), tostring(column_ifexists('connection', dynamic(null)).ip))),
                     _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = '', _src_t = Type),
+            // Vendor tables of the Jira, Confluence, Slack, Auth0, OpenAI, Keeper Security and ZeroFox routes (Microsoft's own
+            // tables, no Abstract marker), read when the deployment turned that route on. EventCreationTime is a datetime in one
+            // table and a long in another, so it is not read here.
+            (union isfuzzy=true Jira_Audit_v2_CL, ConfluenceAuditLogs_CL, SlackAuditV2_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL
+                | extend _o = case(Type == 'Jira_Audit_v2_CL', 'jira-', Type == 'ConfluenceAuditLogs_CL', 'confluence-', Type == 'SlackAuditV2_CL', 'slack-',
+                    Type == 'Auth0Logs_CL', 'auth0-', Type == 'OpenAIAuditLogs_CL', 'openai-', Type == 'KeeperSecurityEventNewLogs_CL', 'keeper-security-', 'zerofox-')
+                | where indexof(tostring(nativeVendors), strcat('"', _o)) >= 0
+                | extend _v = case(_o in ('jira-', 'confluence-'), 'Atlassian', _o == 'slack-', 'Slack', _o == 'auth0-', 'Auth0', _o == 'openai-', 'OpenAI', _o == 'keeper-security-', 'Keeper', 'ZeroFOX'),
+                    _p = case(_o == 'jira-', 'Jira', _o == 'confluence-', 'Confluence', _o == 'slack-', 'Slack', _o == 'auth0-', 'Auth0', _o == 'openai-', 'OpenAI', _o == 'keeper-security-', 'Keeper Security', 'Alerts'),
+                    _t = tostring(coalesce(column_ifexists('EventCategoryType', ''), column_ifexists('Category', ''), column_ifexists('Action', ''), column_ifexists('EventType', ''),
+                        column_ifexists('AuditEvent', ''), column_ifexists('alert_type_s', ''))),
+                    _r = '', _s = '',
+                    _m = tostring(coalesce(column_ifexists('EventMessage', ''), column_ifexists('Description', ''), column_ifexists('Action', ''), column_ifexists('EventType', ''),
+                        column_ifexists('AuditEvent', ''), column_ifexists('rule_name_s', ''))),
+                    _src = tostring(coalesce(column_ifexists('SrcIpAddr', ''), column_ifexists('RemoteAddress', ''), tostring(parse_json(tostring(column_ifexists('Context', dynamic(null)))).ip_address),
+                        tostring(column_ifexists('ActorSession', dynamic(null)).ip_address))),
+                    _dst = '', _sp = int(null), _dp = int(null), _dvc = '',
+                    _u = tostring(coalesce(column_ifexists('SrcUserName', ''), column_ifexists('ActorUsername', ''), column_ifexists('Username', ''),
+                        tostring(parse_json(tostring(column_ifexists('Actor', dynamic(null)))).user.email), tostring(column_ifexists('ActorSession', dynamic(null)).user.email))),
+                    _src_t = Type),
             (datatable(TimeGenerated: datetime, _id: string)[] | where false)
         | extend _row = pack_all()
         | extend

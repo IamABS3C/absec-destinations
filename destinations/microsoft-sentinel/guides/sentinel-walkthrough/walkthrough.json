@@ -105,7 +105,7 @@
       ],
       "default_source": "template default (nativeVendors empty); the catch-all is always on",
       "what": "Pick the vendors whose Microsoft tables you want filled. Everything else goes to AbstractEventLogs_CL.",
-      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki-asim (saas family; Cisco Meraki into ASimNetworkSessionLogs and ASimAuditEventLogs, opt-in), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio, meraki (Cisco Meraki into CommonSecurityLog; not with meraki-asim). We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
+      "detail": "Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft's Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki-asim (saas family; Cisco Meraki into ASimNetworkSessionLogs and ASimAuditEventLogs, opt-in), jira and confluence (cloud family; Atlassian audit records), slack, auth0, openai, keeper-security and zerofox (saas family), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio, meraki (Cisco Meraki into CommonSecurityLog; not with meraki-asim). We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer's remove command, abstract-sentinel remove, removes what an earlier run made. For example ['okta', 'csl-cef']. The default is none.",
       "parameters": [
         "nativeVendors",
         "laneFamilies"
@@ -130,6 +130,28 @@
           "catalog_default": true,
           "opt_in": null,
           "status": null
+        },
+        {
+          "value": "slack",
+          "label": "Slack audit",
+          "what": "Writes SlackAuditV2_CL so Microsoft's content for it works.",
+          "detail": "Writes SlackAuditV2_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: SlackAudit. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "SlackAuditV2_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "slack-audit"
+          ],
+          "new_tables": [
+            "SlackAuditV2_CL"
+          ],
+          "solution": "SlackAudit",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
         },
         {
           "value": "okta",
@@ -780,6 +802,138 @@
           "status": "built from docs"
         },
         {
+          "value": "jira",
+          "label": "Atlassian Jira audit",
+          "what": "Writes Jira_Audit_v2_CL so Microsoft's content for it works.",
+          "detail": "Writes Jira_Audit_v2_CL. Lane family cloud (always on its own family rule). Microsoft Content hub solution: AtlassianJiraAudit. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "Jira_Audit_v2_CL"
+          ],
+          "family": "cloud",
+          "family_only": true,
+          "lanes": [
+            "jira-audit"
+          ],
+          "new_tables": [
+            "Jira_Audit_v2_CL"
+          ],
+          "solution": "AtlassianJiraAudit",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "confluence",
+          "label": "Atlassian Confluence audit",
+          "what": "Writes ConfluenceAuditLogs_CL so Microsoft's content for it works.",
+          "detail": "Writes ConfluenceAuditLogs_CL. Lane family cloud (always on its own family rule). Microsoft Content hub solution: AtlassianConfluenceAudit. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "ConfluenceAuditLogs_CL"
+          ],
+          "family": "cloud",
+          "family_only": true,
+          "lanes": [
+            "confluence-audit"
+          ],
+          "new_tables": [
+            "ConfluenceAuditLogs_CL"
+          ],
+          "solution": "AtlassianConfluenceAudit",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "auth0",
+          "label": "Auth0 logs",
+          "what": "Writes Auth0Logs_CL so Microsoft's content for it works.",
+          "detail": "Writes Auth0Logs_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: Auth0. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "Auth0Logs_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "auth0-logs"
+          ],
+          "new_tables": [
+            "Auth0Logs_CL"
+          ],
+          "solution": "Auth0",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "openai",
+          "label": "OpenAI audit logs",
+          "what": "Writes OpenAIAuditLogs_CL so Microsoft's content for it works.",
+          "detail": "Writes OpenAIAuditLogs_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: OpenAI. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "OpenAIAuditLogs_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "openai-audit"
+          ],
+          "new_tables": [
+            "OpenAIAuditLogs_CL"
+          ],
+          "solution": "OpenAI",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "keeper-security",
+          "label": "Keeper Security events",
+          "what": "Writes KeeperSecurityEventNewLogs_CL so Microsoft's content for it works.",
+          "detail": "Writes KeeperSecurityEventNewLogs_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: Keeper Security. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "KeeperSecurityEventNewLogs_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "keeper-security-events"
+          ],
+          "new_tables": [
+            "KeeperSecurityEventNewLogs_CL"
+          ],
+          "solution": "Keeper Security",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
+          "value": "zerofox",
+          "label": "ZeroFox alerts",
+          "what": "Writes ZeroFoxAlertPoller_CL so Microsoft's content for it works.",
+          "detail": "Writes ZeroFoxAlertPoller_CL. Lane family saas (always on its own family rule). Microsoft Content hub solution: ZeroFoxAlerts. Status: built from docs: its mapping follows Microsoft's parser for the vendor and has not been tested on a sample yet, so it is off until you pick it. Its dataflow rebuilds each row from the event's original record, so Store Raw Events must be On for its sources in Abstract.",
+          "tables": [
+            "ZeroFoxAlertPoller_CL"
+          ],
+          "family": "saas",
+          "family_only": true,
+          "lanes": [
+            "zerofox-alerts"
+          ],
+          "new_tables": [
+            "ZeroFoxAlertPoller_CL"
+          ],
+          "solution": "ZeroFoxAlerts",
+          "store_raw_events": true,
+          "catalog_default": true,
+          "opt_in": null,
+          "status": "built from docs"
+        },
+        {
           "value": "asim-dhcp",
           "label": "ASIM DHCP",
           "what": "Writes ASimDhcpEventLogs so Microsoft's content for it works.",
@@ -1140,7 +1294,7 @@
         {
           "value": "cloud",
           "label": "cloud",
-          "what": "AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow)."
+          "what": "AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow) and the Atlassian cloud audit tables (Jira, Confluence)."
         },
         {
           "value": "endpoint",
@@ -1150,12 +1304,13 @@
         {
           "value": "saas",
           "label": "saas",
-          "what": "SaaS vendor tables (Okta, Cisco Umbrella)."
+          "what": "SaaS vendor tables (Okta, Cisco Umbrella, Proofpoint, Tailscale, Cisco Meraki, Slack, Auth0, OpenAI, Keeper Security, ZeroFox)."
         }
       ],
       "shown_when": {
         "sources": [
           "asim-alert",
+          "slack",
           "okta",
           "crowdstrike-hosts",
           "crowdstrike-fdr",
@@ -1186,6 +1341,12 @@
           "proofpoint-pod",
           "tailscale",
           "meraki-asim",
+          "jira",
+          "confluence",
+          "auth0",
+          "openai",
+          "keeper-security",
+          "zerofox",
           "asim-dhcp",
           "asim-user-management"
         ]
@@ -1209,6 +1370,7 @@
       "shown_when": {
         "sources": [
           "asim-alert",
+          "slack",
           "okta",
           "crowdstrike-hosts",
           "crowdstrike-fdr",
@@ -1239,6 +1401,12 @@
           "proofpoint-pod",
           "tailscale",
           "meraki-asim",
+          "jira",
+          "confluence",
+          "auth0",
+          "openai",
+          "keeper-security",
+          "zerofox",
           "asim-dhcp",
           "asim-user-management"
         ]
@@ -1747,6 +1915,7 @@
       "op": "families",
       "from": "options.laneFamilies",
       "family_only": {
+        "slack": "saas",
         "crowdstrike-fdr": "endpoint",
         "aws-vpcflow": "cloud",
         "windows-securityevent": "windows",
@@ -1764,7 +1933,13 @@
         "proofpoint-tap": "saas",
         "proofpoint-pod": "saas",
         "tailscale": "saas",
-        "meraki-asim": "saas"
+        "meraki-asim": "saas",
+        "jira": "cloud",
+        "confluence": "cloud",
+        "auth0": "saas",
+        "openai": "saas",
+        "keeper-security": "saas",
+        "zerofox": "saas"
       },
       "family_order": [
         "csl",
@@ -4040,12 +4215,19 @@
           },
           {
             "sources": [
+              "auth0",
               "cisco-umbrella",
+              "confluence",
               "crowdstrike-hosts",
+              "jira",
+              "keeper-security",
               "okta",
+              "openai",
               "proofpoint-pod",
               "proofpoint-tap",
-              "tailscale"
+              "slack",
+              "tailscale",
+              "zerofox"
             ]
           }
         ]
@@ -4111,6 +4293,57 @@
         }
       },
       "downloads": [
+        {
+          "file": "tables/SlackAuditV2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "slack"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/SlackAuditV2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "slack"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/SlackAuditV2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "slack"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
         {
           "file": "tables/OktaV2_CL.template.json",
           "applies_when": {
@@ -4722,6 +4955,312 @@
               }
             ]
           }
+        },
+        {
+          "file": "tables/Jira_Audit_v2_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "jira"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Jira_Audit_v2_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "jira"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Jira_Audit_v2_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "jira"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ConfluenceAuditLogs_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "confluence"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ConfluenceAuditLogs_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "confluence"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ConfluenceAuditLogs_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "confluence"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Auth0Logs_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "auth0"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Auth0Logs_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "auth0"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/Auth0Logs_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "auth0"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/OpenAIAuditLogs_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "openai"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/OpenAIAuditLogs_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "openai"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/OpenAIAuditLogs_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "openai"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/KeeperSecurityEventNewLogs_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "keeper-security"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/KeeperSecurityEventNewLogs_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "keeper-security"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/KeeperSecurityEventNewLogs_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "keeper-security"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ZeroFoxAlertPoller_CL.template.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "zerofox"
+                ]
+              },
+              {
+                "method": [
+                  "manual-portal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ZeroFoxAlertPoller_CL.columns.txt",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "zerofox"
+                ]
+              },
+              {
+                "method": [
+                  "manual-cli"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "file": "tables/ZeroFoxAlertPoller_CL.json",
+          "applies_when": {
+            "all": [
+              {
+                "sources": [
+                  "zerofox"
+                ]
+              },
+              {
+                "method": [
+                  "manual-powershell"
+                ]
+              }
+            ]
+          }
         }
       ],
       "advanced": "",
@@ -4866,6 +5405,7 @@
       "phase": "Tables and mappings",
       "applies_when": {
         "sources": [
+          "slack",
           "okta",
           "crowdstrike-hosts",
           "crowdstrike-fdr",
@@ -4895,7 +5435,13 @@
           "proofpoint-tap",
           "proofpoint-pod",
           "tailscale",
-          "meraki-asim"
+          "meraki-asim",
+          "jira",
+          "confluence",
+          "auth0",
+          "openai",
+          "keeper-security",
+          "zerofox"
         ]
       },
       "needs": [
@@ -4961,7 +5507,7 @@
           ]
         }
       },
-      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki-asim (saas family; Cisco Meraki into ASimNetworkSessionLogs and ASimAuditEventLogs, opt-in), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio, meraki (Cisco Meraki into CommonSecurityLog; not with meraki-asim). We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
+      "advanced": "<p>Chooses vendor and ASim tables Abstract also fills, one dataflow each, so that Microsoft&#x27;s Content hub content works on Abstract data. On the main rule, or on the family rule when its family is listed: okta, crowdstrike-hosts, csl-cef, csl-acs, syslog, aws-cloudtrail, asim-alert, asim-dhcp, asim-user-management, and the firewall syslog routes into CommonSecurityLog, which share one dataflow: palo-syslog, fortigate or fortigate-all, ftd, sonicwall, asa (none of them with csl-acs). On the family rule alone, so the family must be in laneFamilies: windows-securityevent (opt-in, Analytics billing), crowdstrike-fdr, aws-vpcflow, zscaler-nss-web, syslog-appliances, cisco-umbrella, proofpoint-tap, proofpoint-pod, tailscale, meraki-asim (saas family; Cisco Meraki into ASimNetworkSessionLogs and ASimAuditEventLogs, opt-in), jira and confluence (cloud family; Atlassian audit records), slack, auth0, openai, keeper-security and zerofox (saas family), and the CommonSecurityLog routes mapped from Abstract fields, which share one dataflow on the csl family rule: akamai-siem, aruba-clearpass, netscaler, cyberark-privilege-cloud, delinea-secret-server, dragos, illumio, meraki (Cisco Meraki into CommonSecurityLog; not with meraki-asim). We recommend a vendor no Microsoft connector already collects. Pick one that a Microsoft connector also collects and every event arrives twice. An unknown name fails the deployment before any change. Removing a vendor later does not delete its table or the data in it. The installer&#x27;s remove command, abstract-sentinel remove, removes what an earlier run made. For example [&#x27;okta&#x27;, &#x27;csl-cef&#x27;]. The default is none.</p><p>Content hub labels a package installed outside its catalog as Deprecated, and the Abstract package shows that label; it is supported.</p>",
       "downloads": [],
       "sets": [],
       "screenshots": [
@@ -5009,6 +5555,7 @@
             },
             {
               "sources": [
+                "slack",
                 "okta",
                 "crowdstrike-hosts",
                 "crowdstrike-fdr",
@@ -5038,7 +5585,13 @@
                 "proofpoint-tap",
                 "proofpoint-pod",
                 "tailscale",
-                "meraki-asim"
+                "meraki-asim",
+                "jira",
+                "confluence",
+                "auth0",
+                "openai",
+                "keeper-security",
+                "zerofox"
               ]
             }
           ]
@@ -5347,6 +5900,15 @@
           }
         },
         {
+          "file": "lanes/slack.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "slack"
+            ]
+          }
+        },
+        {
           "file": "lanes/okta.dataflow.json",
           "note": "The dataflow that fills this vendor's table.",
           "applies_when": {
@@ -5617,6 +6179,60 @@
           }
         },
         {
+          "file": "lanes/jira.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "jira"
+            ]
+          }
+        },
+        {
+          "file": "lanes/confluence.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "confluence"
+            ]
+          }
+        },
+        {
+          "file": "lanes/auth0.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "auth0"
+            ]
+          }
+        },
+        {
+          "file": "lanes/openai.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "openai"
+            ]
+          }
+        },
+        {
+          "file": "lanes/keeper-security.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "keeper-security"
+            ]
+          }
+        },
+        {
+          "file": "lanes/zerofox.dataflow.json",
+          "note": "The dataflow that fills this vendor's table.",
+          "applies_when": {
+            "sources": [
+              "zerofox"
+            ]
+          }
+        },
+        {
           "file": "lanes/asim-dhcp.dataflow.json",
           "note": "The dataflow that fills this vendor's table.",
           "applies_when": {
@@ -5640,6 +6256,7 @@
           "applies_when": {
             "sources": [
               "asim-alert",
+              "slack",
               "okta",
               "crowdstrike-hosts",
               "crowdstrike-fdr",
@@ -5670,6 +6287,12 @@
               "proofpoint-pod",
               "tailscale",
               "meraki-asim",
+              "jira",
+              "confluence",
+              "auth0",
+              "openai",
+              "keeper-security",
+              "zerofox",
               "asim-dhcp",
               "asim-user-management"
             ]
@@ -5738,21 +6361,28 @@
                 "sources": [
                   "akamai-siem",
                   "aruba-clearpass",
+                  "auth0",
                   "aws-vpcflow",
                   "cisco-umbrella",
+                  "confluence",
                   "crowdstrike-fdr",
                   "cyberark-privilege-cloud",
                   "delinea-secret-server",
                   "dragos",
                   "illumio",
+                  "jira",
+                  "keeper-security",
                   "meraki",
                   "meraki-asim",
                   "netscaler",
+                  "openai",
                   "proofpoint-pod",
                   "proofpoint-tap",
+                  "slack",
                   "syslog-appliances",
                   "tailscale",
                   "windows-securityevent",
+                  "zerofox",
                   "zscaler-nss-web"
                 ]
               },
@@ -5841,11 +6471,16 @@
               },
               {
                 "sources": [
+                  "slack",
                   "cisco-umbrella",
                   "proofpoint-tap",
                   "proofpoint-pod",
                   "tailscale",
-                  "meraki-asim"
+                  "meraki-asim",
+                  "auth0",
+                  "openai",
+                  "keeper-security",
+                  "zerofox"
                 ]
               }
             ]
@@ -5907,7 +6542,9 @@
               },
               {
                 "sources": [
-                  "aws-vpcflow"
+                  "aws-vpcflow",
+                  "jira",
+                  "confluence"
                 ]
               }
             ]
@@ -5953,7 +6590,7 @@
       "sets": [
         "laneFamilies"
       ],
-      "advanced": "<ul class='plain'><li><b>csl</b>: CommonSecurityLog lanes (CEF lines, ACS-mapped firewalls, Zscaler NSS).</li><li><b>syslog</b>: Syslog lanes.</li><li><b>windows</b>: Windows event lanes (SecurityEvent).</li><li><b>cloud</b>: AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow).</li><li><b>endpoint</b>: Endpoint tables (CrowdStrike FDR into the ASim tables, CrowdStrike hosts).</li><li><b>saas</b>: SaaS vendor tables (Okta, Cisco Umbrella).</li></ul><p>Gives families of vendor tables a Data Collection Rule of their own, &lt;main rule&gt;-&lt;family&gt;, on the same endpoint: csl, syslog, windows, cloud, endpoint, saas. A family rule holds its vendors&#x27; tables, keeps what they select, gets the app role and DCRLogErrors, and needs its own Abstract destination (output laneDataCollectionRules). We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Vendors that run on their family rule and nowhere else always need theirs. An untagged rule of that name is refused rather than replaced. Removing a family later does not delete its rule. Remove it with the installer&#x27;s remove command, abstract-sentinel remove. You find rules under Monitor &gt; Data Collection Rules. For example [&#x27;endpoint&#x27;, &#x27;cloud&#x27;]. The default is none.</p>",
+      "advanced": "<ul class='plain'><li><b>csl</b>: CommonSecurityLog lanes (CEF lines, ACS-mapped firewalls, Zscaler NSS).</li><li><b>syslog</b>: Syslog lanes.</li><li><b>windows</b>: Windows event lanes (SecurityEvent).</li><li><b>cloud</b>: AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow) and the Atlassian cloud audit tables (Jira, Confluence).</li><li><b>endpoint</b>: Endpoint tables (CrowdStrike FDR into the ASim tables, CrowdStrike hosts).</li><li><b>saas</b>: SaaS vendor tables (Okta, Cisco Umbrella, Proofpoint, Tailscale, Cisco Meraki, Slack, Auth0, OpenAI, Keeper Security, ZeroFox).</li></ul><p>Gives families of vendor tables a Data Collection Rule of their own, &lt;main rule&gt;-&lt;family&gt;, on the same endpoint: csl, syslog, windows, cloud, endpoint, saas. A family rule holds its vendors&#x27; tables, keeps what they select, gets the app role and DCRLogErrors, and needs its own Abstract destination (output laneDataCollectionRules). We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Vendors that run on their family rule and nowhere else always need theirs. An untagged rule of that name is refused rather than replaced. Removing a family later does not delete its rule. Remove it with the installer&#x27;s remove command, abstract-sentinel remove. You find rules under Monitor &gt; Data Collection Rules. For example [&#x27;endpoint&#x27;, &#x27;cloud&#x27;]. The default is none.</p>",
       "screenshots": [],
       "screenshot": null,
       "needs_by_method": {},
@@ -7565,6 +8202,7 @@
         }
       },
       "store_raw_events": [
+        "slack",
         "okta",
         "crowdstrike-hosts",
         "crowdstrike-fdr",
@@ -7593,7 +8231,13 @@
         "proofpoint-tap",
         "proofpoint-pod",
         "tailscale",
-        "meraki-asim"
+        "meraki-asim",
+        "jira",
+        "confluence",
+        "auth0",
+        "openai",
+        "keeper-security",
+        "zerofox"
       ],
       "advanced": "<p>Send each source to one rule, not to two.</p><p>Also routes by ext.abstract_lane, a key that a SET_FIELD function sets on the Abstract route. A record whose key names a vendor table dataflow on its rule, such as okta or crowdstrike-fdr-auth, goes to that table whatever its conditions say. Unstamped records route as they do with this off. It makes each transformation longer. We recommend it once your Abstract routes stamp the key, so that routing follows what Abstract decided. The table&#x27;s own later checks still apply, and a stamped record it refuses is stored nowhere. Off keeps the rules unchanged. To see which records carry the key, query AbstractEventLogs_CL | where isnotempty(ext.abstract_lane). The default is false.</p>",
       "downloads": [],
@@ -8330,8 +8974,8 @@
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors",
         "__ABSTRACT_READ_ASIM__": "parserReadsAsim"
       },
-      "sha256": "f3d8041fd19a4cd5c0e410919ef73784e391109553e2e0c802dfc8a0093d7be3",
-      "bytes": 18160,
+      "sha256": "0a7947ee50436ce90b801f352483bcc71538977731822bb0eb6249af412ae090",
+      "bytes": 20925,
       "shell_placeholders": [],
       "used_by": [
         "content-parser"
@@ -8438,8 +9082,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "7bcd28583d6f4dc9a6ec4f5377235e60af314b2300a1bcc42fb7e322b2197c10",
-      "bytes": 7994,
+      "sha256": "d7d458e48b7223768d984ffb57130b7d78c7358551b994615eb82de6845dba65",
+      "bytes": 7467,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -8456,8 +9100,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "enabledNativeVendors"
       },
-      "sha256": "b3f8b3299f3be04f6242f4808d7c016497048794e03942c3c69439c05a2cfcfa",
-      "bytes": 8789,
+      "sha256": "2b980b81fc70a9b81cb29e50d2596cfc70f9da5eb87c72a3256aace142b984e1",
+      "bytes": 8350,
       "shell_placeholders": [],
       "used_by": [
         "content-hunting"
@@ -8947,8 +9591,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "9ec11eb75683c0b6500a1e437c73d6b7782ac82a0b06e1f5cd88fe1696d82ac9",
-      "bytes": 1929244,
+      "sha256": "4d242f934c7becab35ce98a5ad61736dd9b8c6e190047c67c222dfc8cf558fdb",
+      "bytes": 1991623,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -8977,8 +9621,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "41a9fa8b299e5602e7df7427b9db7f51f38a88649c52beea02cd972da5fe7c8a",
-      "bytes": 562141,
+      "sha256": "7181701f159ae1cbdc79d8a7b1bce01cb982b982c226dd14b4769d4f15605bfb",
+      "bytes": 601311,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -8995,8 +9639,8 @@
       "page_fills": {
         "__ABSTRACT_NATIVE_VENDORS__": "parserNativeVendors"
       },
-      "sha256": "0df4980494c2806804c345bd2915708ae91376ea8e0b62d357d85018652cd6a3",
-      "bytes": 18181,
+      "sha256": "1c5a34747e75fedb774be647b2e10adf73672f6798c0e73ce98e1c9760c0e488",
+      "bytes": 20839,
       "shell_placeholders": [],
       "used_by": [
         "content-connector"
@@ -9137,6 +9781,26 @@
         "rule-main"
       ]
     },
+    "lanes/auth0.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Auth0 logs lane (auth0): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "auth0"
+        ]
+      },
+      "sha256": "c27303f8e157d83d61eb2d313b0287011c4289785bc50bd593fee7adcf908464",
+      "bytes": 20937,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/aws-cloudtrail.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The AWS CloudTrail lane (aws-cloudtrail): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -9192,6 +9856,26 @@
       },
       "sha256": "b934943ea59816a24fd035153be0e14eba0f907f1b19dcbe4e2eb6e08d99c752",
       "bytes": 51651,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/confluence.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Atlassian Confluence audit lane (confluence): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "confluence"
+        ]
+      },
+      "sha256": "88881bc9ab99385d2057bacaa91366c17dff7d93f821639f8407b2be0167cfef",
+      "bytes": 21287,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9417,6 +10101,46 @@
         "rule-main"
       ]
     },
+    "lanes/jira.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Atlassian Jira audit lane (jira): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "jira"
+        ]
+      },
+      "sha256": "4eb833918c8d11dc44b7183e1c5c17335a1bed606966af96658e86eb0e64a643",
+      "bytes": 18462,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/keeper-security.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Keeper Security events lane (keeper-security): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "keeper-security"
+        ]
+      },
+      "sha256": "c9bf7aab0f7d235f4305b5b00865cf36eab6ae114daac6d375182dec45ab0dc5",
+      "bytes": 16012,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/meraki-asim.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The Cisco Meraki into ASim tables (security events, configuration changes) lane (meraki-asim): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -9497,6 +10221,26 @@
         "rule-main"
       ]
     },
+    "lanes/openai.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The OpenAI audit logs lane (openai): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "openai"
+        ]
+      },
+      "sha256": "3270b6d2ceb2038ce4acfffa0298de26d5ed97ebe031929057ac7a8575a18f01",
+      "bytes": 16378,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
     "lanes/palo-syslog.dataflow.json": {
       "category": "lane-dataflow",
       "what": "The Palo Alto PAN-OS (CSV, Strata Logging Service, Abstract fields) lane (palo-syslog): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
@@ -9552,6 +10296,26 @@
       },
       "sha256": "e8b101ca99428adf20c464623a56b4ff290d12766b77c3775c7682978d571d45",
       "bytes": 37078,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/slack.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The Slack audit lane (slack): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "slack"
+        ]
+      },
+      "sha256": "28075ab076d9e1c091b970acdf9c7731d032749c761908c09c0f0cc87f88d208",
+      "bytes": 44129,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9652,6 +10416,26 @@
       },
       "sha256": "e3fae4eaa0baadb65aed84d1f59de5a78b32ea4a54ce857ed505ec967208e85f",
       "bytes": 35615,
+      "shell_placeholders": [],
+      "used_by": [
+        "rule-main"
+      ]
+    },
+    "lanes/zerofox.dataflow.json": {
+      "category": "lane-dataflow",
+      "what": "The ZeroFox alerts lane (zerofox): the dataflows of every rule the template builds for Check Point plus this option, which rules change, the tables to create, and laneDataFlows (the option on its own, as the catalog has it).",
+      "where": {
+        "portal": "Deploy a custom template: copy abstract-dcr-checkpoint.template.json and replace its dataFlows with a rule's dataFlows from this file (the step-by-step guide's Every vendor recipe)",
+        "cli": "The step-by-step guide's Every vendor block reads it with jq"
+      },
+      "generated_from": "tools/sentinel_guides/lanes.py lane_file() through tools/templates/armeval.py",
+      "applies_when": {
+        "sources": [
+          "zerofox"
+        ]
+      },
+      "sha256": "51bc64ad8c148ff2e943a7931ad1e943fd02dfc5c15a26e628f9592f2a06d29a",
+      "bytes": 26844,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9857,8 +10641,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "21658dcec99740cf8b11d90b5ecaf5007b3fba6eabf8af2da91296e8a6f62673",
-      "bytes": 10418,
+      "sha256": "b748d88d53bc7d84b88dfde40a54e3774a87b6ad3f9ebf5dd63964fab846f39a",
+      "bytes": 9700,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -9938,8 +10722,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "c539a784bfc08154006f7cdaf88afc7f39a181126a1e3d82a7ee27e71f523aed",
-      "bytes": 9828,
+      "sha256": "cbe65e23f3123c9e85bf04a9246049ba8f2a131412f648c7ddc4af2180a5c50b",
+      "bytes": 9200,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -9974,8 +10758,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-cloud.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-cloud"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "b5f21a4558154c9a300b452fcbf9e7550d728c5c76ce6610453262bb738e6276",
-      "bytes": 21237,
+      "sha256": "91b130449fb34adc7cbce3a1b0b384fa01c095c5e5d10023b078ef62799912aa",
+      "bytes": 28511,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -10019,8 +10803,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr-saas.all-lanes.template.json --parameters dataCollectionRuleName=abstract-dcr-saas"
       },
       "generated_from": "dcr_model.lane_flows() for the family's lanes",
-      "sha256": "fe1c923e5e534ad01248ea06bdec8e0e3b738ef9f4dfa339824ffbd97fcf6000",
-      "bytes": 64659,
+      "sha256": "42adb1ee2a8564f93eeaa2d3a7dd8b6f299a4432377a6e95340f19cc39aa898b",
+      "bytes": 110732,
       "shell_placeholders": [],
       "used_by": [
         "rule-family"
@@ -10099,6 +10883,66 @@
       "bytes": null,
       "used_by": [
         "rule-family"
+      ]
+    },
+    "tables/Auth0Logs_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The Auth0Logs_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n Auth0Logs_CL --plan Analytics --columns $(cat \"$DL/tables/Auth0Logs_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "auth0"
+        ]
+      },
+      "sha256": "6b1b9c283eba9d76a7fbc7b8f5232b1170b75f1545164d5cd173c0dcb8c7b5c1",
+      "bytes": 487,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Auth0Logs_CL.json": {
+      "category": "table-definition",
+      "what": "The Auth0Logs_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "auth0"
+        ]
+      },
+      "sha256": "9b8316f0d2bdc8e40423aa96ff11f71768532588b37095fb0c9fd19840df04bb",
+      "bytes": 2228,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Auth0Logs_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates Auth0Logs_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/Auth0Logs_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "auth0"
+        ]
+      },
+      "sha256": "0276d9b35fda19dd0cee4a121ff53a88cb661b3fc6b7b2a082037ea1e8c6266c",
+      "bytes": 3194,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
       ]
     },
     "tables/CiscoUmbrellaCloudFirewall_CL.columns.txt": {
@@ -10281,6 +11125,66 @@
         "vendor-tables"
       ]
     },
+    "tables/ConfluenceAuditLogs_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ConfluenceAuditLogs_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ConfluenceAuditLogs_CL --plan Analytics --columns $(cat \"$DL/tables/ConfluenceAuditLogs_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "confluence"
+        ]
+      },
+      "sha256": "36f809b29414676fc1d0269ebd4a8ae17f56d1a1c0bf9ca2bee8d653ed75c959",
+      "bytes": 665,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ConfluenceAuditLogs_CL.json": {
+      "category": "table-definition",
+      "what": "The ConfluenceAuditLogs_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "confluence"
+        ]
+      },
+      "sha256": "7332585a09f651d2fb20e6e9ff219c2cf02fde05c0fa73d3c489b7fb2a552daa",
+      "bytes": 2664,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ConfluenceAuditLogs_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ConfluenceAuditLogs_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ConfluenceAuditLogs_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "confluence"
+        ]
+      },
+      "sha256": "3f181cb8326c9e643a806f6c2f1b4628c6a300d37deb85a6e3ba6cfc5574eed6",
+      "bytes": 3704,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
     "tables/CrowdStrikeHostsV2_CL.columns.txt": {
       "category": "table-definition",
       "what": "The CrowdStrikeHostsV2_CL columns as name=type pairs, for az ... table create --columns.",
@@ -10341,6 +11245,126 @@
         "vendor-tables"
       ]
     },
+    "tables/Jira_Audit_v2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The Jira_Audit_v2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n Jira_Audit_v2_CL --plan Analytics --columns $(cat \"$DL/tables/Jira_Audit_v2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "jira"
+        ]
+      },
+      "sha256": "d5d1e576121e92a9af6ed8fe62b7ae19e71fe1c9ef079beb5d6e41acfb3bc4a9",
+      "bytes": 400,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Jira_Audit_v2_CL.json": {
+      "category": "table-definition",
+      "what": "The Jira_Audit_v2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "jira"
+        ]
+      },
+      "sha256": "29bec2c788d7e60ea9b764376e97a36c35ad7e84a21cb9ebfd6529b1d188df5b",
+      "bytes": 1711,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/Jira_Audit_v2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates Jira_Audit_v2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/Jira_Audit_v2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "jira"
+        ]
+      },
+      "sha256": "a1d0c45a428a9fde535649e6f96b17be13e5ec94fbf022d5747bdb891259f0dc",
+      "bytes": 2569,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/KeeperSecurityEventNewLogs_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The KeeperSecurityEventNewLogs_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n KeeperSecurityEventNewLogs_CL --plan Analytics --columns $(cat \"$DL/tables/KeeperSecurityEventNewLogs_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "keeper-security"
+        ]
+      },
+      "sha256": "adde2605760cc97c6aa2ca2794664c2b45b17a1354b27fcadaf29df9d793e10f",
+      "bytes": 164,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/KeeperSecurityEventNewLogs_CL.json": {
+      "category": "table-definition",
+      "what": "The KeeperSecurityEventNewLogs_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "keeper-security"
+        ]
+      },
+      "sha256": "36db78302206cb8f268dd35595670a9806cbeedbb71d9c32d0ed9513e9baf88b",
+      "bytes": 868,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/KeeperSecurityEventNewLogs_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates KeeperSecurityEventNewLogs_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/KeeperSecurityEventNewLogs_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "keeper-security"
+        ]
+      },
+      "sha256": "be6026156a763da279bed53e59422905b46ddf8575f1774a6d36bd9352d9eb7b",
+      "bytes": 1579,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
     "tables/OktaV2_CL.columns.txt": {
       "category": "table-definition",
       "what": "The OktaV2_CL columns as name=type pairs, for az ... table create --columns.",
@@ -10396,6 +11420,66 @@
       },
       "sha256": "0100791df7c64b6dff11b602475c2196bbb73673716914590896e7da97f6d6bf",
       "bytes": 6600,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/OpenAIAuditLogs_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The OpenAIAuditLogs_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n OpenAIAuditLogs_CL --plan Analytics --columns $(cat \"$DL/tables/OpenAIAuditLogs_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "openai"
+        ]
+      },
+      "sha256": "18328cb3881f70c1ade2be0757764c36c33bfbe9f3f35a6a571444aec3d5bf57",
+      "bytes": 187,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/OpenAIAuditLogs_CL.json": {
+      "category": "table-definition",
+      "what": "The OpenAIAuditLogs_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "openai"
+        ]
+      },
+      "sha256": "f205c5949ec9234dd1af5dec131fa7db87cd0f56cba7086e0791fedec2961574",
+      "bytes": 942,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/OpenAIAuditLogs_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates OpenAIAuditLogs_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/OpenAIAuditLogs_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "openai"
+        ]
+      },
+      "sha256": "77304b4d9fc57f49b6c3c9cccf2c322be5f0aa6c4e7ab1df9df839489404878c",
+      "bytes": 1658,
       "shell_placeholders": [],
       "used_by": [
         "vendor-tables"
@@ -10761,6 +11845,66 @@
         "vendor-tables"
       ]
     },
+    "tables/SlackAuditV2_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The SlackAuditV2_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n SlackAuditV2_CL --plan Analytics --columns $(cat \"$DL/tables/SlackAuditV2_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "slack"
+        ]
+      },
+      "sha256": "0d86cc9bec4fd967e22f597422b6d01c0448f9a2a63a4053664736b89fe6a75d",
+      "bytes": 150,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/SlackAuditV2_CL.json": {
+      "category": "table-definition",
+      "what": "The SlackAuditV2_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "slack"
+        ]
+      },
+      "sha256": "5119cc8c02d9fd62a1a4ad54bc8ce8a1ed5e25892c4585829cd9260acd38c038",
+      "bytes": 840,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/SlackAuditV2_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates SlackAuditV2_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/SlackAuditV2_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "slack"
+        ]
+      },
+      "sha256": "1c7153e2bf9a54a8b3f84204343200cdbfa73138a5511b226819ef4bf6dad008",
+      "bytes": 1537,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
     "tables/Tailscale_Audit_CL.columns.txt": {
       "category": "table-definition",
       "what": "The Tailscale_Audit_CL columns as name=type pairs, for az ... table create --columns.",
@@ -10816,6 +11960,66 @@
       },
       "sha256": "062c61a3816339a2e20b56e3adb85345bfd9f19ea5de2dea0aade7527da2b3d6",
       "bytes": 1731,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ZeroFoxAlertPoller_CL.columns.txt": {
+      "category": "table-definition",
+      "what": "The ZeroFoxAlertPoller_CL columns as name=type pairs, for az ... table create --columns.",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "az monitor log-analytics workspace table create -g \"$RG\" --workspace-name \"$WS\" -n ZeroFoxAlertPoller_CL --plan Analytics --columns $(cat \"$DL/tables/ZeroFoxAlertPoller_CL.columns.txt\")"
+      },
+      "generated_from": "the lane catalog's table definition (content/native-*.json)",
+      "applies_when": {
+        "sources": [
+          "zerofox"
+        ]
+      },
+      "sha256": "b3fe8ab0d2e69890d435c52222ac092999c915aaf5a2ace4ccef5196398f8b36",
+      "bytes": 1133,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ZeroFoxAlertPoller_CL.json": {
+      "category": "table-definition",
+      "what": "The ZeroFoxAlertPoller_CL table body (plan Analytics, the columns Microsoft's connector uses).",
+      "where": {
+        "portal": "Not used in the portal.",
+        "cli": "PowerShell: New-AzOperationalInsightsTable -Column, read from properties.schema.columns"
+      },
+      "generated_from": "the lane catalog's table definition",
+      "applies_when": {
+        "sources": [
+          "zerofox"
+        ]
+      },
+      "sha256": "866edce01936a93f3a81c2e64b60ee703a42006a0803b02a804269471aa56a6a",
+      "bytes": 4371,
+      "shell_placeholders": [],
+      "used_by": [
+        "vendor-tables"
+      ]
+    },
+    "tables/ZeroFoxAlertPoller_CL.template.json": {
+      "category": "table-definition",
+      "what": "A one-resource ARM template that creates ZeroFoxAlertPoller_CL on the Analytics plan.",
+      "where": {
+        "portal": "Deploy a custom template › Build your own template in the editor › Load file › Save (the step-by-step guide's step 6 path)",
+        "cli": "az deployment group create -g \"$RG\" --template-file \"$DL/tables/ZeroFoxAlertPoller_CL.template.json\" --parameters workspaceName=\"$WS\""
+      },
+      "generated_from": "tools/sentinel_walkthrough/model.py table_template()",
+      "applies_when": {
+        "sources": [
+          "zerofox"
+        ]
+      },
+      "sha256": "ad3830042c4477a3621acc1202d0f35fcecd96fce2dc40e96a3ad67aef7de32f",
+      "bytes": 5730,
       "shell_placeholders": [],
       "used_by": [
         "vendor-tables"
@@ -10988,6 +12192,7 @@
     ],
     "order": [
       "asim-alert",
+      "slack-audit",
       "okta",
       "crowdstrike-hosts",
       "crowdstrike-fdr-audit",
@@ -11021,6 +12226,12 @@
       "tailscale-audit",
       "meraki-security",
       "meraki-configuration",
+      "jira-audit",
+      "confluence-audit",
+      "auth0-logs",
+      "openai-audit",
+      "keeper-security-events",
+      "zerofox-alerts",
       "asim-dhcp",
       "asim-user-management"
     ],
@@ -11478,6 +12689,69 @@
         "outputStream": "Microsoft-ASimAuditEventLogs",
         "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'meraki' and tostring(parse_json(tostring(event.original)).module) == 'OrgConfigChanges'",
         "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'meraki' and tostring(parse_json(tostring(event.original)).module) == 'OrgConfigChanges'\n| extend r = parse_json(tostring(event.original))\n| project ['ts'] = todatetime(r['ts']), ['adminEmail'] = tostring(r['adminEmail']), ['adminName'] = tostring(r['adminName']), ['adminId'] = tostring(r['adminId']), ['networkId'] = tostring(r['networkId']), ['oldValue'] = tostring(r['oldValue']), ['newValue'] = tostring(r['newValue']), ['networkName'] = tostring(r['networkName']), ['ssidName'] = tostring(r['ssidName']), ['ssidNumber'] = tostring(r['ssidNumber']), ['eventStartTime'] = todatetime(r['eventStartTime']), ['eventEndTime'] = todatetime(r['eventEndTime']), ['page'] = tostring(r['page']), ['eventTypePlaceholder'] = tostring(r['eventTypePlaceholder']), ['label'] = tostring(r['label']), ['eventResult'] = 'Success', ['eventProduct'] = 'Meraki', ['eventVendor'] = 'Cisco', ['eventSeverity'] = 'Informational', ['actorUsernameType'] = 'UPN', ['actorUserType'] = 'Admin', ['actorUserIdType'] = 'Other', ['objectType'] = 'Other', ['eventSchemaVersion'] = '0.1', ['eventCount'] = '1';\nabstractSource | extend TimeGenerated = ts , ActorUsername = iff(isnotempty(['adminEmail']), ['adminEmail'], ['adminName']) , ActorUserId = ['adminId'] , ObjectId = ['networkId'] , OldValue = ['oldValue'] , NewValue = ['newValue'] , Object = case(isnotempty(['networkName']), ['networkName'], isnotempty(['ssidName']), ['ssidName'], tostring(['ssidNumber'])) , Operation = strcat(['page'], '/', ['label']) , EventType = case(isempty(['oldValue']), 'Create', isempty(['newValue']), 'Delete', 'Set') , EventResult = ['eventResult'] , EventProduct = ['eventProduct'] , EventVendor = ['eventVendor'] , EventSeverity = ['eventSeverity'] , ActorUsernameType = ['actorUsernameType'] , ActorUserType = ['actorUserType'] , ActorUserIdType = ['actorUserIdType'] , ObjectType = ['objectType'] , EventSchemaVersion = ['eventSchemaVersion'] , EventCount = toint(['eventCount']) | project TimeGenerated , ActorUsername , ActorUserId , ObjectId , OldValue , NewValue , Object , Operation , EventType , EventResult , EventProduct , EventVendor , EventSeverity , ActorUsernameType , ActorUserType , ActorUserIdType , ObjectType , EventSchemaVersion , EventCount"
+      },
+      {
+        "name": "jira-audit",
+        "option": "jira",
+        "family": "cloud",
+        "familyOnly": true,
+        "outputStream": "Custom-Jira_Audit_v2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'jira' and tostring(event.original) contains '\"objectItem\"' and tostring(event.original) contains '\"summary\"' and tostring(event.original) !contains '\"webhookEvent\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'jira' and tostring(event.original) contains '\"objectItem\"' and tostring(event.original) contains '\"summary\"' and tostring(event.original) !contains '\"webhookEvent\"'\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = toint(r['id']), ['summary'] = tostring(r['summary']), ['created'] = todatetime(r['created']), ['category'] = tostring(r['category']), ['eventSource'] = tostring(r['eventSource']), ['objectItem'] = r['objectItem'], ['changedValues'] = r['changedValues'], ['associatedItems'] = r['associatedItems'], ['remoteAddress'] = tostring(r['remoteAddress']), ['authorKey'] = tostring(r['authorKey']), ['authorAccountId'] = tostring(r['authorAccountId']);\nabstractSource\n| extend    TimeGenerated = now(),    EventVendor=\"Atlassian\",    EventProduct=\"Jira Audit\"\n| project-rename     EventId=id,\n    EventMessage=summary,\n    SrcIpAddr=remoteAddress,\n    UserName=authorKey,\n    UserSid=authorAccountId,\n    EventCreationTime=created,\n    EventSource=eventSource,\n    ChangedValues=changedValues,\n    AssociatedItems=associatedItems,\n    EventCategoryType= category  \n|extend ObjectItemId=objectItem.id,\n    ObjectItemName=objectItem.name,\n    ObjectItemTypeName=objectItem.typeName,\n    ObjectItemParentId=objectItem.parentId,\n    ObjectItemParentName=objectItem.parentName\n | extend ObjectItemId=tostring(ObjectItemId), ObjectItemName=tostring(ObjectItemName), ObjectItemTypeName=tostring(ObjectItemTypeName), ObjectItemParentId=tostring(ObjectItemParentId), ObjectItemParentName=tostring(ObjectItemParentName) "
+      },
+      {
+        "name": "confluence-audit",
+        "option": "confluence",
+        "family": "cloud",
+        "familyOnly": true,
+        "outputStream": "Custom-ConfluenceAuditLogs_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'confluence' and tostring(event.original) contains '\"creationDate\"' and tostring(event.original) contains '\"summary\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'confluence' and tostring(event.original) contains '\"creationDate\"' and tostring(event.original) contains '\"summary\"'\n| extend r = parse_json(tostring(event.original))\n| project ['remoteAddress'] = tostring(r['remoteAddress']), ['creationDate'] = tolong(r['creationDate']), ['summary'] = tostring(r['summary']), ['description'] = tostring(r['description']), ['category'] = tostring(r['category']), ['sysAdmin'] = tobool(r['sysAdmin']), ['superAdmin'] = tobool(r['superAdmin']), ['changedValues'] = r['changedValues'], ['associatedObjects'] = r['associatedObjects'], ['author'] = r['author'], ['affectedObject'] = r['affectedObject'];\nabstractSource | extend TimeGenerated = iff(isnull(creationDate), now(), datetime(1970-01-01) + (creationDate * 1ms)) , EventVendor = \"Atlassian\" , EventProduct = \"Confluence Audit\" , AuthorUsername = tostring(author.username) , AuthorAccountId = tostring(author.accountId) , AuthorType = tostring(author.type) , AuthorDisplayName = tostring(author.displayName) , AuthorIsExternalCollaborator = tobool(author.isExternalCollaborator) , AuthorUserKey = tostring(author.userKey) , AuthorAccountType = tostring(author.accountType) , AuthorPublicName = tostring(author.publicName) , AuthorExternalCollaborator = tobool(author.externalCollaborator) , RemoteAddress = ['remoteAddress'] , CreationDate = ['creationDate'] , Summary = ['summary'] , Description = ['description'] , Category = ['category'] , SysAdmin = ['sysAdmin'] , SuperAdmin = ['superAdmin'] , AffectedObjectName = tostring(affectedObject.name) , AffectedObjectObjectType = tostring(affectedObject.objectType) , ChangedValues = ['changedValues'] , AssociatedObjects = ['associatedObjects'] , UserIdentity = tostring(author.accountId) , SrcUserName = tostring(author.displayName) , DstUserSid = tostring(author.userKey) , SrcIpAddr = tostring(remoteAddress) , EventCreationTime = tolong(creationDate) , EventMessage = tostring(summary) , EventCategoryType = tostring(affectedObject.objectType) | project TimeGenerated , EventVendor , EventProduct , AuthorUsername , AuthorAccountId , AuthorType , AuthorDisplayName , AuthorIsExternalCollaborator , AuthorUserKey , AuthorAccountType , AuthorPublicName , AuthorExternalCollaborator , RemoteAddress , CreationDate , Summary , Description , Category , SysAdmin , SuperAdmin , AffectedObjectName , AffectedObjectObjectType , ChangedValues , AssociatedObjects , UserIdentity , SrcUserName , DstUserSid , SrcIpAddr , EventCreationTime , EventMessage , EventCategoryType"
+      },
+      {
+        "name": "slack-audit",
+        "option": "slack",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-SlackAuditV2_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'slack' and tostring(product) =~ 'slack' and tostring(event.original) contains '\"date_create\"' and tostring(event.original) contains '\"action\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'slack' and tostring(product) =~ 'slack' and tostring(event.original) contains '\"date_create\"' and tostring(event.original) contains '\"action\"'\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['date_create'] = toreal(r['date_create']), ['action'] = tostring(r['action']), ['actor'] = r['actor'], ['entity'] = r['entity'], ['context'] = r['context'], ['details'] = r['details'];\nabstractSource | extend Id = tostring(id), Actor = tostring(actor), Entity = tostring(entity), Context = tostring(context), Details = tostring(details), Action = tostring(action) | extend TimeGenerated = datetime_add('millisecond', tolong(date_create) * 1000, datetime(1970-01-01)) | extend ActionDescription = case(Action == \"workspace_created\", \"A workspace in an organization was created.\", Action == \"workspace_deleted\", \"A workspace in an organization was deleted.\", Action == \"workspace_accepted_migration\", \"An administrator on a workspace has accepted an invitation to migrate to a Grid organization.\", Action == \"workspace_declined_migration\", \"An administrator on a workspace has declined an invitation to migrate to a Grid organization.\", Action == \"migration_scheduled\", \"A migration was scheduled.\", Action == \"organization_verified\", \"Slack has confirmed the identity of your organization. The organization will now be denoted with a verified badge.\", Action == \"organization_unverified\", \"Slack has flagged a change in your organization’s identity and has unverified it.\", Action == \"organization_public_url_updated\", \"Your organization’s public URL has been changed.\", Action == \"organization_created\", \"An Enterprise Grid organization was created.\", Action == \"organization_deleted\", \"An Enterprise Grid organization was deleted.\", Action == \"organization_accepted_migration\", \"The Org Owner accepted a workspace invitation to join their organization.\", Action == \"organization_declined_migration\", \"The Org Owner declined a workspace invitation to join their organization.\", Action == \"billing_address_added\", \"A billing address was added. Includes a details parameter noting the timestamp the TOS was accepted.\", Action == \"emoji_added\", \"An emoji was added. Includes a details parameter with the name of the emoji.\", Action == \"emoji_removed\", \"An emoji was removed. Includes a details parameter with the name of the emoji.\", Action == \"emoji_aliased\", \"An emoji was given an alias. Includes a details parameter with the name of the alias.\", Action == \"emoji_renamed\", \"An emoji was renamed. Includes a details parameter with the previous and new names of the emoji.\", Action == \"message_tombstoned\", \"A message was tombstoned.\", Action == \"message_restored\", \"A message was restored.\", Action == \"manual_export_started\", \"A workspace admin or owner has started a standard export on a workspace.\", Action == \"manual_export_completed\", \"A standard export on a workspace has finished.\", Action == \"corporate_exports_approved\", \"The corporate export feature has been approved for use on a workspace.\", Action == \"corporate_exports_enabled\", \"The corporate export feature has been enabled for a workspace.\", Action == \"scheduled_export_started\", \"A scheduled corporate export has started.\", Action == \"scheduled_export_completed\", \"A scheduled corporate export has finished.\", Action == \"channels_export_started\", \"A channel export has begun.\", Action == \"channels_export_completed\", \"A channel export is complete.\", Action == \"pref.allow_calls\", \"A preference indicating whether Slack Calls can be used in this workspace has changed.\", Action == \"pref.allow_message_deletion\", \"Someone altered this workspace's settings around whether messages can be deleted or not.\", Action == \"pref.app_dir_only\", \"Whether only Slack App Directory apps can be installed or not in this workspace has changed.\", Action == \"pref.app_whitelist_enabled\", \"Someone's carefully carved or culled the list of apps this workspace has whitelisted.\", Action == \"pref.can_receive_shared_channels_invites\", \"Whether this workspace can receive invites to share channels with other workspaces has changed.\", Action == \"pref.commands_only_regular\", \"The setting determining whether restricted users are restricted from using slash commands was changed.\", Action == \"pref.custom_tos\", \"This workspace's settings on having a custom terms of service have changed.\", Action == \"pref.disallow_public_file_urls\", \"This workspace has modified their public file URL settings for files uploaded within it.\", Action == \"pref.dm_retention_changed\", \"The direct message (DM) retention setting changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.dnd_enabled\", \"Do not disturb settings have been enabled for a workspace.\", Action == \"pref.dnd_end_hour\", \"The exact ending hour for workspace do not disturb settings has been set.\", Action == \"pref.dnd_start_hour\", \"The exact starting hour for workspace do not disturb settings has been set.\", Action == \"pref.emoji_only_admins\", \"Someone modified the list of emoji-administrating admins.\", Action == \"pref.enterprise_default_channels\", \"Someone modified the list of default channels across the enterprise grid.\", Action == \"pref.enterprise_team_creation_request\", \"Someone has requested that your organization allow a new workspace to be created.\", Action == \"pref.file_retention_changed\", \"The file retention setting changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.msg_edit_window_mins\", \"Someone edited the edit messaging window for a workspace!\", Action == \"pref.private_channel_retention_changed\", \"The group (private channel) retention setting changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.public_channel_retention_changed\", \"The channel retention setting type changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.retention_override_changed\", \"The retention override setting, allowing workspace members to set their own retention period for private channels and DMs, changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.sign_in_with_slack_disabled\", \"This workspace changed their preference around allowing Sign in with Slack.\", Action == \"pref.slackbot_responses_disabled\", \"The settings around whether Slackbot's witty responses are enabled or disabled changed.\", Action == \"pref.slackbot_responses_only_admins\", \"There's a secret cabal of admins for those witty Slackbot responses and that list was changed.\", Action == \"pref.sso_setting_changed\", \"The Single Sign On (SSO) restriction changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.stats_only_admins\", \"The list of admins that can work with workspace statistics only has changed.\", Action == \"pref.two_factor_auth_changed\", \"The two-factor authentication requirement changed. Includes a details parameter noting the previous and new values.\", Action == \"pref.username_policy\", \"A workspace's username policy preference changed.\", Action == \"pref.who_can_archive_channels\", \"Who can archive channels indeed?\", Action == \"pref.who_can_create_delete_user_groups\", \"The list of who can create or delete user groups changed.\", Action == \"pref.who_can_create_private_channels\", \"The list of those who can create private channels changed.\", Action == \"pref.who_can_create_public_channels\", \"The same as above, but for public channels.\", Action == \"pref.who_can_edit_user_groups\", \"The list of those who can edit user groups changed.\", Action == \"pref.who_can_manage_channel_posting_prefs\", \"Someone's been changing who can manage channel posting preferences.\", Action == \"pref.who_can_manage_ext_shared_channels\", \"The list of who can manage externally shared channels has changed for this workspace.\", Action == \"pref.who_can_manage_guests\", \"The list of who can manage guests now has changed for this workspace.\", Action == \"pref.who_can_manage_shared_channels\", \"Settings around who can remove users from shared channels has changed for a workspace.\", Action == \"pref.who_can_remove_from_private_channels\", \"Settings around who can remove users from private channels has changed for a workspace.\", Action == \"pref.who_can_remove_from_public_channels\", \"Settings around who can remove users from public channels has changed for a workspace.\", Action == \"ekm_enrolled\", \"The workspace is now enrolled/managed by EKM.\", Action == \"ekm_unenrolled\", \"The workspace is no longer enrolled or managed by EKM.\", Action == \"ekm_key_added\", \"An EKM key was added for the workspace.\", Action == \"ekm_key_removed\", \"An EKM key was removed for the workspace.\", Action == \"ekm_clear_cache_set\", \"A revocation event has triggered a new TTL for cached data in this workspace.\", Action == \"ekm_logging_config_set\", \"Logging settings for this workspace's EKM configuration have changed.\", Action == \"ekm_slackbot_enroll_notification_sent\", \"Slack sent notifications about this workspace being enrolled in EKM.\", Action == \"ekm_slackbot_unenroll_notification_sent\", \"Slack sent notifications about this workspace no longer being enrolled in EKM.\", Action == \"ekm_slackbot_rekey_notification_sent\", \"Slack sent notifications about this workspace's EKM configuration being rekeyed.\", Action == \"ekm_slackbot_logging_notification_sent\", \"Slack sent notifications about logging changes to EKM in this workspace.\", Action == \"user_channel_join\", \"A user has joined a channel.\", Action == \"user_channel_leave\", \"A user has left a channel.\", Action == \"guest_channel_join\", \"A guest user has joined a channel.\", Action == \"guest_channel_leave\", \"A guest user has left a channel.\", Action == \"guest_created\", \"A guest user was invited to a channel.\", Action == \"channel_moved\", \"A channel has been moved to a different workspace.\", Action == \"public_channel_created\", \"A public channel was created.\", Action == \"private_channel_created\", \"A private channel was created.\", Action == \"public_channel_archive\", \"A public channel was archived.\", Action == \"private_channel_archive\", \"A private channel was archived.\", Action == \"public_channel_unarchive\", \"A public channel was unarchived.\", Action == \"private_channel_unarchive\", \"A private channel was unarchived.\", Action == \"public_channel_deleted\", \"A public channel was deleted.\", Action == \"private_channel_deleted\", \"A private channel was deleted.\", Action == \"mpim_converted_to_private\", \"A multi-party direct message was converted to a private channel.\", Action == \"public_channel_converted_to_private\", \"A channel which was once public is now private.\", Action == \"channel_email_address_created\", \"An email forwarding address was created for a channel.\", Action == \"channel_email_address_deleted\", \"An email forwarding address was deleted from channel.\", Action == \"external_shared_channel_connected\", \"A shared channel with another workspace has been connected with this one.\", Action == \"external_shared_channel_disconnected\", \"A shared channel with another workspace is no longer connected with this one.\", Action == \"external_shared_channel_reconnected\", \"A previously connected and then disconnected shared channel with another workspace is once again shared with this one.\", Action == \"external_shared_channel_invite_sent\", \"An invitation to join a shared channel was sent.\", Action == \"external_shared_channel_invite_accepted\", \"An invitation to join a shared channel was accepted! Nice.\", Action == \"external_shared_channel_invite_approved\", \"An invitation to join a shared channel was approved by an admin.\", Action == \"external_shared_channel_invite_created\", \"An invitation url to join a shared channel was created.\", Action == \"external_shared_channel_invite_declined\", \"An invitation to join a shared channel was declined.\", Action == \"external_shared_channel_invite_expired\", \"An invitation to join a shared channel expired.\", Action == \"external_shared_channel_invite_revoked\", \"An invitation to join a shared channel was revoked.\", Action == \"role_change_to_owner\", \"A team member was made an owner.\", Action == \"role_change_to_admin\", \"A team member was made an admin.\", Action == \"role_change_to_user\", \"A team member was a user.\", Action == \"role_change_to_guest\", \"A team member was made a guest.\", Action == \"owner_transferred\", \"An owner was transferred.\", Action == \"user_created\", \"A team member was created.\", Action == \"user_deactivated\", \"A team member was deactivated.\", Action == \"user_reactivated\", \"A team member was reactivated.\", Action == \"user_login_failed\", \"A login attempt failed for a user.\", Action == \"guest_created\", \"A guest user was created.\", Action == \"guest_deactivated\", \"A guest user was deactivated.\", Action == \"guest_reactivated\", \"A guest user was reactivated.\", Action == \"guest_expiration_set\", \"A guest user's expiration date was set.\", Action == \"guest_expired\", \"A guest user's expiration date passed.\", Action == \"guest_expiration_cleared\", \"A guest user's expiration date was cleared.\", Action == \"user_login\", \"A team member logged into the system.\", Action == \"user_logout\", \"A team member logged out of the system.\", Action == \"custom_tos_accepted\", \"The team member has accepted the custom terms of service.\", Action == \"app_approved\", \"An app was approved for use in the workspace.\", Action == \"app_restricted\", \"An app has been restricted from the workspace.\", Action == \"app_installed\", \"An app has been installed in the workspace.\", Action == \"app_scopes_expanded\", \"An app's access scopes have been expanded.\", Action == \"app_resources_added\", \"App resources were added to the workspace.\", Action == \"app_uninstalled\", \"An app was uninstalled from the workspace.\", Action == \"app_token_preserved\", \"App token was preserved for the workspace.\", Action == \"file_downloaded\", \"A file was downloaded.\", Action == \"file_downloaded_blocked\", \"A file download was blocked.\", Action == \"file_uploaded\", \"A file was uploaded.\", Action == \"file_public_link_created\", \"A public link for a file was created.\", Action == \"file_public_link_revoked\", \"A public link for a file was revoked.\", Action == \"file_shared\", \"A file was shared.\", Action == \"workflow_v2_published\", \"A workflow was published.\",\" \")| project Id, DateCreate = date_create, Action, ActionDescription, Actor, Entity, Context, Details, TimeGenerated"
+      },
+      {
+        "name": "auth0-logs",
+        "option": "auth0",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-Auth0Logs_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'auth0' and tostring(product) =~ 'auth0' and tostring(event.original) contains '\"date\"' and tostring(event.original) contains '\"type\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'auth0' and tostring(product) =~ 'auth0' and tostring(event.original) contains '\"date\"' and tostring(event.original) contains '\"type\"'\n| extend r = parse_json(iff(isnotnull(parse_json(tostring(event.original))['data']['date']), tostring(parse_json(tostring(event.original))['data']), tostring(event.original)))\n| project ['date'] = todatetime(r['date']), ['type'] = tostring(r['type']), ['description'] = tostring(r['description']), ['connection'] = tostring(r['connection']), ['connection_id'] = tostring(r['connection_id']), ['client_id'] = tostring(r['client_id']), ['client_name'] = tostring(r['client_name']), ['ip'] = tostring(r['ip']), ['user_agent'] = tostring(r['user_agent']), ['hostname'] = tostring(r['hostname']), ['user_id'] = tostring(r['user_id']), ['user_name'] = tostring(r['user_name']), ['organization_id'] = tostring(r['organization_id']), ['organization_name'] = tostring(r['organization_name']), ['audience'] = tostring(r['audience']), ['scope'] = tostring(r['scope']), ['strategy'] = tostring(r['strategy']), ['strategy_type'] = tostring(r['strategy_type']), ['location_info'] = r['location_info'], ['details'] = r['details'], ['security_context'] = r['security_context'], ['log_id'] = iff(isnotempty(tostring(r['log_id'])), tostring(r['log_id']), tostring(parse_json(tostring(event.original))['log_id'])), ['tenant_name'] = tostring(r['tenant_name']), ['isMobile'] = tobool(r['isMobile']), ['Auth0Domain'] = tostring(r['Auth0Domain']);\nabstractSource | extend TimeGenerated = iff(isnull(['date']), now(), todatetime(['date'])) , event_date = ['date'] , EventType = ['type'] , Description = ['description'] , Connection = ['connection'] , ConnectionId = ['connection_id'] , ClientId = ['client_id'] , ClientName = ['client_name'] , SrcIpAddr = ['ip'] , HttpUserAgent = ['user_agent'] , SrcHostname = ['hostname'] , ActorUserId = ['user_id'] , ActorUsername = ['user_name'] , OrganizationId = ['organization_id'] , OrganizationName = ['organization_name'] , Audience = ['audience'] , Scope = ['scope'] , Strategy = ['strategy'] , StrategyType = ['strategy_type'] , LocationInfo = ['location_info'] , Details = ['details'] , SecurityContext = ['security_context'] , LogId = ['log_id'] , TenantName = ['tenant_name'] , IsMobile = ['isMobile'] | project TimeGenerated , event_date , EventType , Description , Connection , ConnectionId , ClientId , ClientName , SrcIpAddr , HttpUserAgent , SrcHostname , ActorUserId , ActorUsername , OrganizationId , OrganizationName , Audience , Scope , Strategy , StrategyType , LocationInfo , Details , SecurityContext , LogId , TenantName , IsMobile , Auth0Domain"
+      },
+      {
+        "name": "openai-audit",
+        "option": "openai",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-OpenAIAuditLogs_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'openai' and tostring(product) =~ 'openai' and tostring(event.original) contains '\"effective_at\"' and tostring(event.original) contains '\"actor\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'openai' and tostring(product) =~ 'openai' and tostring(event.original) contains '\"effective_at\"' and tostring(event.original) contains '\"actor\"'\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['type'] = tostring(r['type']), ['effective_at'] = tolong(r['effective_at']), ['project'] = r['project'], ['EventDetails'] = r[tostring(r['type'])], ['friendlyName'] = '', ['actor'] = r['actor'];\nabstractSource | extend TimeGenerated = iff(isnull(['effective_at']), now(), datetime(1970-01-01) + (['effective_at'] * 1s)) , Id = ['id'] , EventType = ['type'] , EffectiveAt = datetime(1970-01-01) + (['effective_at'] * 1s) , ActorType = tostring(actor.type) , ActorApiKey = todynamic(actor.api_key) , ActorSession = todynamic(actor.session) , Project = ['project'] , ConnectorName = ['friendlyName'] | project TimeGenerated , Id , EventType , EffectiveAt , ActorType , ActorApiKey , ActorSession , Project , EventDetails , ConnectorName"
+      },
+      {
+        "name": "keeper-security-events",
+        "option": "keeper-security",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-KeeperSecurityEventNewLogs_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'keeper' and tostring(product) =~ 'keeper security' and tostring(event.original) contains '\"audit_event\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'keeper' and tostring(product) =~ 'keeper security' and tostring(event.original) contains '\"audit_event\"'\n| extend r = parse_json(extract(@'(\\{.*\\})\\s*$', 1, tostring(event.original)))\n| project ['audit_event'] = tostring(r['audit_event']), ['remote_address'] = tostring(r['remote_address']), ['category'] = tostring(r['category']), ['client_version'] = tostring(r['client_version']), ['enterprise_id'] = toint(r['enterprise_id']), ['username'] = tostring(r['username']), ['timestamp'] = todatetime(r['timestamp']), ['data'] = iff(isnull(r['data']), r, r['data']);\nabstractSource | extend TimeGenerated = now() | project-rename AuditEvent = audit_event, RemoteAddress = remote_address, Category = category, ClientVersion = client_version, EnterpriseId = enterprise_id, Username = username, Timestamp = timestamp, Data = data"
+      },
+      {
+        "name": "zerofox-alerts",
+        "option": "zerofox",
+        "family": "saas",
+        "familyOnly": true,
+        "outputStream": "Custom-ZeroFoxAlertPoller_CL",
+        "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'",
+        "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"'\n| extend r = parse_json(tostring(event.original))\n| project ['alert_type'] = tostring(r['alert_type']), ['logs'] = r['logs'], ['offending_content_url'] = tostring(r['offending_content_url']), ['asset_term'] = r['asset_term'], ['assignee'] = tostring(r['assignee']), ['entity'] = r['entity'], ['entity_term'] = r['entity_term'], ['entity_account'] = r['entity_account'], ['entity_email_receiver_id'] = r['entity_email_receiver_id'], ['content_created_at'] = todatetime(r['content_created_at']), ['id'] = toint(r['id']), ['severity'] = toint(r['severity']), ['perpetrator'] = r['perpetrator'], ['rule_group_id'] = toint(r['rule_group_id']), ['asset'] = r['asset'], ['entered_by'] = tostring(r['entered_by']), ['metadata'] = tostring(r['metadata']), ['status'] = tostring(r['status']), ['timestamp'] = todatetime(r['timestamp']), ['rule_name'] = tostring(r['rule_name']), ['last_modified'] = todatetime(r['last_modified']), ['protected_locations'] = r['protected_locations'], ['darkweb_term'] = r['darkweb_term'], ['business_network'] = r['business_network'], ['reviewed'] = tobool(r['reviewed']), ['escalated'] = tobool(r['escalated']), ['network'] = tostring(r['network']), ['protected_social_object'] = tostring(r['protected_social_object']), ['notes'] = tostring(r['notes']), ['reviews'] = r['reviews'], ['rule_id'] = toint(r['rule_id']), ['tags'] = r['tags'];\nabstractSource\n| extend \n entity_id_d = toint(entity.id),\n entity_name_s = tostring(entity.name),\n entity_image_s = tostring(entity.image),\n entity_labels_s = tostring(entity.labels),\n entity_entity_group_id_d = toint(entity.entity_group.id),\n entity_entity_group_name_s = tostring(entity.entity_group.name),\n entity_term_s = tostring(entity_term),\n entity_account_s = tostring(entity_account),\n entity_email_receiver_id_s = tostring(entity_email_receiver_id),\n perpetrator_name_s = tostring(perpetrator.name),\n perpetrator_display_name_s = tostring(perpetrator.display_name),\n perpetrator_id_d = toint(perpetrator.id),\n perpetrator_url_s = tostring(perpetrator.url),\n perpetrator_content_s = tostring(perpetrator.content),\n perpetrator_type_s = tostring(perpetrator.type),\n perpetrator_timestamp_t = todatetime(perpetrator.timestamp),\n perpetrator_network_s = tostring(perpetrator.network),\n asset_id_d = toint(asset.id),\n asset_name_s = tostring(asset.name),\n asset_image_s = tostring(asset.image),\n asset_labels_s = tostring(asset.labels),\n asset_entity_group_id_d = toint(asset.entity_group.id),\n asset_entity_group_name_s = tostring(asset.entity_group.name),\n id_d = toint(id),\n severity_d = toint(severity),\n rule_group_id_d = toint(rule_group_id),\n reviewed_b = tobool(reviewed),\n escalated_b = tobool(escalated),\n rule_id_d = toint(rule_id),\n last_modified_t = last_modified,\n tags_s = tostring(tags),\n asset_term_s = tostring(asset_term),\n protected_locations_s = tostring(protected_locations),\n darkweb_term_s = tostring(darkweb_term),\n business_network_s = tostring(business_network)\n | project-rename \n TimeGenerated = last_modified,\n alert_type_s = alert_type,\n logs_s = logs,\n offending_content_url_s = offending_content_url,\n assignee_s = assignee,\n content_created_at_t = content_created_at,\n entered_by_s = entered_by,\n metadata_s = metadata,\n status_s = status,\n timestamp_t = timestamp,\n rule_name_s = rule_name,\n network_s = network,\n protected_social_object_s = protected_social_object,\n notes_s = notes,\n reviews_s = reviews\n| project TimeGenerated, alert_type_s, logs_s, offending_content_url_s, asset_term_s, assignee_s, entity_id_d, entity_name_s, entity_image_s, entity_labels_s, entity_entity_group_id_d, entity_entity_group_name_s, entity_term_s, content_created_at_t, id_d, severity_d, perpetrator_name_s, perpetrator_display_name_s, perpetrator_id_d, perpetrator_url_s, perpetrator_content_s, perpetrator_type_s, perpetrator_timestamp_t, perpetrator_network_s, rule_group_id_d, asset_id_d, asset_name_s, asset_image_s, asset_labels_s, asset_entity_group_id_d, asset_entity_group_name_s, entered_by_s, metadata_s, status_s, timestamp_t, rule_name_s, last_modified_t, protected_locations_s, darkweb_term_s, business_network_s, reviewed_b, escalated_b, network_s, protected_social_object_s, notes_s, reviews_s, rule_id_d, entity_account_s, entity_email_receiver_id_s, tags_s"
       }
     ],
     "switchLanes": {
@@ -11672,6 +12946,24 @@
       ],
       "gives_source": "tools/sentinel_playbook/catalog.py SOURCES (options with this lane)",
       "duplicate_warning": null
+    },
+    {
+      "option": "slack",
+      "label": "Slack audit",
+      "tables": [
+        "SlackAuditV2_CL"
+      ],
+      "solutions": [
+        "SlackAudit"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-slackaudit",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-slackaudit"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
     },
     {
       "option": "okta",
@@ -12393,6 +13685,114 @@
       "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
     },
     {
+      "option": "jira",
+      "label": "Atlassian Jira audit",
+      "tables": [
+        "Jira_Audit_v2_CL"
+      ],
+      "solutions": [
+        "AtlassianJiraAudit"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-atlassianjiraaudit",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-atlassianjiraaudit"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "confluence",
+      "label": "Atlassian Confluence audit",
+      "tables": [
+        "ConfluenceAuditLogs_CL"
+      ],
+      "solutions": [
+        "AtlassianConfluenceAudit"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-atlassianconfluenceaudit",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-atlassianconfluenceaudit"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "auth0",
+      "label": "Auth0 logs",
+      "tables": [
+        "Auth0Logs_CL"
+      ],
+      "solutions": [
+        "Auth0"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-auth0",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-auth0"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "openai",
+      "label": "OpenAI audit logs",
+      "tables": [
+        "OpenAIAuditLogs_CL"
+      ],
+      "solutions": [
+        "OpenAI"
+      ],
+      "content_id": "azuresentinel.azure-sentinel-solution-openai",
+      "content_ids": [
+        "azuresentinel.azure-sentinel-solution-openai"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "keeper-security",
+      "label": "Keeper Security events",
+      "tables": [
+        "KeeperSecurityEventNewLogs_CL"
+      ],
+      "solutions": [
+        "Keeper Security"
+      ],
+      "content_id": "keepersecurity.keeper-security-integration",
+      "content_ids": [
+        "keepersecurity.keeper-security-integration"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
+      "option": "zerofox",
+      "label": "ZeroFox alerts",
+      "tables": [
+        "ZeroFoxAlertPoller_CL"
+      ],
+      "solutions": [
+        "ZeroFoxAlerts"
+      ],
+      "content_id": "zerofoxinc1695922129370.zerofox-alerts-sentinel-connector",
+      "content_ids": [
+        "zerofoxinc1695922129370.zerofox-alerts-sentinel-connector"
+      ],
+      "name_source": "build_forms.py VENDOR_SOLUTIONS",
+      "gives": null,
+      "gives_source": null,
+      "duplicate_warning": "Pick one that a Microsoft connector also collects and every event arrives twice."
+    },
+    {
       "option": "asim-dhcp",
       "label": "ASIM DHCP",
       "tables": [
@@ -12756,6 +14156,7 @@
     "destinations": "One destination per Data Collection Rule: abstract-dcr, and abstract-dcr-<family> for each lane family rule. Each gets the same client ID, secret, tenant ID, endpoint and stream name, and its own rule ID.",
     "routing": "Route each source to the destination of the rule its lane runs on; a source with no lane goes to abstract-dcr. Deploy in Incremental mode only. Complete mode would delete everything else in the resource group.",
     "store_raw_events": [
+      "slack",
       "okta",
       "crowdstrike-hosts",
       "crowdstrike-fdr",
@@ -12784,7 +14185,13 @@
       "proofpoint-tap",
       "proofpoint-pod",
       "tailscale",
-      "meraki-asim"
+      "meraki-asim",
+      "jira",
+      "confluence",
+      "auth0",
+      "openai",
+      "keeper-security",
+      "zerofox"
     ],
     "lane_key": "Also routes by ext.abstract_lane, a key that a SET_FIELD function sets on the Abstract route. A record whose key names a vendor table dataflow on its rule, such as okta or crowdstrike-fdr-auth, goes to that table whatever its conditions say. Unstamped records route as they do with this off. It makes each transformation longer. We recommend it once your Abstract routes stamp the key, so that routing follows what Abstract decided. The table's own later checks still apply, and a stamped record it refuses is stored nowhere. Off keeps the rules unchanged. To see which records carry the key, query AbstractEventLogs_CL | where isnotempty(ext.abstract_lane). The default is false."
   },
@@ -12798,6 +14205,10 @@
     {
       "where": "content_hub.asim-alert.solutions",
       "what": "No Content hub solution named in the repo for this lane; VENDOR_SOLUTIONS leaves it empty and lanes.py says Microsoft's built-in ASIM parsers read the table."
+    },
+    {
+      "where": "content_hub.slack.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
     },
     {
       "where": "content_hub.crowdstrike-fdr.gives",
@@ -12905,6 +14316,30 @@
     },
     {
       "where": "content_hub.meraki-asim.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.jira.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.confluence.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.auth0.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.openai.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.keeper-security.gives",
+      "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
+    },
+    {
+      "where": "content_hub.zerofox.gives",
       "what": "What installing the solution gives (connector page, analytics rules, workbooks, parsers) is not recorded in the repo for this lane."
     },
     {

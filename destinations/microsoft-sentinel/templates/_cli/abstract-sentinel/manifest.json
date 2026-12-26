@@ -71,7 +71,7 @@
   },
   {
    "path": "abstract_sentinel_router.py",
-   "sha256": "c8ca6ebdb7761d2cfa031e41cd4b14b94b8aed89b787b07ccf3d94b41d4dab9c"
+   "sha256": "7b09bc169099e6e1a2b395db23d546b0d5be2566c2882e008553662d1fc822a1"
   },
   {
    "path": "launcher.css",
@@ -616,6 +616,90 @@
     "gap": "Meraki records other than appliance security events and configuration changes (File Scanned events, network events, clients, Air Marshal)",
     "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'meraki' and tostring(parse_json(tostring(event.original)).module) in ('OrgApplianceSecEvents', 'NetApplianceSecEvents') and tostring(parse_json(tostring(event.original)).eventType) != 'File Scanned') or (tolower(acs_type) != 'finding' and tostring(vendor) =~ 'cisco' and tostring(product) =~ 'meraki' and tostring(parse_json(tostring(event.original)).module) == 'OrgConfigChanges')",
     "status": "built from docs"
+   },
+   {
+    "option": "jira",
+    "label": "Atlassian Jira audit",
+    "family": "cloud",
+    "familyOnly": true,
+    "tables": [
+     "Jira_Audit_v2_CL"
+    ],
+    "gap": "Jira records that are not audit records (webhook events: issues, comments, sprints, projects, users)",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'jira' and tostring(event.original) contains '\"objectItem\"' and tostring(event.original) contains '\"summary\"' and tostring(event.original) !contains '\"webhookEvent\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "confluence",
+    "label": "Atlassian Confluence audit",
+    "family": "cloud",
+    "familyOnly": true,
+    "tables": [
+     "ConfluenceAuditLogs_CL"
+    ],
+    "gap": "Confluence records that are not audit records",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'confluence' and tostring(event.original) contains '\"creationDate\"' and tostring(event.original) contains '\"summary\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "slack",
+    "label": "Slack audit",
+    "family": "saas",
+    "familyOnly": true,
+    "tables": [
+     "SlackAuditV2_CL"
+    ],
+    "gap": "Slack records that are not audit log entries (messages, notifications)",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'slack' and tostring(product) =~ 'slack' and tostring(event.original) contains '\"date_create\"' and tostring(event.original) contains '\"action\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "auth0",
+    "label": "Auth0 logs",
+    "family": "saas",
+    "familyOnly": true,
+    "tables": [
+     "Auth0Logs_CL"
+    ],
+    "gap": "Auth0 records with no log_id",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'auth0' and tostring(product) =~ 'auth0' and tostring(event.original) contains '\"date\"' and tostring(event.original) contains '\"type\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "openai",
+    "label": "OpenAI audit logs",
+    "family": "saas",
+    "familyOnly": true,
+    "tables": [
+     "OpenAIAuditLogs_CL"
+    ],
+    "gap": "OpenAI records that are not audit log entries (Codex, chat completions)",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'openai' and tostring(product) =~ 'openai' and tostring(event.original) contains '\"effective_at\"' and tostring(event.original) contains '\"actor\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "keeper-security",
+    "label": "Keeper Security events",
+    "family": "saas",
+    "familyOnly": true,
+    "tables": [
+     "KeeperSecurityEventNewLogs_CL"
+    ],
+    "gap": "Keeper records with no audit_event",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'keeper' and tostring(product) =~ 'keeper security' and tostring(event.original) contains '\"audit_event\"')",
+    "status": "built from docs"
+   },
+   {
+    "option": "zerofox",
+    "label": "ZeroFox alerts",
+    "family": "saas",
+    "familyOnly": true,
+    "tables": [
+     "ZeroFoxAlertPoller_CL"
+    ],
+    "gap": "ZeroFox records that are not alerts",
+    "select": "(tolower(acs_type) != 'finding' and tostring(vendor) =~ 'zerofox' and tostring(product) =~ 'alerts' and tostring(event.original) contains '\"alert_type\"' and tostring(event.original) contains '\"offending_content_url\"')",
+    "status": "built from docs"
    }
   ],
   "families": [
@@ -802,7 +886,7 @@
    "what": "The full template with the choices in your settings: Azure resources, content and playbooks, the same as the portal form.",
    "needs": "Contributor and User Access Administrator (or Owner) on the resource group.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "9ec11eb75683c0b6500a1e437c73d6b7782ac82a0b06e1f5cd88fe1696d82ac9",
+   "sha256": "4d242f934c7becab35ce98a5ad61736dd9b8c6e190047c67c222dfc8cf558fdb",
    "deployment": "azure-destination-sentinel-solution",
    "inputs": [],
    "own": [
@@ -1363,7 +1447,7 @@
    "what": "The Data Collection Endpoint, the AbstractEventLogs_CL table, the Data Collection Rule with its transformations, and the vendor, ASIM and lake routes in your settings.",
    "needs": "Contributor and User Access Administrator (or Owner) on the resource group.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "9ec11eb75683c0b6500a1e437c73d6b7782ac82a0b06e1f5cd88fe1696d82ac9",
+   "sha256": "4d242f934c7becab35ce98a5ad61736dd9b8c6e190047c67c222dfc8cf558fdb",
    "deployment": "abstract-sentinel-intake",
    "inputs": [],
    "own": [
@@ -1889,7 +1973,7 @@
    "what": "The data connector page, the ASim_AbstractEvent parser, analytics rules (installed off), hunting queries, the workbook and the incident-labelling automation rule.",
    "needs": "Contributor on the resource group, and the Data collection item installed.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "9ec11eb75683c0b6500a1e437c73d6b7782ac82a0b06e1f5cd88fe1696d82ac9",
+   "sha256": "4d242f934c7becab35ce98a5ad61736dd9b8c6e190047c67c222dfc8cf558fdb",
    "deployment": "abstract-sentinel-content",
    "inputs": [],
    "own": [
@@ -5536,6 +5620,664 @@
    ]
   },
   {
+   "id": "vendor-jira",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "Atlassian Jira audit",
+   "what": "Creates the Data Collection Rule abstract-dcr-jira for Atlassian Jira audit on the existing endpoint. It writes the matching Abstract events into Jira_Audit_v2_CL, creates Jira_Audit_v2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-jira/azuredeploy.json",
+   "sha256": "afda92644e1447a1d5e03c4b6a490599cf24a019efebc9bb60443bad7c84b338",
+   "deployment": "abstract-piece-vendor-jira",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-jira",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-confluence",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "Atlassian Confluence audit",
+   "what": "Creates the Data Collection Rule abstract-dcr-confluence for Atlassian Confluence audit on the existing endpoint. It writes the matching Abstract events into ConfluenceAuditLogs_CL, creates ConfluenceAuditLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-confluence/azuredeploy.json",
+   "sha256": "72ff007f29ecf7fa618f0b5fb80b45c374bcce3190cf20f655b8bfd2ae9267e0",
+   "deployment": "abstract-piece-vendor-confluence",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-confluence",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-slack",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "Slack audit",
+   "what": "Creates the Data Collection Rule abstract-dcr-slack for Slack audit on the existing endpoint. It writes the matching Abstract events into SlackAuditV2_CL, creates SlackAuditV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-slack/azuredeploy.json",
+   "sha256": "e570f17e57457532db1b91c2be40f5d65cd58cb01af373c715c4dae1ee448a1e",
+   "deployment": "abstract-piece-vendor-slack",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-slack",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-auth0",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "Auth0 logs",
+   "what": "Creates the Data Collection Rule abstract-dcr-auth0 for Auth0 logs on the existing endpoint. It writes the matching Abstract events into Auth0Logs_CL, creates Auth0Logs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-auth0/azuredeploy.json",
+   "sha256": "fec4f540114aa23731eb16cb0f6c4c1bec6f1659e0522a238a20dbf3e26b266d",
+   "deployment": "abstract-piece-vendor-auth0",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-auth0",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-openai",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "OpenAI audit logs",
+   "what": "Creates the Data Collection Rule abstract-dcr-openai for OpenAI audit logs on the existing endpoint. It writes the matching Abstract events into OpenAIAuditLogs_CL, creates OpenAIAuditLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-openai/azuredeploy.json",
+   "sha256": "e4fb10921148fadf3e032c11992803486aa1feb00b198c517026e1859d161ca2",
+   "deployment": "abstract-piece-vendor-openai",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-openai",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-keeper-security",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "Keeper Security events",
+   "what": "Creates the Data Collection Rule abstract-dcr-keeper-security for Keeper Security events on the existing endpoint. It writes the matching Abstract events into KeeperSecurityEventNewLogs_CL, creates KeeperSecurityEventNewLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-keeper-security/azuredeploy.json",
+   "sha256": "c408cc426437b0dc43da54d183b9246eb48954f5510c72f899fce60236301d02",
+   "deployment": "abstract-piece-vendor-keeper-security",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-keeper-security",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "vendor-zerofox",
+   "section": "intake",
+   "kind": "template",
+   "group": "vendor",
+   "label": "ZeroFox alerts",
+   "what": "Creates the Data Collection Rule abstract-dcr-zerofox for ZeroFox alerts on the existing endpoint. It writes the matching Abstract events into ZeroFoxAlertPoller_CL, creates ZeroFoxAlertPoller_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
+   "template": "_pieces/azure-destination-sentinel-solution/vendor-zerofox/azuredeploy.json",
+   "sha256": "c305122cdf432f581c2cf2780478f8374ed62f95ca7f5d437bf3dc4f43411577",
+   "deployment": "abstract-piece-vendor-zerofox",
+   "inputs": [
+    "workspaceName",
+    "dataCollectionEndpointName",
+    "name",
+    "principalId"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.Insights/dataCollectionRules"
+    }
+   ],
+   "aliases": [
+    "vendors"
+   ],
+   "params": [
+    {
+     "name": "fallbackTable",
+     "type": "string",
+     "default": "whenNeeded",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "default": "abstract-dcr-zerofox",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "mainRuleName",
+     "type": "string",
+     "default": "abstract-dcr",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "dataCollectionEndpointName",
+     "type": "string",
+     "default": "abstract-dce",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+    },
+    {
+     "name": "principalId",
+     "type": "string",
+     "default": "",
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "enableDcrErrorLogs",
+     "type": "bool",
+     "default": true,
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
    "id": "family-csl",
    "section": "intake",
    "kind": "template",
@@ -5823,10 +6565,10 @@
    "kind": "template",
    "group": "family",
    "label": "Family rule cloud: AWS CloudTrail and VPC Flow Logs",
-   "what": "Creates the family rule abstract-dcr-cloud for every vendor of the family: AWS CloudTrail, AWS VPC Flow Logs. Each goes into its own table. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "what": "Creates the family rule abstract-dcr-cloud for every vendor of the family: AWS CloudTrail, AWS VPC Flow Logs, Atlassian Jira audit, Atlassian Confluence audit. Each goes into its own table, and creates Jira_Audit_v2_CL, ConfluenceAuditLogs_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-cloud/azuredeploy.json",
-   "sha256": "0a21de549703198b8c416267062bbbd250e74737b4e66899ddd3b779cd0c55b9",
+   "sha256": "ac3922688ceab19f01c54ce34b9edc12aec5c9de843b0af785dff182d374d86e",
    "deployment": "abstract-piece-family-cloud",
    "inputs": [
     "workspaceName",
@@ -6011,10 +6753,10 @@
    "kind": "template",
    "group": "family",
    "label": "Family rule saas: Okta and Cisco Umbrella",
-   "what": "Creates the family rule abstract-dcr-saas for every vendor of the family: Okta, Cisco Umbrella (web, DNS, firewall), Proofpoint TAP (clicks and messages), Proofpoint on Demand (messages, mail log), Tailscale audit, Cisco Meraki into ASim tables (security events, configuration changes). Each goes into its own table, and creates OktaV2_CL, CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL, ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
+   "what": "Creates the family rule abstract-dcr-saas for every vendor of the family: Okta, Cisco Umbrella (web, DNS, firewall), Proofpoint TAP (clicks and messages), Proofpoint on Demand (messages, mail log), Tailscale audit, Cisco Meraki into ASim tables (security events, configuration changes), Slack audit, Auth0 logs, OpenAI audit logs, Keeper Security events, ZeroFox alerts. Each goes into its own table, and creates SlackAuditV2_CL, OktaV2_CL, CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL, ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. Remove it with the installer's remove command, abstract-sentinel remove.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-saas/azuredeploy.json",
-   "sha256": "b58d09e3eb5bd39838aab10ea95621487e020b7137d36cec744909f65ac7d217",
+   "sha256": "efb7f282ab550d6d5bea3008b50e84966d322652f20db1cf100afbcedbfebb09",
    "deployment": "abstract-piece-family-saas",
    "inputs": [
     "workspaceName",
@@ -6108,7 +6850,7 @@
    "what": "Installs the workspace function ASim_AbstractEvent, which reads every Abstract event wherever the routes stored it and gives it ASIM column names. The hunting queries and workbooks that call it install it with them. Set the vendor tables and ASIM answers to match the Abstract deployment, or the parser misses events.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/parser/azuredeploy.json",
-   "sha256": "2b0c0ccac7c30a130e5f50a8e571b94bdb6bb1bb07221c89afa6d81f8f39cf43",
+   "sha256": "876395b3f1432fa72fb0152fdc717eac5c9dccff7f52ebf1a495274a1354b656",
    "deployment": "abstract-piece-parser",
    "inputs": [
     "workspace"
@@ -6164,7 +6906,7 @@
    "what": "Installs the Abstract Security page under Microsoft Sentinel > Data connectors. Its status counts Abstract rows in the Abstract, ASim and vendor tables. It collects nothing and has no ingestion cost.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/data-connector/azuredeploy.json",
-   "sha256": "3d9b667f1c36bfacad1b1e0661a1315207aa3846ec918215449b4580333da922",
+   "sha256": "c30b2e25e447d89fb41b8f952d975897325542b964817afd393717d8e6d714d5",
    "deployment": "abstract-piece-data-connector",
    "inputs": [
     "workspace"
@@ -6386,7 +7128,7 @@
    "what": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-data-stopped/azuredeploy.json",
-   "sha256": "2bb30b5555f13a862d7da7ed888e8dd2560148494b0701f5b27f8268a2a3d43f",
+   "sha256": "d9f1d16cfb9abae49bc0016403947f64603c227d19779aeff4af8a8944bb38e1",
    "deployment": "abstract-piece-rule-data-stopped",
    "inputs": [
     "workspace",
@@ -6444,7 +7186,7 @@
    "what": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. Severity Informational. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-new-source/azuredeploy.json",
-   "sha256": "8558d0da98e693e166cfc7ee78135bdbc732d36df7d21466ec8f7e669a704c0a",
+   "sha256": "3c2e7ee9c8e20bf4cfe5231daf090f62ff5ee1efad3e76934df9fa994338b059",
    "deployment": "abstract-piece-rule-new-source",
    "inputs": [
     "workspace",
@@ -6560,7 +7302,7 @@
    "what": "Identifies products and sources in Abstract events that are rare (fewer than 50 events in 14 days) and newly seen in the last 3 days: a new integration, a changed route or a newly enabled logging source. It reads the ASim_AbstractEvent parser. Run it after onboarding a source, to confirm that what arrived was expected. Saved under Microsoft Sentinel > Hunting > Queries. Installs the parser it calls with it.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-rare-product/azuredeploy.json",
-   "sha256": "fb2f552bd81bfe164148bdb55f2354bd094b15e03a87582d6c57f72bde63f605",
+   "sha256": "7eecb4f3a518b165251854298ba0ce69b06ece4404abf0999cf6cf884c2458a0",
    "deployment": "abstract-piece-hunt-rare-product",
    "inputs": [
     "workspace"
@@ -6619,7 +7361,7 @@
    "what": "Identifies identities whose summed Abstract risk score over 7 days is above 100 and whose events come from at least two products. It reads the ASim_AbstractEvent parser. Use it to pick identities for a closer look; the threshold of 100 is in the query, so raise it if the list is long. Saved under Microsoft Sentinel > Hunting > Queries. Installs the parser it calls with it.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-high-risk-identities/azuredeploy.json",
-   "sha256": "85f7c924e7d7984072849ccf8e90fdf55e39edd5ebf0539f4d181f332318fd2a",
+   "sha256": "8aa947807c6da46c8d948a724d384037551348f65345f81a47a7b5630face9fb",
    "deployment": "abstract-piece-hunt-high-risk-identities",
    "inputs": [
     "workspace"
@@ -6678,7 +7420,7 @@
    "what": "Identifies, per day, the events represented and ingested, the aggregation ratio, the GB ingested, Abstract findings in ASimAlertEventLogs (all and High) and the Abstract incidents created that day, each counted once. It reads the ASim_AbstractEvent parser. Use it to track volume and aggregation over time. Saved under Microsoft Sentinel > Hunting > Queries. Installs the parser it calls with it.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-daily-value-summary/azuredeploy.json",
-   "sha256": "4ee057105213b3dfff7fd2f9df0ac10685d018210314dc03a18692681a66b406",
+   "sha256": "fc134d8c1fd0bfa4aebba56a25477d95e78b4aecadb2d86b53491d3a2bad7842",
    "deployment": "abstract-piece-hunt-daily-value-summary",
    "inputs": [
     "workspace"
@@ -6737,7 +7479,7 @@
    "what": "Identifies sources whose Abstract events in the last day were stored in AbstractEventLogs_CL and nowhere else, with the ASIM table their event category points to. Either no route is enabled for that schema, or the route's selection does not match these events. It reads the tables directly, so it runs without the parser. Run it after changing routes, to find sources that missed their ASIM table. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-sources-only-in-abstract-table/azuredeploy.json",
-   "sha256": "e5c1b64449999d78639c4eda52aa3abff7ab15928e9827cffd03603decf33dd0",
+   "sha256": "a302a6e27933f3014f5b9c56330142ec45db7661425dc8215d8f1f3aa11bd96e",
    "deployment": "abstract-piece-hunt-sources-only-in-abstract-table",
    "inputs": [
     "workspace"
@@ -6789,7 +7531,7 @@
    "what": "Installs the four Abstract workbooks, linked to each other: Operations, Detection & Response, Cost & Value, and Discovery & Assessment. It also installs the parser that Operations and Detection & Response read. A workbook queries data when opened and costs nothing otherwise.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/workbook/azuredeploy.json",
-   "sha256": "f9424446b3c963599c26188993760756984884a8e1783e1234a5d3419f913674",
+   "sha256": "b7c1342b5e052533d15871a1fc004f0ae443c5bb84424acbfbea0fd819cf83e3",
    "deployment": "abstract-piece-workbook",
    "inputs": [
     "workspace"
@@ -6844,7 +7586,7 @@
    "what": "Workbook on whether Abstract data is arriving and healthy: ingestion delay, Data Collection Rule errors, connector, rule and playbook health, and the Abstract destination. It reads the ASim_AbstractEvent parser. It queries data when opened and costs nothing otherwise. Tabs: Data arriving, Connectors & automation, Abstract destination, Abstract sources, What Abstract delivered, Compare workspaces. Its links to the other three workbooks open once they are installed too.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/workbook-operations/azuredeploy.json",
-   "sha256": "88055e268a1a7d9adeb55094f1f861de120bddbd15631d241017a06fc7b10819",
+   "sha256": "d76743076a5e0550092541b58cbfed724e5f07140acb9635910a10899ee510c5",
    "deployment": "abstract-piece-workbook-operations",
    "inputs": [
     "workspace"
@@ -6899,7 +7641,7 @@
    "what": "Workbook on detection and response over Abstract data: rules with MITRE ATT&CK, firing, silent and noisy rules, MTTD and MTTR, automation and ASIM use. It reads the ASim_AbstractEvent parser. It queries data when opened and costs nothing otherwise. Tabs: Rules & MITRE, Firing, silent, noisy, MTTD & MTTR, Automation & ASIM, Abstract side, Security activity, Abstract detections. Its links to the other three workbooks open once they are installed too.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/workbook-detection-response/azuredeploy.json",
-   "sha256": "ce76fd5ca08444d58292f620bd6b0bdda40a3bd70a68c9087103c228f4e61ff1",
+   "sha256": "a46a51a7f1ec23b19a79229dfaf2c6c53a8a19a1b91d50ce6a4e143714dab541",
    "deployment": "abstract-piece-workbook-detection-response",
    "inputs": [
     "workspace"
@@ -8668,6 +9410,524 @@
    ]
   },
   {
+   "id": "hub-jira",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for Atlassian Jira audit",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Atlassian Jira audit data. They are AtlassianJiraAudit. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-jira/azuredeploy.json",
+   "sha256": "116ce96ca8f8f9f254ac0e5a7232caab1ad3888a24a1b2f6a063a67857ea12d8",
+   "deployment": "abstract-piece-hub-jira",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-confluence",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for Atlassian Confluence audit",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Atlassian Confluence audit data. They are AtlassianConfluenceAudit. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-confluence/azuredeploy.json",
+   "sha256": "8c805f925a2f4283b01c573ff16bd2a44862ae0c5f7cf24be3f73d6229f3b488",
+   "deployment": "abstract-piece-hub-confluence",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-slack",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for Slack audit",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Slack audit data. They are SlackAudit. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-slack/azuredeploy.json",
+   "sha256": "5722adb5b6e11271e1005d062ef53b536aec6c95525205ab20dcf6a2a74cb7da",
+   "deployment": "abstract-piece-hub-slack",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-auth0",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for Auth0 logs",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Auth0 logs data. They are Auth0. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-auth0/azuredeploy.json",
+   "sha256": "2e875ec524666f0ae0b8f259d1dffbb1d73d25071ff54b6427ba14c6f7e70b04",
+   "deployment": "abstract-piece-hub-auth0",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-openai",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for OpenAI audit logs",
+   "what": "Installs the Microsoft Content hub solutions whose content reads OpenAI audit logs data. They are OpenAI. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-openai/azuredeploy.json",
+   "sha256": "9b6cf8eec317d2fc1d0ce6c0a7d7d28c8a15903c5e310556eae661c43eb5958b",
+   "deployment": "abstract-piece-hub-openai",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-keeper-security",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for Keeper Security events",
+   "what": "Installs the Microsoft Content hub solutions whose content reads Keeper Security events data. They are Keeper Security. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-keeper-security/azuredeploy.json",
+   "sha256": "3a01a3e57c2683bd22070ac4f93425e7e1ffc714d4dba4c6f57c6ffa2d639347",
+   "deployment": "abstract-piece-hub-keeper-security",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
+   "id": "hub-zerofox",
+   "section": "content",
+   "kind": "template",
+   "group": "hub",
+   "label": "Content hub solutions for ZeroFox alerts",
+   "what": "Installs the Microsoft Content hub solutions whose content reads ZeroFox alerts data. They are ZeroFoxAlerts. They add connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector, so Abstract stays the one path for that data. A solution already installed at the catalog's version is left alone.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group.",
+   "template": "_pieces/azure-destination-sentinel-solution/hub-zerofox/azuredeploy.json",
+   "sha256": "1f76db0962f7ea9ff8a28e90765d345f3c30e4ecdd90a278b91ea1ee8e33c0ee",
+   "deployment": "abstract-piece-hub-zerofox",
+   "inputs": [
+    "workspaceName"
+   ],
+   "own": [
+    {
+     "type": "Microsoft.Resources/deploymentScripts"
+    },
+    {
+     "type": "Microsoft.Authorization/roleAssignments"
+    },
+    {
+     "type": "Microsoft.ManagedIdentity/userAssignedIdentities"
+    }
+   ],
+   "aliases": [
+    "hub",
+    "content-hub"
+   ],
+   "params": [
+    {
+     "name": "location",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "tags",
+     "type": "object",
+     "default": {},
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "workspaceName",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "description": "Names the Microsoft Sentinel workspace, in this resource group, that the solutions are installed into. We recommend the workspace Abstract fills, so that the solutions read Abstract's tables."
+    },
+    {
+     "name": "workspaceLocation",
+     "type": "string",
+     "default": null,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "rbacWaitMinutes",
+     "type": "int",
+     "default": 15,
+     "required": false,
+     "description": ""
+    },
+    {
+     "name": "azCliVersion",
+     "type": "string",
+     "default": "2.75.0",
+     "required": false,
+     "description": ""
+    }
+   ]
+  },
+  {
    "id": "hub-akamai-siem",
    "section": "content",
    "kind": "template",
@@ -10232,11 +11492,11 @@
    },
    {
     "path": "catalog/content/data-connector.contentTemplate.json",
-    "sha256": "2cb2477d738a56d6203abb79dbf9e448348e483482596baea38e41788da161ca"
+    "sha256": "33bf103ce50071cfa69a6917b900870e9c81da1ca6cb11e9b1475d887d8e5d94"
    },
    {
     "path": "catalog/content/data-connector.dataConnector.json",
-    "sha256": "eb6421ad09450e00662db3450fe3cfdee986c03b92d3f19e4989b8fe9fa5a0dc"
+    "sha256": "ca7e4f5f084ab96aada67aa9273e6758e360c280053e123fd35565ad7677ae6f"
    },
    {
     "path": "catalog/content/data-connector.metadata.json",
@@ -10244,11 +11504,11 @@
    },
    {
     "path": "catalog/content/data-stopped.analyticsRule.json",
-    "sha256": "3bd22b50385a5ed8f51cd1852e6da9162e4494a87aad3a2e895cafef4ca83ca0"
+    "sha256": "296c9a02d7901f26b793254c2754a8ea919249aac4fa95f936f6f0bb5b1da3ce"
    },
    {
     "path": "catalog/content/data-stopped.contentTemplate.json",
-    "sha256": "3f557d592a63a6ee284a45bf7366d9feca68189e8e24314170df3a29a746fe4a"
+    "sha256": "946cfacb943bd11556fe532dd90404e89ffce09a1341346aea2ca26dc09e076c"
    },
    {
     "path": "catalog/content/data-stopped.metadata.json",
@@ -10256,11 +11516,11 @@
    },
    {
     "path": "catalog/content/finding-lag.analyticsRule.json",
-    "sha256": "b3b741f2adcaa1f88098115197402c18c970332e9a463d9df16520553460178c"
+    "sha256": "c67a13f23082407c21c90334986aedf7dca70dd664a582452a819484b8984fb0"
    },
    {
     "path": "catalog/content/finding-lag.contentTemplate.json",
-    "sha256": "95d9dd598889c83ccc5dea66e8f2b6e23fa3046ae1dc04b788b25274cf99cd6d"
+    "sha256": "dbe483bc632ddb8764b4df15442b88848d77d5e86fde6c87356f67f0ad062753"
    },
    {
     "path": "catalog/content/finding-lag.metadata.json",
@@ -10268,11 +11528,11 @@
    },
    {
     "path": "catalog/content/finding-multi-source.analyticsRule.json",
-    "sha256": "c0f0f285a7883666a7618cfda21dd95193f2ffc9aa51aa0d109a96f67e904e8e"
+    "sha256": "e1645346ec291b8855dd42a11d867580bf8ba6b32cab1a83d4ea8e50d945555e"
    },
    {
     "path": "catalog/content/finding-multi-source.contentTemplate.json",
-    "sha256": "79b06718d5326681cb48718aaebbc2fbde9a551fa78b1482f84854968c34d988"
+    "sha256": "801add678ea9e7e30b9a1b59be38548821aeb23d2e88f57d9b26730bad73fa9f"
    },
    {
     "path": "catalog/content/finding-multi-source.metadata.json",
@@ -10280,11 +11540,11 @@
    },
    {
     "path": "catalog/content/finding-no-entity.analyticsRule.json",
-    "sha256": "35a6956ef472aed805fb94a7a359a4362b8ad7aff457db8cd156efd16c6cc0c1"
+    "sha256": "ac76e2c1cf2061437a5d309cf3615b0769fc29a498a8d8a58f477e5d7c6e75e3"
    },
    {
     "path": "catalog/content/finding-no-entity.contentTemplate.json",
-    "sha256": "71806eb70308fc0790a72aa6f037faf065eda4c16a1ac2bf046b23008b195a91"
+    "sha256": "f6399a58474c82539cd6a32e4ea56f750bb309cede4b9864f8172ff98863c786"
    },
    {
     "path": "catalog/content/finding-no-entity.metadata.json",
@@ -10292,11 +11552,11 @@
    },
    {
     "path": "catalog/content/finding-no-incident.analyticsRule.json",
-    "sha256": "e8993906a18ae483a0d0597684bc069c36d8decc71a9e51299890a431abf1c6b"
+    "sha256": "d148b551c44a7f038330c4e9faae0e697693178c4b7a6ce9a525ef4937dae630"
    },
    {
     "path": "catalog/content/finding-no-incident.contentTemplate.json",
-    "sha256": "39805b9b3826fe6a9da6ce7ef94767a18ceefd4e900d7e0e9cd0e440cae0ad18"
+    "sha256": "c5153dff68afcd536692be57390d2a0eb85ff73305dae4db786fcc416475d902"
    },
    {
     "path": "catalog/content/finding-no-incident.metadata.json",
@@ -10304,11 +11564,11 @@
    },
    {
     "path": "catalog/content/finding-severity-raised.analyticsRule.json",
-    "sha256": "c6368f7883a88996f6f97b040c3fe715c29e8812fb33fec08c60de9b18ea2be2"
+    "sha256": "ba975b4875bc6fc547bb06e34e7f681b2bc59a2e6369a02857f9f6f2555cde03"
    },
    {
     "path": "catalog/content/finding-severity-raised.contentTemplate.json",
-    "sha256": "636eab9febe52ff32ac25d85e22d4dc86aaf68b7ea626e19f7d638148e894dd8"
+    "sha256": "e453ecdf18d3a171bbf0aa69f90c4792d80c7ffb520abb3d0c9e5acf99fb3581"
    },
    {
     "path": "catalog/content/finding-severity-raised.metadata.json",
@@ -10316,11 +11576,11 @@
    },
    {
     "path": "catalog/content/finding.analyticsRule.json",
-    "sha256": "0dfb59e1d5f2cccae04de9da3fe8ee0ec81dfabad71085c80bf6b2ae9afef75b"
+    "sha256": "844f46de3c13e164b4309496e4be0920aca05ec0fd5a75dc9a9379befdd89063"
    },
    {
     "path": "catalog/content/finding.contentTemplate.json",
-    "sha256": "3a04a974fb1a865b6566713ea5950c3c6cd9a4fd615a80b70d3dd996d1a8a0b7"
+    "sha256": "8e24611071f4f26edc16fbe188f10305e46828fc46dbd068c317ec6b1530dae0"
    },
    {
     "path": "catalog/content/finding.metadata.json",
@@ -10340,11 +11600,11 @@
    },
    {
     "path": "catalog/content/hunt-billed-per-source.contentTemplate.json",
-    "sha256": "f406e54a32341d1a66ed3ac70a1f089cdaa808bd5983cd077b81dce0aa6d63b9"
+    "sha256": "b0a1b4d22f8c74a0b5dd3826de952d998ed672cf19a7ea5f4e5b2bd65cccb546"
    },
    {
     "path": "catalog/content/hunt-billed-per-source.huntingQuery.json",
-    "sha256": "dae69678f043cda9484e60f28ea66e83f4d730fac43fb70de18dea970d07c172"
+    "sha256": "d5c532c875fd7b17e0534d9708b886e316bed78a9becf0e23ed5b53b288cd204"
    },
    {
     "path": "catalog/content/hunt-billed-per-source.metadata.json",
@@ -10352,11 +11612,11 @@
    },
    {
     "path": "catalog/content/hunt-daily-value.contentTemplate.json",
-    "sha256": "42096327210e545c72ec63b971fb5e1adb160e6bf230ef92b04fdfcbc3de9cc8"
+    "sha256": "cab2d6d1e3c1977cd4a9c0956307c8e46cfe7009aed544e128be4343e06cd135"
    },
    {
     "path": "catalog/content/hunt-daily-value.huntingQuery.json",
-    "sha256": "a7f69aac8045eb2c8a9a1841124fa9493349f5d944e3da55d7dabe530d305d65"
+    "sha256": "160c251beb34e3f9190a9c9343af4bba1ee3ffc435770aa0e381064272762fc4"
    },
    {
     "path": "catalog/content/hunt-daily-value.metadata.json",
@@ -10364,11 +11624,11 @@
    },
    {
     "path": "catalog/content/hunt-finding-funnel.contentTemplate.json",
-    "sha256": "691c6a72d48c73888592872f402144448fb83eaac632c804741a299a204a232d"
+    "sha256": "27d56c8d5690a0d2303871802c6771bc570b80e5b020da1b084fcf91299f0b2d"
    },
    {
     "path": "catalog/content/hunt-finding-funnel.huntingQuery.json",
-    "sha256": "6a211c59f48934c6573d908f0454473d300e960dad4c8955a3c8aa6abdc04f5a"
+    "sha256": "ff2c92b240657826dc342b381dcf358b2bb6367bfdea7fb3ef44142df0324925"
    },
    {
     "path": "catalog/content/hunt-finding-funnel.metadata.json",
@@ -10376,11 +11636,11 @@
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.contentTemplate.json",
-    "sha256": "cbdf79aeb83691f43d49d5f36aada2d53d200d0445e7125750b9820251ceb38a"
+    "sha256": "b24ce76156589b113ed86d00bfed0d73827619baec59662915238462b6a67ba3"
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.huntingQuery.json",
-    "sha256": "4b96857a18b6c211c31d3002711ff37df814b537e8e123d094877b2f7e37ccd8"
+    "sha256": "b76b20d725224c444b09706b88a1552aae454ba715718c379665d53e40b25e36"
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.metadata.json",
@@ -10388,11 +11648,11 @@
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.contentTemplate.json",
-    "sha256": "8fde7d437480e99a01ec0eac9c744f4ea54c6b6a0cabf8f39eb347a9462a5823"
+    "sha256": "3383f50b18f7693c17b7b44c649093dec3471e050d3217770e56c4d19f17e3be"
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.huntingQuery.json",
-    "sha256": "d1c40ca0b81eb9cacf8b261a11278cd8de18b704d719011a4b5eb7539636d7d6"
+    "sha256": "19708ee2195fd95baa9e9a6f6de2820bd07fe9d17496b69124da6bbfca5127d5"
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.metadata.json",
@@ -10400,11 +11660,11 @@
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.contentTemplate.json",
-    "sha256": "faec3095ba1549603f103a5c71d1360593de86c9c78d9e3b1cd51d278d0a17ae"
+    "sha256": "a12764af7efc79b1761113a2ec4590281e369cb521f762f3e613f254043016e5"
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.huntingQuery.json",
-    "sha256": "3aed88ce51d831c8d8cb6dc463c8b7f919700200e6d1ccaba2e060bf7e0fd9fb"
+    "sha256": "4068a61bba48bef8daf0068fd5c50ba0e50e788e05c911d957e86c5b2516fe25"
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.metadata.json",
@@ -10412,11 +11672,11 @@
    },
    {
     "path": "catalog/content/hunt-related-not-stored.contentTemplate.json",
-    "sha256": "60e192a7c94fcbfbe14b2a3dbf5e3fa4b58942094f12972d2c7642c27d4f0e4a"
+    "sha256": "6006bbee516bed8e7142f901382a28230947533d5ecc8b123591b614cdb5fd31"
    },
    {
     "path": "catalog/content/hunt-related-not-stored.huntingQuery.json",
-    "sha256": "7181517ac8ac3d6fd61d2245c80e7968624369f50e6789304eb45558f52d8345"
+    "sha256": "3a388d6f8af64ed10ba27a6a9c8cdb6ca74ae5e7cd8fe96d84ab5293f8d7b1e4"
    },
    {
     "path": "catalog/content/hunt-related-not-stored.metadata.json",
@@ -10424,11 +11684,11 @@
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.contentTemplate.json",
-    "sha256": "044b16a3b640c5980902afbda2b8615fab795304722557849be544001df3dc9f"
+    "sha256": "cbdeb17661683e3709bd1a4e1049424722e20cd9aa87494ca56bd89b7e3619fb"
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.huntingQuery.json",
-    "sha256": "fc34843a45ecf785875b80a023a07a5f9b79d3e748a3b320c282dc3525f264d1"
+    "sha256": "f70b7f06f784b5e59c6fed2e47002b0f1cac6f0699856fbe3519749d93d3fd10"
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.metadata.json",
@@ -10436,11 +11696,11 @@
    },
    {
     "path": "catalog/content/hunt-table-health.contentTemplate.json",
-    "sha256": "053d3f4ca4918c583da9cfaade0420234306a7dcbd52ebb0afc528a454786c77"
+    "sha256": "6a12f619439ee98e6e8d8e3cb83a3e4a58468aae580dde48fb2bfb9df101af2b"
    },
    {
     "path": "catalog/content/hunt-table-health.huntingQuery.json",
-    "sha256": "af327192cffc34c94e0c0570056a529de416a103a87500cc6a2e94db9c3659ef"
+    "sha256": "958a62b9d0fe540bd11df96a1ca8779bd9116843d96987ad48d7209629072713"
    },
    {
     "path": "catalog/content/hunt-table-health.metadata.json",
@@ -10448,11 +11708,11 @@
    },
    {
     "path": "catalog/content/hunt-tune-actions.contentTemplate.json",
-    "sha256": "b544e8ab1de81d6b8d5d94fddbb61971d69d6a04405da41cba92388bc425f595"
+    "sha256": "4508ae19435d61d36a2d376cb2dbe24cd81905330a3599c5fb0d9520332dae71"
    },
    {
     "path": "catalog/content/hunt-tune-actions.huntingQuery.json",
-    "sha256": "f63aca6e47efdcd739fbbda2f1bd57efb1140eb4d1ae55fd4d42ebacf548394d"
+    "sha256": "f54c1d320a0a14ef1cd3fc5dee5c9f9b8a31bc78052f42de6d05b018318b6196"
    },
    {
     "path": "catalog/content/hunt-tune-actions.metadata.json",
@@ -10500,11 +11760,11 @@
    },
    {
     "path": "catalog/content/new-source.analyticsRule.json",
-    "sha256": "d68190be967584d72c150c97a4e5a263f10c39dfacbe0697165601f4b4c8e115"
+    "sha256": "0995512d4c6b746a82ec35325721795a98d9883983c724d7d88447cd10218d0c"
    },
    {
     "path": "catalog/content/new-source.contentTemplate.json",
-    "sha256": "b54cb5171034344ecc492be8839f209300b2d715fca8528480b97f97f0aa4af2"
+    "sha256": "e8ade2d513f9690e71f22e90e7f9196a16cf2442cf01b4d9fa95d98b10cffa53"
    },
    {
     "path": "catalog/content/new-source.metadata.json",
@@ -10512,7 +11772,7 @@
    },
    {
     "path": "catalog/content/parser.contentTemplate.json",
-    "sha256": "f05b6b6f7898362441c881cfed34e532804eb5ef0146649fb21822fa48964977"
+    "sha256": "41d83cb914fcbe8e6ae18a055d71894c1da3910e6d01765b573f7e07fa2d667d"
    },
    {
     "path": "catalog/content/parser.metadata.json",
@@ -10520,7 +11780,7 @@
    },
    {
     "path": "catalog/content/parser.parser.json",
-    "sha256": "7848f091b357781c3c22fe0e13f5c53cb80a883b4970bda510288a738d660702"
+    "sha256": "7e81df9d8b272a2a2e98fce3e01f7b6141680e73b7866431e7468f431e5b729c"
    },
    {
     "path": "catalog/content/playbook-failures.analyticsRule.json",
@@ -10564,11 +11824,11 @@
    },
    {
     "path": "catalog/content/table-received-nothing.analyticsRule.json",
-    "sha256": "f9cbdab589b5117f8fc3dda903059c7115519e9eea921591e7e2607a4dcaee26"
+    "sha256": "bce91c29fba83dfd02442b8b0b34fb604d46e5953c74f9aca57f280b6a424ac0"
    },
    {
     "path": "catalog/content/table-received-nothing.contentTemplate.json",
-    "sha256": "2661df853d7f1abea6a4139223a4515dc9a0fc17dfef84ec060204211e38acfe"
+    "sha256": "2daf02b2235f7194d635933df54336d49b7a3044f2fee38a5ac2d7d0ac1bc8c1"
    },
    {
     "path": "catalog/content/table-received-nothing.metadata.json",
@@ -10576,11 +11836,11 @@
    },
    {
     "path": "catalog/content/tuned-source-returned.analyticsRule.json",
-    "sha256": "1c3863a67b329f45922bff9df3a76d24cf26a1b0f42d656c0854696b62682019"
+    "sha256": "6cdaf1ba3a670e057e6e6e22a5650d6fe308cbe6f93835d654d7017b98dd624f"
    },
    {
     "path": "catalog/content/tuned-source-returned.contentTemplate.json",
-    "sha256": "71e2b1d112f75a77cafad585cdd0d7e590601466c6d257ce9e6ac662fcbbb715"
+    "sha256": "188354158e9c09b2f34541631b9f9b270eccdaf0b07dac5cf42cabe7886ae02e"
    },
    {
     "path": "catalog/content/tuned-source-returned.metadata.json",
@@ -10636,7 +11896,7 @@
    },
    {
     "path": "catalog/content/workbook-operations.contentTemplate.json",
-    "sha256": "e10bff328f53f48292d5f1eb40e6376ba5edb07a77cea7d1585f9c7b05b9459f"
+    "sha256": "653bd022d149f3534ca767a860dcb8560b68fa13cfbd1e8a441f1032ce3cb793"
    },
    {
     "path": "catalog/content/workbook-operations.metadata.json",
@@ -10644,7 +11904,7 @@
    },
    {
     "path": "catalog/content/workbook-operations.workbook.json",
-    "sha256": "7e1b280c4d50355e6e52e501b859f82fee1341fe722701c4ae2a57282cfec5b4"
+    "sha256": "e12e44accdf059f434986bb2f2ac78b423d5e93a89c3bc0f025b4b139cd0746c"
    },
    {
     "path": "catalog/permissions.json",
@@ -10652,7 +11912,7 @@
    },
    {
     "path": "catalog/routes.json",
-    "sha256": "4e1652e857f389229821b1dc14af9e08269d94e8efe01bc469a66be6de5b3c5d"
+    "sha256": "50ec7d356d0bad981c52b18cfa98a4454822f2b4f519b28fe11f9041de1ebf22"
    },
    {
     "path": "catalog/vendors.json",
