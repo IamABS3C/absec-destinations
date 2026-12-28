@@ -1463,19 +1463,19 @@
           "value": "parsers",
           "label": "ASim_AbstractEvent parser",
           "what": "Installs the workspace function ASim_AbstractEvent.",
-          "detail": "Installs the workspace function ASim_AbstractEvent. It reads every Abstract event wherever the routes stored it and gives it ASIM column names. Keep it on, because three of the four hunting queries and the Operations and Detection & Response workbooks read it and fail without it. 'Sources stored only in the Abstract table' reads the tables directly. Turning it off later does not delete the function. Delete it in the portal. You find it under Logs > Functions > ASim_AbstractEvent. The default is true."
+          "detail": "Installs the workspace function ASim_AbstractEvent. It reads every Abstract event wherever the routes stored it and gives it ASIM column names. Keep it on, because three of the 13 hunting queries and the Operations and Detection & Response workbooks read it and fail without it. The other hunting queries and every analytics rule read the tables directly. Turning it off later does not delete the function. Delete it in the portal. You find it under Logs > Functions > ASim_AbstractEvent. The default is true."
         },
         {
           "value": "analytics-rules",
-          "label": "Analytics rules (6)",
-          "what": "Installs six analytics rules: Abstract Security - Finding, - High or Critical event, - Repeated auth failures followed by success, and the health rules - Data stopped arriving, - New source seen and - Ingestion errors.",
-          "detail": "Installs six analytics rules: Abstract Security - Finding, - High or Critical event, - Repeated auth failures followed by success, and the health rules - Data stopped arriving, - New source seen and - Ingestion errors. Each is on or off as enabledAnalyticsRules says. They read the tables directly and call no workspace function. Keep it on, so the rules are ready under Microsoft Sentinel > Analytics. Nothing runs until a rule is turned on. Turning it off later does not delete rules an earlier run installed. Delete them in the portal. The default is true."
+          "label": "Analytics rules (18)",
+          "what": "Installs 18 analytics rules.",
+          "detail": "Installs 18 analytics rules. Detection: Abstract Security - Finding, - High or Critical event, - Repeated auth failures followed by success, - Findings from several sources on one entity and - Finding severity raised. Health and operations: - Data stopped arriving, - New source seen, - Ingestion errors, - Finding with no incident, - Closed finding returned, - Playbook failed, - ASTRO verdict missing, - Automation blind spot, - Abstract analytics rule failing or changed, - Table received nothing, - Event stored in two tables, - Finding lag above threshold and - Findings with no entity. Each is installed off, and is on or off as enabledAnalyticsRules says. They read the tables directly and call no workspace function. Each uses its default thresholds, which are in its query. Keep it on, so the rules are ready under Microsoft Sentinel > Analytics. Nothing runs until a rule is turned on. Turning it off later does not delete rules an earlier run installed. Delete them in the portal. The default is true."
         },
         {
           "value": "hunting",
-          "label": "Hunting queries (4)",
-          "what": "Installs four hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, and Sources stored only in the Abstract table.",
-          "detail": "Installs four hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, and Sources stored only in the Abstract table. Keep it on, because a query costs nothing until someone runs it. Turning it off later does not delete queries an earlier run installed. Delete them in the portal. You find them under Microsoft Sentinel > Hunting > Queries. The default is true."
+          "label": "Hunting queries (13)",
+          "what": "Installs 13 hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, Sources stored only in the Abstract table, Raw events behind each finding, Findings by MITRE technique, Incidents by ASTRO verdict, Closed and tuned findings and what followed, Rows and errors per table, Finding funnel per Abstract rule, ASTRO verdict against the analyst's classification, Findings whose related events are not stored, and Billed size per Abstract source.",
+          "detail": "Installs 13 hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, Sources stored only in the Abstract table, Raw events behind each finding, Findings by MITRE technique, Incidents by ASTRO verdict, Closed and tuned findings and what followed, Rows and errors per table, Finding funnel per Abstract rule, ASTRO verdict against the analyst's classification, Findings whose related events are not stored, and Billed size per Abstract source. Keep it on, because a query costs nothing until someone runs it. Turning it off later does not delete queries an earlier run installed. Delete them in the portal. You find them under Microsoft Sentinel > Hunting > Queries. The default is true."
         },
         {
           "value": "workbook",
@@ -1492,10 +1492,10 @@
       ],
       "form": [
         "Content › ASim_AbstractEvent parser",
-        "Content › Analytics rules (6)",
+        "Content › Analytics rules (18)",
         "Content › Automation rule: label Abstract incidents",
         "Content › Data connector tile",
-        "Content › Hunting queries (4)",
+        "Content › Hunting queries (13)",
         "Content › Workbooks: Abstract Security for Microsoft Sentinel (four)"
       ]
     },
@@ -1505,8 +1505,8 @@
       "type": "multi",
       "default": [],
       "default_source": "template default",
-      "what": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors).",
-      "detail": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors). An enabled rule runs every hour and can create incidents. Every deployment turns on the rules in this list. A rule not in the list keeps the state it has in Microsoft Sentinel > Analytics: a new rule is installed off, and a rule you turned on or off there stays that way. So turn a rule on here or in Analytics, and turn it off in Analytics; taking it out of this list does not turn it off. Each deployment still writes every rule's query and settings, so duplicate a rule to keep your own edits. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none.",
+      "what": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), finding-multi-source (several sources' findings on one entity), finding-severity-raised (an entity's finding severity rose), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days), ingestion-errors (DCRLogErrors), finding-no-incident (a finding that raised no incident), tuned-source-returned (a new finding where an earlier one was closed as a false positive or tuned), playbook-failures (a playbook or automation rule failed), verdict-not-run (an Abstract incident with no ASTRO verdict), automation-blind (Abstract automation that Sentinel does not record), rule-health (an Abstract rule failing or changed), table-received-nothing (a routed table empty for a day), stored-twice (one event in two tables), finding-lag (findings arriving late) and finding-no-entity (findings with no account, host or IP).",
+      "detail": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), finding-multi-source (several sources' findings on one entity), finding-severity-raised (an entity's finding severity rose), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days), ingestion-errors (DCRLogErrors), finding-no-incident (a finding that raised no incident), tuned-source-returned (a new finding where an earlier one was closed as a false positive or tuned), playbook-failures (a playbook or automation rule failed), verdict-not-run (an Abstract incident with no ASTRO verdict), automation-blind (Abstract automation that Sentinel does not record), rule-health (an Abstract rule failing or changed), table-received-nothing (a routed table empty for a day), stored-twice (one event in two tables), finding-lag (findings arriving late) and finding-no-entity (findings with no account, host or IP). An enabled rule runs every hour or every day and can create incidents. Every deployment turns on the rules in this list. A rule not in the list keeps the state it has in Microsoft Sentinel > Analytics: a new rule is installed off, and a rule you turned on or off there stays that way. So turn a rule on here or in Analytics, and turn it off in Analytics; taking it out of this list does not turn it off. Each deployment still writes every rule's query and settings, so duplicate a rule to keep your own edits. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none.",
       "parameters": [
         "enabledAnalyticsRules"
       ],
@@ -1548,7 +1548,7 @@
         ]
       },
       "form": [
-        "Content › Analytics rules (6)",
+        "Content › Analytics rules (18)",
         "Content › Turn these rules on"
       ]
     },
@@ -2029,7 +2029,7 @@
       "from": "options.content",
       "value": "analytics-rules",
       "form": [
-        "Content › Analytics rules (6)"
+        "Content › Analytics rules (18)"
       ],
       "form_shown_when": [],
       "form_advanced_only": false,
@@ -2041,7 +2041,7 @@
       "from": "options.content",
       "value": "hunting",
       "form": [
-        "Content › Hunting queries (4)"
+        "Content › Hunting queries (13)"
       ],
       "form_shown_when": [],
       "form_advanced_only": true,
@@ -2076,7 +2076,7 @@
       "op": "copy",
       "from": "options.enabledAnalyticsRules",
       "form": [
-        "Content › Analytics rules (6)",
+        "Content › Analytics rules (18)",
         "Content › Turn these rules on"
       ],
       "form_shown_when": [],
@@ -6762,7 +6762,7 @@
       "needs": [
         "rule-main"
       ],
-      "why": "Installs four hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, and Sources stored only in the Abstract table.",
+      "why": "Installs 13 hunting queries: Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, Sources stored only in the Abstract table, Raw events behind each finding, Findings by MITRE technique, Incidents by ASTRO verdict, Closed and tuned findings and what followed, Rows and errors per table, Finding funnel per Abstract rule, ASTRO verdict against the analyst's classification, Findings whose related events are not stored, and Billed size per Abstract source.",
       "do": {
         "manual-portal": {
           "kind": "portal",
@@ -8964,8 +8964,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "4e64dc5e875f3c5730899595121fd085efd67f53577c5c48d03dedebed182be7",
-      "bytes": 2016089,
+      "sha256": "67311dff8add6ab758db04c7d8672af3a2e3b1fd5a20b2470747ab2f6130ae6a",
+      "bytes": 2345257,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -8994,8 +8994,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "70767d926a8bef3c6e57cc1ba0fd778ca502a470df9c9029250b1fc4cb3df382",
-      "bytes": 601545,
+      "sha256": "db76a30240ca5f5a151709178f0037c1fc3a7ff1f27b2adaddbd44efb4da20f1",
+      "bytes": 627299,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"

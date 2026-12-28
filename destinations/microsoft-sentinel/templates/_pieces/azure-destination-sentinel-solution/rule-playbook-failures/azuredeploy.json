@@ -1,0 +1,128 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Playbook failed"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turns the rule on. The default, false, installs it off so you can review it before it runs. A rerun of this template resets the rule's enabled state from this value, so a change made in Microsoft Sentinel > Analytics is overwritten. We recommend leaving it off until you have reviewed the rule, so that it raises no incidents by surprise."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "rulePlaybookFailures": "// Abstract Security - Playbook failed.\n// Failed runs of the Abstract playbooks in the last hour, from three places:\n//  - Logic App run history (AzureDiagnostics, which needs the Logic App diagnostic setting): a run that started and failed;\n//  - SentinelHealth \"Playbook was triggered\" (needs Sentinel health monitoring): a manual, API or automation start of an\n//    Abstract playbook that Sentinel could not trigger, which leaves no run history at all;\n//  - SentinelHealth \"Automation rule run\": an Abstract automation rule that failed or partly failed.\n// The empty datatables keep the rule valid where a table does not exist yet. A table that is missing reads as no failures:\n// the rule \"Abstract automation blind spot\" reports that case. Each row carries the resource id, mapped as an Azure resource.\nlet playbooks = dynamic([\"Abstract-Enrich-Incident\",\"Abstract-Verdict\",\"Abstract-Tune-At-Source\"]);\nlet _now = now();\nlet lookback = 1h;\nlet health = union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string, Description: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now);\nunion\n    (union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, OperationName: string, status_s: string,\n            resource_workflowName_s: string, Resource: string, ResourceId: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now)\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\" and OperationName endswith \"workflowRunCompleted\"\n    | where status_s == \"Failed\"\n    | extend Playbook = coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource)\n    | where Playbook in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(tostring(column_ifexists(\"error_message_s\", \"\"))),\n        ResourceId = take_any(tostring(column_ifexists(\"ResourceId\", \"\"))) by Playbook\n    | extend Source = \"Logic App run history\"),\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status != \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (playbook trigger)\"),\n    (health\n    | where SentinelResourceType == \"Automation rule\" and Status != \"Success\" and SentinelResourceName contains \"Abstract\"\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (automation rule)\")\n| extend Name = Playbook, Reason = iff(isempty(Reason), \"not recorded\", Reason), SentinelScope_CF = \"\"\n| project Name, Playbook, Failures, Reason, Source, ResourceId, SentinelScope_CF\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/6680682b-da30-5a9c-9d66-1ff2b3208d1f')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Playbook failed",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Medium",
+        "description": "Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Run history needs the Logic App diagnostic setting, and SentinelHealth needs the Sentinel health feature, so each part reads nothing until it is on; the Automation blind spot rule reports that. One alert per playbook or automation rule, with the failure count, a reason and the resource mapped as an Azure resource. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "query": "[replace(variables('rulePlaybookFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": false,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "Name": "Name",
+          "Playbook": "Playbook",
+          "Failures": "Failures",
+          "Source": "Source"
+        },
+        "entityMappings": [
+          {
+            "entityType": "AzureResource",
+            "fieldMappings": [
+              {
+                "identifier": "ResourceId",
+                "columnName": "ResourceId"
+              }
+            ]
+          }
+        ],
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "Abstract playbook failed: {{Name}}",
+          "alertDescriptionFormat": "{{Failures}} failures from {{Source}}. Reason: {{Reason}}"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-6680682b-da30-5a9c-9d66-1ff2b3208d1f')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6680682b-da30-5a9c-9d66-1ff2b3208d1f')]",
+        "contentId": "6680682b-da30-5a9c-9d66-1ff2b3208d1f",
+        "kind": "AnalyticsRule",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6680682b-da30-5a9c-9d66-1ff2b3208d1f')]"
+      ]
+    }
+  ]
+}

@@ -2889,22 +2889,22 @@
                 "type": "Microsoft.Common.CheckBox",
                 "label": "ASim_AbstractEvent parser",
                 "defaultValue": true,
-                "toolTip": "Installs ASim_AbstractEvent, a workspace function that presents Abstract events in ASIM shape. It adds a function under Log Analytics workspace > Logs > Functions. Keep it on, because three hunting queries and the Operations and Detection & Response workbooks read it. Without it, three of the four hunting queries and those two workbooks fail.",
+                "toolTip": "Installs ASim_AbstractEvent, a workspace function that presents Abstract events in ASIM shape. It adds a function under Log Analytics workspace > Logs > Functions. Keep it on, because three hunting queries and the Operations and Detection & Response workbooks read it. Without it, those three hunting queries and two workbooks fail.",
                 "visible": "[equals(basics('depth'), 'all')]"
               },
               {
                 "name": "deployAnalyticsRules",
                 "type": "Microsoft.Common.CheckBox",
-                "label": "Analytics rules (6)",
+                "label": "Analytics rules (18)",
                 "defaultValue": true,
-                "toolTip": "Installs six rules: Abstract Security - Finding (findings in ASimAlertEventLogs), - High or Critical event, - Repeated auth failures followed by success, and the health rules Data stopped arriving, New source seen and Ingestion errors. The rules stay off until you turn them on below. They read AbstractEventLogs_CL and the ASim tables directly. Keep it on, so the rules are ready under Microsoft Sentinel > Analytics. Nothing runs until you turn a rule on.",
+                "toolTip": "Installs 18 Abstract Security rules: five that detect threats, among them Finding (findings in ASimAlertEventLogs), and 13 that check data, findings and automation. The rules stay off until you turn them on below. They read AbstractEventLogs_CL and the ASim tables directly. Keep it on, so the rules are ready under Microsoft Sentinel > Analytics. Nothing runs until you turn a rule on.",
                 "visible": true
               },
               {
                 "name": "enabledAnalyticsRules",
                 "type": "Microsoft.Common.DropDown",
                 "label": "Turn these rules on",
-                "toolTip": "Chooses the analytics rules that run. Each runs every hour and can create incidents. The chosen rules are switched on. Any other rule keeps its state in Microsoft Sentinel > Analytics: new ones start off. We recommend Abstract finding if findings reach Sentinel (ASIM Alert on the Vendor tables tab), so that each finding raises one incident. Choose High or critical when findings do not reach Sentinel. With both, one event raises two incidents.",
+                "toolTip": "Chooses the analytics rules that run. Each runs every hour or every day and can create incidents. The chosen rules are switched on. Any other rule keeps its state in Microsoft Sentinel > Analytics: new ones start off. We recommend Abstract finding if findings reach Sentinel (ASIM Alert on the Vendor tables tab), so that each finding raises one incident. Choose High or critical when findings do not reach Sentinel. With both, one event raises two incidents.",
                 "multiLine": true,
                 "constraints": {
                   "allowedValues": [
@@ -2931,6 +2931,54 @@
                     {
                       "label": "Health: Azure refused Abstract events",
                       "value": "ingestion-errors"
+                    },
+                    {
+                      "label": "Findings from several sources on one account or host",
+                      "value": "finding-multi-source"
+                    },
+                    {
+                      "label": "A finding's severity rose on the same account or host",
+                      "value": "finding-severity-raised"
+                    },
+                    {
+                      "label": "A new finding where an earlier one was closed or tuned",
+                      "value": "tuned-source-returned"
+                    },
+                    {
+                      "label": "Health: a finding raised no incident",
+                      "value": "finding-no-incident"
+                    },
+                    {
+                      "label": "Health: a playbook or automation rule failed",
+                      "value": "playbook-failures"
+                    },
+                    {
+                      "label": "Health: an Abstract incident has no ASTRO verdict",
+                      "value": "verdict-not-run"
+                    },
+                    {
+                      "label": "Health: Abstract automation Sentinel does not record",
+                      "value": "automation-blind"
+                    },
+                    {
+                      "label": "Health: an Abstract rule is failing or was changed",
+                      "value": "rule-health"
+                    },
+                    {
+                      "label": "Health: a routed table received nothing for a day",
+                      "value": "table-received-nothing"
+                    },
+                    {
+                      "label": "Health: one event stored in two tables",
+                      "value": "stored-twice"
+                    },
+                    {
+                      "label": "Health: findings arriving late",
+                      "value": "finding-lag"
+                    },
+                    {
+                      "label": "Health: findings with no account, host or IP",
+                      "value": "finding-no-entity"
                     }
                   ],
                   "required": false
@@ -2949,6 +2997,15 @@
                 }
               },
               {
+                "name": "ruleReset_automation_blind",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '982de175-ff77-5c32-8d7c-f78abfac0c00'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'automation-blind')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Automation blind spot is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
                 "name": "ruleReset_data_stopped",
                 "type": "Microsoft.Common.InfoBox",
                 "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'a8979ebf-506b-5961-8d6a-14d6c6d04cbb'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'data-stopped')))]",
@@ -2964,6 +3021,51 @@
                 "options": {
                   "icon": "Info",
                   "text": "Abstract Security - Finding is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_finding_lag",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'ff99ebc5-d373-5a1b-8794-50292846aa2a'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'finding-lag')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Finding lag above threshold is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_finding_multi_source",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '0a20c889-9dbd-5442-85a5-2b5b3e0108f9'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'finding-multi-source')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Findings from several sources on one entity is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_finding_no_entity",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'b775509c-d3e4-53a3-87df-2fecdd3fe4bc'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'finding-no-entity')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Findings with no entity is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_finding_no_incident",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'fb1bca66-a598-54fc-b772-bdbfdcd0cf2f'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'finding-no-incident')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Finding with no incident is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_finding_severity_raised",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '7309f18b-001c-5cac-92da-e84bb7741456'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'finding-severity-raised')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Finding severity raised is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
                 }
               },
               {
@@ -2994,12 +3096,66 @@
                 }
               },
               {
+                "name": "ruleReset_playbook_failures",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '6680682b-da30-5a9c-9d66-1ff2b3208d1f'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'playbook-failures')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Playbook failed is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
                 "name": "ruleReset_repeated_auth_failures",
                 "type": "Microsoft.Common.InfoBox",
                 "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '7918c399-841e-5466-ade1-8dc5ac08a6c5'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'repeated-auth-failures')))]",
                 "options": {
                   "icon": "Info",
                   "text": "Abstract Security - Repeated auth failures followed by success is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_rule_health",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'c6f0aa40-be74-5ccb-a773-b868c0e73d94'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'rule-health')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Abstract analytics rule failing or changed is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_stored_twice",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '3abf8429-d62d-5147-bfc6-88420c0fb37c'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'stored-twice')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Event stored in two tables is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_table_received_nothing",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '55524617-ba1e-57dd-b1df-26d92628f523'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'table-received-nothing')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Table received nothing is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_tuned_source_returned",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, '84a91e4a-ea84-577c-a36d-b30dc37c829e'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'tuned-source-returned')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - Closed finding returned is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
+                }
+              },
+              {
+                "name": "ruleReset_verdict_not_run",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('content').on_content.deployAnalyticsRules, not(empty(filter(coalesce(steps('content').on_content.rulesNowApi.value, parse('[]')), (r) => and(equals(r.name, 'eefcc398-d2dc-56f4-923d-7cb2a18125db'), coalesce(r.properties.enabled, false))))), not(contains(coalesce(steps('content').on_content.enabledAnalyticsRules, parse('[]')), 'verdict-not-run')))]",
+                "options": {
+                  "icon": "Info",
+                  "text": "Abstract Security - ASTRO verdict missing is turned on in this workspace now. It stays on: this deployment keeps the state set in Microsoft Sentinel > Analytics. Turn it off there."
                 }
               },
               {
@@ -3013,9 +3169,9 @@
               {
                 "name": "deployHuntingQueries",
                 "type": "Microsoft.Common.CheckBox",
-                "label": "Hunting queries (4)",
+                "label": "Hunting queries (13)",
                 "defaultValue": true,
-                "toolTip": "Installs four hunting queries: Rare or newly-seen product, High cumulative-risk identities, Daily volume and aggregation summary, and Sources stored only in the Abstract table. They appear under Microsoft Sentinel > Hunting > Queries. Keep it on, because a query costs nothing until someone runs it. Three of them read the ASim_AbstractEvent parser, so they fail without it.",
+                "toolTip": "Installs 13 hunting queries over Abstract data: sources, risk, volume and cost, findings and their raw events, MITRE techniques, verdicts, tuning and table health. They appear under Microsoft Sentinel > Hunting > Queries. Keep it on, because a query costs nothing until someone runs it. Three of them read the ASim_AbstractEvent parser, so they fail without it.",
                 "visible": "[equals(basics('depth'), 'all')]"
               },
               {
@@ -4152,7 +4308,7 @@
           {
             "name": "listRules",
             "type": "Microsoft.Common.Section",
-            "label": "Analytics rules (6), installed turned off",
+            "label": "Analytics rules (18), installed turned off",
             "elements": [
               {
                 "name": "listRulesNote",
@@ -4210,6 +4366,102 @@
                 "options": {
                   "text": "Abstract Security - Ingestion errors. Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. Severity Medium. MITRE: none (an operational or pass-through rule). Reads AbstractEventLogs_CL, DCRLogErrors."
                 }
+              },
+              {
+                "name": "listRules6",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Findings from several sources on one entity. Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. A finding with no dataset does not count as a source, and findings from sources already counted do not alert again. Severity High. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs."
+                }
+              },
+              {
+                "name": "listRules7",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Finding severity raised. Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. The earlier highest severity is the comparison, so an entity already at its highest severity does not alert again. Severity Medium. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs."
+                }
+              },
+              {
+                "name": "listRules8",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Finding with no incident. Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Severity Low. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs, SecurityAlert, SecurityIncident."
+                }
+              },
+              {
+                "name": "listRules9",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Closed finding returned. Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Findings are matched to incidents through the AbstractInsightId custom detail, and alerts that carry a SrcIpAddr custom detail are matched by address. Severity Medium. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs, SecurityAlert, SecurityIncident."
+                }
+              },
+              {
+                "name": "listRules10",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Playbook failed. Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Run history needs the Logic App diagnostic setting, and SentinelHealth needs the Sentinel health feature, so each part reads nothing until it is on; the Automation blind spot rule reports that. Severity Medium. MITRE: none (an operational or pass-through rule). Reads AzureDiagnostics, SentinelHealth."
+                }
+              },
+              {
+                "name": "listRules11",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - ASTRO verdict missing. Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Incidents with no insight id, or with a finding id, are left out, because the playbook comments on them and adds no label. Severity Low. MITRE: none (an operational or pass-through rule). Reads SecurityAlert, SecurityIncident."
+                }
+              },
+              {
+                "name": "listRules12",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Automation blind spot. Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. Severity Low. MITRE: none (an operational or pass-through rule). Reads AzureDiagnostics, SecurityIncident, SentinelHealth."
+                }
+              },
+              {
+                "name": "listRules13",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Abstract analytics rule failing or changed. Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised maxAlerts (150 by default) alerts or more in one run, or that someone deleted, turned on or off, or whose query was changed, in the last hour. It reads SentinelHealth and SentinelAudit, which need Sentinel's health and audit monitoring. Severity Medium. MITRE: none (an operational or pass-through rule). Reads SentinelAudit, SentinelHealth."
+                }
+              },
+              {
+                "name": "listRules14",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Table received nothing. Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. Severity Low. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs and other tables it finds."
+                }
+              },
+              {
+                "name": "listRules15",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Event stored in two tables. Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. It reads nothing unless the deployment stores each event once (the parser reads the ASim tables), because without that setting both copies are expected. Severity Low. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs and other tables it finds."
+                }
+              },
+              {
+                "name": "listRules16",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Finding lag above threshold. Identifies sources (the finding's dataset) whose Abstract findings reached the workspace late in the last hour: the 95th percentile of ingestion time minus the finding's time is above maxLagMinutes (60 by default), over at least minFindings findings. It reads ASimAlertEventLogs directly. Severity Medium. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs."
+                }
+              },
+              {
+                "name": "listRules17",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Findings with no entity. Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Such findings cannot be grouped by entity, enriched or compared by the other finding rules, so an alert points to a field the Abstract rule or the source's mapping leaves empty. Severity Low. MITRE: none (an operational or pass-through rule). Reads ASimAlertEventLogs."
+                }
               }
             ],
             "visible": true
@@ -4217,7 +4469,7 @@
           {
             "name": "listHunts",
             "type": "Microsoft.Common.Section",
-            "label": "Hunting queries (4)",
+            "label": "Hunting queries (13)",
             "elements": [
               {
                 "name": "listHunts0",
@@ -4249,6 +4501,78 @@
                 "visible": true,
                 "options": {
                   "text": "Abstract Security - Sources stored only in the Abstract table. Identifies sources whose Abstract events in the last day were stored in AbstractEventLogs_CL and nowhere else, with the ASIM table their event category points to."
+                }
+              },
+              {
+                "name": "listHunts4",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Raw events behind each finding. Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. It reads the finding's related event ids from ASimAlertEventLogs and finds those events by their Abstract event id in AbstractEventLogs_CL and the ASim tables."
+                }
+              },
+              {
+                "name": "listHunts5",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Findings by MITRE technique. Identifies the MITRE ATT&CK techniques of Abstract findings over the last 7 days, with the tactics, findings, rules, accounts and hosts behind each. It reads ASimAlertEventLogs directly."
+                }
+              },
+              {
+                "name": "listHunts6",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Incidents by ASTRO verdict. Identifies incidents that the ASTRO Verdict playbook labelled in the last 7 days, with their verdict, status, severity, owner and classification. Every verdict is listed, below threshold included."
+                }
+              },
+              {
+                "name": "listHunts7",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Closed and tuned findings and what followed. Identifies incidents closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 30 days, with what they closed (the Abstract rule and entity of their findings, or the source address of their alerts) and how many findings or"
+                }
+              },
+              {
+                "name": "listHunts8",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Rows and errors per table. Identifies, per table, the Abstract rows stored, the last arrival and the sources in the last 24 hours, with the ingestion errors Azure logged for each stream. It reads the tables and DCRLogErrors directly."
+                }
+              },
+              {
+                "name": "listHunts9",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Finding funnel per Abstract rule. Identifies, per Abstract rule over the last 7 days, how many findings reached each step of the hand-off to the SOC: stored, raised as an alert, held by an incident, labelled with an ASTRO verdict, and closed."
+                }
+              },
+              {
+                "name": "listHunts10",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - ASTRO verdict against the analyst's classification. Identifies, per ASTRO verdict and the classification analysts closed the incident with, how many incidents there were in the last 30 days and how many minutes the verdict took (median and 95th percentile)."
+                }
+              },
+              {
+                "name": "listHunts11",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Findings whose related events are not stored. Identifies Abstract rules and sources whose findings of the last 24 hours have related events that are not found in the workspace by their id, with the count and share missing. It reads ASimAlertEventLogs, AbstractEventLogs_CL and the ASim tables directly."
+                }
+              },
+              {
+                "name": "listHunts12",
+                "type": "Microsoft.Common.TextBlock",
+                "visible": true,
+                "options": {
+                  "text": "Abstract Security - Billed size per Abstract source. Identifies, per Abstract source (vendor and product) and table over the last 7 days, the rows stored, the raw events they represent and their billed size from _BilledSize, with each source's share of the Abstract total. It reads the tables directly."
                 }
               }
             ],
@@ -4368,7 +4692,7 @@
                 "type": "Microsoft.Common.TextBlock",
                 "visible": true,
                 "options": {
-                  "text": "ASim_AbstractEvent. Workspace function that reads every Abstract event wherever the routes stored it and gives it ASIM column names. Three of the four hunting queries and the Operations and Detection & Response workbooks read it."
+                  "text": "ASim_AbstractEvent. Workspace function that reads every Abstract event wherever the routes stored it and gives it ASIM column names. Three of the 13 hunting queries and the Operations and Detection & Response workbooks read it."
                 }
               },
               {

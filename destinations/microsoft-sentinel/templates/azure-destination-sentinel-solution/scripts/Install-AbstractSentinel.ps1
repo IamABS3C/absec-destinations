@@ -75,7 +75,19 @@ $script:AnalyticsRules = @'
   {"id": "repeated-auth-failures", "name": "7918c399-841e-5466-ade1-8dc5ac08a6c5", "displayName": "Abstract Security - Repeated auth failures followed by success"},
   {"id": "data-stopped", "name": "a8979ebf-506b-5961-8d6a-14d6c6d04cbb", "displayName": "Abstract Security - Data stopped arriving"},
   {"id": "new-source", "name": "6126efee-c110-5e32-9653-e66192fc6c77", "displayName": "Abstract Security - New source seen"},
-  {"id": "ingestion-errors", "name": "8c0dfe7d-54e5-5356-8616-1709a3724040", "displayName": "Abstract Security - Ingestion errors"}
+  {"id": "ingestion-errors", "name": "8c0dfe7d-54e5-5356-8616-1709a3724040", "displayName": "Abstract Security - Ingestion errors"},
+  {"id": "finding-multi-source", "name": "0a20c889-9dbd-5442-85a5-2b5b3e0108f9", "displayName": "Abstract Security - Findings from several sources on one entity"},
+  {"id": "finding-severity-raised", "name": "7309f18b-001c-5cac-92da-e84bb7741456", "displayName": "Abstract Security - Finding severity raised"},
+  {"id": "finding-no-incident", "name": "fb1bca66-a598-54fc-b772-bdbfdcd0cf2f", "displayName": "Abstract Security - Finding with no incident"},
+  {"id": "tuned-source-returned", "name": "84a91e4a-ea84-577c-a36d-b30dc37c829e", "displayName": "Abstract Security - Closed finding returned"},
+  {"id": "playbook-failures", "name": "6680682b-da30-5a9c-9d66-1ff2b3208d1f", "displayName": "Abstract Security - Playbook failed"},
+  {"id": "verdict-not-run", "name": "eefcc398-d2dc-56f4-923d-7cb2a18125db", "displayName": "Abstract Security - ASTRO verdict missing"},
+  {"id": "automation-blind", "name": "982de175-ff77-5c32-8d7c-f78abfac0c00", "displayName": "Abstract Security - Automation blind spot"},
+  {"id": "rule-health", "name": "c6f0aa40-be74-5ccb-a773-b868c0e73d94", "displayName": "Abstract Security - Abstract analytics rule failing or changed"},
+  {"id": "table-received-nothing", "name": "55524617-ba1e-57dd-b1df-26d92628f523", "displayName": "Abstract Security - Table received nothing"},
+  {"id": "stored-twice", "name": "3abf8429-d62d-5147-bfc6-88420c0fb37c", "displayName": "Abstract Security - Event stored in two tables"},
+  {"id": "finding-lag", "name": "ff99ebc5-d373-5a1b-8794-50292846aa2a", "displayName": "Abstract Security - Finding lag above threshold"},
+  {"id": "finding-no-entity", "name": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc", "displayName": "Abstract Security - Findings with no entity"}
 ]
 '@ | ConvertFrom-Json
 

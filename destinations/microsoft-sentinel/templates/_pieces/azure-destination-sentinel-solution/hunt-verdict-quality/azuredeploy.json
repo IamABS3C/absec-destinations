@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - ASTRO verdict against the analyst's classification"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "huntVerdictQuality": "// Abstract Security - ASTRO verdict against the analyst's classification.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\" over the last lookbackDays days, per verdict\n// and the classification the analyst closed the incident with, with the minutes from the incident's creation to the\n// verdict label. The label's own time is not stored, so the first incident row that carries it stands in for it (an\n// upper bound). Use it to judge whether verdicts agree with analysts often enough to close on them\n// (verdictConfidenceThreshold). Open incidents show as \"not closed\". Settings: lookbackDays.\nlet lookbackDays = 30;\nlet _now = now();\nSecurityIncident\n| where TimeGenerated > _now - lookbackDays * 1d\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict)\n| summarize FirstLabelled = min(TimeGenerated), arg_max(TimeGenerated, Classification, Status, CreatedTime) by IncidentNumber, Verdict\n| extend MinutesToVerdict = (FirstLabelled - CreatedTime) / 1m,\n    Classification = iff(Status == \"Closed\", coalesce(Classification, \"Undetermined\"), \"not closed\")\n| summarize Incidents = dcount(IncidentNumber), P50MinutesToVerdict = round(percentile(MinutesToVerdict, 50), 1),\n    P95MinutesToVerdict = round(percentile(MinutesToVerdict, 95), 1) by Verdict, Classification\n| order by Verdict asc, Incidents desc\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspace'),'/Abstract_VerdictQuality')]",
+      "properties": {
+        "etag": "*",
+        "displayName": "Abstract Security - ASTRO verdict against the analyst's classification",
+        "category": "Hunting Queries",
+        "version": 2,
+        "query": "[replace(variables('huntVerdictQuality'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "tags": [
+          {
+            "name": "description",
+            "value": "Identifies, per ASTRO verdict and the classification analysts closed the incident with, how many incidents there were in the last 30 days and how many minutes the verdict took (median and 95th percentile)."
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/HuntingQuery-6e1737ff-055f-51c5-9913-779315be9dfc')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_VerdictQuality')]",
+        "contentId": "6e1737ff-055f-51c5-9913-779315be9dfc",
+        "kind": "HuntingQuery",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_VerdictQuality')]"
+      ]
+    }
+  ]
+}

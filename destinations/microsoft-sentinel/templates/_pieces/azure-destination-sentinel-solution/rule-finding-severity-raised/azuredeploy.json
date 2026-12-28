@@ -1,0 +1,166 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Finding severity raised"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turns the rule on. The default, false, installs it off so you can review it before it runs. A rerun of this template resets the rule's enabled state from this value, so a change made in Microsoft Sentinel > Analytics is overwritten. We recommend leaving it off until you have reviewed the rule, so that it raises no incidents by surprise."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n",
+    "ruleFindingSeverityRaised": "// Abstract Security - Finding severity raised.\n// One Abstract rule whose findings on one account or host reached, in the last hour (judged by ingestion time), a higher\n// severity than any earlier finding of that rule on that entity within the lookback. The earlier maximum is the\n// comparison: Low, High and then another High is not a rise, so an entity already at its highest severity alerts once.\n// A finding with no account and no host is left out, because there is no entity to compare.\nlet lookbackHours = 24;\nlet _now = now();\nlet _recent = _now - 1h;\nlet findings = materialize(AbstractFindings(_now - lookbackHours * 1h, _now)\n    | where isnotempty(RuleName)\n    | extend EntityType = iff(isnotempty(Username), \"Account\", \"Host\"), Entity = tolower(coalesce(Username, DvcHostname))\n    | where isnotempty(Entity));\nlet prior = findings\n    | where Ingested <= _recent\n    | summarize PriorMax = max(SeverityRank), PriorFindings = count() by RuleName, EntityType, Entity;\nfindings\n| where Ingested > _recent\n| join kind=inner prior on RuleName, EntityType, Entity\n| where SeverityRank > PriorMax\n| summarize arg_max(SeverityRank, TimeGenerated, EventSeverity, AbstractInsightId, Tactics, Techniques, Username, AccountName,\n    UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF), NewFindings = count(), PriorMax = take_any(PriorMax),\n    PriorFindings = take_any(PriorFindings) by RuleName, EntityType, Entity\n| extend FromSeverity = tostring(_sevName[PriorMax]), ToSeverity = EventSeverity, Findings = PriorFindings + NewFindings\n| project TimeGenerated, RuleName, EntityType, Entity, FromSeverity, ToSeverity, Findings, AbstractInsightId, Tactics, Techniques,\n    Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/7309f18b-001c-5cac-92da-e84bb7741456')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Finding severity raised",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Medium",
+        "description": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. The earlier highest severity is the comparison, so an entity already at its highest severity does not alert again. It reads ASimAlertEventLogs directly. One alert per rule and entity, with the earlier and later severity as custom details and the finding's MITRE ATT&CK tactics and techniques. A rising severity on the same entity often marks an attack moving forward. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingSeverityRaised')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT24H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "Selected",
+            "groupByEntities": [
+              "Account",
+              "Host"
+            ],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "AbstractInsightId": "AbstractInsightId",
+          "RuleName": "RuleName",
+          "FromSeverity": "FromSeverity",
+          "ToSeverity": "ToSeverity",
+          "Findings": "Findings",
+          "Techniques": "Techniques"
+        },
+        "entityMappings": [
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "Username"
+              },
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              },
+              {
+                "identifier": "UPNSuffix",
+                "columnName": "UPNSuffix"
+              }
+            ]
+          },
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "DvcHostname"
+              },
+              {
+                "identifier": "HostName",
+                "columnName": "HostName"
+              },
+              {
+                "identifier": "DnsDomain",
+                "columnName": "DnsDomain"
+              }
+            ]
+          }
+        ],
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "Abstract finding raised to {{ToSeverity}}: {{RuleName}}",
+          "alertDescriptionFormat": "{{RuleName}} on {{Entity}} rose to {{ToSeverity}} within the lookback. The earlier severity is in the custom details.",
+          "alertTacticsColumnName": "Tactics",
+          "alertDynamicProperties": [
+            {
+              "alertProperty": "Techniques",
+              "value": "Techniques"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-7309f18b-001c-5cac-92da-e84bb7741456')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7309f18b-001c-5cac-92da-e84bb7741456')]",
+        "contentId": "7309f18b-001c-5cac-92da-e84bb7741456",
+        "kind": "AnalyticsRule",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7309f18b-001c-5cac-92da-e84bb7741456')]"
+      ]
+    }
+  ]
+}

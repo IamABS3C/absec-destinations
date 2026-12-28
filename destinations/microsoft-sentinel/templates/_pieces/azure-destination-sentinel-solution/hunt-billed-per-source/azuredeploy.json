@@ -1,0 +1,83 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Billed size per Abstract source"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "huntBilledPerSource": "let lookbackDays = 7;\nlet _now = now();\nlet sources = AbstractRows(_now - lookbackDays * 1d, _now)\n| summarize Rows = count(), Represented = sum(Represented), BilledBytes = sum(BilledSize) by Vendor, Product, SourceTable;\nlet total = toscalar(sources | summarize sum(BilledBytes));\nsources\n| extend BilledGB = round(BilledBytes / 1e9, 4), SharePct = round(100.0 * BilledBytes / total, 1),\nBytesPerRow = round(1.0 * BilledBytes / Rows, 0)\n| project Vendor, Product, SourceTable, Rows, Represented, BilledGB, SharePct, BytesPerRow\n| order by BilledGB desc\n",
+    "kqlRows": "let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nlet _fdr = tostring(_nv) contains \"crowdstrike-fdr-\";\nlet _meraki = tostring(_nv) contains \"meraki-\";\nlet _vt = dynamic({\"ProofPointTAPClicksBlockedV2_CL\": [\"proofpoint-tap-\", \"Proofpoint\", \"TAP\"], \"ProofPointTAPClicksPermittedV2_CL\": [\"proofpoint-tap-\", \"Proofpoint\", \"TAP\"],\n\"ProofPointTAPMessagesBlockedV2_CL\": [\"proofpoint-tap-\", \"Proofpoint\", \"TAP\"], \"ProofPointTAPMessagesDeliveredV2_CL\": [\"proofpoint-tap-\", \"Proofpoint\", \"TAP\"],\n\"ProofpointPODMessage_CL\": [\"proofpoint-pod-\", \"Proofpoint\", \"Proofpoint on Demand\"], \"ProofpointPODMailLog_CL\": [\"proofpoint-pod-\", \"Proofpoint\", \"Proofpoint on Demand\"],\n\"Tailscale_Audit_CL\": [\"tailscale-\", \"Tailscale\", \"Tailscale\"], \"Jira_Audit_v2_CL\": [\"jira-\", \"Atlassian\", \"Jira\"],\n\"ConfluenceAuditLogs_CL\": [\"confluence-\", \"Atlassian\", \"Confluence\"], \"SlackAuditV2_CL\": [\"slack-\", \"Slack\", \"Slack\"], \"Auth0Logs_CL\": [\"auth0-\", \"Auth0\", \"Auth0\"],\n\"OpenAIAuditLogs_CL\": [\"openai-\", \"OpenAI\", \"OpenAI\"], \"KeeperSecurityEventNewLogs_CL\": [\"keeper-security-\", \"Keeper\", \"Keeper Security\"],\n\"ZeroFoxAlertPoller_CL\": [\"zerofox-\", \"ZeroFOX\", \"Alerts\"]});\nlet AbstractRows = (start: datetime, end: datetime) {\nunion isfuzzy=true\n(AbstractEventLogs_CL\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Vendor = tostring(vendor), Product = tostring(product),\nSourceTable = \"AbstractEventLogs_CL\", Category = case(isnotempty(tostring(column_ifexists(\"dns\", dynamic(null)).question.name)), \"dns\",\ntostring(column_ifexists(\"network\", dynamic(null)).protocol) =~ \"dhcp\"\nand tolower(tostring(column_ifexists(\"action\", \"\"))) startswith \"dhcp\", \"dhcp\",\ntolower(tostring(column_ifexists(\"event\", dynamic(null)).category))),\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize,\nRepresented = coalesce(toint(column_ifexists(\"aggregation_count\", int(null))), 1)),\n(union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs,\nASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, ASimAlertEventLogs,\nASimDhcpEventLogs, ASimUserManagementActivityLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) or (_fdr and EventProduct == \"Falcon Data Replicator\") or (_meraki and EventProduct == \"Meraki\")\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = tostring(EventVendor), Product = tostring(EventProduct), SourceTable = Type,\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize,\nRepresented = coalesce(toint(column_ifexists(\"EventCount\", int(null))), 1)),\n(CommonSecurityLog\n| where TimeGenerated between (start .. end)\n| where CollectorHostName == \"Abstract\"\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = DeviceVendor, Product = DeviceProduct, SourceTable = \"CommonSecurityLog\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(Syslog\n| where TimeGenerated between (start .. end)\n| where CollectorHostName == \"Abstract\"\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Syslog\", Product = Computer, SourceTable = \"Syslog\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(SecurityEvent\n| where set_has_element(_nv, \"windows-securityevent\")\n| where TimeGenerated between (start .. end)\n| where SourceSystem == \"Abstract\"\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Microsoft\", Product = \"Windows\", SourceTable = \"SecurityEvent\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(AWSCloudTrail\n| where set_has_element(_nv, \"aws-cloudtrail\")\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"AWS\", Product = \"CloudTrail\", SourceTable = \"AWSCloudTrail\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(AWSVPCFlow\n| where set_has_element(_nv, \"aws-vpcflow\")\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"AWS\", Product = \"VPC Flow Logs\", SourceTable = \"AWSVPCFlow\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(CrowdStrikeHostsV2_CL\n| where set_has_element(_nv, \"crowdstrike-hosts\")\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"CrowdStrike\", Product = \"Hosts\", SourceTable = \"CrowdStrikeHostsV2_CL\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(OktaV2_CL\n| where set_has_element(_nv, \"okta\")\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Okta\", Product = \"Okta\", SourceTable = \"OktaV2_CL\",\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL\n| where tostring(_nv) contains \"cisco-umbrella-\"\n| where TimeGenerated between (start .. end)\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = \"Cisco\", Product = \"Umbrella\", SourceTable = Type,\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1),\n(union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL,\nJira_Audit_v2_CL, ConfluenceAuditLogs_CL, SlackAuditV2_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL\n| where TimeGenerated between (start .. end)\n| extend _m = _vt[tostring(Type)]\n| where indexof(tostring(_nv), strcat('\"', tostring(_m[0]))) >= 0\n| project TimeGenerated, Ingested = ingestion_time(), Category = \"\", Vendor = tostring(_m[1]), Product = tostring(_m[2]), SourceTable = Type,\nSentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\")), BilledSize = _BilledSize, Represented = 1)\n| extend Vendor = iff(isempty(Vendor), \"Unknown\", Vendor), Product = iff(isempty(Product), \"Unknown\", Product)\n};\n\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspace'),'/Abstract_BilledPerSource')]",
+      "properties": {
+        "etag": "*",
+        "displayName": "Abstract Security - Billed size per Abstract source",
+        "category": "Hunting Queries",
+        "version": 2,
+        "query": "[replace(concat(variables('kqlRows'), variables('huntBilledPerSource')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "tags": [
+          {
+            "name": "description",
+            "value": "Identifies, per Abstract source (vendor and product) and table over the last 7 days, the rows stored, the raw events they represent and their billed size from _BilledSize, with each source's share of the Abstract total. It reads the tables directly."
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/HuntingQuery-ab1319ab-ad1a-57ad-b4a9-0d00fe7a319f')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_BilledPerSource')]",
+        "contentId": "ab1319ab-ad1a-57ad-b4a9-0d00fe7a319f",
+        "kind": "HuntingQuery",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_BilledPerSource')]"
+      ]
+    }
+  ]
+}

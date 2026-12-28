@@ -1,0 +1,115 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Table received nothing"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "enableRule": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Turns the rule on. The default, false, installs it off so you can review it before it runs. A rerun of this template resets the rule's enabled state from this value, so a change made in Microsoft Sentinel > Analytics is overwritten. We recommend leaving it off until you have reviewed the rule, so that it raises no incidents by surprise."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "ruleTableReceivedNothing": "// Abstract Security - Table received nothing.\n// Each vendor table that an enabled route writes (the deployment's route list, filled in below) and that received no Abstract\n// row in the last day. build_content.py fills in the route-to-table list and one count per table from the route catalog\n// (native-lanes.generated.json and native-vendors.json); a table that does not exist yet counts as empty.\nlet _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);\nlet _now = now();\nlet lookback = 1d;\nlet routes = datatable(Route: string, TargetTable: string)[\"akamai-siem\", \"CommonSecurityLog\", \"aruba-clearpass\", \"CommonSecurityLog\", \"asa\", \"CommonSecurityLog\", \"asim-alert\", \"ASimAlertEventLogs\", \"asim-dhcp\", \"ASimDhcpEventLogs\", \"asim-user-management\", \"ASimUserManagementActivityLogs\", \"auth0-logs\", \"Auth0Logs_CL\", \"aws-cloudtrail\", \"AWSCloudTrail\", \"aws-vpcflow\", \"AWSVPCFlow\", \"cisco-umbrella-dns\", \"CiscoUmbrellaDNS_CL\", \"cisco-umbrella-firewall\", \"CiscoUmbrellaCloudFirewall_CL\", \"cisco-umbrella-web\", \"CiscoUmbrellaWebTraffic_CL\", \"confluence-audit\", \"ConfluenceAuditLogs_CL\", \"crowdstrike-fdr-audit\", \"ASimAuditEventLogs\", \"crowdstrike-fdr-auth\", \"ASimAuthenticationEventLogs\", \"crowdstrike-fdr-dns\", \"ASimDnsActivityLogs\", \"crowdstrike-fdr-file\", \"ASimFileEventLogs\", \"crowdstrike-fdr-network\", \"ASimNetworkSessionLogs\", \"crowdstrike-fdr-other\", \"AbstractEventLogs_CL\", \"crowdstrike-fdr-process\", \"ASimProcessEventLogs\", \"crowdstrike-fdr-registry\", \"ASimRegistryEventLogs\", \"crowdstrike-fdr-user\", \"ASimUserManagementActivityLogs\", \"crowdstrike-hosts\", \"CrowdStrikeHostsV2_CL\", \"csl-acs\", \"CommonSecurityLog\", \"csl-acs-vendors\", \"CommonSecurityLog\", \"csl-cef\", \"CommonSecurityLog\", \"csl-vendors\", \"CommonSecurityLog\", \"cyberark-privilege-cloud\", \"CommonSecurityLog\", \"delinea-secret-server\", \"CommonSecurityLog\", \"dragos\", \"CommonSecurityLog\", \"f5-asm\", \"CommonSecurityLog\", \"fortigate\", \"CommonSecurityLog\", \"fortigate-all\", \"CommonSecurityLog\", \"ftd\", \"CommonSecurityLog\", \"illumio\", \"CommonSecurityLog\", \"jira-audit\", \"Jira_Audit_v2_CL\", \"keeper-security-events\", \"KeeperSecurityEventNewLogs_CL\", \"meraki\", \"CommonSecurityLog\", \"meraki-configuration\", \"ASimAuditEventLogs\", \"meraki-security\", \"ASimNetworkSessionLogs\", \"netscaler\", \"CommonSecurityLog\", \"okta\", \"OktaV2_CL\", \"openai-audit\", \"OpenAIAuditLogs_CL\", \"palo-syslog\", \"CommonSecurityLog\", \"proofpoint-pod-maillog\", \"ProofpointPODMailLog_CL\", \"proofpoint-pod-message\", \"ProofpointPODMessage_CL\", \"proofpoint-tap-clicks-blocked\", \"ProofPointTAPClicksBlockedV2_CL\", \"proofpoint-tap-clicks-permitted\", \"ProofPointTAPClicksPermittedV2_CL\", \"proofpoint-tap-messages-blocked\", \"ProofPointTAPMessagesBlockedV2_CL\", \"proofpoint-tap-messages-delivered\", \"ProofPointTAPMessagesDeliveredV2_CL\", \"slack-audit\", \"SlackAuditV2_CL\", \"sonicwall\", \"CommonSecurityLog\", \"syslog\", \"Syslog\", \"syslog-appliances\", \"Syslog\", \"syslog-vendors\", \"Syslog\", \"tailscale-audit\", \"Tailscale_Audit_CL\", \"windows-securityevent\", \"SecurityEvent\", \"zerofox-alerts\", \"ZeroFoxAlertPoller_CL\", \"zscaler-nss-web\", \"CommonSecurityLog\"];\nlet counts = union isfuzzy=true\n    (datatable(TargetTable: string, Rows: long)[]),\n    (CommonSecurityLog | where TimeGenerated > _now - lookback | where CollectorHostName == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"CommonSecurityLog\"),\n    (ASimAlertEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimAlertEventLogs\"),\n    (ASimDhcpEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimDhcpEventLogs\"),\n    (ASimUserManagementActivityLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimUserManagementActivityLogs\"),\n    (ASimAuditEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimAuditEventLogs\"),\n    (ASimAuthenticationEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimAuthenticationEventLogs\"),\n    (ASimDnsActivityLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimDnsActivityLogs\"),\n    (ASimFileEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimFileEventLogs\"),\n    (ASimNetworkSessionLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimNetworkSessionLogs\"),\n    (ASimProcessEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimProcessEventLogs\"),\n    (ASimRegistryEventLogs | where TimeGenerated > _now - lookback | where isnotnull(AdditionalFields.AbstractEventId) or EventProduct == \"Falcon Data Replicator\" or (tostring(_nv) contains \"meraki-\" and EventProduct == \"Meraki\") | summarize Rows = count() | extend TargetTable = \"ASimRegistryEventLogs\"),\n    (Syslog | where TimeGenerated > _now - lookback | where CollectorHostName == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"Syslog\"),\n    (SecurityEvent | where TimeGenerated > _now - lookback | where SourceSystem == \"Abstract\" | summarize Rows = count() | extend TargetTable = \"SecurityEvent\"),\n    (union isfuzzy=true Auth0Logs_CL, AWSCloudTrail, AWSVPCFlow, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaWebTraffic_CL, ConfluenceAuditLogs_CL, AbstractEventLogs_CL, CrowdStrikeHostsV2_CL, Jira_Audit_v2_CL, KeeperSecurityEventNewLogs_CL, OktaV2_CL, OpenAIAuditLogs_CL, ProofpointPODMailLog_CL, ProofpointPODMessage_CL, ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, SlackAuditV2_CL, Tailscale_Audit_CL, ZeroFoxAlertPoller_CL | where TimeGenerated > _now - lookback | summarize Rows = count() by TargetTable = Type);\nroutes\n| where set_has_element(_nv, Route)\n| summarize Routes = strcat_array(make_set(Route), \", \") by TargetTable\n| join kind=leftouter (counts | summarize Rows = sum(Rows) by TargetTable) on TargetTable\n| where coalesce(Rows, 0) == 0\n| extend SentinelScope_CF = \"\"\n| project TargetTable, Routes, SentinelScope_CF\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/55524617-ba1e-57dd-b1df-26d92628f523')]",
+      "location": "[parameters('location')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Abstract Security - Table received nothing",
+        "enabled": "[parameters('enableRule')]",
+        "severity": "Low",
+        "description": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. It runs once a day. One alert per table, with the routes that write it. A route that selects nothing, a mapping that Azure refuses (see Ingestion errors), or a source that stopped can each leave a table empty. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "query": "[replace(variables('ruleTableReceivedNothing'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "queryFrequency": "P1D",
+        "queryPeriod": "P1D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": false,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "customDetails": {
+          "TargetTable": "TargetTable",
+          "Routes": "Routes"
+        },
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "No Abstract rows in {{TargetTable}} for a day",
+          "alertDescriptionFormat": "The deployment routes {{Routes}} to {{TargetTable}}, and no Abstract row reached it in the last day."
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/AnalyticsRule-55524617-ba1e-57dd-b1df-26d92628f523')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '55524617-ba1e-57dd-b1df-26d92628f523')]",
+        "contentId": "55524617-ba1e-57dd-b1df-26d92628f523",
+        "kind": "AnalyticsRule",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '55524617-ba1e-57dd-b1df-26d92628f523')]"
+      ]
+    }
+  ]
+}
