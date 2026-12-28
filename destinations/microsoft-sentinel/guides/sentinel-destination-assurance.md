@@ -120,7 +120,7 @@ workspace (set `existingWorkspaceLocation`).
 | Role assignment: Monitoring Metrics Publisher on the DCR | `principalId` supplied | The Abstract app's service principal | Scoped to the new DCR only |
 | Role assignment: Monitoring Contributor on the DCR | `principalId` supplied **and** `grantMonitoringContributor` (default off) | Same principal | Scoped to the new DCR only |
 
-Source: `templates/azure/azure-destination-sentinel/main.bicep`.
+Source: `destinations/microsoft-sentinel/templates/azure-destination-sentinel/main.bicep`.
 
 ### Graph template (`azure-destination-sentinel-app-by-graph`)
 
@@ -164,7 +164,7 @@ the service principal the script creates. In addition:
 | Key Vault (RBAC authorization, soft delete, purge protection) | `keyVaultMode` = Create | Holds only the client secret |
 | Role: Key Vault Secrets Officer for the provisioning identity | `keyVaultMode` = Create or Existing | On the new vault, or on the existing vault you name. For an existing vault in another resource group, the deployer needs role-assignment rights there too |
 | Role: Key Vault Secrets User for a reader you name | `secretReaderObjectId` supplied and `keyVaultMode` = Create or Existing | Optional |
-| Deployment script `abstract-create-app` | Always | Runs `templates/azure/_modules/sentinel-app-deploymentscript.sh` as the provisioning identity. Azure creates a temporary storage account and container instance for it; with `cleanupPreference: Always` it removes them when the script ends, whether it succeeds or fails (**Microsoft docs**) |
+| Deployment script `abstract-create-app` | Always | Runs `destinations/microsoft-sentinel/templates/_modules/sentinel-app-deploymentscript.sh` as the provisioning identity. Azure creates a temporary storage account and container instance for it; with `cleanupPreference: Always` it removes them when the script ends, whether it succeeds or fails (**Microsoft docs**) |
 | **Outside Azure Resource Manager (in Entra ID):** app registration, service principal, one client secret | Always (the secret only with a Key Vault) | The app has **no** API permissions. It is tagged `abstract:sentinel-destination` |
 
 Deleting the resource group does **not** delete the Entra app or service principal.
@@ -366,7 +366,7 @@ is where the savings come from.
 4. **Preview the deployment** without changing anything:
    ```bash
    az deployment group what-if -g <rg> \
-     --template-file templates/azure/azure-destination-sentinel/main.bicep \
+     --template-file destinations/microsoft-sentinel/templates/azure-destination-sentinel/main.bicep \
      --parameters createWorkspace=false workspaceName=<ws> principalId=<sp-object-id>
    ```
    what-if lists the table's `retentionInDays`, `totalRetentionInDays` and `plan` as
@@ -377,12 +377,12 @@ is where the savings come from.
 **Deploy:**
 
 1. Create the Abstract app registration (for example
-   `templates/azure/azure-destination-sentinel/scripts/new-app-registration.sh`), and store its secret in Key Vault.
+   `destinations/microsoft-sentinel/templates/azure-destination-sentinel/scripts/new-app-registration.sh`), and store its secret in Key Vault.
 2. Deploy the standard template in Existing mode with unique DCE and DCR names, ASIM off,
    and retention and plan left on their defaults.
    ```bash
    az deployment group create -g <rg> --mode Incremental \
-     --template-file templates/azure/azure-destination-sentinel/main.bicep \
+     --template-file destinations/microsoft-sentinel/templates/azure-destination-sentinel/main.bicep \
      --parameters createWorkspace=false workspaceName=<ws> principalId=<sp-object-id> \
                   dataCollectionEndpointName=<unique-dce> dataCollectionRuleName=<unique-dcr>
    ```
@@ -429,13 +429,13 @@ first rows; an existing table about a minute and a half.
 
 The Abstract content for Microsoft Sentinel (rules, workbooks, hunting queries, the
 `ASim_AbstractEvent` parser and the playbooks) is installed by the solution,
-[`templates/azure/azure-destination-sentinel-solution`](../templates/azure-destination-sentinel-solution/README.md).
+[`destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution`](../templates/azure-destination-sentinel-solution/README.md).
 To install only the content into a workspace that already receives Abstract data, choose
-**Content only** in its form (data plane and discovery off). It is separate from the
+**Content only** in its form (data routes and discovery off). It is separate from the
 destination templates and only adds its own items; analytics rules are turned on only
 when you list them in `enabledAnalyticsRules`.
 
-Not for customers: `templates/azure/azure-destination-sentinel-content-pack` is the build
+Not for customers: `destinations/microsoft-sentinel/templates/azure-destination-sentinel-content-pack` is the build
 input for the solution's content. It installs an older version of the same content
 package, so do not deploy it; deploy the solution instead.
 

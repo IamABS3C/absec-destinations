@@ -18,7 +18,7 @@ You assigned the log-streaming policies at a management group below the root, an
 
 **Not for:** The policies are assigned at the root management group (new subscriptions are already in scope), or every subscription is created by a vending process that places it in the right group.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

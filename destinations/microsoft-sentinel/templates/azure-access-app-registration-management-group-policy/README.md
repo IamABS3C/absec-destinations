@@ -18,7 +18,7 @@ Only when governance mandates that every control arrive through Azure Policy.
 
 **Not for:** Event Hub collection, which needs no app registration; and most estates, where the event-driven automation path keeps the privileged identity in one place.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

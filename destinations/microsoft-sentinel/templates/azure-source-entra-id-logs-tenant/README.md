@@ -18,7 +18,7 @@ Always, and early: sign-in and audit logs carry the identity detections customer
 
 **Not for:** Microsoft Graph API or Microsoft 365 unified-audit collection, which are API-pull integrations behind an app registration and use no Event Hub.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

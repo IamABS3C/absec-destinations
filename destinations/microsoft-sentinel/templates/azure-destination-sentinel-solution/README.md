@@ -18,7 +18,7 @@ A customer receiving Abstract data in Microsoft Sentinel who wants the Azure sid
 
 **Not for:** When you only need the ingestion stack; use azure-destination-sentinel.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 **Step by step, with a screenshot of every screen:** [the setup guide for this template](https://iamabs3c.github.io/absec-destinations/sentinel-walkthrough/).
 
@@ -38,7 +38,7 @@ az group create -n RESOURCE_GROUP -l LOCATION   # skip if it exists
 
 ## Guided installer
 
-Install-AbstractSentinel.ps1 deploys this template step by step. It checks the Azure CLI, your roles and the resource providers; reads what the workspace already holds (tables with data, Data Collection Rules, analytics and automation rules); suggests values, each with its reason; and asks three questions (Quick), the main choices (Standard) or every parameter with its description (Advanced). It previews the change with what-if and asks before it deploys. It keeps the analytics rules and automation rules that are on in the workspace now, so a redeploy does not turn them off. When it has a token, it sends one test event, looks for it in AbstractEventLogs_CL and checks DCRLogErrors. It writes abstract-sentinel-settings.json and abstract-sentinel-summary.md, with every value Abstract needs, and abstract-sentinel-answers.json, to run it again with the same choices. It can create the Abstract app and put its client secret in Key Vault. It prints no secret and keeps none in those files. Exit codes: 0 done, 1 a step failed, 2 a missing or invalid answer, 3 a lane family rule name taken by another rule, 4 preflight, 5 stopped at the preview, 6 a check failed.
+Install-AbstractSentinel.ps1 deploys this template step by step. It checks the Azure CLI, your roles and the resource providers; reads what the workspace already holds (tables with data, Data Collection Rules, analytics and automation rules); suggests values, each with its reason; and asks three questions (Quick), the main choices (Standard) or every parameter with its description (Advanced). It previews the change with what-if and asks before it deploys. It keeps the analytics rules and automation rules that are on in the workspace now, so a redeploy does not turn them off. When it has a token, it sends one test event, looks for it in AbstractEventLogs_CL and checks DCRLogErrors. It writes abstract-sentinel-settings.json and abstract-sentinel-summary.md, with every value Abstract needs, and abstract-sentinel-answers.json, to run it again with the same choices. It can create the Abstract app and put its client secret in Key Vault. It prints no secret and keeps none in those files. Exit codes: 0 done, 1 a step failed, 2 a missing or invalid answer, 3 a family rule name taken by another rule, 4 preflight, 5 stopped at the preview, 6 a check failed.
 
 In Azure Cloud Shell (PowerShell), or in PowerShell 7.2 or later with the Azure CLI signed in:
 

@@ -18,7 +18,7 @@ Network flow visibility (who talked to whom, allowed or denied) for virtual netw
 
 **Not for:** Activity Log, resource logs and Entra ID, which stream through the Event Hub foundation. Existing network security group flow logs can also be read by the same integration; this template creates virtual network flow logs, which Microsoft recommends.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 
