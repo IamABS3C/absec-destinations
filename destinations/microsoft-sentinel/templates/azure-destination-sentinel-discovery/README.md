@@ -18,7 +18,7 @@ A customer who wants an inventory of a Sentinel workspace (the kit only reads; t
 
 **Not for:** When an operator can run the kit by hand from a workstation; the discovery scripts in the Sentinel Discovery Kit do the same reads.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

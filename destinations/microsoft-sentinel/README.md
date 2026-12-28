@@ -44,6 +44,11 @@ Each template folder has its own README with every parameter, permission and out
 
 ## Guides
 
+- **README.md**: [source](guides/azure-policy-onboarding/README.md)
+- **GUIDE.md**: [source](guides/azure/GUIDE.md)
+- **PERMISSIONS.md**: [source](guides/azure/PERMISSIONS.md)
+- **azure-app-registrations.md**: [source](guides/azure/azure-app-registrations.md)
+- **azure-log-streams.md**: [source](guides/azure/azure-log-streams.md)
 - **ASIM routes**: [source](guides/sentinel-asim.md)
 - **Destination assurance**: [source](guides/sentinel-destination-assurance.md)
 - **Sentinel Discovery**: [read it on the site](https://iamabs3c.github.io/absec-destinations/sentinel-discovery/) · [source](guides/sentinel-discovery)

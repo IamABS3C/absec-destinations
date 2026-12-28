@@ -18,7 +18,7 @@ Every Microsoft 365 API and Microsoft Graph API onboarding. Always two apps, one
 
 **Not for:** Event Hub collection (Activity Log, Entra ID diagnostic settings, Defender XDR streaming), which needs no app registration; use azure-foundation-event-hub. A per-subscription app for Event Hub access is azure-access-app-registration-logic-app.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

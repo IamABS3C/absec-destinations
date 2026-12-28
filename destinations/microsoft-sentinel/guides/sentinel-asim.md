@@ -109,14 +109,14 @@ of **0** for an Auxiliary table that holds data.
 
 ## Changing a mapping
 
-1. Edit the schema's file in `templates/azure/_modules/sentinel/asim`. Only KQL that Azure Monitor transformations
+1. Edit the schema's file in `destinations/microsoft-sentinel/templates/_modules/sentinel/asim`. Only KQL that Azure Monitor transformations
    accept will deploy: no `coalesce`, `has_any`, `in~` or `bag_pack`, for example.
 2. Run `python -m tools.templates generate`. It refuses unsupported KQL, any
    column Microsoft's table does not have (Azure would drop it silently), and a
    transformation over Azure's 15,360-character limit. It then regenerates the routes file, the portal forms and every ARM template that embeds them
    (it needs `az bicep`). Commit all of them: CI's `generate --check` fails if any lags.
 3. When Microsoft adds columns to an ASIM table, refresh its column list in
-   `templates/azure/_modules/sentinel/asim/tables` from a Sentinel workspace
+   `destinations/microsoft-sentinel/templates/_modules/sentinel/asim/tables` from a Sentinel workspace
    (`az monitor log-analytics workspace table show -n <table>`).
 
 ## Microsoft's own data: what this cannot do

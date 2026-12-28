@@ -8,6 +8,7 @@ Checks, each counted in the summary line:
   relative      every relative link in a Markdown file names a file or folder that exists;
   deploy        every Deploy to Azure link decodes to raw URLs, and each raw URL into THIS repository names a file in the tree;
   raw           every raw URL into this repository (in any text file) names a file in the tree, on the published branch;
+  old-repo      no text file, and with --site-dist no built page, names the retired mirror repository;
   site          with --site-dist, every internal href/src in the built site resolves to a built file;
   placeholders  with --site-dist, no unfilled {expr} or {{expr}} placeholder appears in built HTML attributes or text;
   online        with --online, every raw URL and Deploy to Azure target into this repository returns HTTP 200 anonymously,
@@ -35,7 +36,8 @@ PENDING_RELEASE_DIRS = ("destinations/microsoft-sentinel/templates/_cli/abstract
 ATTR_PLACEHOLDER = re.compile(r"\{[^}]+\}")
 TEXT_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}|\{[A-Za-z_][A-Za-z0-9_.-]*\}")
 DOUBLE_BRACE_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
-OLD_GUIDE_LINK = re.compile(r"abstract-cloud-templates/[^\s\"')>]*GUIDE\.md")
+# The retired mirror: no published file may name it (spelt in two parts so this file does not name it either).
+OLD_REPO = re.compile("abstract-cloud" + "-templates", re.I)
 SKIP_TEXT_TAGS = {"script", "style", "code", "pre", "textarea", "noscript"}
 
 
@@ -106,7 +108,7 @@ def main() -> int:
     root = a.root.resolve()
     raw_prefix = f"https://raw.githubusercontent.com/{a.repo}/{a.branch}/"
     problems: list[str] = []
-    count = {"json": 0, "relative": 0, "deploy": 0, "raw": 0, "site": 0, "placeholders": 0, "online": 0}
+    count = {"json": 0, "relative": 0, "deploy": 0, "raw": 0, "old-repo": 0, "site": 0, "placeholders": 0, "online": 0}
 
     for f in files(root, {".json"}):
         if "site/dist" in f.as_posix():
@@ -138,10 +140,11 @@ def main() -> int:
         if "site/dist" in rel_f and not a.site_dist:
             continue
         text = f.read_text(encoding="utf-8", errors="replace")
-        if (rel_f == "README.md" or rel_f.startswith("site/src/")) and OLD_GUIDE_LINK.search(text):
-            problems.append(f"{rel_f}: links back to old abstract-cloud-templates GUIDE.md")
+        count["old-repo"] += 1
+        if OLD_REPO.search(text) or OLD_REPO.search(unquote(text)):
+            problems.append(f"{rel_f}: names the retired mirror {OLD_REPO.pattern}")
         for url in URL.findall(text):
-            url = html.unescape(url).rstrip(".,;:")
+            url = re.split(r"[\"'<>]", html.unescape(url))[0].rstrip(".,;:")  # &quot; ends a URL in HTML too
             if url.startswith("https://portal.azure.com/#create/"):
                 count["deploy"] += 1
                 targets = [unquote(m) for m in re.findall(r"https%3A%2F%2F[^/]+", url)]
@@ -175,8 +178,8 @@ def main() -> int:
         for f in files(dist, {".html"}):
             rel_dist = f.relative_to(dist).as_posix()
             text = f.read_text(encoding="utf-8", errors="replace")
-            if not rel_dist.startswith(("sentinel-walkthrough/", "sentinel-discovery/")) and OLD_GUIDE_LINK.search(text):
-                problems.append(f"site {rel_dist}: links back to old abstract-cloud-templates GUIDE.md")
+            if OLD_REPO.search(text) or OLD_REPO.search(unquote(text)):
+                problems.append(f"site {rel_dist}: names the retired mirror {OLD_REPO.pattern}")
             strict = not rel_dist.startswith(("sentinel-walkthrough/", "sentinel-discovery/"))
             scanner = _HtmlPlaceholderScanner(strict=strict)
             scanner.feed(text)

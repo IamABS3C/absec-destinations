@@ -18,7 +18,7 @@ Your Azure estate spans more than one Microsoft Entra tenant and one central tea
 
 **Not for:** A single tenant: assign the management-group policy directly. Also not a way to give Abstract access; Abstract reads each Event Hub with its own rule or app registration.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 

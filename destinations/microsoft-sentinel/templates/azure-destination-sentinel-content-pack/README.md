@@ -21,7 +21,7 @@ Building the solution's content (tools/sentinel-solution/build_content.py). Neve
 
 **Not for:** Any customer workspace. Deploy Abstract Security for Microsoft Sentinel (azure-destination-sentinel-solution) instead.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Prerequisites
 

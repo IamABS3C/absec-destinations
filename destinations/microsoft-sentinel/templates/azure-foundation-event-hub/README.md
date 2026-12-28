@@ -18,7 +18,7 @@ Any time Azure telemetry needs to reach Abstract: Activity Log, Entra ID sign-in
 
 **Not for:** Microsoft Graph API and Microsoft 365 unified-audit collection, which are API-pull integrations behind an Entra app registration and need no hub.
 
-Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/abstract-cloud-templates/blob/main/docs/azure/GUIDE.md).
+Not sure this is the right one, or what to deploy before it? Answer a few questions in [the setup guide](https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/GUIDE.md).
 
 ## Deploy
 
