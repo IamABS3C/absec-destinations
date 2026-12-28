@@ -170,7 +170,7 @@ $script:Recommendations = @'
 '@ | ConvertFrom-Json
 
 $script:NetworkTables = @('CommonSecurityLog', 'ASimNetworkSessionLogs', 'AWSVPCFlow', 'AzureNetworkAnalytics_CL')
-$script:FamilyOrder = @('csl', 'syslog', 'windows', 'cloud', 'endpoint', 'saas', 'apps')
+$script:FamilyOrder = @('csl', 'syslog', 'windows', 'cloud', 'endpoint', 'saas')
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Output and prompts

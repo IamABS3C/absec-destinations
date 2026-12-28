@@ -126,7 +126,6 @@ var laneFamilyOrder = [
   'cloud'
   'endpoint'
   'saas'
-  'apps'
 ]
 var unknownFamilies = filter(laneFamilies, f => !contains(laneFamilyOrder, f))
 // Options that refuse to run together (exclusiveWith names a lane, or another option): csl-acs and the csl-vendors

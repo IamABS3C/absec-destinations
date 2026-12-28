@@ -35,119 +35,7 @@
   },
   "variables": {
     "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n",
-    "ruleFindingLag": "// Abstract Security - Finding lag above threshold.\n// Per source (the finding's dataset), the 95th percentile of how late Abstract findings reached the workspace in the last\n// hour: ingestion time minus the finding's own time. Reported when it is above maxLagMinutes over at least minFindings\n// findings. A slow pipeline is seen here before findings fall outside the Finding rule's maxFindingLagHours and are\n// never raised. The asim-alert route stores no finding more than two days old, so two days is the whole history this\n// reads.\nlet maxLagMinutes = 60;\nlet minFindings = 5;\nlet _now = now();\nAbstractFindings(_now - 2d, _now)\n| where Ingested > _now - 1h\n| summarize arg_max(Ingested, TimeGenerated, Dataset, SentinelScope_CF) by AbstractInsightId\n| extend LagMinutes = (Ingested - TimeGenerated) / 1m\n| summarize Findings = count(), P95LagMinutes = round(percentile(LagMinutes, 95), 1), LongestLagMinutes = round(max(LagMinutes), 1),\n    SentinelScope_CF = take_any(SentinelScope_CF) by Dataset\n| where Findings >= minFindings and P95LagMinutes > maxLagMinutes\n| project Dataset, Findings, P95LagMinutes, LongestLagMinutes, ThresholdMinutes = maxLagMinutes, SentinelScope_CF\n",
-    "optionRoutes": {
-      "palo-syslog": [
-        "csl-vendors"
-      ],
-      "fortigate": [
-        "csl-vendors"
-      ],
-      "fortigate-all": [
-        "csl-vendors"
-      ],
-      "ftd": [
-        "csl-vendors"
-      ],
-      "sonicwall": [
-        "csl-vendors"
-      ],
-      "asa": [
-        "csl-vendors"
-      ],
-      "crowdstrike-fdr": [
-        "crowdstrike-fdr-audit",
-        "crowdstrike-fdr-file",
-        "crowdstrike-fdr-network",
-        "crowdstrike-fdr-process",
-        "crowdstrike-fdr-auth",
-        "crowdstrike-fdr-dns",
-        "crowdstrike-fdr-registry",
-        "crowdstrike-fdr-user",
-        "crowdstrike-fdr-other"
-      ],
-      "akamai-siem": [
-        "csl-acs-vendors"
-      ],
-      "aruba-clearpass": [
-        "csl-acs-vendors"
-      ],
-      "netscaler": [
-        "csl-acs-vendors"
-      ],
-      "cyberark-privilege-cloud": [
-        "csl-acs-vendors"
-      ],
-      "delinea-secret-server": [
-        "csl-acs-vendors"
-      ],
-      "dragos": [
-        "csl-acs-vendors"
-      ],
-      "illumio": [
-        "csl-acs-vendors"
-      ],
-      "meraki": [
-        "csl-acs-vendors"
-      ],
-      "cisco-umbrella": [
-        "cisco-umbrella-web",
-        "cisco-umbrella-dns",
-        "cisco-umbrella-firewall"
-      ],
-      "proofpoint-tap": [
-        "proofpoint-tap-clicks-blocked",
-        "proofpoint-tap-clicks-permitted",
-        "proofpoint-tap-messages-blocked",
-        "proofpoint-tap-messages-delivered"
-      ],
-      "proofpoint-pod": [
-        "proofpoint-pod-message",
-        "proofpoint-pod-maillog"
-      ],
-      "tailscale": [
-        "tailscale-audit"
-      ],
-      "meraki-asim": [
-        "meraki-security",
-        "meraki-configuration"
-      ],
-      "jira": [
-        "jira-audit"
-      ],
-      "confluence": [
-        "confluence-audit"
-      ],
-      "slack": [
-        "slack-audit"
-      ],
-      "auth0": [
-        "auth0-logs"
-      ],
-      "openai": [
-        "openai-audit"
-      ],
-      "keeper-security": [
-        "keeper-security-events"
-      ],
-      "zerofox": [
-        "zerofox-alerts"
-      ],
-      "netskope": [
-        "netskope-alerts",
-        "netskope-application"
-      ],
-      "snowflake": [
-        "snowflake-query",
-        "snowflake-login"
-      ],
-      "sentinelone": [
-        "sentinelone-threats",
-        "sentinelone-activities",
-        "sentinelone-alerts"
-      ]
-    },
-    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
+    "ruleFindingLag": "// Abstract Security - Finding lag above threshold.\n// Per source (the finding's dataset), the 95th percentile of how late Abstract findings reached the workspace in the last\n// hour: ingestion time minus the finding's own time. Reported when it is above maxLagMinutes over at least minFindings\n// findings. A slow pipeline is seen here before findings fall outside the Finding rule's maxFindingLagHours and are\n// never raised. The asim-alert route stores no finding more than two days old, so two days is the whole history this\n// reads.\nlet maxLagMinutes = 60;\nlet minFindings = 5;\nlet _now = now();\nAbstractFindings(_now - 2d, _now)\n| where Ingested > _now - 1h\n| summarize arg_max(Ingested, TimeGenerated, Dataset, SentinelScope_CF) by AbstractInsightId\n| extend LagMinutes = (Ingested - TimeGenerated) / 1m\n| summarize Findings = count(), P95LagMinutes = round(percentile(LagMinutes, 95), 1), LongestLagMinutes = round(max(LagMinutes), 1),\n    SentinelScope_CF = take_any(SentinelScope_CF) by Dataset\n| where Findings >= minFindings and P95LagMinutes > maxLagMinutes\n| project Dataset, Findings, P95LagMinutes, LongestLagMinutes, ThresholdMinutes = maxLagMinutes, SentinelScope_CF\n"
   },
   "resources": [
     {
@@ -161,7 +49,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Medium",
         "description": "Identifies sources (the finding's dataset) whose Abstract findings reached the workspace late in the last hour: the 95th percentile of ingestion time minus the finding's time is above maxLagMinutes (60 by default), over at least minFindings findings. It reads ASimAlertEventLogs directly. A finding that arrives after the Finding rule's window is stored but raises no alert, so this rule points to the sources it can miss. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingLag')), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
+        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingLag')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "P2D",
         "triggerOperator": "GreaterThan",
