@@ -34,7 +34,119 @@
     }
   },
   "variables": {
-    "ruleVerdictNotRun": "// Abstract Security - ASTRO verdict missing.\n// Incidents the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict\n// automation rule runs on (catalog_build.py fills in their ids, the same list the automation rule names), whose alerts\n// carry an Abstract insight id the playbook accepts (the AbstractInsightId custom detail, 10 characters, the playbook's own\n// check), and that have no \"Abstract verdict\" label graceMinutes after they were created. Incidents with no insight id, or\n// with a finding id the verdict service does not take, are left out: the playbook only comments on those and never labels\n// them, so they would always look missed. Each incident is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string: it is parsed, then its \"Custom Details\" JSON string.\nlet graceMinutes = 60;\nlet threatRules = dynamic([\"39247486-937c-5d06-bb48-49211a154781\", \"c0543ccb-b53d-5e56-917f-9210def2c413\", \"7918c399-841e-5466-ade1-8dc5ac08a6c5\"]);\nlet insightIdLength = 10;\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet withInsight = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where strlen(Id) == insightIdLength\n    | summarize AbstractInsightId = take_any(Id) by SystemAlertId;\nSecurityIncident\n| where TimeGenerated > _now - 2d\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| where CreatedTime between ((_cutoff - 1h) .. _cutoff)\n| mv-expand RuleId = RelatedAnalyticRuleIds to typeof(string)\n| where tostring(split(RuleId, \"/\")[-1]) in~ (threatRules)\n| summarize arg_max(TimeGenerated, Title, Labels, CreatedTime, Status, AlertIds) by IncidentNumber\n| where tostring(Labels) !contains \"Abstract verdict\"\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=inner withInsight on $left.AlertId == $right.SystemAlertId\n| summarize AbstractInsightId = take_any(AbstractInsightId) by IncidentNumber, Title, Status, CreatedTime\n| extend WaitedMinutes = round((_now - CreatedTime) / 1m), SentinelScope_CF = \"\"\n| project CreatedTime, IncidentNumber, Title, Status, WaitedMinutes, AbstractInsightId, SentinelScope_CF\n"
+    "ruleVerdictNotRun": "// Abstract Security - ASTRO verdict missing.\n// Incidents the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict\n// automation rule runs on (catalog_build.py fills in their ids, the same list the automation rule names), whose alerts\n// carry an Abstract insight id the playbook accepts (the AbstractInsightId custom detail, 10 characters, the playbook's own\n// check), and that have no \"Abstract verdict\" label graceMinutes after they were created. Incidents with no insight id, or\n// with a finding id the verdict service does not take, are left out: the playbook only comments on those and never labels\n// them, so they would always look missed. Each incident is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string: it is parsed, then its \"Custom Details\" JSON string.\nlet graceMinutes = 60;\nlet threatRules = dynamic([\"39247486-937c-5d06-bb48-49211a154781\", \"c0543ccb-b53d-5e56-917f-9210def2c413\", \"7918c399-841e-5466-ade1-8dc5ac08a6c5\"]);\nlet insightIdLength = 10;\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet withInsight = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where strlen(Id) == insightIdLength\n    | summarize AbstractInsightId = take_any(Id) by SystemAlertId;\nSecurityIncident\n| where TimeGenerated > _now - 2d\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| where CreatedTime between ((_cutoff - 1h) .. _cutoff)\n| mv-expand RuleId = RelatedAnalyticRuleIds to typeof(string)\n| where tostring(split(RuleId, \"/\")[-1]) in~ (threatRules)\n| summarize arg_max(TimeGenerated, Title, Labels, CreatedTime, Status, AlertIds) by IncidentNumber\n| where tostring(Labels) !contains \"Abstract verdict\"\n| mv-expand AlertId = AlertIds to typeof(string)\n| join kind=inner withInsight on $left.AlertId == $right.SystemAlertId\n| summarize AbstractInsightId = take_any(AbstractInsightId) by IncidentNumber, Title, Status, CreatedTime\n| extend WaitedMinutes = round((_now - CreatedTime) / 1m), SentinelScope_CF = \"\"\n| project CreatedTime, IncidentNumber, Title, Status, WaitedMinutes, AbstractInsightId, SentinelScope_CF\n",
+    "optionRoutes": {
+      "palo-syslog": [
+        "csl-vendors"
+      ],
+      "fortigate": [
+        "csl-vendors"
+      ],
+      "fortigate-all": [
+        "csl-vendors"
+      ],
+      "ftd": [
+        "csl-vendors"
+      ],
+      "sonicwall": [
+        "csl-vendors"
+      ],
+      "asa": [
+        "csl-vendors"
+      ],
+      "crowdstrike-fdr": [
+        "crowdstrike-fdr-audit",
+        "crowdstrike-fdr-file",
+        "crowdstrike-fdr-network",
+        "crowdstrike-fdr-process",
+        "crowdstrike-fdr-auth",
+        "crowdstrike-fdr-dns",
+        "crowdstrike-fdr-registry",
+        "crowdstrike-fdr-user",
+        "crowdstrike-fdr-other"
+      ],
+      "akamai-siem": [
+        "csl-acs-vendors"
+      ],
+      "aruba-clearpass": [
+        "csl-acs-vendors"
+      ],
+      "netscaler": [
+        "csl-acs-vendors"
+      ],
+      "cyberark-privilege-cloud": [
+        "csl-acs-vendors"
+      ],
+      "delinea-secret-server": [
+        "csl-acs-vendors"
+      ],
+      "dragos": [
+        "csl-acs-vendors"
+      ],
+      "illumio": [
+        "csl-acs-vendors"
+      ],
+      "meraki": [
+        "csl-acs-vendors"
+      ],
+      "cisco-umbrella": [
+        "cisco-umbrella-web",
+        "cisco-umbrella-dns",
+        "cisco-umbrella-firewall"
+      ],
+      "proofpoint-tap": [
+        "proofpoint-tap-clicks-blocked",
+        "proofpoint-tap-clicks-permitted",
+        "proofpoint-tap-messages-blocked",
+        "proofpoint-tap-messages-delivered"
+      ],
+      "proofpoint-pod": [
+        "proofpoint-pod-message",
+        "proofpoint-pod-maillog"
+      ],
+      "tailscale": [
+        "tailscale-audit"
+      ],
+      "meraki-asim": [
+        "meraki-security",
+        "meraki-configuration"
+      ],
+      "jira": [
+        "jira-audit"
+      ],
+      "confluence": [
+        "confluence-audit"
+      ],
+      "slack": [
+        "slack-audit"
+      ],
+      "auth0": [
+        "auth0-logs"
+      ],
+      "openai": [
+        "openai-audit"
+      ],
+      "keeper-security": [
+        "keeper-security-events"
+      ],
+      "zerofox": [
+        "zerofox-alerts"
+      ],
+      "netskope": [
+        "netskope-alerts",
+        "netskope-application"
+      ],
+      "snowflake": [
+        "snowflake-query",
+        "snowflake-login"
+      ],
+      "sentinelone": [
+        "sentinelone-threats",
+        "sentinelone-activities",
+        "sentinelone-alerts"
+      ]
+    },
+    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
   },
   "resources": [
     {
@@ -48,7 +160,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
         "description": "Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Incidents with no insight id, or with a finding id, are left out, because the playbook comments on them and adds no label. It reads SecurityIncident and SecurityAlert. Each incident is reported once, in the hour after its grace period ends. Turn it on with the Verdict playbook and its automation rule; without them, or without an Abstract API key, every such incident is reported. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(variables('ruleVerdictNotRun'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "query": "[replace(variables('ruleVerdictNotRun'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "P2D",
         "triggerOperator": "GreaterThan",

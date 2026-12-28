@@ -1,0 +1,898 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for SentinelOne threats, activities and alerts"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-sentinelone, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-sentinelone"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "endpoint",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "SentinelOneThreats_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "FilePath",
+            "type": "string"
+          },
+          {
+            "name": "CloudVerdict",
+            "type": "string"
+          },
+          {
+            "name": "MitigationMode",
+            "type": "string"
+          },
+          {
+            "name": "AgentOsType",
+            "type": "string"
+          },
+          {
+            "name": "AgentInfected",
+            "type": "boolean"
+          },
+          {
+            "name": "InitiatingUserId",
+            "type": "string"
+          },
+          {
+            "name": "Engines",
+            "type": "string"
+          },
+          {
+            "name": "Id",
+            "type": "string"
+          },
+          {
+            "name": "FileExtensionType",
+            "type": "string"
+          },
+          {
+            "name": "MitigationStatus",
+            "type": "string"
+          },
+          {
+            "name": "AgentDomain",
+            "type": "string"
+          },
+          {
+            "name": "CreatedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "IsCertValid",
+            "type": "boolean"
+          },
+          {
+            "name": "FileDisplayName",
+            "type": "string"
+          },
+          {
+            "name": "AgentIp",
+            "type": "string"
+          },
+          {
+            "name": "AccountName",
+            "type": "string"
+          },
+          {
+            "name": "AgentMachineType",
+            "type": "string"
+          },
+          {
+            "name": "FileVerificationType",
+            "type": "string"
+          },
+          {
+            "name": "Indicators",
+            "type": "string"
+          },
+          {
+            "name": "InitiatedByDescription",
+            "type": "string"
+          },
+          {
+            "name": "AutomaticallyResolved",
+            "type": "boolean"
+          },
+          {
+            "name": "AgentId",
+            "type": "string"
+          },
+          {
+            "name": "ProcessArguments",
+            "type": "string"
+          },
+          {
+            "name": "MitigationReport",
+            "type": "string"
+          },
+          {
+            "name": "ThreatName",
+            "type": "string"
+          },
+          {
+            "name": "ClassificationSource",
+            "type": "string"
+          },
+          {
+            "name": "UpdatedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "InitiatedBy",
+            "type": "string"
+          },
+          {
+            "name": "AgentNetworkStatus",
+            "type": "string"
+          },
+          {
+            "name": "AgentComputerName",
+            "type": "string"
+          },
+          {
+            "name": "Classification",
+            "type": "string"
+          },
+          {
+            "name": "CertId",
+            "type": "string"
+          },
+          {
+            "name": "AgentIsActive",
+            "type": "boolean"
+          },
+          {
+            "name": "SiteId",
+            "type": "string"
+          },
+          {
+            "name": "AgentVersion",
+            "type": "string"
+          },
+          {
+            "name": "FileContentHash",
+            "type": "string"
+          },
+          {
+            "name": "WhiteningOptions",
+            "type": "string"
+          },
+          {
+            "name": "Username",
+            "type": "string"
+          },
+          {
+            "name": "FileSha256",
+            "type": "string"
+          },
+          {
+            "name": "AgentIsDecommissioned",
+            "type": "boolean"
+          },
+          {
+            "name": "CollectionId",
+            "type": "string"
+          },
+          {
+            "name": "SiteName",
+            "type": "string"
+          },
+          {
+            "name": "AccountId",
+            "type": "string"
+          },
+          {
+            "name": "ThreatInfo",
+            "type": "dynamic"
+          },
+          {
+            "name": "AgentDetectionInfo",
+            "type": "dynamic"
+          },
+          {
+            "name": "AgentRealtimeInfo",
+            "type": "dynamic"
+          }
+        ]
+      },
+      {
+        "name": "SentinelOneActivities_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "AgentUpdatedVersion",
+            "type": "string"
+          },
+          {
+            "name": "UserId",
+            "type": "string"
+          },
+          {
+            "name": "ThreatId",
+            "type": "string"
+          },
+          {
+            "name": "PrimaryDescription",
+            "type": "string"
+          },
+          {
+            "name": "SecondaryDescription",
+            "type": "string"
+          },
+          {
+            "name": "Id",
+            "type": "string"
+          },
+          {
+            "name": "GroupId",
+            "type": "string"
+          },
+          {
+            "name": "CreatedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "AccountName",
+            "type": "string"
+          },
+          {
+            "name": "Data",
+            "type": "string"
+          },
+          {
+            "name": "AgentId",
+            "type": "string"
+          },
+          {
+            "name": "Hash",
+            "type": "string"
+          },
+          {
+            "name": "UpdatedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "Description",
+            "type": "string"
+          },
+          {
+            "name": "ActivityUuid",
+            "type": "string"
+          },
+          {
+            "name": "SiteId",
+            "type": "string"
+          },
+          {
+            "name": "ActivityType",
+            "type": "real"
+          },
+          {
+            "name": "SiteName",
+            "type": "string"
+          },
+          {
+            "name": "AccountId",
+            "type": "string"
+          },
+          {
+            "name": "OsFamily",
+            "type": "string"
+          },
+          {
+            "name": "GroupName",
+            "type": "string"
+          },
+          {
+            "name": "Comments",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "SentinelOneAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "SourceProcessInfo",
+            "type": "string"
+          },
+          {
+            "name": "AlertInfo",
+            "type": "string"
+          },
+          {
+            "name": "AgentDetectionInfo",
+            "type": "string"
+          },
+          {
+            "name": "RuleInfo",
+            "type": "string"
+          },
+          {
+            "name": "ContainerInfo",
+            "type": "string"
+          },
+          {
+            "name": "SourceParentProcessInfo",
+            "type": "string"
+          },
+          {
+            "name": "TargetProcessInfo",
+            "type": "string"
+          },
+          {
+            "name": "KubernetesInfo",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'\n| extend r = parse_json(tostring(event.original))\n| project ['threatInfo'] = tostring(r['threatInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['agentRealtimeInfo'] = tostring(r['agentRealtimeInfo']), ['indicators'] = tostring(r['indicators']), ['whiteningOptions'] = tostring(r['whiteningOptions']), ['id'] = tostring(r['id']);\nabstractSource | extend ThreatInfo = parse_json(todynamic(threatInfo)), AgentDetectionInfo=parse_json(todynamic(agentDetectionInfo)), AgentRealtimeInfo=parse_json(todynamic(agentRealtimeInfo)) | project TimeGenerated = todatetime(ThreatInfo.createdAt), FilePath = tostring(ThreatInfo.filePath), CloudVerdict = tostring(ThreatInfo.cloudVerdict), MitigationMode = tostring(AgentDetectionInfo.mitigationMode), AgentOsType = tostring(AgentRealtimeInfo.agentOsType), AgentInfected = tobool(AgentRealtimeInfo.agentInfected), InitiatingUserId = tostring(ThreatInfo.initiatingUserId), Engines = tostring(ThreatInfo.engines), Id = id, FileExtensionType = tostring(ThreatInfo.fileExtensionType), MitigationStatus = tostring(ThreatInfo.mitigationStatus), AgentDomain = tostring(AgentDetectionInfo.agentDomain), CreatedAt = todatetime(ThreatInfo.createdAt), IsCertValid = tobool(ThreatInfo.isValidCertificate), FileDisplayName = tostring(ThreatInfo.filePath), AgentIp = tostring(AgentDetectionInfo.agentIpV4), AccountName = tostring(AgentRealtimeInfo.accountName), AgentMachineType = tostring(AgentRealtimeInfo.agentMachineType), FileVerificationType = tostring(ThreatInfo.fileVerificationType), Indicators = indicators, InitiatedByDescription = tostring(ThreatInfo.initiatedByDescription), AutomaticallyResolved = tobool(ThreatInfo.automaticallyResolved), AgentId = tostring(AgentRealtimeInfo.agentId), ProcessArguments = tostring(ThreatInfo.maliciousProcessArguments), MitigationReport = tostring(AgentDetectionInfo.mitigationReport), ThreatName = tostring(ThreatInfo.threatName), ClassificationSource = tostring(ThreatInfo.classificationSource), UpdatedAt = todatetime(ThreatInfo.updatedAt), InitiatedBy = tostring(ThreatInfo.initiatedBy), AgentNetworkStatus = tostring(AgentRealtimeInfo.agentNetworkStatus), AgentComputerName = tostring(AgentRealtimeInfo.agentComputerName), Classification = tostring(ThreatInfo.classification), CertId = tostring(ThreatInfo.certificateId), AgentIsActive = tobool(AgentRealtimeInfo.agentIsActive), SiteId = tostring(AgentDetectionInfo.siteId), AgentVersion = tostring(AgentDetectionInfo.agentVersion), FileContentHash = tostring(ThreatInfo.md5), WhiteningOptions = whiteningOptions,FileSha256 = tostring(ThreatInfo.sha256), Username = tostring(ThreatInfo.initiatingUsername), AgentIsDecommissioned = tobool(AgentDetectionInfo.agentIsDecommissioned), CollectionId = tostring(ThreatInfo.collectionId), SiteName = tostring(AgentDetectionInfo.siteName), AccountId = tostring(AgentDetectionInfo.accountId), ThreatInfo, AgentDetectionInfo, AgentRealtimeInfo",
+          "outputStream": "Custom-SentinelOneThreats_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['agentUpdatedVersion'] = tostring(r['agentUpdatedVersion']), ['userId'] = tostring(r['userId']), ['threatId'] = tostring(r['threatId']), ['primaryDescription'] = tostring(r['primaryDescription']), ['secondaryDescription'] = tostring(r['secondaryDescription']), ['id'] = tostring(r['id']), ['groupId'] = tostring(r['groupId']), ['createdAt'] = todatetime(r['createdAt']), ['accountName'] = tostring(r['accountName']), ['data'] = tostring(r['data']), ['agentId'] = tostring(r['agentId']), ['hash'] = tostring(r['hash']), ['updatedAt'] = todatetime(r['updatedAt']), ['description'] = tostring(r['description']), ['activityUuid'] = tostring(r['activityUuid']), ['siteId'] = tostring(r['siteId']), ['activityType'] = toreal(r['activityType']), ['siteName'] = tostring(r['siteName']), ['accountId'] = tostring(r['accountId']), ['osFamily'] = tostring(r['osFamily']), ['groupName'] = tostring(r['groupName']), ['comments'] = tostring(r['comments']);\nabstractSource | extend TimeGenerated = todatetime(createdAt) , AgentUpdatedVersion = ['agentUpdatedVersion'] , UserId = ['userId'] , ThreatId = ['threatId'] , PrimaryDescription = ['primaryDescription'] , SecondaryDescription = ['secondaryDescription'] , Id = ['id'] , GroupId = ['groupId'] , CreatedAt = ['createdAt'] , AccountName = ['accountName'] , Data = ['data'] , AgentId = ['agentId'] , Hash = ['hash'] , UpdatedAt = ['updatedAt'] , Description = ['description'] , ActivityUuid = ['activityUuid'] , SiteId = ['siteId'] , ActivityType = ['activityType'] , SiteName = ['siteName'] , AccountId = ['accountId'] , OsFamily = ['osFamily'] , GroupName = ['groupName'] , Comments = ['comments'] | project TimeGenerated , AgentUpdatedVersion , UserId , ThreatId , PrimaryDescription , SecondaryDescription , Id , GroupId , CreatedAt , AccountName , Data , AgentId , Hash , UpdatedAt , Description , ActivityUuid , SiteId , ActivityType , SiteName , AccountId , OsFamily , GroupName , Comments",
+          "outputStream": "Custom-SentinelOneActivities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"alertInfo\"' and tostring(event.original) contains '\"ruleInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['sourceProcessInfo'] = tostring(r['sourceProcessInfo']), ['alertInfo'] = tostring(r['alertInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['ruleInfo'] = tostring(r['ruleInfo']), ['containerInfo'] = tostring(r['containerInfo']), ['sourceParentProcessInfo'] = tostring(r['sourceParentProcessInfo']), ['targetProcessInfo'] = tostring(r['targetProcessInfo']), ['kubernetesInfo'] = tostring(r['kubernetesInfo']);\nabstractSource | project TimeGenerated = todatetime(parse_json(todynamic(alertInfo)).createdAt), SourceProcessInfo = sourceProcessInfo, AlertInfo = alertInfo, AgentDetectionInfo = agentDetectionInfo, RuleInfo = ruleInfo, ContainerInfo = containerInfo, SourceParentProcessInfo = sourceParentProcessInfo, TargetProcessInfo = targetProcessInfo, KubernetesInfo = kubernetesInfo",
+          "outputStream": "Custom-SentinelOneAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"alertInfo\"' and tostring(event.original) contains '\"ruleInfo\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'\n| extend r = parse_json(tostring(event.original))\n| project ['threatInfo'] = tostring(r['threatInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['agentRealtimeInfo'] = tostring(r['agentRealtimeInfo']), ['indicators'] = tostring(r['indicators']), ['whiteningOptions'] = tostring(r['whiteningOptions']), ['id'] = tostring(r['id']);\nabstractSource | extend ThreatInfo = parse_json(todynamic(threatInfo)), AgentDetectionInfo=parse_json(todynamic(agentDetectionInfo)), AgentRealtimeInfo=parse_json(todynamic(agentRealtimeInfo)) | project TimeGenerated = todatetime(ThreatInfo.createdAt), FilePath = tostring(ThreatInfo.filePath), CloudVerdict = tostring(ThreatInfo.cloudVerdict), MitigationMode = tostring(AgentDetectionInfo.mitigationMode), AgentOsType = tostring(AgentRealtimeInfo.agentOsType), AgentInfected = tobool(AgentRealtimeInfo.agentInfected), InitiatingUserId = tostring(ThreatInfo.initiatingUserId), Engines = tostring(ThreatInfo.engines), Id = id, FileExtensionType = tostring(ThreatInfo.fileExtensionType), MitigationStatus = tostring(ThreatInfo.mitigationStatus), AgentDomain = tostring(AgentDetectionInfo.agentDomain), CreatedAt = todatetime(ThreatInfo.createdAt), IsCertValid = tobool(ThreatInfo.isValidCertificate), FileDisplayName = tostring(ThreatInfo.filePath), AgentIp = tostring(AgentDetectionInfo.agentIpV4), AccountName = tostring(AgentRealtimeInfo.accountName), AgentMachineType = tostring(AgentRealtimeInfo.agentMachineType), FileVerificationType = tostring(ThreatInfo.fileVerificationType), Indicators = indicators, InitiatedByDescription = tostring(ThreatInfo.initiatedByDescription), AutomaticallyResolved = tobool(ThreatInfo.automaticallyResolved), AgentId = tostring(AgentRealtimeInfo.agentId), ProcessArguments = tostring(ThreatInfo.maliciousProcessArguments), MitigationReport = tostring(AgentDetectionInfo.mitigationReport), ThreatName = tostring(ThreatInfo.threatName), ClassificationSource = tostring(ThreatInfo.classificationSource), UpdatedAt = todatetime(ThreatInfo.updatedAt), InitiatedBy = tostring(ThreatInfo.initiatedBy), AgentNetworkStatus = tostring(AgentRealtimeInfo.agentNetworkStatus), AgentComputerName = tostring(AgentRealtimeInfo.agentComputerName), Classification = tostring(ThreatInfo.classification), CertId = tostring(ThreatInfo.certificateId), AgentIsActive = tobool(AgentRealtimeInfo.agentIsActive), SiteId = tostring(AgentDetectionInfo.siteId), AgentVersion = tostring(AgentDetectionInfo.agentVersion), FileContentHash = tostring(ThreatInfo.md5), WhiteningOptions = whiteningOptions,FileSha256 = tostring(ThreatInfo.sha256), Username = tostring(ThreatInfo.initiatingUsername), AgentIsDecommissioned = tobool(AgentDetectionInfo.agentIsDecommissioned), CollectionId = tostring(ThreatInfo.collectionId), SiteName = tostring(AgentDetectionInfo.siteName), AccountId = tostring(AgentDetectionInfo.accountId), ThreatInfo, AgentDetectionInfo, AgentRealtimeInfo",
+          "outputStream": "Custom-SentinelOneThreats_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['agentUpdatedVersion'] = tostring(r['agentUpdatedVersion']), ['userId'] = tostring(r['userId']), ['threatId'] = tostring(r['threatId']), ['primaryDescription'] = tostring(r['primaryDescription']), ['secondaryDescription'] = tostring(r['secondaryDescription']), ['id'] = tostring(r['id']), ['groupId'] = tostring(r['groupId']), ['createdAt'] = todatetime(r['createdAt']), ['accountName'] = tostring(r['accountName']), ['data'] = tostring(r['data']), ['agentId'] = tostring(r['agentId']), ['hash'] = tostring(r['hash']), ['updatedAt'] = todatetime(r['updatedAt']), ['description'] = tostring(r['description']), ['activityUuid'] = tostring(r['activityUuid']), ['siteId'] = tostring(r['siteId']), ['activityType'] = toreal(r['activityType']), ['siteName'] = tostring(r['siteName']), ['accountId'] = tostring(r['accountId']), ['osFamily'] = tostring(r['osFamily']), ['groupName'] = tostring(r['groupName']), ['comments'] = tostring(r['comments']);\nabstractSource | extend TimeGenerated = todatetime(createdAt) , AgentUpdatedVersion = ['agentUpdatedVersion'] , UserId = ['userId'] , ThreatId = ['threatId'] , PrimaryDescription = ['primaryDescription'] , SecondaryDescription = ['secondaryDescription'] , Id = ['id'] , GroupId = ['groupId'] , CreatedAt = ['createdAt'] , AccountName = ['accountName'] , Data = ['data'] , AgentId = ['agentId'] , Hash = ['hash'] , UpdatedAt = ['updatedAt'] , Description = ['description'] , ActivityUuid = ['activityUuid'] , SiteId = ['siteId'] , ActivityType = ['activityType'] , SiteName = ['siteName'] , AccountId = ['accountId'] , OsFamily = ['osFamily'] , GroupName = ['groupName'] , Comments = ['comments'] | project TimeGenerated , AgentUpdatedVersion , UserId , ThreatId , PrimaryDescription , SecondaryDescription , Id , GroupId , CreatedAt , AccountName , Data , AgentId , Hash , UpdatedAt , Description , ActivityUuid , SiteId , ActivityType , SiteName , AccountId , OsFamily , GroupName , Comments",
+          "outputStream": "Custom-SentinelOneActivities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"alertInfo\"' and tostring(event.original) contains '\"ruleInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['sourceProcessInfo'] = tostring(r['sourceProcessInfo']), ['alertInfo'] = tostring(r['alertInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['ruleInfo'] = tostring(r['ruleInfo']), ['containerInfo'] = tostring(r['containerInfo']), ['sourceParentProcessInfo'] = tostring(r['sourceParentProcessInfo']), ['targetProcessInfo'] = tostring(r['targetProcessInfo']), ['kubernetesInfo'] = tostring(r['kubernetesInfo']);\nabstractSource | project TimeGenerated = todatetime(parse_json(todynamic(alertInfo)).createdAt), SourceProcessInfo = sourceProcessInfo, AlertInfo = alertInfo, AgentDetectionInfo = agentDetectionInfo, RuleInfo = ruleInfo, ContainerInfo = containerInfo, SourceParentProcessInfo = sourceParentProcessInfo, TargetProcessInfo = targetProcessInfo, KubernetesInfo = kubernetesInfo",
+          "outputStream": "Custom-SentinelOneAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'\n| extend r = parse_json(tostring(event.original))\n| project ['threatInfo'] = tostring(r['threatInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['agentRealtimeInfo'] = tostring(r['agentRealtimeInfo']), ['indicators'] = tostring(r['indicators']), ['whiteningOptions'] = tostring(r['whiteningOptions']), ['id'] = tostring(r['id']);\nabstractSource | extend ThreatInfo = parse_json(todynamic(threatInfo)), AgentDetectionInfo=parse_json(todynamic(agentDetectionInfo)), AgentRealtimeInfo=parse_json(todynamic(agentRealtimeInfo)) | project TimeGenerated = todatetime(ThreatInfo.createdAt), FilePath = tostring(ThreatInfo.filePath), CloudVerdict = tostring(ThreatInfo.cloudVerdict), MitigationMode = tostring(AgentDetectionInfo.mitigationMode), AgentOsType = tostring(AgentRealtimeInfo.agentOsType), AgentInfected = tobool(AgentRealtimeInfo.agentInfected), InitiatingUserId = tostring(ThreatInfo.initiatingUserId), Engines = tostring(ThreatInfo.engines), Id = id, FileExtensionType = tostring(ThreatInfo.fileExtensionType), MitigationStatus = tostring(ThreatInfo.mitigationStatus), AgentDomain = tostring(AgentDetectionInfo.agentDomain), CreatedAt = todatetime(ThreatInfo.createdAt), IsCertValid = tobool(ThreatInfo.isValidCertificate), FileDisplayName = tostring(ThreatInfo.filePath), AgentIp = tostring(AgentDetectionInfo.agentIpV4), AccountName = tostring(AgentRealtimeInfo.accountName), AgentMachineType = tostring(AgentRealtimeInfo.agentMachineType), FileVerificationType = tostring(ThreatInfo.fileVerificationType), Indicators = indicators, InitiatedByDescription = tostring(ThreatInfo.initiatedByDescription), AutomaticallyResolved = tobool(ThreatInfo.automaticallyResolved), AgentId = tostring(AgentRealtimeInfo.agentId), ProcessArguments = tostring(ThreatInfo.maliciousProcessArguments), MitigationReport = tostring(AgentDetectionInfo.mitigationReport), ThreatName = tostring(ThreatInfo.threatName), ClassificationSource = tostring(ThreatInfo.classificationSource), UpdatedAt = todatetime(ThreatInfo.updatedAt), InitiatedBy = tostring(ThreatInfo.initiatedBy), AgentNetworkStatus = tostring(AgentRealtimeInfo.agentNetworkStatus), AgentComputerName = tostring(AgentRealtimeInfo.agentComputerName), Classification = tostring(ThreatInfo.classification), CertId = tostring(ThreatInfo.certificateId), AgentIsActive = tobool(AgentRealtimeInfo.agentIsActive), SiteId = tostring(AgentDetectionInfo.siteId), AgentVersion = tostring(AgentDetectionInfo.agentVersion), FileContentHash = tostring(ThreatInfo.md5), WhiteningOptions = whiteningOptions,FileSha256 = tostring(ThreatInfo.sha256), Username = tostring(ThreatInfo.initiatingUsername), AgentIsDecommissioned = tobool(AgentDetectionInfo.agentIsDecommissioned), CollectionId = tostring(ThreatInfo.collectionId), SiteName = tostring(AgentDetectionInfo.siteName), AccountId = tostring(AgentDetectionInfo.accountId), ThreatInfo, AgentDetectionInfo, AgentRealtimeInfo",
+          "outputStream": "Custom-SentinelOneThreats_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['agentUpdatedVersion'] = tostring(r['agentUpdatedVersion']), ['userId'] = tostring(r['userId']), ['threatId'] = tostring(r['threatId']), ['primaryDescription'] = tostring(r['primaryDescription']), ['secondaryDescription'] = tostring(r['secondaryDescription']), ['id'] = tostring(r['id']), ['groupId'] = tostring(r['groupId']), ['createdAt'] = todatetime(r['createdAt']), ['accountName'] = tostring(r['accountName']), ['data'] = tostring(r['data']), ['agentId'] = tostring(r['agentId']), ['hash'] = tostring(r['hash']), ['updatedAt'] = todatetime(r['updatedAt']), ['description'] = tostring(r['description']), ['activityUuid'] = tostring(r['activityUuid']), ['siteId'] = tostring(r['siteId']), ['activityType'] = toreal(r['activityType']), ['siteName'] = tostring(r['siteName']), ['accountId'] = tostring(r['accountId']), ['osFamily'] = tostring(r['osFamily']), ['groupName'] = tostring(r['groupName']), ['comments'] = tostring(r['comments']);\nabstractSource | extend TimeGenerated = todatetime(createdAt) , AgentUpdatedVersion = ['agentUpdatedVersion'] , UserId = ['userId'] , ThreatId = ['threatId'] , PrimaryDescription = ['primaryDescription'] , SecondaryDescription = ['secondaryDescription'] , Id = ['id'] , GroupId = ['groupId'] , CreatedAt = ['createdAt'] , AccountName = ['accountName'] , Data = ['data'] , AgentId = ['agentId'] , Hash = ['hash'] , UpdatedAt = ['updatedAt'] , Description = ['description'] , ActivityUuid = ['activityUuid'] , SiteId = ['siteId'] , ActivityType = ['activityType'] , SiteName = ['siteName'] , AccountId = ['accountId'] , OsFamily = ['osFamily'] , GroupName = ['groupName'] , Comments = ['comments'] | project TimeGenerated , AgentUpdatedVersion , UserId , ThreatId , PrimaryDescription , SecondaryDescription , Id , GroupId , CreatedAt , AccountName , Data , AgentId , Hash , UpdatedAt , Description , ActivityUuid , SiteId , ActivityType , SiteName , AccountId , OsFamily , GroupName , Comments",
+          "outputStream": "Custom-SentinelOneActivities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"alertInfo\"' and tostring(event.original) contains '\"ruleInfo\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"threatInfo\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'sentinelone' and tostring(product) =~ 'singularityxdr' and tostring(event.original) contains '\"activityType\"' and tostring(event.original) !contains '\"threatInfo\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['sourceProcessInfo'] = tostring(r['sourceProcessInfo']), ['alertInfo'] = tostring(r['alertInfo']), ['agentDetectionInfo'] = tostring(r['agentDetectionInfo']), ['ruleInfo'] = tostring(r['ruleInfo']), ['containerInfo'] = tostring(r['containerInfo']), ['sourceParentProcessInfo'] = tostring(r['sourceParentProcessInfo']), ['targetProcessInfo'] = tostring(r['targetProcessInfo']), ['kubernetesInfo'] = tostring(r['kubernetesInfo']);\nabstractSource | project TimeGenerated = todatetime(parse_json(todynamic(alertInfo)).createdAt), SourceProcessInfo = sourceProcessInfo, AlertInfo = alertInfo, AgentDetectionInfo = agentDetectionInfo, RuleInfo = ruleInfo, ContainerInfo = containerInfo, SourceParentProcessInfo = sourceParentProcessInfo, TargetProcessInfo = targetProcessInfo, KubernetesInfo = kubernetesInfo",
+          "outputStream": "Custom-SentinelOneAlerts_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

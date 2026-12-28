@@ -34,7 +34,119 @@
     }
   },
   "variables": {
-    "rulePlaybookFailures": "// Abstract Security - Playbook failed.\n// Failed runs of the Abstract playbooks in the last hour, from three places:\n//  - Logic App run history (AzureDiagnostics, which needs the Logic App diagnostic setting): a run that started and failed;\n//  - SentinelHealth \"Playbook was triggered\" (needs Sentinel health monitoring): a manual, API or automation start of an\n//    Abstract playbook that Sentinel could not trigger, which leaves no run history at all;\n//  - SentinelHealth \"Automation rule run\": an Abstract automation rule that failed or partly failed.\n// The empty datatables keep the rule valid where a table does not exist yet. A table that is missing reads as no failures:\n// the rule \"Abstract automation blind spot\" reports that case. Each row carries the resource id, mapped as an Azure resource.\nlet playbooks = dynamic([\"Abstract-Enrich-Incident\",\"Abstract-Verdict\",\"Abstract-Tune-At-Source\"]);\nlet _now = now();\nlet lookback = 1h;\nlet health = union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string, Description: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now);\nunion\n    (union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, OperationName: string, status_s: string,\n            resource_workflowName_s: string, Resource: string, ResourceId: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now)\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\" and OperationName endswith \"workflowRunCompleted\"\n    | where status_s == \"Failed\"\n    | extend Playbook = coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource)\n    | where Playbook in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(tostring(column_ifexists(\"error_message_s\", \"\"))),\n        ResourceId = take_any(tostring(column_ifexists(\"ResourceId\", \"\"))) by Playbook\n    | extend Source = \"Logic App run history\"),\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status != \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (playbook trigger)\"),\n    (health\n    | where SentinelResourceType == \"Automation rule\" and Status != \"Success\" and SentinelResourceName contains \"Abstract\"\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (automation rule)\")\n| extend Name = Playbook, Reason = iff(isempty(Reason), \"not recorded\", Reason), SentinelScope_CF = \"\"\n| project Name, Playbook, Failures, Reason, Source, ResourceId, SentinelScope_CF\n"
+    "rulePlaybookFailures": "// Abstract Security - Playbook failed.\n// Failed runs of the Abstract playbooks in the last hour, from three places:\n//  - Logic App run history (AzureDiagnostics, which needs the Logic App diagnostic setting): a run that started and failed;\n//  - SentinelHealth \"Playbook was triggered\" (needs Sentinel health monitoring): a manual, API or automation start of an\n//    Abstract playbook that Sentinel could not trigger, which leaves no run history at all;\n//  - SentinelHealth \"Automation rule run\": an Abstract automation rule that failed or partly failed.\n// The empty datatables keep the rule valid where a table does not exist yet. A table that is missing reads as no failures:\n// the rule \"Abstract automation blind spot\" reports that case. Each row carries the resource id, mapped as an Azure resource.\nlet playbooks = dynamic([\"Abstract-Enrich-Incident\",\"Abstract-Verdict\",\"Abstract-Tune-At-Source\"]);\nlet _now = now();\nlet lookback = 1h;\nlet health = union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string, Description: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now);\nunion\n    (union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, OperationName: string, status_s: string,\n            resource_workflowName_s: string, Resource: string, ResourceId: string)[])\n    | where TimeGenerated between ((_now - lookback) .. _now)\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\" and OperationName endswith \"workflowRunCompleted\"\n    | where status_s == \"Failed\"\n    | extend Playbook = coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource)\n    | where Playbook in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(tostring(column_ifexists(\"error_message_s\", \"\"))),\n        ResourceId = take_any(tostring(column_ifexists(\"ResourceId\", \"\"))) by Playbook\n    | extend Source = \"Logic App run history\"),\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status != \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (playbook trigger)\"),\n    (health\n    | where SentinelResourceType == \"Automation rule\" and Status != \"Success\" and SentinelResourceName contains \"Abstract\"\n    | summarize Failures = count(), Reason = take_any(Description), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Source = \"Sentinel health (automation rule)\")\n| extend Name = Playbook, Reason = iff(isempty(Reason), \"not recorded\", Reason), SentinelScope_CF = \"\"\n| project Name, Playbook, Failures, Reason, Source, ResourceId, SentinelScope_CF\n",
+    "optionRoutes": {
+      "palo-syslog": [
+        "csl-vendors"
+      ],
+      "fortigate": [
+        "csl-vendors"
+      ],
+      "fortigate-all": [
+        "csl-vendors"
+      ],
+      "ftd": [
+        "csl-vendors"
+      ],
+      "sonicwall": [
+        "csl-vendors"
+      ],
+      "asa": [
+        "csl-vendors"
+      ],
+      "crowdstrike-fdr": [
+        "crowdstrike-fdr-audit",
+        "crowdstrike-fdr-file",
+        "crowdstrike-fdr-network",
+        "crowdstrike-fdr-process",
+        "crowdstrike-fdr-auth",
+        "crowdstrike-fdr-dns",
+        "crowdstrike-fdr-registry",
+        "crowdstrike-fdr-user",
+        "crowdstrike-fdr-other"
+      ],
+      "akamai-siem": [
+        "csl-acs-vendors"
+      ],
+      "aruba-clearpass": [
+        "csl-acs-vendors"
+      ],
+      "netscaler": [
+        "csl-acs-vendors"
+      ],
+      "cyberark-privilege-cloud": [
+        "csl-acs-vendors"
+      ],
+      "delinea-secret-server": [
+        "csl-acs-vendors"
+      ],
+      "dragos": [
+        "csl-acs-vendors"
+      ],
+      "illumio": [
+        "csl-acs-vendors"
+      ],
+      "meraki": [
+        "csl-acs-vendors"
+      ],
+      "cisco-umbrella": [
+        "cisco-umbrella-web",
+        "cisco-umbrella-dns",
+        "cisco-umbrella-firewall"
+      ],
+      "proofpoint-tap": [
+        "proofpoint-tap-clicks-blocked",
+        "proofpoint-tap-clicks-permitted",
+        "proofpoint-tap-messages-blocked",
+        "proofpoint-tap-messages-delivered"
+      ],
+      "proofpoint-pod": [
+        "proofpoint-pod-message",
+        "proofpoint-pod-maillog"
+      ],
+      "tailscale": [
+        "tailscale-audit"
+      ],
+      "meraki-asim": [
+        "meraki-security",
+        "meraki-configuration"
+      ],
+      "jira": [
+        "jira-audit"
+      ],
+      "confluence": [
+        "confluence-audit"
+      ],
+      "slack": [
+        "slack-audit"
+      ],
+      "auth0": [
+        "auth0-logs"
+      ],
+      "openai": [
+        "openai-audit"
+      ],
+      "keeper-security": [
+        "keeper-security-events"
+      ],
+      "zerofox": [
+        "zerofox-alerts"
+      ],
+      "netskope": [
+        "netskope-alerts",
+        "netskope-application"
+      ],
+      "snowflake": [
+        "snowflake-query",
+        "snowflake-login"
+      ],
+      "sentinelone": [
+        "sentinelone-threats",
+        "sentinelone-activities",
+        "sentinelone-alerts"
+      ]
+    },
+    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
   },
   "resources": [
     {
@@ -48,7 +160,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Medium",
         "description": "Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Run history needs the Logic App diagnostic setting, and SentinelHealth needs the Sentinel health feature, so each part reads nothing until it is on; the Automation blind spot rule reports that. One alert per playbook or automation rule, with the failure count, a reason and the resource mapped as an Azure resource. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(variables('rulePlaybookFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "query": "[replace(variables('rulePlaybookFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT1H",
         "triggerOperator": "GreaterThan",
