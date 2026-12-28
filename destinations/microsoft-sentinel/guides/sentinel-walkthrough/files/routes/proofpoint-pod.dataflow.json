@@ -142,6 +142,16 @@
           ],
           "outputStream": "Custom-ProofpointPODMailLog_CL",
           "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['data'] = tostring(r['data']), ['ts'] = tostring(r['ts']), ['metadata'] = r['metadata'], ['pps'] = r['pps'], ['sm'] = r['sm'], ['tls'] = r['tls'];\nabstractSource | extend TimeGenerated = now() | project TimeGenerated, eventTime = todatetime(ts), data, id, pps, metadata, sm, tls"
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'proofpoint' and tostring(product) =~ 'proofpoint on demand' and tostring(event.original) matches regex @'\"sm\"\\s*:\\s*\\{' and not(tostring(event.original) matches regex @'\"envelope\"\\s*:\\s*\\{')))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
         }
       ]
     }

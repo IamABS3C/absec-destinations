@@ -130,6 +130,16 @@
           ],
           "outputStream": "Custom-Jira_Audit_v2_CL",
           "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'jira' and tostring(event.original) contains '\"objectItem\"' and tostring(event.original) contains '\"summary\"' and tostring(event.original) !contains '\"webhookEvent\"'\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = toint(r['id']), ['summary'] = tostring(r['summary']), ['created'] = todatetime(r['created']), ['category'] = tostring(r['category']), ['eventSource'] = tostring(r['eventSource']), ['objectItem'] = r['objectItem'], ['changedValues'] = r['changedValues'], ['associatedItems'] = r['associatedItems'], ['remoteAddress'] = tostring(r['remoteAddress']), ['authorKey'] = tostring(r['authorKey']), ['authorAccountId'] = tostring(r['authorAccountId']);\nabstractSource\n| extend    TimeGenerated = now(),    EventVendor=\"Atlassian\",    EventProduct=\"Jira Audit\"\n| project-rename     EventId=id,\n    EventMessage=summary,\n    SrcIpAddr=remoteAddress,\n    UserName=authorKey,\n    UserSid=authorAccountId,\n    EventCreationTime=created,\n    EventSource=eventSource,\n    ChangedValues=changedValues,\n    AssociatedItems=associatedItems,\n    EventCategoryType= category  \n|extend ObjectItemId=objectItem.id,\n    ObjectItemName=objectItem.name,\n    ObjectItemTypeName=objectItem.typeName,\n    ObjectItemParentId=objectItem.parentId,\n    ObjectItemParentName=objectItem.parentName\n | extend ObjectItemId=tostring(ObjectItemId), ObjectItemName=tostring(ObjectItemName), ObjectItemTypeName=tostring(ObjectItemTypeName), ObjectItemParentId=tostring(ObjectItemParentId), ObjectItemParentName=tostring(ObjectItemParentName) "
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'atlassian' and tostring(product) =~ 'jira' and tostring(event.original) contains '\"objectItem\"' and tostring(event.original) contains '\"summary\"' and tostring(event.original) !contains '\"webhookEvent\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
         }
       ]
     }
