@@ -181,25 +181,25 @@ variable "deployDataConnectors" {
 variable "deployParsers" {
   type        = bool
   default     = true
-  description = "Install the workspace function ASim_AbstractEvent, which reads every Abstract event wherever the routes stored it and gives it ASIM column names. The hunting queries and the Abstract Security for Microsoft Sentinel workbook read it, so turning it off breaks them. Find it after deployment: Logs > Functions > ASim_AbstractEvent. Default: true. Example: true."
+  description = "Install the workspace function ASim_AbstractEvent, which reads every Abstract event wherever the routes stored it and gives it ASIM column names. Three of the hunting queries and the Operations and Detection & Response workbooks read it, so turning it off breaks them. Find it after deployment: Logs > Functions > ASim_AbstractEvent. Default: true. Example: true."
 }
 
 variable "deployAnalyticsRules" {
   type        = bool
   default     = true
-  description = "Install the analytics rules Abstract Security - Finding, Abstract Security - High or Critical event and Abstract Security - Repeated auth failures followed by success, and the health rules Abstract Security - Data stopped arriving, Abstract Security - New source seen and Abstract Security - Ingestion errors. Each is on or off as enabledAnalyticsRules says. They read the tables directly and call no workspace function. Find them: Microsoft Sentinel > Analytics. Default: true. Example: true."
+  description = "Install the 18 Abstract Security analytics rules: the detection rules Finding, High or Critical event, Repeated auth failures followed by success, Findings from several sources on one entity and Finding severity raised, and the health and operations rules Data stopped arriving, New source seen, Ingestion errors, Finding with no incident, Closed finding returned, Playbook failed, ASTRO verdict missing, Automation blind spot, Abstract analytics rule failing or changed, Table received nothing, Event stored in two tables, Finding lag above threshold and Findings with no entity. Each is installed off, and is on or off as enabledAnalyticsRules says. Each uses its default thresholds, which are in its query. They read the tables directly and call no workspace function. Find them: Microsoft Sentinel > Analytics. Default: true. Example: true."
 }
 
 variable "enabledAnalyticsRules" {
   type        = list(string)
   default     = []
-  description = "The analytics rules to turn on: finding (one incident per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins followed by a success), data-stopped (a source that sent events has been quiet for 3 hours), new-source (a source seen for the first time in 14 days) and ingestion-errors (events Azure refused, from DCRLogErrors). Every deployment turns on the rules in this list and keeps every other rule on or off as it is in Microsoft Sentinel > Analytics, so turn a rule off there. An enabled rule runs every hour and can create incidents. Default: none. Example: ['finding']."
+  description = "The analytics rules to turn on: finding (one incident per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins followed by a success), data-stopped (a source that sent events has been quiet for 3 hours), new-source (a source seen for the first time in 14 days) and ingestion-errors (events Azure refused, from DCRLogErrors), finding-multi-source, finding-severity-raised, finding-no-incident, tuned-source-returned, playbook-failures, verdict-not-run, automation-blind, rule-health, table-received-nothing, stored-twice, finding-lag and finding-no-entity (each named for its rule, see deployAnalyticsRules). Every deployment turns on the rules in this list and keeps every other rule on or off as it is in Microsoft Sentinel > Analytics, so turn a rule off there. An enabled rule runs every hour or every day and can create incidents. Default: none. Example: ['finding']."
 }
 
 variable "deployHuntingQueries" {
   type        = bool
   default     = true
-  description = "Install the hunting queries Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary and Sources stored only in the Abstract table. Find them: Microsoft Sentinel > Hunting > Queries. Default: true. Example: true. They run only when someone runs them."
+  description = "Install the 13 hunting queries Rare or newly-seen product activity, High cumulative-risk identities, Daily volume and aggregation summary, Sources stored only in the Abstract table, Raw events behind each finding, Findings by MITRE technique, Incidents by ASTRO verdict, Closed and tuned findings and what followed, Rows and errors per table, Finding funnel per Abstract rule, ASTRO verdict against the analyst's classification, Findings whose related events are not stored, and Billed size per Abstract source. Find them: Microsoft Sentinel > Hunting > Queries. Default: true. Example: true. They run only when someone runs them."
 }
 
 variable "deployWorkbooks" {

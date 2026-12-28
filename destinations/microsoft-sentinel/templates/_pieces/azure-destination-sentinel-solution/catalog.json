@@ -2055,6 +2055,222 @@
    "ruleName": "8c0dfe7d-54e5-5356-8616-1709a3724040"
   },
   {
+   "id": "rule-finding-multi-source",
+   "group": "rule",
+   "label": "Abstract Security - Findings from several sources on one entity",
+   "what": "Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. A finding with no dataset does not count as a source, and findings from sources already counted do not alert again. It reads ASimAlertEventLogs directly, so it needs asim-alert in nativeVendors. One alert per account or host, with the sources, the new sources, rules and techniques as custom details, the findings' MITRE ATT&CK tactics and techniques, and the account or host mapped as an entity. Several products agreeing about one entity is a stronger signal than any single finding. Severity High. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-finding-multi-source/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-finding-multi-source/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-finding-multi-source",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-multi-source%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-multi-source%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "finding-multi-source",
+   "ruleName": "0a20c889-9dbd-5442-85a5-2b5b3e0108f9"
+  },
+  {
+   "id": "rule-finding-severity-raised",
+   "group": "rule",
+   "label": "Abstract Security - Finding severity raised",
+   "what": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. The earlier highest severity is the comparison, so an entity already at its highest severity does not alert again. It reads ASimAlertEventLogs directly. One alert per rule and entity, with the earlier and later severity as custom details and the finding's MITRE ATT&CK tactics and techniques. A rising severity on the same entity often marks an attack moving forward. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-finding-severity-raised/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-finding-severity-raised/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-finding-severity-raised",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-severity-raised%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-severity-raised%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "finding-severity-raised",
+   "ruleName": "7309f18b-001c-5cac-92da-e84bb7741456"
+  },
+  {
+   "id": "rule-finding-no-incident",
+   "group": "rule",
+   "label": "Abstract Security - Finding with no incident",
+   "what": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Each finding is reported once, in the hour after its grace period ends, with its account, host and IP mapped as entities. An alert means the Finding rule is off, failing, or suppressed for that finding, so findings are reaching Sentinel without anyone working them. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-finding-no-incident/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-finding-no-incident/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-finding-no-incident",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-no-incident%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-no-incident%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "finding-no-incident",
+   "ruleName": "fb1bca66-a598-54fc-b772-bdbfdcd0cf2f"
+  },
+  {
+   "id": "rule-tuned-source-returned",
+   "group": "rule",
+   "label": "Abstract Security - Closed finding returned",
+   "what": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Findings are matched to incidents through the AbstractInsightId custom detail, and alerts that carry a SrcIpAddr custom detail are matched by address. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. An alert usually means the tuning filter was not attached to the rule in Abstract, or the activity changed and the false positive is now a real one. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-tuned-source-returned/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-tuned-source-returned/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-tuned-source-returned",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-tuned-source-returned%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-tuned-source-returned%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "tuned-source-returned",
+   "ruleName": "84a91e4a-ea84-577c-a36d-b30dc37c829e"
+  },
+  {
+   "id": "rule-playbook-failures",
+   "group": "rule",
+   "label": "Abstract Security - Playbook failed",
+   "what": "Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Run history needs the Logic App diagnostic setting, and SentinelHealth needs the Sentinel health feature, so each part reads nothing until it is on; the Automation blind spot rule reports that. One alert per playbook or automation rule, with the failure count, a reason and the resource mapped as an Azure resource. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads AzureDiagnostics, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-playbook-failures/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-playbook-failures/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-playbook-failures",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-playbook-failures%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-playbook-failures%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "playbook-failures",
+   "ruleName": "6680682b-da30-5a9c-9d66-1ff2b3208d1f"
+  },
+  {
+   "id": "rule-verdict-not-run",
+   "group": "rule",
+   "label": "Abstract Security - ASTRO verdict missing",
+   "what": "Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Incidents with no insight id, or with a finding id, are left out, because the playbook comments on them and adds no label. It reads SecurityIncident and SecurityAlert. Each incident is reported once, in the hour after its grace period ends. Turn it on with the Verdict playbook and its automation rule; without them, or without an Abstract API key, every such incident is reported. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-verdict-not-run/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-verdict-not-run/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-verdict-not-run",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-verdict-not-run%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-verdict-not-run%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "verdict-not-run",
+   "ruleName": "eefcc398-d2dc-56f4-923d-7cb2a18125db"
+  },
+  {
+   "id": "rule-automation-blind",
+   "group": "rule",
+   "label": "Abstract Security - Automation blind spot",
+   "what": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. It runs once a day. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads AzureDiagnostics, SecurityIncident, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-automation-blind/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-automation-blind/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-automation-blind",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-automation-blind%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-automation-blind%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "automation-blind",
+   "ruleName": "982de175-ff77-5c32-8d7c-f78abfac0c00"
+  },
+  {
+   "id": "rule-rule-health",
+   "group": "rule",
+   "label": "Abstract Security - Abstract analytics rule failing or changed",
+   "what": "Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised maxAlerts (150 by default) alerts or more in one run, or that someone deleted, turned on or off, or whose query was changed, in the last hour. It reads SentinelHealth and SentinelAudit, which need Sentinel's health and audit monitoring. One alert per rule and problem, with who made a change, and the rule mapped as an Azure resource. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SentinelAudit, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-rule-health/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-rule-health/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-rule-health",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-rule-health%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-rule-health%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "rule-health",
+   "ruleName": "c6f0aa40-be74-5ccb-a773-b868c0e73d94"
+  },
+  {
+   "id": "rule-table-received-nothing",
+   "group": "rule",
+   "label": "Abstract Security - Table received nothing",
+   "what": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. It runs once a day. One alert per table, with the routes that write it. A route that selects nothing, a mapping that Azure refuses (see Ingestion errors), or a source that stopped can each leave a table empty. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-table-received-nothing/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-table-received-nothing/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-table-received-nothing",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-table-received-nothing%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-table-received-nothing%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "table-received-nothing",
+   "ruleName": "55524617-ba1e-57dd-b1df-26d92628f523"
+  },
+  {
+   "id": "rule-stored-twice",
+   "group": "rule",
+   "label": "Abstract Security - Event stored in two tables",
+   "what": "Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. It reads nothing unless the deployment stores each event once (the parser reads the ASim tables), because without that setting both copies are expected. One alert per pair of tables, with the count and an example id. Each duplicate is ingestion paid twice. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AbstractEventLogs_CL, SecurityEvent. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-stored-twice/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-stored-twice/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-stored-twice",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-stored-twice%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-stored-twice%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "stored-twice",
+   "ruleName": "3abf8429-d62d-5147-bfc6-88420c0fb37c"
+  },
+  {
+   "id": "rule-finding-lag",
+   "group": "rule",
+   "label": "Abstract Security - Finding lag above threshold",
+   "what": "Identifies sources (the finding's dataset) whose Abstract findings reached the workspace late in the last hour: the 95th percentile of ingestion time minus the finding's time is above maxLagMinutes (60 by default), over at least minFindings findings. It reads ASimAlertEventLogs directly. A finding that arrives after the Finding rule's window is stored but raises no alert, so this rule points to the sources it can miss. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-finding-lag/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-finding-lag/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-finding-lag",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-lag%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-lag%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "finding-lag",
+   "ruleName": "ff99ebc5-d373-5a1b-8794-50292846aa2a"
+  },
+  {
+   "id": "rule-finding-no-entity",
+   "group": "rule",
+   "label": "Abstract Security - Findings with no entity",
+   "what": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Such findings cannot be grouped by entity, enriched or compared by the other finding rules, so an alert points to a field the Abstract rule or the source's mapping leaves empty. It reads ASimAlertEventLogs directly and runs once a day. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace",
+    "enableRule"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/rule-finding-no-entity/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/rule-finding-no-entity/createUiDefinition.json",
+   "deployment": "abstract-piece-rule-finding-no-entity",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-no-entity%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Frule-finding-no-entity%2FcreateUiDefinition.json",
+   "kind": "analytics-rule",
+   "ruleId": "finding-no-entity",
+   "ruleName": "b775509c-d3e4-53a3-87df-2fecdd3fe4bc"
+  },
+  {
    "id": "hunt-rare-product",
    "group": "hunting",
    "label": "Abstract Security - Rare or newly-seen product activity",
@@ -2117,6 +2333,150 @@
    "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-sources-only-in-abstract-table%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-sources-only-in-abstract-table%2FcreateUiDefinition.json",
    "kind": "hunting-query",
    "savedSearch": "Abstract_SourcesOnlyInAbstractTable"
+  },
+  {
+   "id": "hunt-finding-raw-events",
+   "group": "hunting",
+   "label": "Abstract Security - Raw events behind each finding",
+   "what": "Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. It reads the finding's related event ids from ASimAlertEventLogs and finds those events by their Abstract event id in AbstractEventLogs_CL and the ASim tables. CommonSecurityLog and the vendors' own tables hold no Abstract event id, so an event stored there shows as not found by id. Run it from a finding to see the raw records that made it. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-finding-raw-events/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-finding-raw-events/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-finding-raw-events",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-finding-raw-events%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-finding-raw-events%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_FindingRawEvents"
+  },
+  {
+   "id": "hunt-findings-by-technique",
+   "group": "hunting",
+   "label": "Abstract Security - Findings by MITRE technique",
+   "what": "Identifies the MITRE ATT&CK techniques of Abstract findings over the last 7 days, with the tactics, findings, rules, accounts and hosts behind each. It reads ASimAlertEventLogs directly. Use it to see which techniques your sources detect and where they cluster. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-findings-by-technique/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-findings-by-technique/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-findings-by-technique",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-findings-by-technique%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-findings-by-technique%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_FindingsByTechnique"
+  },
+  {
+   "id": "hunt-verdict-outcomes",
+   "group": "hunting",
+   "label": "Abstract Security - Incidents by ASTRO verdict",
+   "what": "Identifies incidents that the ASTRO Verdict playbook labelled in the last 7 days, with their verdict, status, severity, owner and classification. Every verdict is listed, below threshold included. It reads the 'Abstract verdict' labels in SecurityIncident. Use it to check that each one was worked. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-verdict-outcomes/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-verdict-outcomes/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-verdict-outcomes",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-verdict-outcomes%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-verdict-outcomes%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_VerdictOutcomes"
+  },
+  {
+   "id": "hunt-tune-actions",
+   "group": "hunting",
+   "label": "Abstract Security - Closed and tuned findings and what followed",
+   "what": "Identifies incidents closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 30 days, with what they closed (the Abstract rule and entity of their findings, or the source address of their alerts) and how many findings or alerts of it arrived before and after. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. Use it to confirm each close reached Abstract. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-tune-actions/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-tune-actions/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-tune-actions",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-tune-actions%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-tune-actions%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_TuneActions"
+  },
+  {
+   "id": "hunt-table-health",
+   "group": "hunting",
+   "label": "Abstract Security - Rows and errors per table",
+   "what": "Identifies, per table, the Abstract rows stored, the last arrival and the sources in the last 24 hours, with the ingestion errors Azure logged for each stream. It reads the tables and DCRLogErrors directly. Use it after changing routes to see where events went. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-table-health/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-table-health/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-table-health",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-table-health%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-table-health%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_TableHealth"
+  },
+  {
+   "id": "hunt-finding-funnel",
+   "group": "hunting",
+   "label": "Abstract Security - Finding funnel per Abstract rule",
+   "what": "Identifies, per Abstract rule over the last 7 days, how many findings reached each step of the hand-off to the SOC: stored, raised as an alert, held by an incident, labelled with an ASTRO verdict, and closed. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Use it to see where findings leak. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-finding-funnel/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-finding-funnel/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-finding-funnel",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-finding-funnel%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-finding-funnel%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_FindingFunnel"
+  },
+  {
+   "id": "hunt-verdict-quality",
+   "group": "hunting",
+   "label": "Abstract Security - ASTRO verdict against the analyst's classification",
+   "what": "Identifies, per ASTRO verdict and the classification analysts closed the incident with, how many incidents there were in the last 30 days and how many minutes the verdict took (median and 95th percentile). It reads the 'Abstract verdict' labels in SecurityIncident. Use it to judge whether verdicts agree with analysts often enough to close on them. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-verdict-quality/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-verdict-quality/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-verdict-quality",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-verdict-quality%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-verdict-quality%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_VerdictQuality"
+  },
+  {
+   "id": "hunt-related-not-stored",
+   "group": "hunting",
+   "label": "Abstract Security - Findings whose related events are not stored",
+   "what": "Identifies Abstract rules and sources whose findings of the last 24 hours have related events that are not found in the workspace by their id, with the count and share missing. It reads ASimAlertEventLogs, AbstractEventLogs_CL and the ASim tables directly. A missing event was filtered out before Sentinel, or a route stored it in CommonSecurityLog or a vendor's own table, which hold no Abstract event id. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-related-not-stored/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-related-not-stored/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-related-not-stored",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-related-not-stored%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-related-not-stored%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_RelatedNotStored"
+  },
+  {
+   "id": "hunt-billed-per-source",
+   "group": "hunting",
+   "label": "Abstract Security - Billed size per Abstract source",
+   "what": "Identifies, per Abstract source (vendor and product) and table over the last 7 days, the rows stored, the raw events they represent and their billed size from _BilledSize, with each source's share of the Abstract total. It reads the tables directly. Multiply by your price per GB for the table's plan to cost each source. Saved under Microsoft Sentinel > Hunting > Queries.",
+   "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
+   "inputs": [
+    "workspace"
+   ],
+   "template": "_pieces/azure-destination-sentinel-solution/hunt-billed-per-source/azuredeploy.json",
+   "form": "_pieces/azure-destination-sentinel-solution/hunt-billed-per-source/createUiDefinition.json",
+   "deployment": "abstract-piece-hunt-billed-per-source",
+   "button": "https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-billed-per-source%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FIamABS3C%2Fabsec-destinations%2Fmain%2Fdestinations%2Fmicrosoft-sentinel%2Ftemplates%2F_pieces%2Fazure-destination-sentinel-solution%2Fhunt-billed-per-source%2FcreateUiDefinition.json",
+   "kind": "hunting-query",
+   "savedSearch": "Abstract_BilledPerSource"
   },
   {
    "id": "workbook",

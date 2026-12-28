@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security - Incidents by ASTRO verdict"
+  },
+  "parameters": {
+    "enabledNativeVendors": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Lists the vendor tables Abstract fills, by option name, as for parserNativeVendors. The query reads each one listed. We recommend the same list as the Abstract deployment's nativeVendors, so that no vendor table is missed."
+      }
+    },
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the item is installed into. We recommend the workspace Abstract sends to, so that the item reads Abstract's tables."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Sets the region of what this template creates. Keep the workspace's region, so that the item sits with its workspace. The default is the resource group's region."
+      }
+    }
+  },
+  "variables": {
+    "huntVerdictOutcomes": "// Abstract Security - Incidents by ASTRO verdict.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\", including \"below threshold\", with their\n// status, severity, owner and classification. verdicts limits the list to some verdicts; empty (the default) lists every\n// verdict, so benign and below-threshold outcomes are not hidden. Settings: lookbackDays and verdicts.\nlet lookbackDays = 7;\nlet verdicts = dynamic([]);\nSecurityIncident\n| where TimeGenerated > ago(lookbackDays * 1d)\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict) and (array_length(verdicts) == 0 or Verdict in~ (verdicts))\n| project LastModified = TimeGenerated, IncidentNumber, Title, Verdict, Severity, Status, Classification,\n    Owner = tostring(Owner.assignedTo), CreatedTime, IncidentUrl\n| order by LastModified desc\n"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspace'),'/Abstract_VerdictOutcomes')]",
+      "properties": {
+        "etag": "*",
+        "displayName": "Abstract Security - Incidents by ASTRO verdict",
+        "category": "Hunting Queries",
+        "version": 2,
+        "query": "[replace(variables('huntVerdictOutcomes'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "tags": [
+          {
+            "name": "description",
+            "value": "Identifies incidents that the ASTRO Verdict playbook labelled in the last 7 days, with their verdict, status, severity, owner and classification. Every verdict is listed, below threshold included. It reads the 'Abstract verdict' labels in SecurityIncident."
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
+      "apiVersion": "2023-04-01-preview",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/HuntingQuery-fafbc199-7b90-5dbd-a489-f2b039eb3c85')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "parentId": "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_VerdictOutcomes')]",
+        "contentId": "fafbc199-7b90-5dbd-a489-f2b039eb3c85",
+        "kind": "HuntingQuery",
+        "version": "4.2.1",
+        "source": {
+          "kind": "Solution",
+          "name": "Abstract Security for Microsoft Sentinel",
+          "sourceId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b"
+        },
+        "author": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security"
+        },
+        "support": {
+          "name": "Abstract Security",
+          "email": "support@abstract.security",
+          "tier": "Partner",
+          "link": "https://www.abstract.security/contact-us"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'), 'Abstract_VerdictOutcomes')]"
+      ]
+    }
+  ]
+}

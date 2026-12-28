@@ -1,0 +1,233 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Abstract Security - Findings whose related events are not stored"
+      }
+    },
+    "basics": [
+      {
+        "name": "wsNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. To remove an item, delete it in the Azure portal."
+        }
+      },
+      {
+        "name": "regionNote",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Region: choose the region of your Microsoft Sentinel workspace. Azure refuses a Data Collection Rule or endpoint in another region."
+        }
+      },
+      {
+        "name": "workspace",
+        "type": "Microsoft.Solutions.ResourceSelector",
+        "label": "Microsoft Sentinel workspace",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
+        "resourceType": "Microsoft.OperationalInsights/workspaces",
+        "options": {
+          "filter": {
+            "subscription": "onBasics",
+            "location": "all"
+          }
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "options",
+        "label": "Options",
+        "elements": [
+          {
+            "name": "vendors",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Vendor tables Abstract fills here",
+            "toolTip": "Lists the vendor tables Abstract fills in this workspace, so the query reads them too. Pick the same vendors as the Abstract deployment, because one left out is missed. None reads AbstractEventLogs_CL and the ASim tables alone.",
+            "multiselect": true,
+            "selectAll": true,
+            "defaultValue": [],
+            "constraints": {
+              "allowedValues": [
+                {
+                  "label": "Okta",
+                  "value": "okta"
+                },
+                {
+                  "label": "CEF sources",
+                  "value": "csl-cef"
+                },
+                {
+                  "label": "Palo Alto PAN-OS (CSV, Strata Logging Service, Abstract fields)",
+                  "value": "palo-syslog"
+                },
+                {
+                  "label": "FortiGate traffic",
+                  "value": "fortigate"
+                },
+                {
+                  "label": "FortiGate (every event)",
+                  "value": "fortigate-all"
+                },
+                {
+                  "label": "Cisco Firepower Threat Defense",
+                  "value": "ftd"
+                },
+                {
+                  "label": "SonicWall firewall",
+                  "value": "sonicwall"
+                },
+                {
+                  "label": "Cisco ASA (raw %ASA- line)",
+                  "value": "asa"
+                },
+                {
+                  "label": "Cisco ASA, FortiGate and F5 ASM",
+                  "value": "csl-acs"
+                },
+                {
+                  "label": "Syslog (Linux, Nutanix, Infoblox)",
+                  "value": "syslog"
+                },
+                {
+                  "label": "AWS CloudTrail",
+                  "value": "aws-cloudtrail"
+                },
+                {
+                  "label": "CrowdStrike Falcon hosts",
+                  "value": "crowdstrike-hosts"
+                },
+                {
+                  "label": "ASIM Alert (Abstract findings)",
+                  "value": "asim-alert"
+                },
+                {
+                  "label": "ASIM DHCP",
+                  "value": "asim-dhcp"
+                },
+                {
+                  "label": "ASIM User Management",
+                  "value": "asim-user-management"
+                },
+                {
+                  "label": "Windows Security events",
+                  "value": "windows-securityevent"
+                },
+                {
+                  "label": "CrowdStrike FDR (8 ASim tables)",
+                  "value": "crowdstrike-fdr"
+                },
+                {
+                  "label": "AWS VPC Flow Logs",
+                  "value": "aws-vpcflow"
+                },
+                {
+                  "label": "Zscaler NSS web logs",
+                  "value": "zscaler-nss-web"
+                },
+                {
+                  "label": "Akamai SIEM",
+                  "value": "akamai-siem"
+                },
+                {
+                  "label": "Aruba ClearPass",
+                  "value": "aruba-clearpass"
+                },
+                {
+                  "label": "Citrix NetScaler WAF",
+                  "value": "netscaler"
+                },
+                {
+                  "label": "CyberArk Privilege Cloud",
+                  "value": "cyberark-privilege-cloud"
+                },
+                {
+                  "label": "Delinea Secret Server",
+                  "value": "delinea-secret-server"
+                },
+                {
+                  "label": "Dragos Platform",
+                  "value": "dragos"
+                },
+                {
+                  "label": "Illumio Core",
+                  "value": "illumio"
+                },
+                {
+                  "label": "Cisco Meraki (Abstract fields, CommonSecurityLog)",
+                  "value": "meraki"
+                },
+                {
+                  "label": "Syslog (ISC BIND, Sophos XG, Veeam)",
+                  "value": "syslog-appliances"
+                },
+                {
+                  "label": "Cisco Umbrella (web, DNS, firewall)",
+                  "value": "cisco-umbrella"
+                },
+                {
+                  "label": "Proofpoint TAP (clicks and messages)",
+                  "value": "proofpoint-tap"
+                },
+                {
+                  "label": "Proofpoint on Demand (messages, mail log)",
+                  "value": "proofpoint-pod"
+                },
+                {
+                  "label": "Tailscale audit",
+                  "value": "tailscale"
+                },
+                {
+                  "label": "Cisco Meraki into ASim tables (security events, configuration changes)",
+                  "value": "meraki-asim"
+                },
+                {
+                  "label": "Atlassian Jira audit",
+                  "value": "jira"
+                },
+                {
+                  "label": "Atlassian Confluence audit",
+                  "value": "confluence"
+                },
+                {
+                  "label": "Slack audit",
+                  "value": "slack"
+                },
+                {
+                  "label": "Auth0 logs",
+                  "value": "auth0"
+                },
+                {
+                  "label": "OpenAI audit logs",
+                  "value": "openai"
+                },
+                {
+                  "label": "Keeper Security events",
+                  "value": "keeper-security"
+                },
+                {
+                  "label": "ZeroFox alerts",
+                  "value": "zerofox"
+                }
+              ],
+              "required": false
+            }
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "workspace": "[basics('workspace').name]",
+      "location": "[location()]",
+      "enabledNativeVendors": "[coalesce(steps('options').vendors, parse('[]'))]"
+    }
+  }
+}
