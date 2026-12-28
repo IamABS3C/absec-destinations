@@ -99,6 +99,6 @@ output "abstractCommands" {
 }
 
 output "checkForUpdates" {
-  description = "The template's release label and the branch abstract-sentinel follows, the abstract-sentinel command that lists updates, where its one-line install is when it is not installed (the Sentinel guide), and why changes after the initial deployment go through abstract-sentinel."
+  description = "The template's release label, the branch the Deploy to Azure form reads the template from, and how to update or change a setting by deploying the template again with every vendor and family you want to keep."
   value       = local.outputs["checkForUpdates"]
 }

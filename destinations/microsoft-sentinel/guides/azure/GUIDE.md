@@ -1100,26 +1100,6 @@ No plan above needs these on their own.
 - [New subscriptions land in your onboarding management group](https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-foundation-default-management-group): Sets the management group where Azure places every new subscription, so the Policy plan's assignment reaches it without a manual move. Deploy it once per tenant with the Policy plan; see the Azure Policy for onboarding at scale page.
 - [Central operations access: one subscription, by Lighthouse](https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-access-lighthouse-delegation): Delegates a subscription in another tenant to an operations tenant your own organization owns (never an Abstract tenant), so one team can run the Policy plan across tenants. Each tenant keeps its own Event Hub; see the Azure Policy for onboarding at scale page.
 
-## Guided installer
-
-For [Abstract Security for Microsoft Sentinel: one-deploy solution](https://github.com/IamABS3C/absec-destinations/tree/main/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution):
-
-Install-AbstractSentinel.ps1 deploys this template step by step. It checks the Azure CLI, your roles and the resource providers; reads what the workspace already holds (tables with data, Data Collection Rules, analytics and automation rules); suggests values, each with its reason; and asks three questions (Quick), the main choices (Standard) or every parameter with its description (Advanced). It previews the change with what-if and asks before it deploys. It keeps the analytics rules and automation rules that are on in the workspace now, so a redeploy does not turn them off. When it has a token, it sends one test event, looks for it in AbstractEventLogs_CL and checks DCRLogErrors. It writes abstract-sentinel-settings.json and abstract-sentinel-summary.md, with every value Abstract needs, and abstract-sentinel-answers.json, to run it again with the same choices. It can create the Abstract app and put its client secret in Key Vault. It prints no secret and keeps none in those files. Exit codes: 0 done, 1 a step failed, 2 a missing or invalid answer, 3 a family rule name taken by another rule, 4 preflight, 5 stopped at the preview, 6 a check failed.
-
-In Azure Cloud Shell (PowerShell), or in PowerShell 7.2 or later with the Azure CLI signed in:
-
-```powershell
-git clone https://github.com/IamABS3C/absec-destinations
-cd absec-destinations/destinations/microsoft-sentinel/templates/azure-destination-sentinel-solution/scripts
-./Install-AbstractSentinel.ps1
-```
-
-To run it again with the same choices, without prompts:
-
-```powershell
-./Install-AbstractSentinel.ps1 -AnswersFile <output-folder>/abstract-sentinel-answers.json -NonInteractive -Yes
-```
-
 ## Not covered yet
 
 - Entra ID logs cannot be set by Policy, and a portal deploy at tenant scope is not proven yet, so that step is CLI only.
