@@ -34,7 +34,119 @@
     }
   },
   "variables": {
-    "ruleAutomationBlind": "// Abstract Security - Abstract automation blind spot.\n// The places the rule \"Abstract Security - Playbook failed\" reads can be empty because nothing failed or because nothing is\n// recorded. This rule reports the second case, over the last lookbackDays days:\n//  - Sentinel health shows an Abstract playbook triggered, and Logic App run history (AzureDiagnostics) has no run of it:\n//    the playbook's diagnostic setting is off, so its failures are never seen;\n//  - incidents carry the \"Abstract Security\" label (added by the Abstract label automation rule), and Sentinel health has\n//    no automation rule rows at all: Sentinel health monitoring is off, so automation and trigger failures are never seen.\nlet playbooks = dynamic([\"Abstract-Enrich-Incident\",\"Abstract-Verdict\",\"Abstract-Tune-At-Source\"]);\nlet lookbackDays = 1;\nlet _now = now();\nlet _start = _now - lookbackDays * 1d;\nlet health = materialize(union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string)[])\n    | where TimeGenerated > _start);\nlet runs = union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, resource_workflowName_s: string, Resource: string)[])\n    | where TimeGenerated > _start\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\"\n    | summarize Runs = count() by Key = tolower(coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource));\nlet labelled = toscalar(SecurityIncident\n    | where TimeGenerated > _start\n    | where tostring(Labels) contains \"Abstract Security\"\n    | summarize dcount(IncidentNumber));\nlet automationRows = toscalar(health | where SentinelResourceType == \"Automation rule\" | count);\nunion\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status == \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Triggered = count(), LastSeen = max(TimeGenerated), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Key = tolower(Playbook)\n    | join kind=leftouter runs on Key\n    | where coalesce(Runs, 0) == 0\n    | extend Problem = \"no Logic App run history\", Detail = strcat(\"Sentinel triggered \", Playbook, \" \", Triggered,\n        \" times and AzureDiagnostics holds no run of it: turn on the playbook's diagnostic setting (WorkflowRuntime) to this workspace.\")),\n    (print Labelled = labelled, Rows = automationRows\n    | where Labelled > 0 and Rows == 0\n    | extend Problem = \"no Sentinel health rows\", Playbook = \"\", LastSeen = _now, ResourceId = \"\", Detail = strcat(Labelled,\n        \" incidents carry the Abstract Security label and Sentinel health has no automation rule rows: turn on Sentinel health monitoring for automation.\"))\n| extend SentinelScope_CF = \"\"\n| project LastSeen, Problem, Playbook, Detail, ResourceId, SentinelScope_CF\n"
+    "ruleAutomationBlind": "// Abstract Security - Abstract automation blind spot.\n// The places the rule \"Abstract Security - Playbook failed\" reads can be empty because nothing failed or because nothing is\n// recorded. This rule reports the second case, over the last lookbackDays days:\n//  - Sentinel health shows an Abstract playbook triggered, and Logic App run history (AzureDiagnostics) has no run of it:\n//    the playbook's diagnostic setting is off, so its failures are never seen;\n//  - incidents carry the \"Abstract Security\" label (added by the Abstract label automation rule), and Sentinel health has\n//    no automation rule rows at all: Sentinel health monitoring is off, so automation and trigger failures are never seen.\nlet playbooks = dynamic([\"Abstract-Enrich-Incident\",\"Abstract-Verdict\",\"Abstract-Tune-At-Source\"]);\nlet lookbackDays = 1;\nlet _now = now();\nlet _start = _now - lookbackDays * 1d;\nlet health = materialize(union isfuzzy=true SentinelHealth,\n        (datatable(TimeGenerated: datetime, OperationName: string, SentinelResourceType: string, SentinelResourceName: string,\n            SentinelResourceId: string, Status: string)[])\n    | where TimeGenerated > _start);\nlet runs = union isfuzzy=true AzureDiagnostics,\n        (datatable(TimeGenerated: datetime, ResourceProvider: string, Category: string, resource_workflowName_s: string, Resource: string)[])\n    | where TimeGenerated > _start\n    | where ResourceProvider =~ \"MICROSOFT.LOGIC\" and Category == \"WorkflowRuntime\"\n    | summarize Runs = count() by Key = tolower(coalesce(column_ifexists(\"resource_workflowName_s\", \"\"), Resource));\nlet labelled = toscalar(SecurityIncident\n    | where TimeGenerated > _start\n    | where tostring(Labels) contains \"Abstract Security\"\n    | summarize dcount(IncidentNumber));\nlet automationRows = toscalar(health | where SentinelResourceType == \"Automation rule\" | count);\nunion\n    (health\n    | where OperationName == \"Playbook was triggered\" and Status == \"Success\" and SentinelResourceName in~ (playbooks)\n    | summarize Triggered = count(), LastSeen = max(TimeGenerated), ResourceId = take_any(SentinelResourceId) by Playbook = SentinelResourceName\n    | extend Key = tolower(Playbook)\n    | join kind=leftouter runs on Key\n    | where coalesce(Runs, 0) == 0\n    | extend Problem = \"no Logic App run history\", Detail = strcat(\"Sentinel triggered \", Playbook, \" \", Triggered,\n        \" times and AzureDiagnostics holds no run of it: turn on the playbook's diagnostic setting (WorkflowRuntime) to this workspace.\")),\n    (print Labelled = labelled, Rows = automationRows\n    | where Labelled > 0 and Rows == 0\n    | extend Problem = \"no Sentinel health rows\", Playbook = \"\", LastSeen = _now, ResourceId = \"\", Detail = strcat(Labelled,\n        \" incidents carry the Abstract Security label and Sentinel health has no automation rule rows: turn on Sentinel health monitoring for automation.\"))\n| extend SentinelScope_CF = \"\"\n| project LastSeen, Problem, Playbook, Detail, ResourceId, SentinelScope_CF\n",
+    "optionRoutes": {
+      "palo-syslog": [
+        "csl-vendors"
+      ],
+      "fortigate": [
+        "csl-vendors"
+      ],
+      "fortigate-all": [
+        "csl-vendors"
+      ],
+      "ftd": [
+        "csl-vendors"
+      ],
+      "sonicwall": [
+        "csl-vendors"
+      ],
+      "asa": [
+        "csl-vendors"
+      ],
+      "crowdstrike-fdr": [
+        "crowdstrike-fdr-audit",
+        "crowdstrike-fdr-file",
+        "crowdstrike-fdr-network",
+        "crowdstrike-fdr-process",
+        "crowdstrike-fdr-auth",
+        "crowdstrike-fdr-dns",
+        "crowdstrike-fdr-registry",
+        "crowdstrike-fdr-user",
+        "crowdstrike-fdr-other"
+      ],
+      "akamai-siem": [
+        "csl-acs-vendors"
+      ],
+      "aruba-clearpass": [
+        "csl-acs-vendors"
+      ],
+      "netscaler": [
+        "csl-acs-vendors"
+      ],
+      "cyberark-privilege-cloud": [
+        "csl-acs-vendors"
+      ],
+      "delinea-secret-server": [
+        "csl-acs-vendors"
+      ],
+      "dragos": [
+        "csl-acs-vendors"
+      ],
+      "illumio": [
+        "csl-acs-vendors"
+      ],
+      "meraki": [
+        "csl-acs-vendors"
+      ],
+      "cisco-umbrella": [
+        "cisco-umbrella-web",
+        "cisco-umbrella-dns",
+        "cisco-umbrella-firewall"
+      ],
+      "proofpoint-tap": [
+        "proofpoint-tap-clicks-blocked",
+        "proofpoint-tap-clicks-permitted",
+        "proofpoint-tap-messages-blocked",
+        "proofpoint-tap-messages-delivered"
+      ],
+      "proofpoint-pod": [
+        "proofpoint-pod-message",
+        "proofpoint-pod-maillog"
+      ],
+      "tailscale": [
+        "tailscale-audit"
+      ],
+      "meraki-asim": [
+        "meraki-security",
+        "meraki-configuration"
+      ],
+      "jira": [
+        "jira-audit"
+      ],
+      "confluence": [
+        "confluence-audit"
+      ],
+      "slack": [
+        "slack-audit"
+      ],
+      "auth0": [
+        "auth0-logs"
+      ],
+      "openai": [
+        "openai-audit"
+      ],
+      "keeper-security": [
+        "keeper-security-events"
+      ],
+      "zerofox": [
+        "zerofox-alerts"
+      ],
+      "netskope": [
+        "netskope-alerts",
+        "netskope-application"
+      ],
+      "snowflake": [
+        "snowflake-query",
+        "snowflake-login"
+      ],
+      "sentinelone": [
+        "sentinelone-threats",
+        "sentinelone-activities",
+        "sentinelone-alerts"
+      ]
+    },
+    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
   },
   "resources": [
     {
@@ -48,7 +160,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
         "description": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. It runs once a day. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(variables('ruleAutomationBlind'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "query": "[replace(variables('ruleAutomationBlind'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "queryFrequency": "P1D",
         "queryPeriod": "P1D",
         "triggerOperator": "GreaterThan",

@@ -433,7 +433,9 @@ parameters:
     Backup & Replication lines into Syslog) and cisco-umbrella (saas: Cisco Umbrella web, DNS and cloud firewall logs
     into CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL and CiscoUmbrellaCloudFirewall_CL with Microsoft''s
     transformations, created if missing). Use a vendor entry instead of Microsoft''s own connector for that vendor,
-    not as well as it, or every event arrives twice. When two entries on one rule select the same event, it goes to
+    not as well as it, or every event arrives twice. A vendor table whose name ends in _CL gets this template''s column
+    list. If that table already exists, for example from a Content hub connector, a custom column missing from our list can be
+    deleted from it, so compare its columns under the workspace > Tables before you deploy. When two entries on one rule select the same event, it goes to
     one table, the earliest in this order: asim-alert, okta, crowdstrike-hosts, crowdstrike-fdr, aws-cloudtrail,
     aws-vpcflow, windows-securityevent, csl-cef, csl-acs, zscaler-nss-web, syslog, syslog-appliances, cisco-umbrella,
     asim-dhcp, asim-user-management. So Infoblox DHCP lines stay in Syslog, and CloudTrail and Okta user changes stay
@@ -448,7 +450,7 @@ parameters:
   type: array
   required: false
   description: 'Gives families of vendor tables a Data Collection Rule of their own, on the same Data Collection
-    Endpoint: csl, syslog, windows, cloud, endpoint, saas. A family rule is needed past 20 dataflows on the main rule,
+    Endpoint: csl, syslog, windows, cloud, endpoint, saas, apps. A family rule is needed past 20 dataflows on the main rule,
     and always for the vendors that run on their family rule alone. The main rule keeps the route of every other event
     into AbstractEventLogs_CL, the ASIM routes, the lake, Abstract findings and the asim-dhcp and asim-user-management
     vendor tables. A vendor table whose family is listed runs on <main rule>-<family> (for example

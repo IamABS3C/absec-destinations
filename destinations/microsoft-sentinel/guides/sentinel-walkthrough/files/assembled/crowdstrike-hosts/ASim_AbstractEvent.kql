@@ -20,12 +20,15 @@
 //     always, because a family rule sends nothing to AbstractEventLogs_CL and its events are stored
 //     nowhere else: SecurityEvent rows with SourceSystem 'Abstract'
 //     (windows-securityevent), CommonSecurityLog and Syslog rows with
-//     CollectorHostName 'Abstract' (zscaler-nss-web, syslog-appliances), the
+//     CollectorHostName 'Abstract' (zscaler-nss-web, zscaler-zia-web, palo-strata, syslog-appliances), the
 //     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
 //     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
 //     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella), the Proofpoint
 //     and Tailscale vendor tables, the Jira, Confluence, Slack, Auth0, OpenAI, Keeper Security and
-//     ZeroFox vendor tables, and the Cisco Meraki rows in the ASim tables (meraki-asim, also
+//     ZeroFox vendor tables, the Salesforce, GitHub, Cloudflare, Netskope, Snowflake, Abnormal Security,
+//     Mimecast, Box, Zoom, 1Password, Databricks, SentinelOne, Qualys and Thinkst Canary
+//     vendor tables, WindowsEvent (windows-event), AWSWAF, AWSS3ServerAccess, AWSRoute53Resolver, AWSGuardDuty,
+//     AWSALBAccessLogs and GCPAuditLogs (aws-waf, aws-s3-access, aws-route53-resolver, aws-guardduty, aws-alb, gcp-audit), and the Cisco Meraki rows in the ASim tables (meraki-asim, also
 //     Microsoft's transformations). The vendor tables carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
 // The deployment fills in false and ["crowdstrike-hosts","csl-unrouted"]
@@ -141,7 +144,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             'aggregation_count', EventCount), _row);
     // The routes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
     let laneRows = union isfuzzy=true
-            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0) and CollectorHostName == 'Abstract'
+            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'palo-strata', 'sonicwall', 'zscaler-nss-web', 'zscaler-zia-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0) and CollectorHostName == 'Abstract'
                 | extend _v = DeviceVendor, _p = DeviceProduct, _t = Activity, _r = DeviceAction, _s = LogSeverity, _m = Message,
                     _src = SourceIP, _dst = DestinationIP, _sp = SourcePort, _dp = DestinationPort, _dvc = DeviceName, _u = SourceUserName, _src_t = 'CommonSecurityLog'),
             (Syslog | where (set_has_element(nativeVendors, 'syslog') or set_has_element(nativeVendors, 'syslog-appliances')) and CollectorHostName == 'Abstract'
@@ -199,8 +202,77 @@ let ASim_AbstractEvent = (disabled: bool = false) {
                     _u = tostring(coalesce(column_ifexists('SrcUserName', ''), column_ifexists('ActorUsername', ''), column_ifexists('Username', ''),
                         tostring(parse_json(tostring(column_ifexists('Actor', dynamic(null)))).user.email), tostring(column_ifexists('ActorSession', dynamic(null)).user.email))),
                     _src_t = Type),
-            (datatable(TimeGenerated: datetime, _id: string)[] | where false)
-        | extend _row = pack_all()
+            // windows-event: the Windows channels other than Security. EventOriginId is the Abstract event id; the table has no
+            // Abstract marker, so rows Microsoft's Windows Forwarded Events connector writes are read too, and a product name of its own.
+            (WindowsEvent | where set_has_element(nativeVendors, 'windows-event')
+                | extend _v = 'Microsoft', _p = 'Windows Events', _t = strcat(Channel, ' ', EventID), _r = '', _s = EventLevelName, _m = Provider,
+                    _src = '', _dst = '', _sp = int(null), _dp = int(null), _dvc = Computer, _u = SystemUserId, _id = EventOriginId, _src_t = 'WindowsEvent'),
+            // The AWS and Google Cloud tables: Abstract's rows carry SourceSystem 'Abstract', as in SecurityEvent.
+            (AWSWAF | where set_has_element(nativeVendors, 'aws-waf') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'WAF', _t = 'web request', _r = Action, _s = '', _m = strcat(HttpMethod, ' ', Uri),
+                    _src = ClientIp, _dst = '', _sp = int(null), _dp = int(null), _dvc = HttpSourceId, _u = '', _src_t = 'AWSWAF'),
+            (AWSS3ServerAccess | where set_has_element(nativeVendors, 'aws-s3-access') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'S3 Access', _t = Operation, _r = tostring(HttpStatus), _s = '', _m = RequestUri,
+                    _src = RemoteIp, _dst = '', _sp = int(null), _dp = int(null), _dvc = Bucket, _u = Requester, _src_t = 'AWSS3ServerAccess'),
+            (AWSRoute53Resolver | where set_has_element(nativeVendors, 'aws-route53-resolver') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'Route53', _t = QueryType, _r = Rcode, _s = '', _m = QueryName,
+                    _src = SrcAddr, _dst = '', _sp = toint(SrcPort), _dp = int(null), _dvc = VpcId, _u = '', _src_t = 'AWSRoute53Resolver'),
+            (AWSGuardDuty | where set_has_element(nativeVendors, 'aws-guardduty') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'GuardDuty', _t = ActivityType, _r = '', _s = tostring(Severity), _m = Title,
+                    _src = '', _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = '', _src_t = 'AWSGuardDuty'),
+            (AWSALBAccessLogs | where set_has_element(nativeVendors, 'aws-alb') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'Elastic Load Balancing', _t = ALBType, _r = tostring(ElbStatusCode), _s = '', _m = RequestRaw,
+                    _src = ClientIp, _dst = TargetIp, _sp = ClientPort, _dp = TargetPort, _dvc = Alb, _u = '', _src_t = 'AWSALBAccessLogs'),
+            (GCPAuditLogs | where set_has_element(nativeVendors, 'gcp-audit') and SourceSystem == 'Abstract'
+                | extend _v = 'GCP', _p = 'GCP Audit Logs', _t = MethodName, _r = StatusMessage, _s = Severity, _m = GCPResourceName,
+                    _src = tostring(parse_json(tostring(RequestMetadata)).callerIp), _dst = '', _sp = int(null), _dp = int(null), _dvc = ProjectId, _u = PrincipalEmail, _src_t = 'GCPAuditLogs'),
+            // Vendor tables of the fifth batch (Salesforce, GitHub, Cloudflare, Netskope, Snowflake, Abnormal Security, Mimecast, Box,
+            // Zoom, 1Password, Databricks, SentinelOne, Qualys, Thinkst Canary), read when the deployment turned that route
+            // on. _x gives each table its route, vendor and product. Only columns that are strings in every one of these tables
+            // are read by name: a name with two types across them is renamed by the union. These tables hold more than 1,500
+            // columns between them, so a row's own columns (those with a value) go into AbstractEvent and not into the result.
+            (union isfuzzy=true SalesforceServiceCloudV3_CL,GitHubAuditLogsV3_CL,CloudflareV2_CL,NetskopeAlerts_CL,NetskopeEventsApplication_CL,
+                        SnowflakeQueryV3_CL,SnowflakeLoginV3_CL,ABNORMAL_SECURITY_THREAT_LOG_CL,MimecastEvents_CL,BoxEventsV2_CL,ZoomV2_CL,
+                        OnePasswordEventLogs_CL,DatabricksAudit_CL,SentinelOneThreats_CL,SentinelOneActivities_CL,SentinelOneAlerts_CL,
+                        QualysHostDetectionV3_CL,ThinkstCanaryIncidents_CL
+                | extend _x = dynamic({'SalesforceServiceCloudV3_CL':['salesforce','Salesforce','Salesforce'],
+                    'GitHubAuditLogsV3_CL':['github','GitHub','GitHub Audit Logs'],
+                    'CloudflareV2_CL':['cloudflare','Cloudflare','Cloudflare Logpush'],'NetskopeAlerts_CL':['netskope-','Netskope','One'],
+                    'NetskopeEventsApplication_CL':['netskope-','Netskope','One'],
+                    'SnowflakeQueryV3_CL':['snowflake-','Snowflake','Snowflake'],
+                    'SnowflakeLoginV3_CL':['snowflake-','Snowflake','Snowflake'],
+                    'ABNORMAL_SECURITY_THREAT_LOG_CL':['abnormal-security','Abnormal Security','Threat Detection'],
+                    'MimecastEvents_CL':['mimecast','Mimecast','SIEM log'],'BoxEventsV2_CL':['box','Box','Box Audit Events'],
+                    'ZoomV2_CL':['zoom','Zoom','Zoom'],'OnePasswordEventLogs_CL':['onepassword','1Password','1Password Activity Logs'],
+                    'DatabricksAudit_CL':['databricks','Databricks','Audit Logs'],
+                    'SentinelOneThreats_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'SentinelOneActivities_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'SentinelOneAlerts_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'QualysHostDetectionV3_CL':['qualys','Qualys','Qualys VMDR'],
+                    'ThinkstCanaryIncidents_CL':['thinkst','Thinkst','Canary']})[tostring(Type)]
+                | where indexof(tostring(nativeVendors), strcat('"', tostring(_x[0]))) >= 0
+                | project TimeGenerated, _BilledSize, _raw = bag_remove_keys(pack_all(true), dynamic(['_x'])), _v = tostring(_x[1]), _p = tostring(_x[2]),
+                    _t = coalesce(column_ifexists('EventType', ''), column_ifexists('event_type', ''), column_ifexists('Action', ''),
+                        column_ifexists('ActionName', ''), column_ifexists('action', ''), column_ifexists('abx_metadata_event_type_s', ''),
+                        column_ifexists('mimecastEventType', ''), column_ifexists('LogType', ''), column_ifexists('Classification', '')),
+                    _r = '', _s = column_ifexists('severity', ''),
+                    _m = coalesce(column_ifexists('Message', ''), column_ifexists('EventName', ''), column_ifexists('alert_name', ''),
+                        column_ifexists('abx_body_abx_body_subject_s', ''), column_ifexists('ThreatName', ''),
+                        column_ifexists('PrimaryDescription', ''), column_ifexists('Description', ''), column_ifexists('ErrorMessage', '')),
+                    _src = coalesce(column_ifexists('SourceIp', ''), column_ifexists('SourceIP', ''), column_ifexists('ClientIp', ''),
+                        column_ifexists('ClientIP', ''), column_ifexists('ActorIp', ''), column_ifexists('ActorIP', ''),
+                        column_ifexists('SourceIPAddress', ''), column_ifexists('srcip', ''), column_ifexists('ip_address', ''),
+                        column_ifexists('IpAddress', '')),
+                    _dst = coalesce(column_ifexists('DestinationIP', ''), column_ifexists('dstip', '')), _sp = int(null), _dp = int(null),
+                    _dvc = coalesce(column_ifexists('AgentComputerName', ''), column_ifexists('MachineName', ''), column_ifexists('DnsName', ''),
+                        column_ifexists('NetBios', '')),
+                    _u = coalesce(column_ifexists('UserName', ''), column_ifexists('UserEmail', ''), column_ifexists('Email', ''),
+                        column_ifexists('ActorEmail', ''), column_ifexists('Actor', ''), column_ifexists('userPrincipalName', ''),
+                        column_ifexists('userkey', ''), column_ifexists('created_by_login', ''), column_ifexists('Username', ''),
+                        tostring(column_ifexists('actor_details', dynamic(null)).email)),
+                    _src_t = Type, Type),
+            (datatable(TimeGenerated: datetime, _id: string, _raw: dynamic)[] | where false)
+        | extend _row = coalesce(column_ifexists('_raw', dynamic(null)), pack_all())
         | extend
             EventVendor      = tostring(column_ifexists('_v', '')),
             EventProduct     = tostring(column_ifexists('_p', '')),
@@ -228,7 +300,7 @@ let ASim_AbstractEvent = (disabled: bool = false) {
             AbstractSourceTable = tostring(column_ifexists('_src_t', ''))
         | extend AbstractEvent = bag_merge(pack('vendor', EventVendor, 'product', EventProduct, 'severity', tolower(EventSeverity),
             'aggregation_count', EventCount), _row)
-        | project-away _v, _p, _t, _r, _s, _m, _src, _dst, _sp, _dp, _dvc, _u, _src_t, _id;
+        | project-away _v, _p, _t, _r, _s, _m, _src, _dst, _sp, _dp, _dvc, _u, _src_t, _id, _raw;
     union isfuzzy=true abstractRows, asimRows, oktaRows, laneRows
     | where not(disabled)
     | project-away _af, _row

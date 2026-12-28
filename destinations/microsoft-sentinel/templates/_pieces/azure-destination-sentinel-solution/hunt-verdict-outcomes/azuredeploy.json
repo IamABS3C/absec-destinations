@@ -27,7 +27,119 @@
     }
   },
   "variables": {
-    "huntVerdictOutcomes": "// Abstract Security - Incidents by ASTRO verdict.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\", including \"below threshold\", with their\n// status, severity, owner and classification. verdicts limits the list to some verdicts; empty (the default) lists every\n// verdict, so benign and below-threshold outcomes are not hidden. Settings: lookbackDays and verdicts.\nlet lookbackDays = 7;\nlet verdicts = dynamic([]);\nSecurityIncident\n| where TimeGenerated > ago(lookbackDays * 1d)\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict) and (array_length(verdicts) == 0 or Verdict in~ (verdicts))\n| project LastModified = TimeGenerated, IncidentNumber, Title, Verdict, Severity, Status, Classification,\n    Owner = tostring(Owner.assignedTo), CreatedTime, IncidentUrl\n| order by LastModified desc\n"
+    "huntVerdictOutcomes": "// Abstract Security - Incidents by ASTRO verdict.\n// Incidents the ASTRO Verdict playbook labelled \"Abstract verdict: <verdict>\", including \"below threshold\", with their\n// status, severity, owner and classification. verdicts limits the list to some verdicts; empty (the default) lists every\n// verdict, so benign and below-threshold outcomes are not hidden. Settings: lookbackDays and verdicts.\nlet lookbackDays = 7;\nlet verdicts = dynamic([]);\nSecurityIncident\n| where TimeGenerated > ago(lookbackDays * 1d)\n| summarize arg_max(TimeGenerated, *) by IncidentNumber\n| mv-expand Label = Labels\n| extend Verdict = extract(\"^Abstract verdict: (.+)$\", 1, tostring(Label.labelName))\n| where isnotempty(Verdict) and (array_length(verdicts) == 0 or Verdict in~ (verdicts))\n| project LastModified = TimeGenerated, IncidentNumber, Title, Verdict, Severity, Status, Classification,\n    Owner = tostring(Owner.assignedTo), CreatedTime, IncidentUrl\n| order by LastModified desc\n",
+    "optionRoutes": {
+      "palo-syslog": [
+        "csl-vendors"
+      ],
+      "fortigate": [
+        "csl-vendors"
+      ],
+      "fortigate-all": [
+        "csl-vendors"
+      ],
+      "ftd": [
+        "csl-vendors"
+      ],
+      "sonicwall": [
+        "csl-vendors"
+      ],
+      "asa": [
+        "csl-vendors"
+      ],
+      "crowdstrike-fdr": [
+        "crowdstrike-fdr-audit",
+        "crowdstrike-fdr-file",
+        "crowdstrike-fdr-network",
+        "crowdstrike-fdr-process",
+        "crowdstrike-fdr-auth",
+        "crowdstrike-fdr-dns",
+        "crowdstrike-fdr-registry",
+        "crowdstrike-fdr-user",
+        "crowdstrike-fdr-other"
+      ],
+      "akamai-siem": [
+        "csl-acs-vendors"
+      ],
+      "aruba-clearpass": [
+        "csl-acs-vendors"
+      ],
+      "netscaler": [
+        "csl-acs-vendors"
+      ],
+      "cyberark-privilege-cloud": [
+        "csl-acs-vendors"
+      ],
+      "delinea-secret-server": [
+        "csl-acs-vendors"
+      ],
+      "dragos": [
+        "csl-acs-vendors"
+      ],
+      "illumio": [
+        "csl-acs-vendors"
+      ],
+      "meraki": [
+        "csl-acs-vendors"
+      ],
+      "cisco-umbrella": [
+        "cisco-umbrella-web",
+        "cisco-umbrella-dns",
+        "cisco-umbrella-firewall"
+      ],
+      "proofpoint-tap": [
+        "proofpoint-tap-clicks-blocked",
+        "proofpoint-tap-clicks-permitted",
+        "proofpoint-tap-messages-blocked",
+        "proofpoint-tap-messages-delivered"
+      ],
+      "proofpoint-pod": [
+        "proofpoint-pod-message",
+        "proofpoint-pod-maillog"
+      ],
+      "tailscale": [
+        "tailscale-audit"
+      ],
+      "meraki-asim": [
+        "meraki-security",
+        "meraki-configuration"
+      ],
+      "jira": [
+        "jira-audit"
+      ],
+      "confluence": [
+        "confluence-audit"
+      ],
+      "slack": [
+        "slack-audit"
+      ],
+      "auth0": [
+        "auth0-logs"
+      ],
+      "openai": [
+        "openai-audit"
+      ],
+      "keeper-security": [
+        "keeper-security-events"
+      ],
+      "zerofox": [
+        "zerofox-alerts"
+      ],
+      "netskope": [
+        "netskope-alerts",
+        "netskope-application"
+      ],
+      "snowflake": [
+        "snowflake-query",
+        "snowflake-login"
+      ],
+      "sentinelone": [
+        "sentinelone-threats",
+        "sentinelone-activities",
+        "sentinelone-alerts"
+      ]
+    },
+    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
   },
   "resources": [
     {
@@ -39,7 +151,7 @@
         "displayName": "Abstract Security - Incidents by ASTRO verdict",
         "category": "Hunting Queries",
         "version": 2,
-        "query": "[replace(variables('huntVerdictOutcomes'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "query": "[replace(variables('huntVerdictOutcomes'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "tags": [
           {
             "name": "description",

@@ -25,7 +25,14 @@ The ASim tables are optional: `enableAsim` is off by default, and every route in
 | **CrowdStrike FDR (8 ASim tables)** | `crowdstrike-fdr` | ASimAuditEventLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, AbstractEventLogs_CL | CrowdStrike Falcon Endpoint Protection, Network Session Essentials, DNS Essentials, Malware Protection Essentials, Threat Intelligence (NEW) |
 | **AWS CloudTrail** | `aws-cloudtrail` | AWSCloudTrail | Amazon Web Services, Multi Cloud Attack Coverage Essentials - Resource Abuse, Cloud Identity Threat Protection Essentials, Threat Intelligence (NEW) |
 | **AWS VPC Flow Logs** | `aws-vpcflow` | AWSVPCFlow | AWS VPC Flow Logs, Network Session Essentials, Threat Intelligence (NEW) |
+| **AWS WAF** | `aws-waf` | AWSWAF | Amazon Web Services |
+| **Amazon S3 server access logs** | `aws-s3-access` | AWSS3ServerAccess | AWS_AccessLogs |
+| **Amazon Route 53 Resolver query logs** | `aws-route53-resolver` | AWSRoute53Resolver | Amazon Web Services Route 53 |
+| **Amazon GuardDuty** | `aws-guardduty` | AWSGuardDuty | Amazon Web Services |
+| **AWS Application Load Balancer access logs** | `aws-alb` | AWSALBAccessLogs | AWS ELB |
+| **Google Cloud audit logs** | `gcp-audit` | GCPAuditLogs | Google Cloud Platform Audit Logs |
 | **Windows Security events** | `windows-securityevent` | SecurityEvent | Windows Security Events, Microsoft Active Directory Tier Model, Endpoint Threat Protection Essentials, Malware Protection Essentials, Network Session Essentials, Threat Intelligence (NEW) |
+| **Windows events outside the Security channel** | `windows-event` | WindowsEvent | Windows Forwarded Events |
 | **CEF sources** | `csl-cef` | CommonSecurityLog | Common Event Format, Palo Alto PAN-OS, Cisco ASA, DNS Essentials, Network Session Essentials, Web Session Essentials, Threat Intelligence (NEW) |
 | **Palo Alto PAN-OS (CSV, Strata Logging Service, Abstract fields)** | `palo-syslog` | CommonSecurityLog | Palo Alto PAN-OS |
 | **FortiGate traffic** | `fortigate` | CommonSecurityLog | Fortinet FortiGate Next-Generation Firewall connector |
@@ -35,6 +42,8 @@ The ASim tables are optional: `enableAsim` is off by default, and every route in
 | **Cisco ASA (raw %ASA- line)** | `asa` | CommonSecurityLog | Cisco ASA |
 | **Cisco ASA, FortiGate and F5 ASM** | `csl-acs` | CommonSecurityLog | Common Event Format, Cisco ASA, DNS Essentials, Network Session Essentials, Web Session Essentials, Threat Intelligence (NEW) |
 | **Zscaler NSS web logs** | `zscaler-nss-web` | CommonSecurityLog | Zscaler Internet Access, Web Session Essentials, Threat Intelligence (NEW) |
+| **Zscaler ZIA web logs** | `zscaler-zia-web` | CommonSecurityLog | Zscaler Internet Access |
+| **Palo Alto Strata Logging Service (JSON)** | `palo-strata` | CommonSecurityLog | PaloAltoCDL |
 | **Akamai SIEM** | `akamai-siem` | CommonSecurityLog | Akamai Security Events |
 | **Aruba ClearPass** | `aruba-clearpass` | CommonSecurityLog | Aruba ClearPass |
 | **Citrix NetScaler WAF** | `netscaler` | CommonSecurityLog | Citrix Web App Firewall |
@@ -56,6 +65,20 @@ The ASim tables are optional: `enableAsim` is off by default, and every route in
 | **OpenAI audit logs** | `openai` | OpenAIAuditLogs_CL | OpenAI |
 | **Keeper Security events** | `keeper-security` | KeeperSecurityEventNewLogs_CL | Keeper Security |
 | **ZeroFox alerts** | `zerofox` | ZeroFoxAlertPoller_CL | ZeroFoxAlerts |
+| **Salesforce event log files** | `salesforce` | SalesforceServiceCloudV3_CL | Salesforce Service Cloud |
+| **GitHub audit log** | `github` | GitHubAuditLogsV3_CL | GitHub |
+| **Cloudflare logs** | `cloudflare` | CloudflareV2_CL | Cloudflare |
+| **Netskope alerts and application events** | `netskope` | NetskopeAlerts_CL, NetskopeEventsApplication_CL | Netskopev2 |
+| **Snowflake queries and logins** | `snowflake` | SnowflakeQueryV3_CL, SnowflakeLoginV3_CL | Snowflake |
+| **Abnormal Security threats** | `abnormal-security` | ABNORMAL_SECURITY_THREAT_LOG_CL | AbnormalSecurity |
+| **Mimecast email, audit and DLP events** | `mimecast` | MimecastEvents_CL | MimecastEvents-CCF |
+| **Box enterprise events** | `box` | BoxEventsV2_CL | Box |
+| **Zoom operation logs and sign-ins** | `zoom` | ZoomV2_CL | ZoomReports |
+| **1Password events** | `onepassword` | OnePasswordEventLogs_CL | 1Password |
+| **Databricks audit logs** | `databricks` | DatabricksAudit_CL | Databricks |
+| **SentinelOne threats, activities and alerts** | `sentinelone` | SentinelOneThreats_CL, SentinelOneActivities_CL, SentinelOneAlerts_CL | SentinelOne |
+| **Qualys VM host detections** | `qualys` | QualysHostDetectionV3_CL | QualysVM |
+| **Thinkst Canary incidents** | `thinkst` | ThinkstCanaryIncidents_CL | ThinkstCanary |
 | **ASIM DHCP** | `asim-dhcp` | ASimDhcpEventLogs | Microsoft's built-in content |
 | **ASIM User Management** | `asim-user-management` | ASimUserManagementActivityLogs | Microsoft's built-in content |
 
@@ -123,6 +146,33 @@ In precedence order: an event goes to the earliest route in this list that selec
 | `openai-audit` | `openai` | `OpenAIAuditLogs_CL` | saas |
 | `keeper-security-events` | `keeper-security` | `KeeperSecurityEventNewLogs_CL` | saas |
 | `zerofox-alerts` | `zerofox` | `ZeroFoxAlertPoller_CL` | saas |
+| `palo-strata` | `palo-strata` | `CommonSecurityLog` | csl |
+| `zscaler-zia-web` | `zscaler-zia-web` | `CommonSecurityLog` | csl |
+| `windows-event` | `windows-event` | `WindowsEvent` | windows |
+| `aws-waf` | `aws-waf` | `AWSWAF` | cloud |
+| `aws-s3-access` | `aws-s3-access` | `AWSS3ServerAccess` | cloud |
+| `aws-route53-resolver` | `aws-route53-resolver` | `AWSRoute53Resolver` | cloud |
+| `gcp-audit` | `gcp-audit` | `GCPAuditLogs` | cloud |
+| `aws-guardduty` | `aws-guardduty` | `AWSGuardDuty` | cloud |
+| `aws-alb` | `aws-alb` | `AWSALBAccessLogs` | cloud |
+| `salesforce` | `salesforce` | `SalesforceServiceCloudV3_CL` | apps |
+| `github` | `github` | `GitHubAuditLogsV3_CL` | apps |
+| `cloudflare` | `cloudflare` | `CloudflareV2_CL` | apps |
+| `netskope-alerts` | `netskope` | `NetskopeAlerts_CL` | apps |
+| `netskope-application` | `netskope` | `NetskopeEventsApplication_CL` | apps |
+| `snowflake-query` | `snowflake` | `SnowflakeQueryV3_CL` | apps |
+| `snowflake-login` | `snowflake` | `SnowflakeLoginV3_CL` | apps |
+| `abnormal-security` | `abnormal-security` | `ABNORMAL_SECURITY_THREAT_LOG_CL` | apps |
+| `mimecast` | `mimecast` | `MimecastEvents_CL` | apps |
+| `box` | `box` | `BoxEventsV2_CL` | apps |
+| `zoom` | `zoom` | `ZoomV2_CL` | apps |
+| `onepassword` | `onepassword` | `OnePasswordEventLogs_CL` | apps |
+| `databricks` | `databricks` | `DatabricksAudit_CL` | apps |
+| `sentinelone-threats` | `sentinelone` | `SentinelOneThreats_CL` | endpoint |
+| `sentinelone-activities` | `sentinelone` | `SentinelOneActivities_CL` | endpoint |
+| `sentinelone-alerts` | `sentinelone` | `SentinelOneAlerts_CL` | endpoint |
+| `qualys` | `qualys` | `QualysHostDetectionV3_CL` | endpoint |
+| `thinkst` | `thinkst` | `ThinkstCanaryIncidents_CL` | endpoint |
 
 ## Routes the command line adds in place
 
