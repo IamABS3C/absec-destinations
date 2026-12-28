@@ -98,6 +98,16 @@
           ],
           "outputStream": "Custom-Tailscale_Audit_CL",
           "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'\n| extend r = parse_json(tostring(event.original))\n| project ['eventTime'] = todatetime(r['eventTime']), ['eventGroupID'] = tostring(r['eventGroupID']), ['type'] = tostring(r['type']), ['actionDetails'] = tostring(r['actionDetails']), ['actor'] = r['actor'], ['action'] = tostring(r['action']), ['target'] = r['target'], ['origin'] = r['origin'], ['new'] = r['new'], ['old'] = r['old'];\nabstractSource | extend TimeGenerated = eventTime | extend EventTime = eventTime | extend EventGroupID = eventGroupID | extend EventType = type | extend ActionDetails = actionDetails | extend Actor = actor | extend Action = action | extend Target = target | extend Origin = origin | extend New = new | extend Old = old | project TimeGenerated, EventTime, EventGroupID, EventType, ActionDetails, Actor, Action, Target, Origin, New, Old"
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'tailscale' and tostring(product) =~ 'tailscale' and tostring(event.original) has 'eventGroupID' and tostring(event.original) has 'eventTime'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
         }
       ]
     }

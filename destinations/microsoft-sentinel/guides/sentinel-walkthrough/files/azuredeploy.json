@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.47.16.16243",
-      "templateHash": "15588023397574352809"
+      "templateHash": "13704359956748862349"
     }
   },
   "parameters": {
@@ -174,12 +174,12 @@
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Stores each event once. On, an event that an ASIM dataflow or a main-rule vendor table stores is not also written to AbstractEventLogs_CL. For vendor tables this also needs excludeNativeVendorsFromAsim. We recommend turning it on, because a second copy doubles the bill. This solution's rules and parser read those tables too, but content of your own that reads AbstractEventLogs_CL alone stops seeing those events. Off keeps a copy of every event in AbstractEventLogs_CL. Family rules are not affected. The default is false."
+        "description": "Applies when fallbackTable is set to empty. Then, on, an event that an ASIM dataflow or a main-rule vendor table stores is not also written to AbstractEventLogs_CL (for vendor tables this also needs excludeNativeVendorsFromAsim), and off keeps a copy of every event there. With fallbackTable at its default, whenNeeded, this has no effect. The default is false."
       }
     },
     "fallbackTable": {
       "type": "string",
-      "defaultValue": "",
+      "defaultValue": "whenNeeded",
       "allowedValues": [
         "",
         "whenNeeded",
@@ -187,12 +187,12 @@
         "off"
       ],
       "metadata": {
-        "description": "Which events also go to the fallback table, AbstractEventLogs_CL. whenNeeded: the events no vendor table, family table, ASim table or lake takes, so every event is stored once. always: every event, as well as its own table (billed twice where another table takes it). off: none; an event nothing else takes is dropped, and AbstractEventLogs_CL stays empty (it is still created, because the content's queries name it). Empty keeps what excludeAsimFromAbstractTable says (on: whenNeeded, off: always), so a redeploy without this value changes nothing. The portal form and abstract-sentinel send whenNeeded for a new deployment. Find: Logs, query AbstractEventLogs_CL. Default: empty. Example: whenNeeded."
+        "description": "Which events also go to the fallback table, AbstractEventLogs_CL. whenNeeded: the events no vendor table, family table, ASim table or lake takes, so every event is stored once. always: every event, as well as its own table (billed twice where another table takes it). off: none; an event nothing else takes is dropped, and AbstractEventLogs_CL stays empty (it is still created, because the content's queries name it). Empty follows excludeAsimFromAbstractTable instead (on: whenNeeded, off: always). The default, whenNeeded, is what the portal form sends, so a command-line deployment stores each event once like a portal one. Find: Logs, query AbstractEventLogs_CL. Default: whenNeeded. Example: always."
       }
     },
     "unroutedEvents": {
       "type": "string",
-      "defaultValue": "",
+      "defaultValue": "networkToCommonSecurityLog",
       "allowedValues": [
         "",
         "networkToCommonSecurityLog",
@@ -201,7 +201,7 @@
         "allToAbstractTable"
       ],
       "metadata": {
-        "description": "Chooses where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat or web, go to CommonSecurityLog, mapped from Abstract fields (vendor, product, addresses, ports, action), and the rest go to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL, as before. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. Events in a lakeCategories category go to the lake. fallbackTable still decides whether AbstractEventLogs_CL also keeps a copy (always) or nothing (off). With enableAsim on, the main rule adds no CommonSecurityLog dataflow: the ASim tables take what they map and AbstractEventLogs_CL the rest. We recommend networkToCommonSecurityLog, so that firewall, proxy and threat events reach the table Microsoft's network content reads. It adds one dataflow to the main rule and one to each family rule. Empty keeps allToAbstractTable, so a redeploy without this value changes nothing. The portal form and abstract-sentinel send networkToCommonSecurityLog for a new deployment. Find: Logs, query CommonSecurityLog | where CollectorHostName == \"Abstract\". Default: empty. Example: networkToCommonSecurityLog."
+        "description": "Chooses where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat, web, intrusion_detection or malware (firewalls, VPN gateways, WAF, proxies, IDS/IPS, EDR alerts, email security threats), whatever the vendor, go to CommonSecurityLog, mapped from Abstract fields (vendor, product, addresses, ports, action), and the rest go to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL, as before. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. Events in a lakeCategories category go to the lake. fallbackTable still decides whether AbstractEventLogs_CL also keeps a copy (always) or nothing (off). With enableAsim on, the main rule adds no CommonSecurityLog dataflow: the ASim tables take what they map and AbstractEventLogs_CL the rest. We recommend networkToCommonSecurityLog, so that firewall, proxy and threat events reach the table Microsoft's network content reads. It adds one dataflow to the main rule and one to each family rule. The default, networkToCommonSecurityLog, is what the portal form sends too. Empty means allToAbstractTable. Find: Logs, query CommonSecurityLog | where CollectorHostName == \"Abstract\". Default: networkToCommonSecurityLog. Example: allToCommonSecurityLog."
       }
     },
     "lakeTableName": {
@@ -295,7 +295,7 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors). An enabled rule runs every hour and can create incidents. Each deployment, an identical rerun included, sets every rule on or off from this list. A rule you turned on or off in Microsoft Sentinel > Analytics is reset, so make the change here. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none."
+        "description": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors). An enabled rule runs every hour and can create incidents. Every deployment turns on the rules in this list. A rule not in the list keeps the state it has in Microsoft Sentinel > Analytics: a new rule is installed off, and a rule you turned on or off there stays that way. So turn a rule on here or in Analytics, and turn it off in Analytics; taking it out of this list does not turn it off. Each deployment still writes every rule's query and settings, so duplicate a rule to keep your own edits. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none."
       }
     },
     "deployHuntingQueries": {
@@ -316,14 +316,14 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Installs the automation rule Abstract Security - Label Abstract incidents, which labels incidents raised by this solution's rules. It is on or off as enableAutomationRules says. Keep it on, so the rule is ready under Microsoft Sentinel > Automation. It does nothing until it is turned on. Turning it off later does not delete a rule an earlier run installed. Remove it with the installer's remove command, abstract-sentinel remove. The default is true."
+        "description": "Installs the automation rule Abstract Security - Label Abstract incidents, which labels incidents raised by this solution's rules. It is installed off; enableAutomationRules turns it on. Keep it on, so the rule is ready under Microsoft Sentinel > Automation. It does nothing until it is turned on. Turning it off later does not delete a rule an earlier run installed. Remove it with the installer's remove command, abstract-sentinel remove. The default is true."
       }
     },
     "enableAutomationRules": {
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Turns on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. Each deployment, an identical rerun included, sets their on/off state from this value. A change made in Microsoft Sentinel > Automation is overwritten on the next run, so make it here. We recommend true once you have read what each rule does, so that nothing acts on incidents by surprise. The default is false."
+        "description": "Turns on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. True turns them on at every deployment. False leaves each one as it is in Microsoft Sentinel > Automation: a new rule is installed off, and a rule you turned on or off there stays that way. So turn them off in Automation; setting this back to false does not turn them off. We recommend true once you have read what each rule does, so that nothing acts on incidents by surprise. The default is false."
       }
     },
     "deployDataPlane": {
@@ -351,7 +351,7 @@
       "type": "bool",
       "defaultValue": false,
       "metadata": {
-        "description": "Installs the automation rules Run ASTRO Verdict and Tune at source, on or off as enableAutomationRules says. It needs deployPlaybooks. Azure Security Insights (app 98785600-1bb7-4fb9-b9fa-19afe2c8a360) must also hold Microsoft Sentinel Automation Contributor on this resource group, granted about 10 minutes earlier. Leave it off until that role is granted, or grant it here with grantSentinelAutomationRole. The portal form leaves these two rules out when the role is missing. From the command line, without the role these two rules fail with Missing required permissions for Microsoft Sentinel on the playbook resource and the deployment ends Failed, while everything else it deploys is created. You check the grant under this group > Access control (IAM). The default is false."
+        "description": "Installs the automation rules Run ASTRO Verdict and Tune at source, off until enableAutomationRules or Microsoft Sentinel > Automation turns them on. It needs deployPlaybooks. Azure Security Insights (app 98785600-1bb7-4fb9-b9fa-19afe2c8a360) must also hold Microsoft Sentinel Automation Contributor on this resource group, granted about 10 minutes earlier. Leave it off until that role is granted, or grant it here with grantSentinelAutomationRole. The portal form leaves these two rules out when the role is missing. From the command line, without the role these two rules fail with Missing required permissions for Microsoft Sentinel on the playbook resource and the deployment ends Failed, while everything else it deploys is created. You check the grant under this group > Access control (IAM). The default is false."
       }
     },
     "deployApiConnector": {
@@ -5958,7 +5958,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.47.16.16243",
-              "templateHash": "13700284379843177777"
+              "templateHash": "6143730028206904278"
             }
           },
           "parameters": {
@@ -6682,7 +6682,9 @@
             "unroutedCategories": [
               "network",
               "threat",
-              "web"
+              "web",
+              "intrusion_detection",
+              "malware"
             ],
             "unroutedNetworkKql": "[format('({0})', join(map(variables('unroutedCategories'), lambda('c', format('tolower(tostring(event.category)) has ''{0}''', lambdaVariables('c')))), ' or '))]",
             "unroutedGuardKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
@@ -9330,7 +9332,7 @@
                 "packageId": "ffb59bbb-ab7c-5964-8c86-22d7b5df331b",
                 "contentProductId": "[concat(take(variables('solutionId'),50),'-','sl','-', uniqueString(concat(variables('solutionId'),'-','Solution','-','ffb59bbb-ab7c-5964-8c86-22d7b5df331b','-','4.2.1')))]",
                 "contentKind": "Solution",
-                "descriptionHtml": "<p><strong>Abstract Security for Microsoft Sentinel</strong> sets up, in one Azure deployment, the Data Collection Endpoint, Data Collection Rule and <code>AbstractEventLogs_CL</code> table that receive Abstract Security events through the Azure Monitor Logs Ingestion API. Optional routes write events into Microsoft's ASIM tables, an Auxiliary-plan lake table and vendor tables.</p><p>It also installs Microsoft Sentinel content for that data, each item behind its own switch: a data connector page that shows whether Abstract rows are arriving; the <code>ASim_AbstractEvent</code> parser; six analytics rules, installed off, that read the tables directly and call no workspace function (Abstract findings, high or critical events, repeated sign-in failures followed by a success, and three health rules for data that stopped arriving, a new source and ingestion errors); four hunting queries; four workbooks that link to each other (Operations, Detection &amp; Response, Cost &amp; Value, and Discovery &amp; Assessment); the Abstract API connector that polls Abstract insights, rules, volume and mean times; three playbooks that call the Abstract API from an incident; and three automation rules.</p><p>A rerun adds and updates and never deletes. Each run sets the analytics rules and automation rules on or off from its parameters. The portal form and the Deploy to Azure buttons add or update; the installer's remove command, <code>abstract-sentinel remove</code>, removes items.</p>",
+                "descriptionHtml": "<p><strong>Abstract Security for Microsoft Sentinel</strong> sets up, in one Azure deployment, the Data Collection Endpoint, Data Collection Rule and <code>AbstractEventLogs_CL</code> table that receive Abstract Security events through the Azure Monitor Logs Ingestion API. Optional routes write events into Microsoft's ASIM tables, an Auxiliary-plan lake table and vendor tables.</p><p>It also installs Microsoft Sentinel content for that data, each item behind its own switch: a data connector page that shows whether Abstract rows are arriving; the <code>ASim_AbstractEvent</code> parser; six analytics rules, installed off, that read the tables directly and call no workspace function (Abstract findings, high or critical events, repeated sign-in failures followed by a success, and three health rules for data that stopped arriving, a new source and ingestion errors); four hunting queries; four workbooks that link to each other (Operations, Detection &amp; Response, Cost &amp; Value, and Discovery &amp; Assessment); the Abstract API connector that polls Abstract insights, rules, volume and mean times; three playbooks that call the Abstract API from an incident; and three automation rules.</p><p>A rerun adds and updates and never deletes. It turns on the analytics and automation rules its parameters name and keeps every other rule on or off as it is in Microsoft Sentinel. The portal form and the Deploy to Azure buttons add or update; the installer's remove command, <code>abstract-sentinel remove</code>, removes items.</p>",
                 "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjguOTQ4IDE0OS45ODEiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iQWJzdHJhY3QiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzIiB4MT0iNjYuMDQxNyIgeTE9IjkuMDY3NCIgeDI9IjExMi45OTIiIHkyPSI1OC40NTkxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agc3RvcC1jb2xvcj0iI0ZGMjE2QiIvPjxzdG9wIG9mZnNldD0iMC42NzE3MDIiIHN0b3AtY29sb3I9IiNFODAwNUQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBmaWxsPSIjRTgwMDVEIiBkPSJNMTUzLjI3IDE0Ni42MkwxMzMuMjMgMTA5LjYyQzE0Mi4yNSAxMDcuOTggMTUyLjY0IDEwNy44NiAxNjAuOTcgMTEyLjEzQzE2My4xNiAxMTMuMjUgMTY1LjIzIDExNC43MiAxNjYuNTkgMTE2Ljc0QzE3MS4wNiAxMjMuMyAxNjguNTMgMTM0LjM3IDE2NC4wNiAxNDAuMjZDMTYxLjY4IDE0My4zOCAxNTguNCAxNDYuMiAxNTQuMjkgMTQ4LjYzQzE1NC4wNiAxNDguMTkgMTUzLjc1IDE0Ny41NyAxNTMuMjggMTQ2LjYySDE1My4yN1oiLz48cGF0aCBmaWxsPSIjQzIwMDRDIiBkPSJNMTYuNDEgMTE4LjQxQzE1LjU0IDExOC4zMSAxNC42OSAxMTguMDggMTMuOSAxMTcuNjlDMTIuMDkgMTE2Ljc4IDEwLjc5IDExNS4wNyAxMC4wMSAxMTMuMjJDNy4xMSAxMDYuMjMgOS4xNSA5Ny4zIDExLjc3IDkwLjU2QzE0LjI3IDg0LjE4IDE4LjUgNzguMzUgMjIuMDIgNzIuNDlDMjUuNDMgNjUuNzUgMjkuOSA1OS4zNyAzMy43OSA1Mi44OUMzNS45MSA0OS4zNSAzOS4wNiA0Ni42NCA0Mi44OCA0NS4wMkM0Ny4xNyA0My4yMiA1My43IDQxLjA4IDYwLjUxIDQxLjA4QzYwLjUxIDQxLjA4IDYxLjA4IDQxLjA4IDYxLjIyIDQxLjA4SDYxLjU5SDYxLjcySDYyLjA1QzY2LjkzIDQxLjI4IDcxLjYyIDQyLjQ0IDc2LjAyIDQ0LjUyQzc1LjQ2IDQ0LjI2IDY5LjMyIDUyLjI3IDY4Ljc4IDUyLjk1QzY1LjQ1IDU3LjA3IDYyLjMgNjEuMzIgNTkuMjggNjUuNjdDNTMuNzggNzMuNTQgNDguODIgODEuNzcgNDQuMiA5MC4xOEM0MS45OSA5NC4yIDM5LjY1IDk4LjI2IDM3LjY5IDEwMi4zOUMzNS43MiAxMDYuNTMgMzQuNDQgMTEwLjQgMzEuMDEgMTEzLjM4QzI4LjU3IDExNS41IDI1LjUgMTE2LjczIDIyLjM4IDExNy42NEMyMC40NSAxMTguMiAxOC4zNyAxMTguNjQgMTYuNDEgMTE4LjQxWiIvPjxwYXRoIGZpbGw9InVybCgjNjNhZmI2YzQtNzQxNC01NmJjLTg3OGMtMjUyOTI4NTVjNWMzKSIgZD0iTTEwOC40NiA2NC42NkMxMDMuOTIgNTcuNSA5Ni4yOSA0Ny42NSA4NS40NSA0MC45MUw4My4wNiAzOS40OEM3Ni41NiAzNS42MyA2OS40OCAzMy41OCA2Mi4wMyAzMy4zNkM2MS41NyAzMy4zNCA2MS4wNyAzMy4zNCA2MC41OSAzMy4zNEM1NC4yNCAzMy4zNCA0OC41IDM0LjYzIDQzLjc5IDM2LjIyTDQ3LjI3IDMwLjQ0TDQ4LjcyIDI4LjA4TDUwLjg0IDI0LjUzTDUxLjgzIDIyLjg5QzU0LjYxIDE4LjI3IDU3LjcxIDE0LjIzIDYxLjAyIDEwLjg2TDYxLjM3IDEwLjUyQzYyLjA2IDkuODUgNjIuNzQgOS4yIDYzLjQzIDguNkM2NC4yIDcuOTEgNjUuMDMgNy4yNCA2NS44OSA2LjYxQzY2Ljc4IDUuOTQgNjcuNjUgNS4zNCA2OC41MyA0Ljc5QzY4Ljg3IDQuNTYgNjkuMTUgNC4zOCA2OS40MyA0LjI1TDY5Ljg4IDQuMDJMNjkuOTYgMy45NEM3MC4xMyAzLjg0IDcwLjI5IDMuNzQgNzAuNDYgMy42NUw3MC45MiAzLjQyQzcxLjY0IDMuMDQgNzIuNDIgMi42NyA3My4zOCAyLjI1TDczLjUyIDIuMThDNzQuNzEgMS43MSA3NS44IDEuMzMgNzYuODQgMS4wM0w3Ny4wNSAwLjk4Qzc3LjYzIDAuODMgNzguMTYgMC42OCA3OC43NCAwLjU5TDgwLjcgMC4yNEM4MS44IDAuMSA4Mi45MSAwLjAzIDg0LjAxIDAuMDNDODUuMDIgMC4wMyA4Ni4wOSAwLjEgODcuMjEgMC4yM0M4Ny42MSAwLjI4IDg4LjAyIDAuMzQgODguNDIgMC40MUw4OC40NSAwLjQ0TDg5LjQ0IDAuNkM4OS42NCAwLjYzIDg5Ljg0IDAuNjggOTAuMDcgMC43M0M5MC41NSAwLjg1IDkwLjk3IDAuOTYgOTEuMzcgMS4wOUw5MS43NyAxLjJDOTIuMDYgMS4zIDkyLjM4IDEuMzggOTIuNjcgMS41TDkzLjMyIDEuNzNMOTMuOTYgMS45N0M5NC4zNiAyLjEzIDk0Ljc4IDIuMzEgOTUuMjEgMi41MUM5Ni4xIDIuOSA5Ny4wMSAzLjM1IDk3LjkzIDMuODlDOTguODMgNC40IDk5LjcyIDQuOTUgMTAwLjY3IDUuNkMxMDMuMzkgNy41IDEwNi4wNSA5LjkxIDEwOC41NCAxMi43MUMxMDkuODMgMTQuMTYgMTExLjEgMTUuNzkgMTEyLjMzIDE3LjUzQzExMy43NCAxOS41IDExNC45NiAyMS44IDExNS45OCAyNC4zOUMxMTYuNDEgMjUuNDQgMTE2LjcyIDI2LjU1IDExNi45MiAyNy42N0MxMTcuMzMgMjkuOTQgMTE3LjYxIDMxLjc2IDExNy43MSAzMi45M0MxMTcuNzQgMzMuMjkgMTE3Ljc4IDMzLjY1IDExNy43OCAzMy45OVYzNC4xOUMxMTcuODEgMzQuNDMgMTE3LjgzIDM0LjY2IDExNy44MyAzNC45MlYzNS4wOEMxMTcuODYgMzUuNjggMTE3Ljg4IDM2LjMgMTE3Ljg4IDM2Ljk1QzExNy44OCA0Mi43OCAxMTYuOCA0OC40MSAxMTQuNjkgNTMuN0wxMTQuNjMgNTMuODdDMTE0LjU4IDU0IDExNC41MyA1NC4xMSAxMTQuNDggNTQuMjNMMTE0LjQgNTQuNDFMMTE0LjMzIDU0LjU4TDExNC4yNiA1NC43M0wxMTQuMjEgNTQuODhDMTE0LjIxIDU0Ljg4IDExNC4xNSA1NS4wNCAxMTQuMTEgNTUuMTJDMTEyLjY1IDU4LjQ3IDExMC43NSA2MS42OCAxMDguNDQgNjQuNzNMMTA4LjQ2IDY0LjY2WiIvPjxwYXRoIGZpbGw9IiNGRjIxNkIiIGQ9Ik0yOC4yOSAxNDkuOThDMjYuNTYgMTQ5Ljk4IDI0LjgzIDE0OS44MyAyMy4xMyAxNDkuNUMxOS4wMSAxNDguNzIgMTUuMTEgMTQ2Ljk1IDExLjczIDE0NC41MkM4LjM1IDE0Mi4xIDUuMzcgMTM4Ljg5IDMuMjkgMTM1LjIzQzIuODEgMTM0LjQgMi40IDEzMy41MyAyLjAyIDEzMi42NkMxLjQyIDEzMS4yNCAwLjk2IDEyOS43OSAwLjYzIDEyOC4yOUMwLjU1IDEyNy44NyAwLjQ3IDEyNy40NSAwLjM5IDEyNy4wMUwwLjMgMTI2LjU3QzAuMjQgMTI2LjE4IDAuMTkgMTI1LjcyIDAuMTQgMTI1LjI1QzAuMDkgMTI0Ljc0IDAuMDYgMTI0LjIxIDAuMDQgMTIzLjcyVjEyMy4zM0MwLjAxIDEyMi44NiAtMC4wMSAxMjIuNDcgLTAuMDEgMTIyLjA5Qy0wLjAxIDEyMS41MiAwLjA5IDExOS4xMSAwLjE0IDExOC43NUMwLjE0IDExOC43NSAwLjIyIDExNy45MSAwLjI3IDExNy42MUwwLjQyIDExNi41MkMwLjQyIDExNi41MiAwLjU4IDExNS41MyAwLjU4IDExNS41QzAuNTggMTE1LjUgMS4yMyAxMTIuMzIgMS4zMSAxMTIuMDNDMS44MiAxMTUuMTkgMi43OSAxMTcuODYgNC4yMSAxMTkuOTlDNi4zNiAxMjMuMDcgOS40OSAxMjUuMDkgMTMuMTggMTI1Ljg3QzE2LjM4IDEyNi41MyAxOS43MyAxMjYuMjkgMjIuOTIgMTI1LjYxQzI4LjkyIDEyNC4zIDM0LjE4IDEyMS40MSAzOS42MiAxMTguNzRDNDIuNDggMTE3LjM0IDQ1LjI3IDExNS44MiA0OC4wNCAxMTQuMjlDNTYuMDcgMTA5LjkxIDYzLjk5IDEwNS4zMSA3MS44NSAxMDAuNjVDNzguNjcgOTYuNjMgODUuNjYgOTIuNzcgOTIuMjYgODguNDJMOTMuMTUgODcuODdMOTMuNzkgODcuNUw5My44MiA4Ny40NkM5NC4xIDg3LjMgOTQuMzggODcuMTIgOTQuNjcgODYuOTRMOTUuNzIgODYuMzFMOTUuOCA4Ni4yMUMxMDEuNTggODIuNTMgMTA2LjU3IDc4LjQ1IDExMC43IDc0LjAyQzExNS4zMSA2OS4wNSAxMTguOTMgNjMuNTggMTIxLjQyIDU3Ljc0QzEyMy44MSA1Mi4xOSAxMjUuMTkgNDYuMjggMTI1LjU2IDQwLjE0TDEzNC4xMiA1NS4yOEwxMzYuMTMgNTguNzVMMTUyLjE5IDg3LjAxTDE1My4wNCA4OC41MUMxNTQuNDQgOTEgMTU3Ljk5IDk3LjQxIDE2MS4xOSAxMDMuODNDMTYwIDEwMy4zNyAxNTguNzQgMTAyLjk4IDE1Ny4zOSAxMDIuNjJDMTU2LjkzIDEwMi40NyAxNTYuNDcgMTAyLjM2IDE1NS45OSAxMDIuMjVDMTU1LjI2IDEwMi4wOCAxNTQuNTUgMTAxLjkyIDE1My43OSAxMDEuNzlMMTUyLjc0IDEwMS41OUMxNTEuODcgMTAxLjQ1IDE1MC45MyAxMDEuMzIgMTQ5Ljk5IDEwMS4yTDE0OS43NyAxMDEuMTdIMTQ5LjU2QzE0OS4yOSAxMDEuMTIgMTQ5LjAxIDEwMS4wOSAxNDguNzIgMTAxLjA3QzE0OC4zIDEwMS4wMyAxNDcuODkgMTAxLjAxIDE0Ny40OCAxMDAuOThDMTQ2LjE5IDEwMC44OSAxNDUuMDIgMTAwLjg2IDE0My44IDEwMC44NkMxMzguMzEgMTAwLjg2IDEzMi40MiAxMDEuNjQgMTI2LjMyIDEwMy4xN0MxMTcuODkgMTA1LjMyIDEwOC45MiAxMDguOTQgOTkuNiAxMTMuOTdMOTkuMTMgMTE0LjExTDk4Ljk0IDExNC4yOUw5OC44NyAxMTQuMzNMOTguODIgMTE0LjM3Qzk0LjYgMTE2Ljg4IDkwLjM2IDExOS4zOSA4Ni4xNCAxMjEuODlDODIuMTYgMTI0LjI1IDc4LjE5IDEyNi42IDc0LjIxIDEyOC45NEM3MC42IDEzMS4wOCA2Ni45NyAxMzMuMjMgNjMuMzQgMTM1LjM2QzYwLjE4IDEzNy4yMyA1Ny4wMSAxMzkuMDkgNTMuODQgMTQwLjk0QzUwLjM4IDE0Mi45OCA0Ni45NSAxNDUuMDYgNDMuMjQgMTQ2LjY0QzQxLjMxIDE0Ny40NyAzOS4zNCAxNDguMTcgMzcuMzIgMTQ4LjcyQzM0LjM2IDE0OS41MiAzMS4yOSAxNDkuOTkgMjguMjMgMTQ5Ljk4SDI4LjI5WiIvPjwvc3ZnPg==",
                 "author": {
                   "name": "Abstract Security",
@@ -9695,7 +9697,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -9712,7 +9714,7 @@
                         "displayName": "Abstract Security - High or Critical event",
                         "enabled": false,
                         "severity": "High",
-                        "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. It runs every hour over the last hour and raises one alert per event. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. We recommend it when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. Its alert volume follows how many high-severity events your sources send. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. It runs every hour over the last hour and raises one alert per event. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. We recommend it when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. Its alert volume follows how many high-severity events your sources send. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleHighOrCritical'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "PT1H",
@@ -9818,7 +9820,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies a likely successful brute force or password spray. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies a likely successful brute force or password spray. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -9835,7 +9837,7 @@
                         "displayName": "Abstract Security - Repeated auth failures followed by success",
                         "enabled": false,
                         "severity": "High",
-                        "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleAuthFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "PT1H",
@@ -13635,7 +13637,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -13652,7 +13654,7 @@
                         "displayName": "Abstract Security - Finding",
                         "enabled": false,
                         "severity": "Medium",
-                        "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour over the last hour and raises one alert per finding or insight, with its own name, description and severity. AbstractInsightId, RuleName and AttackTechniques are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account, host and IP are mapped as entities, and alerts for the same account and host within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or Critical event on as well, one finding can raise two incidents. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour over the last hour and raises one alert per finding or insight, with its own name, description and severity. AbstractInsightId, RuleName and AttackTechniques are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account, host and IP are mapped as entities, and alerts for the same account and host within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or Critical event on as well, one finding can raise two incidents. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleFinding'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "PT1H",
@@ -13771,7 +13773,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -13788,7 +13790,7 @@
                         "displayName": "Abstract Security - Data stopped arriving",
                         "enabled": false,
                         "severity": "Medium",
-                        "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleDataStopped'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "P2D",
@@ -13875,7 +13877,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -13892,7 +13894,7 @@
                         "displayName": "Abstract Security - New source seen",
                         "enabled": false,
                         "severity": "Informational",
-                        "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleNewSource'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "P14D",
@@ -13978,7 +13980,7 @@
                 "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', 'ffb59bbb-ab7c-5964-8c86-22d7b5df331b')]"
               ],
               "properties": {
-                "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules, because each deployment resets its enabled state from that list.",
+                "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. Analytics rule over Abstract Security data. Installed off: review it, then turn it on with the solution's enabledAnalyticsRules or in Analytics. A redeploy keeps the state set in Analytics unless that list names the rule.",
                 "mainTemplate": {
                   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
                   "contentVersion": "4.2.1",
@@ -13995,7 +13997,7 @@
                         "displayName": "Abstract Security - Ingestion errors",
                         "enabled": false,
                         "severity": "Medium",
-                        "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
+                        "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
                         "query": "[replace(variables('ruleIngestionErrors'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
                         "queryFrequency": "PT1H",
                         "queryPeriod": "PT1H",
@@ -14619,68 +14621,116 @@
               "condition": "[parameters('deployParsers')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/c0543ccb-b53d-5e56-917f-9210def2c413')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-c0543ccb-b53d-5e56-917f-9210def2c413",
               "properties": {
-                "displayName": "Abstract Security - High or Critical event",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'high-or-critical')]",
-                "severity": "High",
-                "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. It runs every hour over the last hour and raises one alert per event. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. We recommend it when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. Its alert volume follows how many high-severity events your sources send. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleHighOrCritical'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "PT1H",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": true,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "Selected",
-                    "groupByEntities": [
-                      "IP",
-                      "Account"
-                    ],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
-                  }
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "AbstractInsightId": "AbstractInsightId",
-                  "AbstractSeverity": "AbstractSeverity",
-                  "EventProduct": "EventProduct",
-                  "SrcIpAddr": "SrcIpAddr"
-                },
-                "entityMappings": [
-                  {
-                    "entityType": "IP",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Address",
-                        "columnName": "SrcIpAddr"
-                      }
-                    ]
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
                   },
-                  {
-                    "entityType": "Account",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Name",
-                        "columnName": "ActorUsername"
-                      }
-                    ]
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'high-or-critical')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - High or Critical event",
+                      "severity": "High",
+                      "description": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. It runs every hour over the last hour and raises one alert per event. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. We recommend it when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. Its alert volume follows how many high-severity events your sources send. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleHighOrCritical'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "PT1H",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": true,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "Selected",
+                          "groupByEntities": [
+                            "IP",
+                            "Account"
+                          ],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "AbstractInsightId": "AbstractInsightId",
+                        "AbstractSeverity": "AbstractSeverity",
+                        "EventProduct": "EventProduct",
+                        "SrcIpAddr": "SrcIpAddr"
+                      },
+                      "entityMappings": [
+                        {
+                          "entityType": "IP",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Address",
+                              "columnName": "SrcIpAddr"
+                            }
+                          ]
+                        },
+                        {
+                          "entityType": "Account",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Name",
+                              "columnName": "ActorUsername"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
-                ]
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
+                  }
+                }
               },
               "condition": "[parameters('deployAnalyticsRules')]"
             },
@@ -14711,82 +14761,130 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-c0543ccb-b53d-5e56-917f-9210def2c413')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-7918c399-841e-5466-ade1-8dc5ac08a6c5",
+              "properties": {
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'repeated-auth-failures')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Repeated auth failures followed by success",
+                      "severity": "High",
+                      "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleAuthFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "PT1H",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [
+                        "CredentialAccess"
+                      ],
+                      "techniques": [
+                        "T1110"
+                      ],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": true,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "Selected",
+                          "groupByEntities": [
+                            "IP",
+                            "Account"
+                          ],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "AbstractInsightId": "AbstractInsightId",
+                        "FailureCount": "Failures",
+                        "SrcIpAddr": "SrcIpAddr"
+                      },
+                      "entityMappings": [
+                        {
+                          "entityType": "IP",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Address",
+                              "columnName": "SrcIpAddr"
+                            }
+                          ]
+                        },
+                        {
+                          "entityType": "Account",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Name",
+                              "columnName": "ActorUsername"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
+                  }
+                }
+              },
+              "condition": "[parameters('deployAnalyticsRules')]",
               "dependsOn": [
                 "[resourceId('Microsoft.OperationalInsights/workspaces/savedSearches', parameters('workspace'),'ASim_AbstractEvent')]"
-              ],
-              "properties": {
-                "displayName": "Abstract Security - Repeated auth failures followed by success",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'repeated-auth-failures')]",
-                "severity": "High",
-                "description": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleAuthFailures'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "PT1H",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [
-                  "CredentialAccess"
-                ],
-                "techniques": [
-                  "T1110"
-                ],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": true,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "Selected",
-                    "groupByEntities": [
-                      "IP",
-                      "Account"
-                    ],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
-                  }
-                },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "AbstractInsightId": "AbstractInsightId",
-                  "FailureCount": "Failures",
-                  "SrcIpAddr": "SrcIpAddr"
-                },
-                "entityMappings": [
-                  {
-                    "entityType": "IP",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Address",
-                        "columnName": "SrcIpAddr"
-                      }
-                    ]
-                  },
-                  {
-                    "entityType": "Account",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Name",
-                        "columnName": "ActorUsername"
-                      }
-                    ]
-                  }
-                ]
-              },
-              "condition": "[parameters('deployAnalyticsRules')]"
+              ]
             },
             {
               "type": "Microsoft.OperationalInsights/workspaces/providers/metadata",
@@ -14815,7 +14913,7 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
@@ -17789,51 +17887,99 @@
               "condition": "[parameters('deployHuntingQueries')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f')]",
-              "location": "[parameters('workspaceLocation')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f",
               "properties": {
-                "displayName": "Abstract Security - Label Abstract incidents",
-                "order": "[add(parameters('automationRuleOrder'), 0)]",
-                "triggeringLogic": {
-                  "isEnabled": "[parameters('enableAutomationRules')]",
-                  "triggersOn": "Incidents",
-                  "triggersWhen": "Created",
-                  "conditions": [
-                    {
-                      "conditionType": "Property",
-                      "conditionProperties": {
-                        "propertyName": "IncidentRelatedAnalyticRuleIds",
-                        "operator": "Contains",
-                        "propertyValues": [
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
-                        ]
-                      }
-                    }
-                  ]
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "actions": [
-                  {
-                    "order": 1,
-                    "actionType": "ModifyProperties",
-                    "actionConfiguration": {
-                      "labels": [
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[parameters('enableAutomationRules')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Label Abstract incidents",
+                      "order": "[add(parameters('automationRuleOrder'), 0)]",
+                      "triggeringLogic": {
+                        "triggersOn": "Incidents",
+                        "triggersWhen": "Created",
+                        "conditions": [
+                          {
+                            "conditionType": "Property",
+                            "conditionProperties": {
+                              "propertyName": "IncidentRelatedAnalyticRuleIds",
+                              "operator": "Contains",
+                              "propertyValues": [
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": [
                         {
-                          "labelName": "Abstract Security"
+                          "order": 1,
+                          "actionType": "ModifyProperties",
+                          "actionConfiguration": {
+                            "labels": [
+                              {
+                                "labelName": "Abstract Security"
+                              }
+                            ]
+                          }
                         }
                       ]
                     }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
-                ]
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "properties": "[union(parameters('properties'), createObject('triggeringLogic', union(parameters('properties').triggeringLogic, createObject('isEnabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'triggeringLogic', 'isEnabled'), false()))))))]"
+                    }
+                  }
+                }
               },
               "condition": "[parameters('deployAutomationRules')]",
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-39247486-937c-5d06-bb48-49211a154781')]"
               ]
             },
             {
@@ -17863,101 +18009,197 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/automationRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'd3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-d3e4f5a6-7182-5c9d-0e1f-2a3b4c5d6e7f')]"
               ],
               "condition": "[parameters('deployAutomationRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]",
-              "location": "[parameters('workspaceLocation')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80",
               "properties": {
-                "displayName": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
-                "order": 901,
-                "triggeringLogic": {
-                  "isEnabled": "[parameters('enableAutomationRules')]",
-                  "triggersOn": "Incidents",
-                  "triggersWhen": "Created",
-                  "conditions": [
-                    {
-                      "conditionType": "Property",
-                      "conditionProperties": {
-                        "propertyName": "IncidentRelatedAnalyticRuleIds",
-                        "operator": "Contains",
-                        "propertyValues": [
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
-                        ]
-                      }
-                    }
-                  ]
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "actions": [
-                  {
-                    "order": 1,
-                    "actionType": "RunPlaybook",
-                    "actionConfiguration": {
-                      "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Verdict')]",
-                      "tenantId": "[subscription().tenantId]"
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[parameters('enableAutomationRules')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
+                      "order": 901,
+                      "triggeringLogic": {
+                        "triggersOn": "Incidents",
+                        "triggersWhen": "Created",
+                        "conditions": [
+                          {
+                            "conditionType": "Property",
+                            "conditionProperties": {
+                              "propertyName": "IncidentRelatedAnalyticRuleIds",
+                              "operator": "Contains",
+                              "propertyValues": [
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": [
+                        {
+                          "order": 1,
+                          "actionType": "RunPlaybook",
+                          "actionConfiguration": {
+                            "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Verdict')]",
+                            "tenantId": "[subscription().tenantId]"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "comments": "Not deployed. The live copy is in playbook-automation.json; this one is read by the installer's catalog builder.",
+                      "properties": "[union(parameters('properties'), createObject('triggeringLogic', union(parameters('properties').triggeringLogic, createObject('isEnabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'triggeringLogic', 'isEnabled'), false()))))))]"
                     }
                   }
-                ]
+                }
               },
-              "condition": "[equals(1, 0)]",
-              "comments": "Not deployed. The live copy is in playbook-automation.json; this one is read by the installer's catalog builder."
+              "condition": "[equals(1, 0)]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]",
-              "location": "[parameters('workspaceLocation')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091",
               "properties": {
-                "displayName": "Abstract Security - Tune at source on closed Abstract incidents",
-                "order": 902,
-                "triggeringLogic": {
-                  "isEnabled": "[parameters('enableAutomationRules')]",
-                  "triggersOn": "Incidents",
-                  "triggersWhen": "Updated",
-                  "conditions": [
-                    {
-                      "conditionType": "Property",
-                      "conditionProperties": {
-                        "propertyName": "IncidentRelatedAnalyticRuleIds",
-                        "operator": "Contains",
-                        "propertyValues": [
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
-                        ]
-                      }
-                    },
-                    {
-                      "conditionType": "PropertyChanged",
-                      "conditionProperties": {
-                        "propertyName": "IncidentStatus",
-                        "changeType": "ChangedTo",
-                        "operator": "Equals",
-                        "propertyValues": [
-                          "Closed"
-                        ]
-                      }
-                    }
-                  ]
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "actions": [
-                  {
-                    "order": 1,
-                    "actionType": "RunPlaybook",
-                    "actionConfiguration": {
-                      "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Tune-At-Source')]",
-                      "tenantId": "[subscription().tenantId]"
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[parameters('enableAutomationRules')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Tune at source on closed Abstract incidents",
+                      "order": 902,
+                      "triggeringLogic": {
+                        "triggersOn": "Incidents",
+                        "triggersWhen": "Updated",
+                        "conditions": [
+                          {
+                            "conditionType": "Property",
+                            "conditionProperties": {
+                              "propertyName": "IncidentRelatedAnalyticRuleIds",
+                              "operator": "Contains",
+                              "propertyValues": [
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
+                              ]
+                            }
+                          },
+                          {
+                            "conditionType": "PropertyChanged",
+                            "conditionProperties": {
+                              "propertyName": "IncidentStatus",
+                              "changeType": "ChangedTo",
+                              "operator": "Equals",
+                              "propertyValues": [
+                                "Closed"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": [
+                        {
+                          "order": 1,
+                          "actionType": "RunPlaybook",
+                          "actionConfiguration": {
+                            "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Tune-At-Source')]",
+                            "tenantId": "[subscription().tenantId]"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "comments": "Not deployed. The live copy is in playbook-automation.json; this one is read by the installer's catalog builder.",
+                      "properties": "[union(parameters('properties'), createObject('triggeringLogic', union(parameters('properties').triggeringLogic, createObject('isEnabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'triggeringLogic', 'isEnabled'), false()))))))]"
                     }
                   }
-                ]
+                }
               },
-              "condition": "[equals(1, 0)]",
-              "comments": "Not deployed. The live copy is in playbook-automation.json; this one is read by the installer's catalog builder."
+              "condition": "[equals(1, 0)]"
             },
             {
               "type": "Microsoft.Resources/deployments",
@@ -18564,80 +18806,128 @@
               "condition": "[parameters('deployPlaybooks')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/39247486-937c-5d06-bb48-49211a154781')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-39247486-937c-5d06-bb48-49211a154781",
               "properties": {
-                "displayName": "Abstract Security - Finding",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'finding')]",
-                "severity": "Medium",
-                "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour over the last hour and raises one alert per finding or insight, with its own name, description and severity. AbstractInsightId, RuleName and AttackTechniques are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account, host and IP are mapped as entities, and alerts for the same account and host within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or Critical event on as well, one finding can raise two incidents. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleFinding'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "PT1H",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": true,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "Selected",
-                    "groupByEntities": [
-                      "Account",
-                      "Host"
-                    ],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'finding')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Finding",
+                      "severity": "Medium",
+                      "description": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour over the last hour and raises one alert per finding or insight, with its own name, description and severity. AbstractInsightId, RuleName and AttackTechniques are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account, host and IP are mapped as entities, and alerts for the same account and host within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or Critical event on as well, one finding can raise two incidents. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleFinding'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('parserNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "PT1H",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": true,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "Selected",
+                          "groupByEntities": [
+                            "Account",
+                            "Host"
+                          ],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "AbstractInsightId": "AbstractInsightId",
+                        "RuleName": "RuleName",
+                        "AttackTechniques": "AttackTechniques"
+                      },
+                      "entityMappings": [
+                        {
+                          "entityType": "Account",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Name",
+                              "columnName": "Username"
+                            }
+                          ]
+                        },
+                        {
+                          "entityType": "Host",
+                          "fieldMappings": [
+                            {
+                              "identifier": "HostName",
+                              "columnName": "DvcHostname"
+                            }
+                          ]
+                        },
+                        {
+                          "entityType": "IP",
+                          "fieldMappings": [
+                            {
+                              "identifier": "Address",
+                              "columnName": "DvcIpAddr"
+                            }
+                          ]
+                        }
+                      ],
+                      "alertDetailsOverride": {
+                        "alertDisplayNameFormat": "Abstract finding: {{AlertName}}",
+                        "alertDescriptionFormat": "{{AlertDescription}}",
+                        "alertSeverityColumnName": "EventSeverity"
+                      }
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
                 },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "AbstractInsightId": "AbstractInsightId",
-                  "RuleName": "RuleName",
-                  "AttackTechniques": "AttackTechniques"
-                },
-                "entityMappings": [
-                  {
-                    "entityType": "Account",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Name",
-                        "columnName": "Username"
-                      }
-                    ]
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
                   },
-                  {
-                    "entityType": "Host",
-                    "fieldMappings": [
-                      {
-                        "identifier": "HostName",
-                        "columnName": "DvcHostname"
-                      }
-                    ]
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
                   },
-                  {
-                    "entityType": "IP",
-                    "fieldMappings": [
-                      {
-                        "identifier": "Address",
-                        "columnName": "DvcIpAddr"
-                      }
-                    ]
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/39247486-937c-5d06-bb48-49211a154781')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
                   }
-                ],
-                "alertDetailsOverride": {
-                  "alertDisplayNameFormat": "Abstract finding: {{AlertName}}",
-                  "alertDescriptionFormat": "{{AlertDescription}}",
-                  "alertSeverityColumnName": "EventSeverity"
                 }
               },
               "condition": "[parameters('deployAnalyticsRules')]"
@@ -18669,53 +18959,101 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-39247486-937c-5d06-bb48-49211a154781')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/a8979ebf-506b-5961-8d6a-14d6c6d04cbb')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-a8979ebf-506b-5961-8d6a-14d6c6d04cbb",
               "properties": {
-                "displayName": "Abstract Security - Data stopped arriving",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'data-stopped')]",
-                "severity": "Medium",
-                "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleDataStopped'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "P2D",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": false,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "AllEntities",
-                    "groupByEntities": [],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'data-stopped')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Data stopped arriving",
+                      "severity": "Medium",
+                      "description": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleDataStopped'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "P2D",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": false,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "AllEntities",
+                          "groupByEntities": [],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "Source": "Source",
+                        "SourceTable": "SourceTable",
+                        "Events": "Events",
+                        "QuietHours": "QuietHours"
+                      },
+                      "alertDetailsOverride": {
+                        "alertDisplayNameFormat": "Abstract data stopped arriving: {{Source}} in {{SourceTable}}",
+                        "alertDescriptionFormat": "No events from {{Source}} in {{SourceTable}} for {{QuietHours}} hours. Events in the two days before: see the Events detail."
+                      }
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
                 },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "Source": "Source",
-                  "SourceTable": "SourceTable",
-                  "Events": "Events",
-                  "QuietHours": "QuietHours"
-                },
-                "alertDetailsOverride": {
-                  "alertDisplayNameFormat": "Abstract data stopped arriving: {{Source}} in {{SourceTable}}",
-                  "alertDescriptionFormat": "No events from {{Source}} in {{SourceTable}} for {{QuietHours}} hours. Events in the two days before: see the Events detail."
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/a8979ebf-506b-5961-8d6a-14d6c6d04cbb')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
+                  }
                 }
               },
               "condition": "[parameters('deployAnalyticsRules')]"
@@ -18747,52 +19085,100 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'a8979ebf-506b-5961-8d6a-14d6c6d04cbb')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-a8979ebf-506b-5961-8d6a-14d6c6d04cbb')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/6126efee-c110-5e32-9653-e66192fc6c77')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-6126efee-c110-5e32-9653-e66192fc6c77",
               "properties": {
-                "displayName": "Abstract Security - New source seen",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'new-source')]",
-                "severity": "Informational",
-                "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleNewSource'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "P14D",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": false,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "AllEntities",
-                    "groupByEntities": [],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'new-source')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - New source seen",
+                      "severity": "Informational",
+                      "description": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleNewSource'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "P14D",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": false,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "AllEntities",
+                          "groupByEntities": [],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "Source": "Source",
+                        "Tables": "Tables",
+                        "Events": "Events"
+                      },
+                      "alertDetailsOverride": {
+                        "alertDisplayNameFormat": "New Abstract source: {{Source}}",
+                        "alertDescriptionFormat": "First events from {{Source}} in 14 days ({{Events}} in the last hour), stored in {{Tables}}."
+                      }
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
                 },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "Source": "Source",
-                  "Tables": "Tables",
-                  "Events": "Events"
-                },
-                "alertDetailsOverride": {
-                  "alertDisplayNameFormat": "New Abstract source: {{Source}}",
-                  "alertDescriptionFormat": "First events from {{Source}} in 14 days ({{Events}} in the last hour), stored in {{Tables}}."
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/6126efee-c110-5e32-9653-e66192fc6c77')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
+                  }
                 }
               },
               "condition": "[parameters('deployAnalyticsRules')]"
@@ -18824,63 +19210,111 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '6126efee-c110-5e32-9653-e66192fc6c77')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-6126efee-c110-5e32-9653-e66192fc6c77')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/8c0dfe7d-54e5-5356-8616-1709a3724040')]",
-              "location": "[parameters('workspaceLocation')]",
-              "kind": "Scheduled",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-8c0dfe7d-54e5-5356-8616-1709a3724040",
               "properties": {
-                "displayName": "Abstract Security - Ingestion errors",
-                "enabled": "[contains(parameters('enabledAnalyticsRules'), 'ingestion-errors')]",
-                "severity": "Medium",
-                "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. It is installed off. Each deployment of the solution, an identical rerun included, sets it on or off from enabledAnalyticsRules, so a change made in Microsoft Sentinel > Analytics is reset on the next run.",
-                "query": "[replace(variables('ruleIngestionErrors'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
-                "queryFrequency": "PT1H",
-                "queryPeriod": "PT1H",
-                "triggerOperator": "GreaterThan",
-                "triggerThreshold": 0,
-                "suppressionDuration": "PT1H",
-                "suppressionEnabled": false,
-                "tactics": [],
-                "incidentConfiguration": {
-                  "createIncident": true,
-                  "groupingConfiguration": {
-                    "enabled": false,
-                    "reopenClosedIncident": false,
-                    "lookbackDuration": "PT5H",
-                    "matchingMethod": "AllEntities",
-                    "groupByEntities": [],
-                    "groupByAlertDetails": [],
-                    "groupByCustomDetails": []
-                  }
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "eventGroupingSettings": {
-                  "aggregationKind": "AlertPerResult"
-                },
-                "customDetails": {
-                  "DcrName": "DcrName",
-                  "InputStreamId": "InputStreamId",
-                  "Errors": "Errors"
-                },
-                "entityMappings": [
-                  {
-                    "entityType": "AzureResource",
-                    "fieldMappings": [
-                      {
-                        "identifier": "ResourceId",
-                        "columnName": "DcrResourceId"
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[contains(parameters('enabledAnalyticsRules'), 'ingestion-errors')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Ingestion errors",
+                      "severity": "Medium",
+                      "description": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+                      "query": "[replace(variables('ruleIngestionErrors'), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+                      "queryFrequency": "PT1H",
+                      "queryPeriod": "PT1H",
+                      "triggerOperator": "GreaterThan",
+                      "triggerThreshold": 0,
+                      "suppressionDuration": "PT1H",
+                      "suppressionEnabled": false,
+                      "tactics": [],
+                      "incidentConfiguration": {
+                        "createIncident": true,
+                        "groupingConfiguration": {
+                          "enabled": false,
+                          "reopenClosedIncident": false,
+                          "lookbackDuration": "PT5H",
+                          "matchingMethod": "AllEntities",
+                          "groupByEntities": [],
+                          "groupByAlertDetails": [],
+                          "groupByCustomDetails": []
+                        }
+                      },
+                      "eventGroupingSettings": {
+                        "aggregationKind": "AlertPerResult"
+                      },
+                      "customDetails": {
+                        "DcrName": "DcrName",
+                        "InputStreamId": "InputStreamId",
+                        "Errors": "Errors"
+                      },
+                      "entityMappings": [
+                        {
+                          "entityType": "AzureResource",
+                          "fieldMappings": [
+                            {
+                              "identifier": "ResourceId",
+                              "columnName": "DcrResourceId"
+                            }
+                          ]
+                        }
+                      ],
+                      "alertDetailsOverride": {
+                        "alertDisplayNameFormat": "Azure refused Abstract events: {{OperationName}} on {{DcrName}}",
+                        "alertDescriptionFormat": "{{Errors}} errors on {{InputStreamId}}. Example: {{SampleMessage}}"
                       }
-                    ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
                   }
-                ],
-                "alertDetailsOverride": {
-                  "alertDisplayNameFormat": "Azure refused Abstract events: {{OperationName}} on {{DcrName}}",
-                  "alertDescriptionFormat": "{{Errors}} errors on {{InputStreamId}}. Example: {{SampleMessage}}"
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/8c0dfe7d-54e5-5356-8616-1709a3724040')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "kind": "Scheduled",
+                      "properties": "[union(parameters('properties'), createObject('enabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'enabled'), false()))))]"
+                    }
+                  }
                 }
               },
               "condition": "[parameters('deployAnalyticsRules')]"
@@ -18912,7 +19346,7 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '8c0dfe7d-54e5-5356-8616-1709a3724040')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-8c0dfe7d-54e5-5356-8616-1709a3724040')]"
               ],
               "condition": "[parameters('deployAnalyticsRules')]"
             },
@@ -21151,42 +21585,90 @@
           "variables": {},
           "resources": [
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]",
-              "location": "[parameters('workspaceLocation')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80",
               "properties": {
-                "displayName": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
-                "order": "[add(parameters('automationRuleOrder'), 1)]",
-                "triggeringLogic": {
-                  "isEnabled": "[parameters('enableAutomationRules')]",
-                  "triggersOn": "Incidents",
-                  "triggersWhen": "Created",
-                  "conditions": [
-                    {
-                      "conditionType": "Property",
-                      "conditionProperties": {
-                        "propertyName": "IncidentRelatedAnalyticRuleIds",
-                        "operator": "Contains",
-                        "propertyValues": [
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
-                        ]
-                      }
-                    }
-                  ]
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "actions": [
-                  {
-                    "order": 1,
-                    "actionType": "RunPlaybook",
-                    "actionConfiguration": {
-                      "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Verdict')]",
-                      "tenantId": "[subscription().tenantId]"
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[parameters('enableAutomationRules')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Run ASTRO Verdict on Abstract incidents",
+                      "order": "[add(parameters('automationRuleOrder'), 1)]",
+                      "triggeringLogic": {
+                        "triggersOn": "Incidents",
+                        "triggersWhen": "Created",
+                        "conditions": [
+                          {
+                            "conditionType": "Property",
+                            "conditionProperties": {
+                              "propertyName": "IncidentRelatedAnalyticRuleIds",
+                              "operator": "Contains",
+                              "propertyValues": [
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '39247486-937c-5d06-bb48-49211a154781')]"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": [
+                        {
+                          "order": 1,
+                          "actionType": "RunPlaybook",
+                          "actionConfiguration": {
+                            "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Verdict')]",
+                            "tenantId": "[subscription().tenantId]"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "properties": "[union(parameters('properties'), createObject('triggeringLogic', union(parameters('properties').triggeringLogic, createObject('isEnabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'triggeringLogic', 'isEnabled'), false()))))))]"
                     }
                   }
-                ]
+                }
               },
               "condition": "[parameters('deployPlaybookAutomationRules')]"
             },
@@ -21217,57 +21699,105 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/automationRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-e4f5a6b7-8293-5daf-1f2a-3b4c5d6e7f80')]"
               ],
               "condition": "[parameters('deployPlaybookAutomationRules')]"
             },
             {
-              "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
-              "apiVersion": "2023-02-01-preview",
-              "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]",
-              "location": "[parameters('workspaceLocation')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2022-09-01",
+              "name": "abstract-rule-f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091",
               "properties": {
-                "displayName": "Abstract Security - Tune at source on closed Abstract incidents",
-                "order": "[add(parameters('automationRuleOrder'), 2)]",
-                "triggeringLogic": {
-                  "isEnabled": "[parameters('enableAutomationRules')]",
-                  "triggersOn": "Incidents",
-                  "triggersWhen": "Updated",
-                  "conditions": [
-                    {
-                      "conditionType": "Property",
-                      "conditionProperties": {
-                        "propertyName": "IncidentRelatedAnalyticRuleIds",
-                        "operator": "Contains",
-                        "propertyValues": [
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
-                          "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
-                        ]
-                      }
-                    },
-                    {
-                      "conditionType": "PropertyChanged",
-                      "conditionProperties": {
-                        "propertyName": "IncidentStatus",
-                        "changeType": "ChangedTo",
-                        "operator": "Equals",
-                        "propertyValues": [
-                          "Closed"
-                        ]
-                      }
-                    }
-                  ]
+                "mode": "Incremental",
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
                 },
-                "actions": [
-                  {
-                    "order": 1,
-                    "actionType": "RunPlaybook",
-                    "actionConfiguration": {
-                      "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Tune-At-Source')]",
-                      "tenantId": "[subscription().tenantId]"
+                "parameters": {
+                  "workspace": {
+                    "value": "[parameters('workspace')]"
+                  },
+                  "turnOn": {
+                    "value": "[parameters('enableAutomationRules')]"
+                  },
+                  "properties": {
+                    "value": {
+                      "displayName": "Abstract Security - Tune at source on closed Abstract incidents",
+                      "order": "[add(parameters('automationRuleOrder'), 2)]",
+                      "triggeringLogic": {
+                        "triggersOn": "Incidents",
+                        "triggersWhen": "Updated",
+                        "conditions": [
+                          {
+                            "conditionType": "Property",
+                            "conditionProperties": {
+                              "propertyName": "IncidentRelatedAnalyticRuleIds",
+                              "operator": "Contains",
+                              "propertyValues": [
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'c0543ccb-b53d-5e56-917f-9210def2c413')]",
+                                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/alertRules', parameters('workspace'), 'Microsoft.SecurityInsights', '7918c399-841e-5466-ade1-8dc5ac08a6c5')]"
+                              ]
+                            }
+                          },
+                          {
+                            "conditionType": "PropertyChanged",
+                            "conditionProperties": {
+                              "propertyName": "IncidentStatus",
+                              "changeType": "ChangedTo",
+                              "operator": "Equals",
+                              "propertyValues": [
+                                "Closed"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": [
+                        {
+                          "order": 1,
+                          "actionType": "RunPlaybook",
+                          "actionConfiguration": {
+                            "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows','Abstract-Tune-At-Source')]",
+                            "tenantId": "[subscription().tenantId]"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "workspaceLocation": {
+                    "value": "[parameters('workspaceLocation')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "languageVersion": "2.0",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "description": "One Sentinel rule. Its on/off state is kept as set in Microsoft Sentinel unless the deployment turns it on (tools/sentinel-solution/rule_state.py)."
+                  },
+                  "parameters": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "turnOn": {
+                      "type": "bool"
+                    },
+                    "properties": {
+                      "type": "object"
+                    },
+                    "workspaceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "resources": {
+                    "rule": {
+                      "type": "Microsoft.OperationalInsights/workspaces/providers/automationRules",
+                      "apiVersion": "2023-02-01-preview",
+                      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]",
+                      "location": "[parameters('workspaceLocation')]",
+                      "properties": "[union(parameters('properties'), createObject('triggeringLogic', union(parameters('properties').triggeringLogic, createObject('isEnabled', or(parameters('turnOn'), coalesce(tryGet(target('full'), 'properties', 'triggeringLogic', 'isEnabled'), false()))))))]"
                     }
                   }
-                ]
+                }
               },
               "condition": "[parameters('deployPlaybookAutomationRules')]"
             },
@@ -21298,7 +21828,7 @@
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.OperationalInsights/workspaces/providers/automationRules', parameters('workspace'), 'Microsoft.SecurityInsights', 'f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]"
+                "[resourceId('Microsoft.Resources/deployments', 'abstract-rule-f5a6b7c8-93a4-5eb0-2a3b-4c5d6e7f8091')]"
               ],
               "condition": "[parameters('deployPlaybookAutomationRules')]"
             }

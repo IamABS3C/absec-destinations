@@ -1070,8 +1070,8 @@
       "type": "bool",
       "default": true,
       "default_source": "both guides set it on (tools/sentinel_guides/arm.py CHECKPOINT); the template default is false",
-      "what": "Stores each event once.",
-      "detail": "Stores each event once. On, an event that an ASIM dataflow or a main-rule vendor table stores is not also written to AbstractEventLogs_CL. For vendor tables this also needs excludeNativeVendorsFromAsim. We recommend turning it on, because a second copy doubles the bill. This solution's rules and parser read those tables too, but content of your own that reads AbstractEventLogs_CL alone stops seeing those events. Off keeps a copy of every event in AbstractEventLogs_CL. Family rules are not affected. The default is false.",
+      "what": "Applies when fallbackTable is set to empty.",
+      "detail": "Applies when fallbackTable is set to empty. Then, on, an event that an ASIM dataflow or a main-rule vendor table stores is not also written to AbstractEventLogs_CL (for vendor tables this also needs excludeNativeVendorsFromAsim), and off keeps a copy of every event there. With fallbackTable at its default, whenNeeded, this has no effect. The default is false.",
       "parameters": [
         "excludeAsimFromAbstractTable"
       ],
@@ -1493,7 +1493,7 @@
           "value": "automation-rule",
           "label": "Automation rule: label Abstract incidents",
           "what": "Installs the automation rule Abstract Security - Label Abstract incidents, which labels incidents raised by this solution's rules.",
-          "detail": "Installs the automation rule Abstract Security - Label Abstract incidents, which labels incidents raised by this solution's rules. It is on or off as enableAutomationRules says. Keep it on, so the rule is ready under Microsoft Sentinel > Automation. It does nothing until it is turned on. Turning it off later does not delete a rule an earlier run installed. Remove it with the installer's remove command, abstract-sentinel remove. The default is true."
+          "detail": "Installs the automation rule Abstract Security - Label Abstract incidents, which labels incidents raised by this solution's rules. It is installed off; enableAutomationRules turns it on. Keep it on, so the rule is ready under Microsoft Sentinel > Automation. It does nothing until it is turned on. Turning it off later does not delete a rule an earlier run installed. Remove it with the installer's remove command, abstract-sentinel remove. The default is true."
         }
       ],
       "form": [
@@ -1512,7 +1512,7 @@
       "default": [],
       "default_source": "template default",
       "what": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors).",
-      "detail": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors). An enabled rule runs every hour and can create incidents. Each deployment, an identical rerun included, sets every rule on or off from this list. A rule you turned on or off in Microsoft Sentinel > Analytics is reset, so make the change here. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none.",
+      "detail": "Chooses the analytics rules to turn on: finding (an alert per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins then a success), data-stopped (a source quiet for 3 hours), new-source (not seen in the previous 14 days) and ingestion-errors (DCRLogErrors). An enabled rule runs every hour and can create incidents. Every deployment turns on the rules in this list. A rule not in the list keeps the state it has in Microsoft Sentinel > Analytics: a new rule is installed off, and a rule you turned on or off there stays that way. So turn a rule on here or in Analytics, and turn it off in Analytics; taking it out of this list does not turn it off. Each deployment still writes every rule's query and settings, so duplicate a rule to keep your own edits. We recommend finding when Abstract findings reach Sentinel (asim-alert in nativeVendors), so that each finding raises an alert. For example ['finding']. The default is none.",
       "parameters": [
         "enabledAnalyticsRules"
       ],
@@ -1565,7 +1565,7 @@
       "default": false,
       "default_source": "template default",
       "what": "Turns on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source.",
-      "detail": "Turns on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. Each deployment, an identical rerun included, sets their on/off state from this value. A change made in Microsoft Sentinel > Automation is overwritten on the next run, so make it here. We recommend true once you have read what each rule does, so that nothing acts on incidents by surprise. The default is false.",
+      "detail": "Turns on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. True turns them on at every deployment. False leaves each one as it is in Microsoft Sentinel > Automation: a new rule is installed off, and a rule you turned on or off there stays that way. So turn them off in Automation; setting this back to false does not turn them off. We recommend true once you have read what each rule does, so that nothing acts on incidents by surprise. The default is false.",
       "parameters": [
         "enableAutomationRules"
       ],
@@ -1827,6 +1827,30 @@
       ],
       "form_advanced_only": false,
       "default": false
+    },
+    {
+      "parameter": "fallbackTable",
+      "op": "const",
+      "value": "",
+      "form": [
+        "Data collection › Fallback table (AbstractEventLogs_CL)",
+        "Content › Data Collection Rule of the earlier deployment"
+      ],
+      "form_shown_when": [],
+      "form_advanced_only": false,
+      "default": "whenNeeded"
+    },
+    {
+      "parameter": "unroutedEvents",
+      "op": "const",
+      "value": "networkToCommonSecurityLog",
+      "form": [
+        "Data collection › Events no vendor table takes",
+        "Content › Data Collection Rule of the earlier deployment"
+      ],
+      "form_shown_when": [],
+      "form_advanced_only": false,
+      "default": "networkToCommonSecurityLog"
     },
     {
       "parameter": "enableAsim",
@@ -3220,6 +3244,8 @@
         "createWorkspace",
         "customTablePlan",
         "excludeAsimFromAbstractTable",
+        "fallbackTable",
+        "unroutedEvents",
         "enableAsim",
         "asimSchemas",
         "excludeNativeVendorsFromAsim",
@@ -3595,6 +3621,8 @@
         "createWorkspace",
         "customTablePlan",
         "excludeAsimFromAbstractTable",
+        "fallbackTable",
+        "unroutedEvents",
         "enableAsim",
         "asimSchemas",
         "excludeNativeVendorsFromAsim",
@@ -3796,6 +3824,8 @@
         "createWorkspace",
         "customTablePlan",
         "excludeAsimFromAbstractTable",
+        "fallbackTable",
+        "unroutedEvents",
         "enableAsim",
         "asimSchemas",
         "excludeNativeVendorsFromAsim",
@@ -8296,7 +8326,7 @@
           ]
         }
       },
-      "advanced": "<p>A later deployment sets each rule on or off from the form or from the parameter <code>enabledAnalyticsRules</code>. Choose the same rules there, or the next deployment turns yours off.</p><p>On a tenant whose Microsoft Sentinel has moved to the Defender portal, Workbooks open there under Dashboards &amp; reports › Workbooks, and Analytics under Investigation &amp; response › Detection › Analytics (<a href=\"https://learn.microsoft.com/en-us/azure/sentinel/microsoft-sentinel-defender-portal\">Microsoft Sentinel in the Microsoft Defender portal</a>). When the Azure portal says \"This page has been moved to the Defender portal\", select the link under it.</p>",
+      "advanced": "<p>A later deployment turns on the rules ticked on the form or listed in the parameter <code>enabledAnalyticsRules</code>, and keeps every other rule as you set it here. Turn a rule off here: taking it out of the list does not turn it off.</p><p>On a tenant whose Microsoft Sentinel has moved to the Defender portal, Workbooks open there under Dashboards &amp; reports › Workbooks, and Analytics under Investigation &amp; response › Detection › Analytics (<a href=\"https://learn.microsoft.com/en-us/azure/sentinel/microsoft-sentinel-defender-portal\">Microsoft Sentinel in the Microsoft Defender portal</a>). When the Azure portal says \"This page has been moved to the Defender portal\", select the link under it.</p>",
       "downloads": [],
       "sets": [],
       "screenshots": [
@@ -9591,8 +9621,8 @@
         "cli": "az deployment group create --template-file azuredeploy.json"
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json, byte for byte (built from main.bicep)",
-      "sha256": "4d242f934c7becab35ce98a5ad61736dd9b8c6e190047c67c222dfc8cf558fdb",
-      "bytes": 1991623,
+      "sha256": "cf4ed871ded13e46454458005797380435b7924cc8098c8fd0a953815eaf88fb",
+      "bytes": 2017229,
       "shell_placeholders": [],
       "used_by": [
         "get-template"
@@ -9621,8 +9651,8 @@
         "cli": "Not used by the command line."
       },
       "generated_from": "templates/azure/azure-destination-sentinel-solution/createUiDefinition.json, byte for byte",
-      "sha256": "7181701f159ae1cbdc79d8a7b1bce01cb982b982c226dd14b4769d4f15605bfb",
-      "bytes": 601311,
+      "sha256": "eaf0ec2847dda99a1508b21f4fc47bdab1df65626eba94da18a8a3f05c198b2c",
+      "bytes": 601536,
       "shell_placeholders": [],
       "used_by": [
         "template-deploy"
@@ -9840,8 +9870,8 @@
           "akamai-siem"
         ]
       },
-      "sha256": "df94eb605a3adfee1b77674f04080ca875a202da313b98c55c5264f28c035287",
-      "bytes": 19066,
+      "sha256": "0204eb7f09cd36bac5d289325e199958d64a665ac55df5c647ded505bca655e6",
+      "bytes": 20188,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9860,8 +9890,8 @@
           "aruba-clearpass"
         ]
       },
-      "sha256": "009b1b59fa9b9f88c914b77fca18a0b51b077500b7418a8cdc7c1c6ab4d21e64",
-      "bytes": 19113,
+      "sha256": "255b271746cef2f9b346d7c085dddbfbdad43a6aa5a771eea03b52e614dea481",
+      "bytes": 20248,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -9960,8 +9990,8 @@
           "auth0"
         ]
       },
-      "sha256": "c27303f8e157d83d61eb2d313b0287011c4289785bc50bd593fee7adcf908464",
-      "bytes": 20937,
+      "sha256": "8dddb13b26354c6479944c6cde6eeba6684551eb15ac6be30f31a8f7664ac398",
+      "bytes": 21726,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10000,8 +10030,8 @@
           "aws-vpcflow"
         ]
       },
-      "sha256": "3e0dbcac99237712fdfb9675ab0b7716a19ec0ab76b0d7993c18bbc16618dd41",
-      "bytes": 26630,
+      "sha256": "d5213c86e8603efe446a973900b08b50f58ced6ed21a1805fffec0ef26788d9c",
+      "bytes": 27433,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10020,8 +10050,8 @@
           "cisco-umbrella"
         ]
       },
-      "sha256": "b934943ea59816a24fd035153be0e14eba0f907f1b19dcbe4e2eb6e08d99c752",
-      "bytes": 51651,
+      "sha256": "4cf895c837e2d3eeefdcf4f3a90338032b21eb5c14b2d84ad75b3a40d226f6d7",
+      "bytes": 53201,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10040,8 +10070,8 @@
           "confluence"
         ]
       },
-      "sha256": "88881bc9ab99385d2057bacaa91366c17dff7d93f821639f8407b2be0167cfef",
-      "bytes": 21287,
+      "sha256": "859889d2228799ddd461512b1b49b5386ae5452446d49c7e696568fb3437c88a",
+      "bytes": 22096,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10060,8 +10090,8 @@
           "crowdstrike-fdr"
         ]
       },
-      "sha256": "538e62795be5fa7df752594478e9cbfd6a8f0dbf4b6bfce9c63519d04f7ef4e1",
-      "bytes": 213288,
+      "sha256": "b3464de4876a3d41bc97c5a754a79b5dd32657f0767039338ca63539f433f16e",
+      "bytes": 213115,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10140,8 +10170,8 @@
           "cyberark-privilege-cloud"
         ]
       },
-      "sha256": "bc6231df2764cd87a17d33e8616fc32d8c3150f46bf5189663d512f6da1fc251",
-      "bytes": 19128,
+      "sha256": "2b585f5e3b6e30d0e3f8a0c8e257c8f45f0ff35391fc9a771419a887416de86d",
+      "bytes": 20262,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10160,8 +10190,8 @@
           "delinea-secret-server"
         ]
       },
-      "sha256": "56b1f89b643ef64dc8849fad1dac1f69ad9a66e796bd29f3982705c49818cad6",
-      "bytes": 19116,
+      "sha256": "63341a2baaa680e07e534809f3e815e76faff1858a80c881f0fd0532c0a805c0",
+      "bytes": 20248,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10180,8 +10210,8 @@
           "dragos"
         ]
       },
-      "sha256": "d1bca42d80b046c94bc8057924391740f7800164986b213da3476334183dc166",
-      "bytes": 19098,
+      "sha256": "e34e613e86ed3d7c515c1188c3885dcd5dd6e02c37a5fbd4e6a20fa08cf9c676",
+      "bytes": 20231,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10260,8 +10290,8 @@
           "illumio"
         ]
       },
-      "sha256": "7c6cfff5f2794d5d79ea4e84e42e1e5d715c22b7d27cb9ee50e620eb31bac5e9",
-      "bytes": 19117,
+      "sha256": "995d8b5f1a4d13a4e769e79545d20f1885594d1607eab9eca399e4c38a62aaa6",
+      "bytes": 20257,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10280,8 +10310,8 @@
           "jira"
         ]
       },
-      "sha256": "4eb833918c8d11dc44b7183e1c5c17335a1bed606966af96658e86eb0e64a643",
-      "bytes": 18462,
+      "sha256": "5cee83327eb5c5905f7a218017297a702f9dddafc38cd79ae0e0784663503742",
+      "bytes": 19321,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10300,8 +10330,8 @@
           "keeper-security"
         ]
       },
-      "sha256": "c9bf7aab0f7d235f4305b5b00865cf36eab6ae114daac6d375182dec45ab0dc5",
-      "bytes": 16012,
+      "sha256": "11e38927af624618e3afe30766d5c58e9df3773f70c93175dc5b20da872c27a2",
+      "bytes": 16770,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10320,8 +10350,8 @@
           "meraki-asim"
         ]
       },
-      "sha256": "08412b3655d84ba9e54e9cddf2ec432f58c954aca38a16ee989af6fff8d614be",
-      "bytes": 24758,
+      "sha256": "be269bc4ee655001aba25ddee1d8cbb64bef14b7f43a0019d1ce39c47be64db2",
+      "bytes": 25871,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10340,8 +10370,8 @@
           "meraki"
         ]
       },
-      "sha256": "d03f500ee09c58cccef629133b1d483fc109b9653d31a7d1812fd147d42d4aa0",
-      "bytes": 19102,
+      "sha256": "099d06ec5d22eed1dcc7228b32aa8e337fabfbaa7e61656f53e081c6dd487943",
+      "bytes": 20225,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10360,8 +10390,8 @@
           "netscaler"
         ]
       },
-      "sha256": "2b12c7e8357c6a9edc002c59d5fadc5d6cac936072fab1a4c48282114a6478c7",
-      "bytes": 19088,
+      "sha256": "24358c764074d35dded34da909ef9b7bc217aa1fcbf9d16e198bf2ceab73ab7e",
+      "bytes": 20215,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10400,8 +10430,8 @@
           "openai"
         ]
       },
-      "sha256": "3270b6d2ceb2038ce4acfffa0298de26d5ed97ebe031929057ac7a8575a18f01",
-      "bytes": 16378,
+      "sha256": "4e7f8a5f2ac272c20fb2300ac7b7f7951f3539dc84ed1ed72bcadca185d54225",
+      "bytes": 17178,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10440,8 +10470,8 @@
           "proofpoint-pod"
         ]
       },
-      "sha256": "6da3f6be9681dae50cf80790d86a7f83436770749f0485b5ec29d4419f88c8ce",
-      "bytes": 19132,
+      "sha256": "0672b4ee635be89ba00fc7566b203e0593279ab29e44628fad2adbd41ec9a70b",
+      "bytes": 20224,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10460,8 +10490,8 @@
           "proofpoint-tap"
         ]
       },
-      "sha256": "e8b101ca99428adf20c464623a56b4ff290d12766b77c3775c7682978d571d45",
-      "bytes": 37078,
+      "sha256": "1f0bc3fa3a9eb6720bc5f9e8cf45bd6708ca99fe34880f68aeb88b8d932d2609",
+      "bytes": 38632,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10480,8 +10510,8 @@
           "slack"
         ]
       },
-      "sha256": "28075ab076d9e1c091b970acdf9c7731d032749c761908c09c0f0cc87f88d208",
-      "bytes": 44129,
+      "sha256": "6e6629102513da6f84da9ec198f42ce31ecbeaa0c536e35a06266f0db6116a20",
+      "bytes": 44927,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10520,8 +10550,8 @@
           "syslog-appliances"
         ]
       },
-      "sha256": "ba334247f186c86d9a2d8bbd38607143f93a5c6f05ad3a2ce7d3f0e482202cca",
-      "bytes": 20720,
+      "sha256": "416f723d7cfc593b93b5c76ebcc9ba596e97daad1d89d17299908fff427acf21",
+      "bytes": 21786,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10560,8 +10590,8 @@
           "tailscale"
         ]
       },
-      "sha256": "f2492131817834fdd60a37301073e0be61939b67ba0ba6eb0ea2db3c2e185535",
-      "bytes": 16408,
+      "sha256": "4a5fee8cb96cae423954d21817304db108378b9518c44d175482be0e8dc2d3b0",
+      "bytes": 17200,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10580,8 +10610,8 @@
           "windows-securityevent"
         ]
       },
-      "sha256": "e3fae4eaa0baadb65aed84d1f59de5a78b32ea4a54ce857ed505ec967208e85f",
-      "bytes": 35615,
+      "sha256": "85996db8a3c2295a797f998cad8218a9a1c8f669cf2e6385eacbe41b256b9b53",
+      "bytes": 36525,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10600,8 +10630,8 @@
           "zerofox"
         ]
       },
-      "sha256": "51bc64ad8c148ff2e943a7931ad1e943fd02dfc5c15a26e628f9592f2a06d29a",
-      "bytes": 26844,
+      "sha256": "e37b6d8105bce3f996cfcfa6d580600faea30a8551f8b09c89054a8cd1f9a766",
+      "bytes": 27659,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10620,8 +10650,8 @@
           "zscaler-nss-web"
         ]
       },
-      "sha256": "c15a44c62c2eb83dfadf58c609bb8b1fc5ccfe682fc79fc8607e7cea8814427f",
-      "bytes": 17504,
+      "sha256": "c508810d4b1f2cbe00a21e8128dc56afdae0ee4095b7502b7bf19b47058c4405",
+      "bytes": 18605,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"
@@ -10641,8 +10671,8 @@
       "page_sets": {
         "properties.enabled": "'data-stopped' in options.enabledAnalyticsRules"
       },
-      "sha256": "b748d88d53bc7d84b88dfde40a54e3774a87b6ad3f9ebf5dd63964fab846f39a",
-      "bytes": 9700,
+      "sha256": "4fa2ff7035a01009ad6d29fec1afddda8eea1c71bcf4909278b03325e2389afb",
+      "bytes": 9711,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10662,8 +10692,8 @@
       "page_sets": {
         "properties.enabled": "'finding' in options.enabledAnalyticsRules"
       },
-      "sha256": "a0c82875704eb6c0e0132e554e7fc29888c1a697b5a5fcbd4502bd40add86243",
-      "bytes": 4313,
+      "sha256": "3dec73c6b968fe261ae849d060135a7ae267d24bedd3f6fddef5ed6df25fcb88",
+      "bytes": 4324,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10683,8 +10713,8 @@
       "page_sets": {
         "properties.enabled": "'high-or-critical' in options.enabledAnalyticsRules"
       },
-      "sha256": "3a20845054dfede8076f0bc385c1d57a0b347ec86d21e84f96a29ca94b3485de",
-      "bytes": 7591,
+      "sha256": "e61f449b633d784dce485ed1a7f073f84305c7caff95a5ea74226140381b15d9",
+      "bytes": 7602,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10701,8 +10731,8 @@
       "page_sets": {
         "properties.enabled": "'ingestion-errors' in options.enabledAnalyticsRules"
       },
-      "sha256": "37ec333654da175269de01723e626dc43c83f40c6a3449f947f76a8c33543163",
-      "bytes": 3446,
+      "sha256": "5e35d03d7abd8abee89bd2733e7a2e710939a4eb1f8b7eade8f2108aa964a9cd",
+      "bytes": 3457,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10722,8 +10752,8 @@
       "page_sets": {
         "properties.enabled": "'new-source' in options.enabledAnalyticsRules"
       },
-      "sha256": "cbe65e23f3123c9e85bf04a9246049ba8f2a131412f648c7ddc4af2180a5c50b",
-      "bytes": 9200,
+      "sha256": "b11628bbaf21c39912261898c6a86f9dc5b06fc606e9bea0784a9da6d7ec07d8",
+      "bytes": 9211,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10743,8 +10773,8 @@
       "page_sets": {
         "properties.enabled": "'repeated-auth-failures' in options.enabledAnalyticsRules"
       },
-      "sha256": "18e7b4cfe2f204d057872b7974b8ea398a8ee088aa67edf503af73d9e5f7b5a9",
-      "bytes": 10431,
+      "sha256": "0142abff9bb0b0e1214edb81bbaebc321f871dd1e47a3bb8e6cbb398cb633d22",
+      "bytes": 10442,
       "shell_placeholders": [],
       "used_by": [
         "content-rules"
@@ -10848,8 +10878,8 @@
         "cli": "az deployment group create ... --template-file rules/abstract-dcr.default.template.json"
       },
       "generated_from": "dcr_model.rules() for the default answers",
-      "sha256": "b80d806bbfd50100b0abfca388d3048cd145609b5546423db49fe2d189fb06a3",
-      "bytes": 10080,
+      "sha256": "4bc658b8f2e5f83fb4b3a53576c9b92d05a153a8790af5738195f25048cf9ee4",
+      "bytes": 13110,
       "shell_placeholders": [],
       "used_by": [
         "rule-main"

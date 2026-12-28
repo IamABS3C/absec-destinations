@@ -101,13 +101,13 @@ variable "asimSchemas" {
 variable "excludeAsimFromAbstractTable" {
   type        = bool
   default     = false
-  description = "Store each event once. On: an event that an ASIM dataflow or a vendor table on the main rule stores is not also written to AbstractEventLogs_CL, so it is stored and billed once, in its ASim table or its vendor table. This holds with or without enableAsim: with only vendor tables on, each vendor event lands in its vendor table only (for vendor tables this needs excludeNativeVendorsFromAsim, on by default). Events nothing else takes still land in AbstractEventLogs_CL. This solution's rules and the ASim_AbstractEvent parser read the ASim and vendor tables too; content of your own that reads only AbstractEventLogs_CL stops seeing those events. Off: AbstractEventLogs_CL keeps a copy of every event. Family rules are not affected: they keep only what their vendor tables select, with no route for every other event. Default: false. Example: true."
+  description = "Applies when fallbackTable is set to empty. Store each event once. On: an event that an ASIM dataflow or a vendor table on the main rule stores is not also written to AbstractEventLogs_CL, so it is stored and billed once, in its ASim table or its vendor table. This holds with or without enableAsim: with only vendor tables on, each vendor event lands in its vendor table only (for vendor tables this needs excludeNativeVendorsFromAsim, on by default). Events nothing else takes still land in AbstractEventLogs_CL. This solution's rules and the ASim_AbstractEvent parser read the ASim and vendor tables too; content of your own that reads only AbstractEventLogs_CL stops seeing those events. Off: AbstractEventLogs_CL keeps a copy of every event. Family rules are not affected: they keep only what their vendor tables select, with no route for every other event. Default: false. Example: true."
 }
 
 variable "fallbackTable" {
   type        = string
-  default     = ""
-  description = "Which events also go to the fallback table, AbstractEventLogs_CL. whenNeeded: the events no vendor table, family table, ASim table or lake takes, so every event is stored once. always: every event, as well as its own table (billed twice where another table takes it). off: none; an event nothing else takes is dropped, and AbstractEventLogs_CL stays empty (it is still created, because the content's queries name it). Empty keeps what excludeAsimFromAbstractTable says (on: whenNeeded, off: always), so a redeploy without this value changes nothing. Default: empty. Example: whenNeeded."
+  default     = "whenNeeded"
+  description = "Which events also go to the fallback table, AbstractEventLogs_CL. whenNeeded: the events no vendor table, family table, ASim table or lake takes, so every event is stored once. always: every event, as well as its own table (billed twice where another table takes it). off: none; an event nothing else takes is dropped, and AbstractEventLogs_CL stays empty (it is still created, because the content's queries name it). Empty follows excludeAsimFromAbstractTable instead (on: whenNeeded, off: always). Default: whenNeeded, what the portal form sends. Example: whenNeeded."
   validation {
     condition     = contains(["", "whenNeeded", "always", "off"], var.fallbackTable)
     error_message = "fallbackTable is whenNeeded, always, off or empty."
@@ -116,8 +116,8 @@ variable "fallbackTable" {
 
 variable "unroutedEvents" {
   type        = string
-  default     = ""
-  description = "Where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat or web, go to CommonSecurityLog, mapped from Abstract fields, and the rest to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. With enableAsim on, the main rule adds no CommonSecurityLog dataflow. Empty keeps allToAbstractTable, so a redeploy without this value changes nothing. Default: empty. Example: networkToCommonSecurityLog."
+  default     = "networkToCommonSecurityLog"
+  description = "Where events go that no vendor table takes. networkToCommonSecurityLog: the network and security events among them, those whose Abstract event.category contains network, threat, web, intrusion_detection or malware, go to CommonSecurityLog, mapped from Abstract fields, and the rest to AbstractEventLogs_CL. allToCommonSecurityLog: all of them go to CommonSecurityLog. networkToCommonSecurityLogRestToBoth: the network and security events go to CommonSecurityLog, and the rest to both tables. allToAbstractTable: all of them go to AbstractEventLogs_CL. Findings and events older than two days never go to CommonSecurityLog: they follow fallbackTable. With enableAsim on, the main rule adds no CommonSecurityLog dataflow. Empty means allToAbstractTable. Default: networkToCommonSecurityLog, what the portal form sends. Example: allToCommonSecurityLog."
   validation {
     condition     = contains(["", "networkToCommonSecurityLog", "allToCommonSecurityLog", "networkToCommonSecurityLogRestToBoth", "allToAbstractTable"], var.unroutedEvents)
     error_message = "unroutedEvents is networkToCommonSecurityLog, allToCommonSecurityLog, networkToCommonSecurityLogRestToBoth, allToAbstractTable or empty."
@@ -193,7 +193,7 @@ variable "deployAnalyticsRules" {
 variable "enabledAnalyticsRules" {
   type        = list(string)
   default     = []
-  description = "The analytics rules to turn on: finding (one incident per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins followed by a success), data-stopped (a source that sent events has been quiet for 3 hours), new-source (a source seen for the first time in 14 days) and ingestion-errors (events Azure refused, from DCRLogErrors). Every deployment sets each rule on or off from this list, so choose the rules here rather than in Microsoft Sentinel > Analytics, or the next deployment turns them off. An enabled rule runs every hour and can create incidents. Default: none. Example: ['finding']."
+  description = "The analytics rules to turn on: finding (one incident per Abstract finding), high-or-critical (high or critical Abstract events), repeated-auth-failures (failed sign-ins followed by a success), data-stopped (a source that sent events has been quiet for 3 hours), new-source (a source seen for the first time in 14 days) and ingestion-errors (events Azure refused, from DCRLogErrors). Every deployment turns on the rules in this list and keeps every other rule on or off as it is in Microsoft Sentinel > Analytics, so turn a rule off there. An enabled rule runs every hour and can create incidents. Default: none. Example: ['finding']."
 }
 
 variable "deployHuntingQueries" {
@@ -217,7 +217,7 @@ variable "deployAutomationRules" {
 variable "enableAutomationRules" {
   type        = bool
   default     = false
-  description = "Turn on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. Every deployment sets them on or off from this value, so set it here rather than in Microsoft Sentinel > Automation, or the next deployment turns them off. Default: false. Example: true."
+  description = "Turn on the automation rules this deployment installs: Abstract Security - Label Abstract incidents and, with deployPlaybookAutomationRules, Run ASTRO Verdict and Tune at source. True turns them on at every deployment. False leaves each one as it is in Microsoft Sentinel > Automation, so turn a rule off there. Default: false. Example: true."
 }
 
 variable "deployPlaybooks" {

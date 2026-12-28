@@ -28,7 +28,7 @@
 //     ZeroFox vendor tables, and the Cisco Meraki rows in the ASim tables (meraki-asim, also
 //     Microsoft's transformations). The vendor tables carry no Abstract marker either, as OktaV2_CL.
 // The lake table (Auxiliary plan) is not read: the query API does not serve it.
-// The deployment fills in false and ["aws-vpcflow"]
+// The deployment fills in false and ["aws-vpcflow","csl-unrouted"]
 // from the routes it built, so the parser never counts one event twice.
 // AbstractSourceTable names the table each row came from. AbstractEvent is one bag per row in every case, so tiles that
 // read AbstractEvent.product, .severity or .aggregation_count work on all of them. risk_score, identity and tags are carried
@@ -36,7 +36,7 @@
 // =============================================================================
 let ASim_AbstractEvent = (disabled: bool = false) {
     let readAsim = false;
-    let nativeVendors = dynamic(["aws-vpcflow"]);
+    let nativeVendors = dynamic(["aws-vpcflow","csl-unrouted"]);
     let fdrOn = tostring(nativeVendors) contains 'crowdstrike-fdr-';
     let merakiOn = tostring(nativeVendors) contains 'meraki-';
     let abstractRows = AbstractEventLogs_CL

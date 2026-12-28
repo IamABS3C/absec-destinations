@@ -58,7 +58,7 @@ var laneFlows = [for (vendor, i) in mainNative: {
 var oktaDomainUnsafe = !empty(filter(['"', '\'', '\\', ' ', '\n', '\r', '|', ';'], c => contains(oktaDomain, c)))
 
 // Unrouted events (unroutedEvents): what no vendor route takes. networkToCommonSecurityLog sends the network and security
-// events among them (ACS event.category containing network, threat or web) to CommonSecurityLog, mapped from Abstract fields
+// events among them (ACS event.category containing network, threat, web, intrusion_detection or malware) to CommonSecurityLog, mapped from Abstract fields
 // as the csl-acs-vendors routes map them, and leaves the rest to the fallback table. allToCommonSecurityLog sends them all to
 // CommonSecurityLog; networkToCommonSecurityLogRestToBoth sends the network ones there and the rest to both tables;
 // allToAbstractTable (and empty) adds no dataflow. Findings never go to CommonSecurityLog, nor do events older than two days,
@@ -72,6 +72,11 @@ var unroutedCategories = [
   'network'
   'threat'
   'web'
+  // Measured 2026-12-28 on a production tenant: IDS/IPS events from a firewall and EDR alerts carry intrusion_detection,
+  // and secure web gateway malware events carry malware. Without them one device's events split across two tables.
+  // session and authentication stay out: they are mostly database and sign-in events, not network ones.
+  'intrusion_detection'
+  'malware'
 ]
 var unroutedNetworkKql = '(${join(map(unroutedCategories, c => 'tolower(tostring(event.category)) has \'${c}\''), ' or ')})'
 var unroutedGuardKql = 'tolower(case(isnotempty(acs_type), acs_type, tostring([\'type\']))) != \'finding\' and case(isnotnull([\'timestamp\']), [\'timestamp\'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)'

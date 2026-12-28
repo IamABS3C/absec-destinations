@@ -1419,7 +1419,7 @@ function Export-AbsSettings {
     Set-Content -LiteralPath $Path -Value ($Settings | ConvertTo-Json -Depth 20) -Encoding utf8
 }
 
-# Where events no vendor table takes go (main.bicep unroutedEvents); empty sends nothing, so the template keeps its default.
+# Where events no vendor table takes go (main.bicep unroutedEvents); empty is sent as it is and means allToAbstractTable.
 $script:UnroutedChoices = @('', 'networkToCommonSecurityLog', 'allToCommonSecurityLog', 'networkToCommonSecurityLogRestToBoth', 'allToAbstractTable')
 
 # The full template's parameters from the settings (and back). Secure parameters are never exported or imported.
@@ -1441,9 +1441,9 @@ function ConvertTo-AbsSolutionParameters {
     $fb = [string]$s.intake.fallbackTable
     $P.nativeVendors = @($s.intake.vendors); $P.laneFamilies = @($s.intake.families)
     $P.excludeAsimFromAbstractTable = [bool]$s.intake.storeOnce -or $fb -eq 'whenNeeded'
-    if ($fb) { $P.fallbackTable = $fb }
+    $P.fallbackTable = $fb   # empty too: it follows excludeAsimFromAbstractTable, the template default is whenNeeded
     # Sent with content alone too: the parser reads the unrouted CommonSecurityLog rows when the data plane writes them.
-    if ($s.intake.unroutedEvents) { $P.unroutedEvents = [string]$s.intake.unroutedEvents }
+    $P.unroutedEvents = [string]$s.intake.unroutedEvents   # empty too: the template default is networkToCommonSecurityLog
     $schemas = @($s.intake.asim | Where-Object { $_ -and $_ -ne 'none' })
     if (-not $schemas.Count) { $P.enableAsim = $false } elseif ($schemas -contains 'all' -or $schemas -contains '*') { $P.enableAsim = $true; $P.asimSchemas = @('*') } else { $P.enableAsim = $true; $P.asimSchemas = $schemas }
     if ($dp) {
