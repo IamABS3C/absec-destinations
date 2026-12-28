@@ -1,17 +1,17 @@
 {
- "description": "What a rerun of Abstract Security for Microsoft Sentinel does to what is already installed, per parameter and per item. Written by hand from measured reruns. Read by the installer (abstract-sentinel): for every parameter marked 'pass current', it reads the current value from Azure and passes it, so a rerun keeps what the customer changed. The portal form does the same where it says 'form reads'. Deployments are incremental: they add and update, never delete.",
+ "description": "What a rerun of Abstract Security for Microsoft Sentinel does to what is already installed, per parameter and per item. Written by hand from measured reruns. For every parameter marked 'pass current', give a rerun the value Azure holds now, so the rerun keeps what the customer changed. The portal form reads it for you where it says 'form reads'. Deployments are incremental: they add and update, never delete.",
  "rules": {
   "set": "The deployment writes this value every run. A value changed in the portal is overwritten.",
-  "pass current": "The deployment writes this value every run, so the installer reads the current value and passes it.",
+  "pass current": "The deployment writes this value every run, so a rerun passes the value Azure holds now to keep it.",
   "keep when empty": "An empty value leaves what is there alone.",
-  "add only": "Turning it off leaves what an earlier run created. The installer's remove command deletes it."
+  "add only": "Turning it off leaves what an earlier run created. Delete it in the Azure portal."
  },
  "parameters": {
   "enabledAnalyticsRules": {
    "rule": "pass current",
    "how": "GET {workspace}/providers/Microsoft.SecurityInsights/alertRules; pass the keys of the Abstract rules whose properties.enabled is true (ruleId to key in items.json analyticsRules).",
    "form": "says which unticked rules are on and stay on",
-   "template": "Since 2026-12-28 the solution template keeps each rule's state as set in Sentinel unless this list turns it on (tools/sentinel-solution/rule_state.py), so a bare redeploy changes no rule's state. The installer still passes the current value for its direct path.",
+   "template": "Since 2026-12-28 the solution template keeps each rule's state as set in Sentinel unless this list turns it on (tools/sentinel-solution/rule_state.py), so a bare redeploy changes no rule's state.",
    "evidence": "550-a4"
   },
   "enableAutomationRules": {
@@ -80,7 +80,7 @@
   },
   "laneFamilies": {
    "rule": "add only",
-   "how": "A family taken out keeps its rule abstract-dcr-<family>; remove it with the installer.",
+   "how": "A family taken out keeps its rule abstract-dcr-<family>; delete it in the Azure portal.",
    "evidence": "550-a5"
   },
   "lakeTableName": {
