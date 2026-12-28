@@ -7,12 +7,10 @@
 // sends through the Data Collection Rule.
 // A source that still arrives in another table is not silent: it moved (for example to a vendor family's own rule, or from
 // the Abstract table to a vendor table), so vendor and product are matched without case across every table.
-// V and P come from AbstractRows, which also counts the products one vendor table takes together (GitHub, Cloudflare and
-// Mimecast) as one source while that route is on, because the table does not record which product a row was.
 let _now = now();
 let quiet = 3h;
 let minEvents = 20;
-let rows = materialize(AbstractRows(_now - 2d, _now));
+let rows = materialize(AbstractRows(_now - 2d, _now) | extend V = tolower(Vendor), P = tolower(Product));
 let stillArriving = rows | where Ingested > _now - quiet | distinct V, P;
 rows
 | summarize LastSeen = max(Ingested), Events = count(), SentinelScope_CF = take_any(SentinelScope_CF)

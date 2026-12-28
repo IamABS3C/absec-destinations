@@ -2422,7 +2422,7 @@ function Get-AbsItemParameters {
             { $_ -in 'location', 'workspaceLocation' } { if ($region) { $val = $region } }
             'tags' { $val = @{ $script:TagKey = $script:TagValue } }
             { $_ -in 'parserNativeVendors', 'enabledNativeVendors' } { $val = @($s.intake.vendors) }
-            'parserReadsAsim' { $val = [bool](@($s.intake.asim | Where-Object { $_ -and $_ -ne 'none' }).Count) -and (Get-AbsEffectiveFallback $s) -ne 'always' }
+            'parserReadsAsim' { $val = [bool](@($s.intake.asim | Where-Object { $_ -and $_ -ne 'none' }).Count) }
             'principalId' { $val = $s.identity.objectId }
             'dataCollectionEndpointName' { $val = $s.intake.dataCollectionEndpointName }
             { $_ -in 'mainRuleName', 'dataCollectionRuleName' } { $val = $s.intake.dataCollectionRuleName }

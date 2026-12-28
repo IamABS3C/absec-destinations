@@ -35,119 +35,7 @@
   },
   "variables": {
     "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n",
-    "ruleFindingNoIncident": "// Abstract Security - Finding with no incident.\n// Abstract findings that arrived more than graceMinutes ago and that no incident holds: no alert carrying the finding's\n// AbstractInsightId custom detail is in an incident. Each finding is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string column: it is parsed first, then its \"Custom Details\" entry, which is itself a\n// JSON string ({\"AbstractInsightId\":[\"...\"]}). The Kusto language service reports an index on the string\n// itself as an error (KS147), so both conversions are needed. With the Finding rule off, every finding is reported: that is the signal.\nlet graceMinutes = 60;\nlet minSeverity = \"Medium\";\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet inIncident = SecurityIncident\n    | where TimeGenerated > _now - 2d\n    | mv-expand AlertId = AlertIds to typeof(string)\n    | distinct AlertId;\nlet handled = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where isnotempty(Id)\n    | join kind=inner inIncident on $left.SystemAlertId == $right.AlertId\n    | distinct Id;\nAbstractFindings(_now - 2d, _now)\n| where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0)\n| where Ingested between ((_cutoff - 1h) .. _cutoff)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| join kind=leftanti handled on $left.AbstractInsightId == $right.Id\n| extend WaitedMinutes = round((_now - Ingested) / 1m)\n| project TimeGenerated, AbstractInsightId, AlertName, RuleName, EventSeverity, WaitedMinutes, Username, AccountName, UPNSuffix,\n    DvcHostname, HostName, DnsDomain, DvcIpAddr, SentinelScope_CF\n",
-    "optionRoutes": {
-      "palo-syslog": [
-        "csl-vendors"
-      ],
-      "fortigate": [
-        "csl-vendors"
-      ],
-      "fortigate-all": [
-        "csl-vendors"
-      ],
-      "ftd": [
-        "csl-vendors"
-      ],
-      "sonicwall": [
-        "csl-vendors"
-      ],
-      "asa": [
-        "csl-vendors"
-      ],
-      "crowdstrike-fdr": [
-        "crowdstrike-fdr-audit",
-        "crowdstrike-fdr-file",
-        "crowdstrike-fdr-network",
-        "crowdstrike-fdr-process",
-        "crowdstrike-fdr-auth",
-        "crowdstrike-fdr-dns",
-        "crowdstrike-fdr-registry",
-        "crowdstrike-fdr-user",
-        "crowdstrike-fdr-other"
-      ],
-      "akamai-siem": [
-        "csl-acs-vendors"
-      ],
-      "aruba-clearpass": [
-        "csl-acs-vendors"
-      ],
-      "netscaler": [
-        "csl-acs-vendors"
-      ],
-      "cyberark-privilege-cloud": [
-        "csl-acs-vendors"
-      ],
-      "delinea-secret-server": [
-        "csl-acs-vendors"
-      ],
-      "dragos": [
-        "csl-acs-vendors"
-      ],
-      "illumio": [
-        "csl-acs-vendors"
-      ],
-      "meraki": [
-        "csl-acs-vendors"
-      ],
-      "cisco-umbrella": [
-        "cisco-umbrella-web",
-        "cisco-umbrella-dns",
-        "cisco-umbrella-firewall"
-      ],
-      "proofpoint-tap": [
-        "proofpoint-tap-clicks-blocked",
-        "proofpoint-tap-clicks-permitted",
-        "proofpoint-tap-messages-blocked",
-        "proofpoint-tap-messages-delivered"
-      ],
-      "proofpoint-pod": [
-        "proofpoint-pod-message",
-        "proofpoint-pod-maillog"
-      ],
-      "tailscale": [
-        "tailscale-audit"
-      ],
-      "meraki-asim": [
-        "meraki-security",
-        "meraki-configuration"
-      ],
-      "jira": [
-        "jira-audit"
-      ],
-      "confluence": [
-        "confluence-audit"
-      ],
-      "slack": [
-        "slack-audit"
-      ],
-      "auth0": [
-        "auth0-logs"
-      ],
-      "openai": [
-        "openai-audit"
-      ],
-      "keeper-security": [
-        "keeper-security-events"
-      ],
-      "zerofox": [
-        "zerofox-alerts"
-      ],
-      "netskope": [
-        "netskope-alerts",
-        "netskope-application"
-      ],
-      "snowflake": [
-        "snowflake-query",
-        "snowflake-login"
-      ],
-      "sentinelone": [
-        "sentinelone-threats",
-        "sentinelone-activities",
-        "sentinelone-alerts"
-      ]
-    },
-    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
+    "ruleFindingNoIncident": "// Abstract Security - Finding with no incident.\n// Abstract findings that arrived more than graceMinutes ago and that no incident holds: no alert carrying the finding's\n// AbstractInsightId custom detail is in an incident. Each finding is reported once, in the hour after its grace ends.\n// SecurityAlert.ExtendedProperties is a string column: it is parsed first, then its \"Custom Details\" entry, which is itself a\n// JSON string ({\"AbstractInsightId\":[\"...\"]}). The Kusto language service reports an index on the string\n// itself as an error (KS147), so both conversions are needed. With the Finding rule off, every finding is reported: that is the signal.\nlet graceMinutes = 60;\nlet minSeverity = \"Medium\";\nlet _now = now();\nlet _cutoff = _now - graceMinutes * 1m;\nlet inIncident = SecurityIncident\n    | where TimeGenerated > _now - 2d\n    | mv-expand AlertId = AlertIds to typeof(string)\n    | distinct AlertId;\nlet handled = SecurityAlert\n    | where TimeGenerated > _now - 2d\n    | extend Details = todynamic(tostring(todynamic(ExtendedProperties)[\"Custom Details\"]))\n    | mv-expand Id = Details.AbstractInsightId to typeof(string)\n    | where isnotempty(Id)\n    | join kind=inner inIncident on $left.SystemAlertId == $right.AlertId\n    | distinct Id;\nAbstractFindings(_now - 2d, _now)\n| where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0)\n| where Ingested between ((_cutoff - 1h) .. _cutoff)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| join kind=leftanti handled on $left.AbstractInsightId == $right.Id\n| extend WaitedMinutes = round((_now - Ingested) / 1m)\n| project TimeGenerated, AbstractInsightId, AlertName, RuleName, EventSeverity, WaitedMinutes, Username, AccountName, UPNSuffix,\n    DvcHostname, HostName, DnsDomain, DvcIpAddr, SentinelScope_CF\n"
   },
   "resources": [
     {
@@ -161,7 +49,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
         "description": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Each finding is reported once, in the hour after its grace period ends, with its account, host and IP mapped as entities. An alert means the Finding rule is off, failing, or suppressed for that finding, so findings are reaching Sentinel without anyone working them. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingNoIncident')), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
+        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingNoIncident')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "P2D",
         "triggerOperator": "GreaterThan",

@@ -1,6 +1,4 @@
 // Abstract Security - New source seen.
-// V and P are the source AbstractRows compares by: vendor and product without case, and one source for the products a
-// vendor table takes together, so a product that moves into such a table is not reported as new.
 // One alert per source (vendor and product) whose first row in 14 days reached the workspace in the last hour: a new
 // integration, a route that changed, or a product someone turned on. Arrival is judged by ingestion time, so a source whose
 // first events are old (late delivery or a backfill) is still reported when they land. The hunting query "Rare or
@@ -12,7 +10,7 @@ let _now = now();
 let recent = 1h;
 AbstractRows(_now - 14d, _now)
 | summarize FirstArrived = min(Ingested), Events = countif(Ingested > _now - recent), Tables = make_set(SourceTable, 10),
-    SentinelScope_CF = take_any(SentinelScope_CF), Vendor = take_any(Vendor), Product = take_any(Product) by V, P
+    SentinelScope_CF = take_any(SentinelScope_CF), Vendor = take_any(Vendor), Product = take_any(Product) by V = tolower(Vendor), P = tolower(Product)
 | where FirstArrived > _now - recent
 | extend Source = strcat(Vendor, " / ", Product), Tables = strcat_array(Tables, ", ")
 | project FirstArrived, Source, Vendor, Product, Events, Tables, SentinelScope_CF

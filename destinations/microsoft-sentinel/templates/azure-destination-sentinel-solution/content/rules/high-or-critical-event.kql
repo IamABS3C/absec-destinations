@@ -35,14 +35,9 @@ union isfuzzy=true
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = "Okta", EventMessage, SrcIpAddr, ActorUsername,
             AbstractInsightId = EventOriginalUid, SourceTable = "OktaV2_CL", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
     (CommonSecurityLog
-        | where array_length(set_intersect(_nv, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'palo-strata', 'sonicwall', 'zscaler-nss-web', 'zscaler-zia-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0
+        | where array_length(set_intersect(_nv, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'sonicwall', 'zscaler-nss-web', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0
         | where TimeGenerated > ago(lookback)
-        | where CollectorHostName == "Abstract"
-        // LogSeverity keeps the source's own scale: CEF 0 to 10, PAN-OS and Strata 1 to 5 (5 critical), ASA, FTD and SonicWall syslog 7 to 0 (0
-        // emergency). DeviceVersion comes from the CEF header alone, so a row without it was not sent as CEF.
-        | extend _sev = toint(LogSeverity)
-        | where LogSeverity in~ ("high", "very-high", "critical") or case(DeviceVendor == "Palo Alto Networks" and DeviceProduct in ("PAN-OS", "LF"), _sev in (4, 5, 7, 8, 9, 10),
-            isempty(DeviceVersion) and (DeviceProduct in ("ASA", "FTD") or (DeviceVendor == "SonicWall" and DeviceProduct == "Firewall")), _sev in (0, 1, 2), _sev in (7, 8, 9, 10))
+        | where CollectorHostName == "Abstract" and (toint(LogSeverity) >= 7 or LogSeverity in~ ("high", "very-high", "critical"))
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = DeviceProduct, EventMessage = Activity, SrcIpAddr = SourceIP,
             ActorUsername = SourceUserName, AbstractInsightId = "", SourceTable = "CommonSecurityLog", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
     (Syslog

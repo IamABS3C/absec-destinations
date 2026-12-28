@@ -35,119 +35,7 @@
   },
   "variables": {
     "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n",
-    "ruleFindingNoEntity": "// Abstract Security - Findings with no entity.\n// Per Abstract rule and source (the finding's dataset), the share of findings in the last day with no account, no host and\n// no IP address. Such findings cannot be grouped into incidents by entity, enriched, or compared by the other finding rules,\n// so a high share points to a field the Abstract rule or the source's mapping leaves empty. Reported when at least\n// minFindings findings arrived and at least minNoEntityPct percent of them have no entity.\nlet minFindings = 10;\nlet minNoEntityPct = 50;\nlet _now = now();\nAbstractFindings(_now - 1d, _now)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| extend NoEntity = isempty(Username) and isempty(DvcHostname) and isempty(DvcIpAddr)\n| summarize Findings = count(), WithoutEntity = countif(NoEntity), Example = take_anyif(AbstractInsightId, NoEntity),\n    SentinelScope_CF = take_any(SentinelScope_CF) by RuleName, Dataset\n| extend NoEntityPct = round(100.0 * WithoutEntity / Findings, 1)\n| where Findings >= minFindings and NoEntityPct >= minNoEntityPct\n| project RuleName, Dataset, Findings, WithoutEntity, NoEntityPct, Example, SentinelScope_CF\n",
-    "optionRoutes": {
-      "palo-syslog": [
-        "csl-vendors"
-      ],
-      "fortigate": [
-        "csl-vendors"
-      ],
-      "fortigate-all": [
-        "csl-vendors"
-      ],
-      "ftd": [
-        "csl-vendors"
-      ],
-      "sonicwall": [
-        "csl-vendors"
-      ],
-      "asa": [
-        "csl-vendors"
-      ],
-      "crowdstrike-fdr": [
-        "crowdstrike-fdr-audit",
-        "crowdstrike-fdr-file",
-        "crowdstrike-fdr-network",
-        "crowdstrike-fdr-process",
-        "crowdstrike-fdr-auth",
-        "crowdstrike-fdr-dns",
-        "crowdstrike-fdr-registry",
-        "crowdstrike-fdr-user",
-        "crowdstrike-fdr-other"
-      ],
-      "akamai-siem": [
-        "csl-acs-vendors"
-      ],
-      "aruba-clearpass": [
-        "csl-acs-vendors"
-      ],
-      "netscaler": [
-        "csl-acs-vendors"
-      ],
-      "cyberark-privilege-cloud": [
-        "csl-acs-vendors"
-      ],
-      "delinea-secret-server": [
-        "csl-acs-vendors"
-      ],
-      "dragos": [
-        "csl-acs-vendors"
-      ],
-      "illumio": [
-        "csl-acs-vendors"
-      ],
-      "meraki": [
-        "csl-acs-vendors"
-      ],
-      "cisco-umbrella": [
-        "cisco-umbrella-web",
-        "cisco-umbrella-dns",
-        "cisco-umbrella-firewall"
-      ],
-      "proofpoint-tap": [
-        "proofpoint-tap-clicks-blocked",
-        "proofpoint-tap-clicks-permitted",
-        "proofpoint-tap-messages-blocked",
-        "proofpoint-tap-messages-delivered"
-      ],
-      "proofpoint-pod": [
-        "proofpoint-pod-message",
-        "proofpoint-pod-maillog"
-      ],
-      "tailscale": [
-        "tailscale-audit"
-      ],
-      "meraki-asim": [
-        "meraki-security",
-        "meraki-configuration"
-      ],
-      "jira": [
-        "jira-audit"
-      ],
-      "confluence": [
-        "confluence-audit"
-      ],
-      "slack": [
-        "slack-audit"
-      ],
-      "auth0": [
-        "auth0-logs"
-      ],
-      "openai": [
-        "openai-audit"
-      ],
-      "keeper-security": [
-        "keeper-security-events"
-      ],
-      "zerofox": [
-        "zerofox-alerts"
-      ],
-      "netskope": [
-        "netskope-alerts",
-        "netskope-application"
-      ],
-      "snowflake": [
-        "snowflake-query",
-        "snowflake-login"
-      ],
-      "sentinelone": [
-        "sentinelone-threats",
-        "sentinelone-activities",
-        "sentinelone-alerts"
-      ]
-    },
-    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
+    "ruleFindingNoEntity": "// Abstract Security - Findings with no entity.\n// Per Abstract rule and source (the finding's dataset), the share of findings in the last day with no account, no host and\n// no IP address. Such findings cannot be grouped into incidents by entity, enriched, or compared by the other finding rules,\n// so a high share points to a field the Abstract rule or the source's mapping leaves empty. Reported when at least\n// minFindings findings arrived and at least minNoEntityPct percent of them have no entity.\nlet minFindings = 10;\nlet minNoEntityPct = 50;\nlet _now = now();\nAbstractFindings(_now - 1d, _now)\n| summarize arg_max(Ingested, *) by AbstractInsightId\n| extend NoEntity = isempty(Username) and isempty(DvcHostname) and isempty(DvcIpAddr)\n| summarize Findings = count(), WithoutEntity = countif(NoEntity), Example = take_anyif(AbstractInsightId, NoEntity),\n    SentinelScope_CF = take_any(SentinelScope_CF) by RuleName, Dataset\n| extend NoEntityPct = round(100.0 * WithoutEntity / Findings, 1)\n| where Findings >= minFindings and NoEntityPct >= minNoEntityPct\n| project RuleName, Dataset, Findings, WithoutEntity, NoEntityPct, Example, SentinelScope_CF\n"
   },
   "resources": [
     {
@@ -161,7 +49,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
         "description": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Such findings cannot be grouped by entity, enriched or compared by the other finding rules, so an alert points to a field the Abstract rule or the source's mapping leaves empty. It reads ASimAlertEventLogs directly and runs once a day. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingNoEntity')), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
+        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingNoEntity')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
         "queryFrequency": "P1D",
         "queryPeriod": "P1D",
         "triggerOperator": "GreaterThan",

@@ -35,119 +35,7 @@
   },
   "variables": {
     "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n",
-    "ruleFindingMultiSource": "// Abstract Security - Findings from several sources on one entity.\n// An account or host that Abstract findings from at least minSources sources (the finding's dataset) named within the\n// lookback, reported in the hour a finding from a source new to that entity arrives (judged by ingestion time). A finding\n// with no dataset is not counted as a source, and further findings from sources already counted do not alert again.\nlet lookbackHours = 24;\nlet minSources = 2;\nlet minSeverity = \"Informational\";\nlet _now = now();\nlet _recent = _now - 1h;\nlet findings = materialize(AbstractFindings(_now - lookbackHours * 1h, _now)\n    | where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0) and Dataset != \"unknown\");\nunion\n    (findings | where isnotempty(Username) | extend EntityType = \"Account\", Entity = tolower(Username)),\n    (findings | where isnotempty(DvcHostname) | extend EntityType = \"Host\", Entity = tolower(DvcHostname))\n| summarize Before = make_set_if(Dataset, Ingested <= _recent, 50), New = make_set_if(Dataset, Ingested > _recent, 50),\n    All = make_set(Dataset, 50), Findings = dcount(AbstractInsightId), Rules = strcat_array(make_set(RuleName, 10), \", \"),\n    TacticList = make_set(Tactics, 50), TechniqueList = make_set(Techniques, 50),\n    AbstractInsightId = take_anyif(AbstractInsightId, Ingested > _recent), LastSeen = max(TimeGenerated),\n    Username = take_any(Username), AccountName = take_any(AccountName), UPNSuffix = take_any(UPNSuffix),\n    DvcHostname = take_any(DvcHostname), HostName = take_any(HostName), DnsDomain = take_any(DnsDomain),\n    SentinelScope_CF = take_any(SentinelScope_CF) by EntityType, Entity\n| extend NewSources = set_difference(New, Before)\n| where array_length(All) >= minSources and array_length(NewSources) > 0\n| extend Sources = array_length(All), SourceList = strcat_array(All, \", \"), NewSourceList = strcat_array(NewSources, \", \"),\n    Tactics = strcat_array(set_union(extract_all(@\"([A-Za-z]+)\", strcat_array(TacticList, \",\")), dynamic([])), \",\"),\n    Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", strcat_array(TechniqueList, \",\")), dynamic([])), \",\")\n| extend Username = iff(EntityType == \"Account\", Username, \"\"), AccountName = iff(EntityType == \"Account\", AccountName, \"\"),\n    UPNSuffix = iff(EntityType == \"Account\", UPNSuffix, \"\"), DvcHostname = iff(EntityType == \"Host\", DvcHostname, \"\"),\n    HostName = iff(EntityType == \"Host\", HostName, \"\"), DnsDomain = iff(EntityType == \"Host\", DnsDomain, \"\")\n| project LastSeen, EntityType, Entity, Sources, SourceList, NewSourceList, Findings, Rules, Tactics, Techniques,\n    AbstractInsightId, Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF\n",
-    "optionRoutes": {
-      "palo-syslog": [
-        "csl-vendors"
-      ],
-      "fortigate": [
-        "csl-vendors"
-      ],
-      "fortigate-all": [
-        "csl-vendors"
-      ],
-      "ftd": [
-        "csl-vendors"
-      ],
-      "sonicwall": [
-        "csl-vendors"
-      ],
-      "asa": [
-        "csl-vendors"
-      ],
-      "crowdstrike-fdr": [
-        "crowdstrike-fdr-audit",
-        "crowdstrike-fdr-file",
-        "crowdstrike-fdr-network",
-        "crowdstrike-fdr-process",
-        "crowdstrike-fdr-auth",
-        "crowdstrike-fdr-dns",
-        "crowdstrike-fdr-registry",
-        "crowdstrike-fdr-user",
-        "crowdstrike-fdr-other"
-      ],
-      "akamai-siem": [
-        "csl-acs-vendors"
-      ],
-      "aruba-clearpass": [
-        "csl-acs-vendors"
-      ],
-      "netscaler": [
-        "csl-acs-vendors"
-      ],
-      "cyberark-privilege-cloud": [
-        "csl-acs-vendors"
-      ],
-      "delinea-secret-server": [
-        "csl-acs-vendors"
-      ],
-      "dragos": [
-        "csl-acs-vendors"
-      ],
-      "illumio": [
-        "csl-acs-vendors"
-      ],
-      "meraki": [
-        "csl-acs-vendors"
-      ],
-      "cisco-umbrella": [
-        "cisco-umbrella-web",
-        "cisco-umbrella-dns",
-        "cisco-umbrella-firewall"
-      ],
-      "proofpoint-tap": [
-        "proofpoint-tap-clicks-blocked",
-        "proofpoint-tap-clicks-permitted",
-        "proofpoint-tap-messages-blocked",
-        "proofpoint-tap-messages-delivered"
-      ],
-      "proofpoint-pod": [
-        "proofpoint-pod-message",
-        "proofpoint-pod-maillog"
-      ],
-      "tailscale": [
-        "tailscale-audit"
-      ],
-      "meraki-asim": [
-        "meraki-security",
-        "meraki-configuration"
-      ],
-      "jira": [
-        "jira-audit"
-      ],
-      "confluence": [
-        "confluence-audit"
-      ],
-      "slack": [
-        "slack-audit"
-      ],
-      "auth0": [
-        "auth0-logs"
-      ],
-      "openai": [
-        "openai-audit"
-      ],
-      "keeper-security": [
-        "keeper-security-events"
-      ],
-      "zerofox": [
-        "zerofox-alerts"
-      ],
-      "netskope": [
-        "netskope-alerts",
-        "netskope-application"
-      ],
-      "snowflake": [
-        "snowflake-query",
-        "snowflake-login"
-      ],
-      "sentinelone": [
-        "sentinelone-threats",
-        "sentinelone-activities",
-        "sentinelone-alerts"
-      ]
-    },
-    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
+    "ruleFindingMultiSource": "// Abstract Security - Findings from several sources on one entity.\n// An account or host that Abstract findings from at least minSources sources (the finding's dataset) named within the\n// lookback, reported in the hour a finding from a source new to that entity arrives (judged by ingestion time). A finding\n// with no dataset is not counted as a source, and further findings from sources already counted do not alert again.\nlet lookbackHours = 24;\nlet minSources = 2;\nlet minSeverity = \"Informational\";\nlet _now = now();\nlet _recent = _now - 1h;\nlet findings = materialize(AbstractFindings(_now - lookbackHours * 1h, _now)\n    | where SeverityRank >= coalesce(toint(_sevRank[minSeverity]), 0) and Dataset != \"unknown\");\nunion\n    (findings | where isnotempty(Username) | extend EntityType = \"Account\", Entity = tolower(Username)),\n    (findings | where isnotempty(DvcHostname) | extend EntityType = \"Host\", Entity = tolower(DvcHostname))\n| summarize Before = make_set_if(Dataset, Ingested <= _recent, 50), New = make_set_if(Dataset, Ingested > _recent, 50),\n    All = make_set(Dataset, 50), Findings = dcount(AbstractInsightId), Rules = strcat_array(make_set(RuleName, 10), \", \"),\n    TacticList = make_set(Tactics, 50), TechniqueList = make_set(Techniques, 50),\n    AbstractInsightId = take_anyif(AbstractInsightId, Ingested > _recent), LastSeen = max(TimeGenerated),\n    Username = take_any(Username), AccountName = take_any(AccountName), UPNSuffix = take_any(UPNSuffix),\n    DvcHostname = take_any(DvcHostname), HostName = take_any(HostName), DnsDomain = take_any(DnsDomain),\n    SentinelScope_CF = take_any(SentinelScope_CF) by EntityType, Entity\n| extend NewSources = set_difference(New, Before)\n| where array_length(All) >= minSources and array_length(NewSources) > 0\n| extend Sources = array_length(All), SourceList = strcat_array(All, \", \"), NewSourceList = strcat_array(NewSources, \", \"),\n    Tactics = strcat_array(set_union(extract_all(@\"([A-Za-z]+)\", strcat_array(TacticList, \",\")), dynamic([])), \",\"),\n    Techniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", strcat_array(TechniqueList, \",\")), dynamic([])), \",\")\n| extend Username = iff(EntityType == \"Account\", Username, \"\"), AccountName = iff(EntityType == \"Account\", AccountName, \"\"),\n    UPNSuffix = iff(EntityType == \"Account\", UPNSuffix, \"\"), DvcHostname = iff(EntityType == \"Host\", DvcHostname, \"\"),\n    HostName = iff(EntityType == \"Host\", HostName, \"\"), DnsDomain = iff(EntityType == \"Host\", DnsDomain, \"\")\n| project LastSeen, EntityType, Entity, Sources, SourceList, NewSourceList, Findings, Rules, Tactics, Techniques,\n    AbstractInsightId, Username, AccountName, UPNSuffix, DvcHostname, HostName, DnsDomain, SentinelScope_CF\n"
   },
   "resources": [
     {
@@ -161,7 +49,7 @@
         "enabled": "[parameters('enableRule')]",
         "severity": "High",
         "description": "Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. A finding with no dataset does not count as a source, and findings from sources already counted do not alert again. It reads ASimAlertEventLogs directly, so it needs asim-alert in nativeVendors. One alert per account or host, with the sources, the new sources, rules and techniques as custom details, the findings' MITRE ATT&CK tactics and techniques, and the account or host mapped as an entity. Several products agreeing about one entity is a stronger signal than any single finding. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
-        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingMultiSource')), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
+        "query": "[replace(concat(variables('kqlFindings'), variables('ruleFindingMultiSource')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT24H",
         "triggerOperator": "GreaterThan",
