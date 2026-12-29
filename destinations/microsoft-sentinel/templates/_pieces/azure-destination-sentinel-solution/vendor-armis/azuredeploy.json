@@ -1,0 +1,990 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Armis alerts, activities and devices"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-armis, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-armis"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "security-tools",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "Armis_Alerts_CL",
+        "columns": [
+          {
+            "name": "activityUUIDs",
+            "type": "dynamic"
+          },
+          {
+            "name": "affectedDevicesCount",
+            "type": "real"
+          },
+          {
+            "name": "alertId",
+            "type": "real"
+          },
+          {
+            "name": "classification",
+            "type": "string"
+          },
+          {
+            "name": "connectionIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "destinationEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "deviceIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "lastAlertUpdateTime",
+            "type": "datetime"
+          },
+          {
+            "name": "mitreAttackLabels",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyId",
+            "type": "string"
+          },
+          {
+            "name": "policyLabels",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyTitle",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "string"
+          },
+          {
+            "name": "sourceEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "statusChangeTime",
+            "type": "datetime"
+          },
+          {
+            "name": "armis_alert_time",
+            "type": "datetime"
+          },
+          {
+            "name": "alert_title",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      {
+        "name": "Armis_Activities_CL",
+        "columns": [
+          {
+            "name": "activityUUID",
+            "type": "string"
+          },
+          {
+            "name": "connectionIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "content",
+            "type": "string"
+          },
+          {
+            "name": "decisionData",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_answerIps",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_deviceId",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_host",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_queryType",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_clientOfferedSuites",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_selectedSuite",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_selectedSuiteSecurityLevel",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_srcDeviceId",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_srcIp",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_srcMac",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_version",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_sslConnectionStatus",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_method",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_port",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_userAgent",
+            "type": "string"
+          },
+          {
+            "name": "destinationEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "deviceIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "protocol",
+            "type": "string"
+          },
+          {
+            "name": "sensor",
+            "type": "dynamic"
+          },
+          {
+            "name": "sensor_name",
+            "type": "string"
+          },
+          {
+            "name": "sensor_type",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "dynamic"
+          },
+          {
+            "name": "site_location",
+            "type": "string"
+          },
+          {
+            "name": "site_name",
+            "type": "string"
+          },
+          {
+            "name": "sites",
+            "type": "dynamic"
+          },
+          {
+            "name": "sourceEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "armis_activity_time",
+            "type": "datetime"
+          },
+          {
+            "name": "activity_title",
+            "type": "string"
+          },
+          {
+            "name": "activity_type",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      {
+        "name": "Armis_Devices_CL",
+        "columns": [
+          {
+            "name": "accessSwitch",
+            "type": "string"
+          },
+          {
+            "name": "boundaries",
+            "type": "string"
+          },
+          {
+            "name": "boundaryObjects",
+            "type": "dynamic"
+          },
+          {
+            "name": "businessImpact",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "customProperties",
+            "type": "dynamic"
+          },
+          {
+            "name": "dataSources",
+            "type": "dynamic"
+          },
+          {
+            "name": "displayTitle",
+            "type": "string"
+          },
+          {
+            "name": "firstSeen",
+            "type": "datetime"
+          },
+          {
+            "name": "id",
+            "type": "real"
+          },
+          {
+            "name": "ipAddress",
+            "type": "string"
+          },
+          {
+            "name": "ipAddresses",
+            "type": "dynamic"
+          },
+          {
+            "name": "ipv6",
+            "type": "dynamic"
+          },
+          {
+            "name": "armis_device_time",
+            "type": "datetime"
+          },
+          {
+            "name": "lastSeen",
+            "type": "datetime"
+          },
+          {
+            "name": "macAddress",
+            "type": "string"
+          },
+          {
+            "name": "macAddresses",
+            "type": "dynamic"
+          },
+          {
+            "name": "manufacturer",
+            "type": "string"
+          },
+          {
+            "name": "model",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "names",
+            "type": "string"
+          },
+          {
+            "name": "namesList",
+            "type": "dynamic"
+          },
+          {
+            "name": "operatingSystem",
+            "type": "string"
+          },
+          {
+            "name": "operatingSystemVersion",
+            "type": "string"
+          },
+          {
+            "name": "protections",
+            "type": "dynamic"
+          },
+          {
+            "name": "purdueLevel",
+            "type": "real"
+          },
+          {
+            "name": "riskLevel",
+            "type": "real"
+          },
+          {
+            "name": "sensor",
+            "type": "dynamic"
+          },
+          {
+            "name": "sensor_name",
+            "type": "string"
+          },
+          {
+            "name": "sensor_type",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "dynamic"
+          },
+          {
+            "name": "site_location",
+            "type": "string"
+          },
+          {
+            "name": "site_name",
+            "type": "string"
+          },
+          {
+            "name": "siteObject",
+            "type": "dynamic"
+          },
+          {
+            "name": "siteObject_id",
+            "type": "real"
+          },
+          {
+            "name": "siteObject_location",
+            "type": "string"
+          },
+          {
+            "name": "siteObject_name",
+            "type": "string"
+          },
+          {
+            "name": "siteObject_tier",
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "tier",
+            "type": "string"
+          },
+          {
+            "name": "device_type",
+            "type": "string"
+          },
+          {
+            "name": "typeEnum",
+            "type": "string"
+          },
+          {
+            "name": "userIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "visibility",
+            "type": "string"
+          },
+          {
+            "name": "firmwareVersion",
+            "type": "dynamic"
+          },
+          {
+            "name": "plcModule",
+            "type": "dynamic"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUIDs'] = r['activityUUIDs'], ['affectedDevicesCount'] = toreal(r['affectedDevicesCount']), ['alertId'] = toreal(r['alertId']), ['classification'] = tostring(r['classification']), ['connectionIds'] = r['connectionIds'], ['description'] = tostring(r['description']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['lastAlertUpdateTime'] = todatetime(r['lastAlertUpdateTime']), ['mitreAttackLabels'] = r['mitreAttackLabels'], ['policyId'] = tostring(r['policyId']), ['policyLabels'] = r['policyLabels'], ['policyTitle'] = tostring(r['policyTitle']), ['severity'] = tostring(r['severity']), ['sourceEndpoints'] = r['sourceEndpoints'], ['status'] = tostring(r['status']), ['statusChangeTime'] = todatetime(r['statusChangeTime']), ['armis_alert_time'] = todatetime(r['time']), ['alert_title'] = tostring(r['title']), ['alert_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now())",
+          "outputStream": "Custom-Armis_Alerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUID'] = tostring(r['activityUUID']), ['connectionIds'] = r['connectionIds'], ['content'] = tostring(r['content']), ['decisionData'] = r['decisionData'], ['decisionData_answerIps'] = r['decisionData_answerIps'], ['decisionData_deviceId'] = toreal(r['decisionData_deviceId']), ['decisionData_host'] = tostring(r['decisionData_host']), ['decisionData_queryType'] = tostring(r['decisionData_queryType']), ['decisionData_clientOfferedSuites'] = r['decisionData_clientOfferedSuites'], ['decisionData_selectedSuite'] = tostring(r['decisionData_selectedSuite']), ['decisionData_selectedSuiteSecurityLevel'] = tostring(r['decisionData_selectedSuiteSecurityLevel']), ['decisionData_srcDeviceId'] = toreal(r['decisionData_srcDeviceId']), ['decisionData_srcIp'] = tostring(r['decisionData_srcIp']), ['decisionData_srcMac'] = tostring(r['decisionData_srcMac']), ['decisionData_version'] = tostring(r['decisionData_version']), ['decisionData_sslConnectionStatus'] = tostring(r['decisionData_sslConnectionStatus']), ['decisionData_method'] = tostring(r['decisionData_method']), ['decisionData_port'] = toreal(r['decisionData_port']), ['decisionData_userAgent'] = tostring(r['decisionData_userAgent']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['protocol'] = tostring(r['protocol']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['sites'] = r['sites'], ['sourceEndpoints'] = r['sourceEndpoints'], ['armis_activity_time'] = todatetime(r['time']), ['activity_title'] = tostring(r['title']), ['activity_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_decisionData = parse_json(decisionData), json_sensor = parse_json(sensor), json_site = parse_json(site)\n| extend decisionData_answerIps = todynamic(json_decisionData.answerIps), decisionData_deviceId = toreal(json_decisionData.deviceId), decisionData_host = tostring(json_decisionData.host), decisionData_queryType = tostring(json_decisionData.queryType), decisionData_clientOfferedSuites = todynamic(json_decisionData.clientOfferedSuites), decisionData_selectedSuite = tostring(json_decisionData.selectedSuite), decisionData_selectedSuiteSecurityLevel = tostring(json_decisionData.selectedSuiteSecurityLevel), decisionData_srcDeviceId = toreal(json_decisionData.srcDeviceId), decisionData_srcIp = tostring(json_decisionData.srcIp), decisionData_srcMac = tostring(json_decisionData.srcMac), decisionData_version = tostring(json_decisionData.version), decisionData_sslConnectionStatus = tostring(json_decisionData.sslConnectionStatus), decisionData_method = tostring(json_decisionData.method), decisionData_port = toreal(json_decisionData.port), decisionData_userAgent = tostring(json_decisionData.userAgent), sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name)\n| project-away json_decisionData, decisionData, json_sensor, sensor, json_site, site",
+          "outputStream": "Custom-Armis_Activities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['accessSwitch'] = tostring(r['accessSwitch']), ['boundaries'] = tostring(r['boundaries']), ['boundaryObjects'] = r['boundaryObjects'], ['businessImpact'] = tostring(r['businessImpact']), ['category'] = tostring(r['category']), ['customProperties'] = r['customProperties'], ['dataSources'] = r['dataSources'], ['displayTitle'] = tostring(r['displayTitle']), ['firstSeen'] = todatetime(r['firstSeen']), ['id'] = toreal(r['id']), ['ipAddress'] = tostring(r['ipAddress']), ['ipAddresses'] = r['ipAddresses'], ['ipv6'] = r['ipv6'], ['armis_device_time'] = todatetime(r['time']), ['lastSeen'] = todatetime(r['lastSeen']), ['macAddress'] = tostring(r['macAddress']), ['macAddresses'] = r['macAddresses'], ['manufacturer'] = tostring(r['manufacturer']), ['model'] = tostring(r['model']), ['name'] = tostring(r['name']), ['names'] = tostring(r['names']), ['namesList'] = r['namesList'], ['operatingSystem'] = tostring(r['operatingSystem']), ['operatingSystemVersion'] = tostring(r['operatingSystemVersion']), ['protections'] = r['protections'], ['purdueLevel'] = toreal(r['purdueLevel']), ['riskLevel'] = toreal(r['riskLevel']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['siteObject'] = r['siteObject'], ['siteObject_id'] = toreal(r['siteObject_id']), ['siteObject_location'] = tostring(r['siteObject_location']), ['siteObject_name'] = tostring(r['siteObject_name']), ['siteObject_tier'] = tostring(r['siteObject_tier']), ['tags'] = r['tags'], ['tier'] = tostring(r['tier']), ['device_type'] = tostring(r['type']), ['typeEnum'] = tostring(r['typeEnum']), ['userIds'] = r['userIds'], ['visibility'] = tostring(r['visibility']), ['firmwareVersion'] = r['firmwareVersion'], ['plcModule'] = r['plcModule'], ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_sensor = parse_json(sensor), json_site = parse_json(site), json_siteObject = parse_json(siteObject)\n| extend sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name), siteObject_id = toreal(json_siteObject.id), siteObject_location = tostring(json_siteObject.location), siteObject_name = tostring(json_siteObject.name), siteObject_tier = tostring(json_siteObject.tier)\n| project-away json_sensor, sensor, json_site, site, json_siteObject, siteObject",
+          "outputStream": "Custom-Armis_Devices_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUIDs'] = r['activityUUIDs'], ['affectedDevicesCount'] = toreal(r['affectedDevicesCount']), ['alertId'] = toreal(r['alertId']), ['classification'] = tostring(r['classification']), ['connectionIds'] = r['connectionIds'], ['description'] = tostring(r['description']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['lastAlertUpdateTime'] = todatetime(r['lastAlertUpdateTime']), ['mitreAttackLabels'] = r['mitreAttackLabels'], ['policyId'] = tostring(r['policyId']), ['policyLabels'] = r['policyLabels'], ['policyTitle'] = tostring(r['policyTitle']), ['severity'] = tostring(r['severity']), ['sourceEndpoints'] = r['sourceEndpoints'], ['status'] = tostring(r['status']), ['statusChangeTime'] = todatetime(r['statusChangeTime']), ['armis_alert_time'] = todatetime(r['time']), ['alert_title'] = tostring(r['title']), ['alert_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now())",
+          "outputStream": "Custom-Armis_Alerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUID'] = tostring(r['activityUUID']), ['connectionIds'] = r['connectionIds'], ['content'] = tostring(r['content']), ['decisionData'] = r['decisionData'], ['decisionData_answerIps'] = r['decisionData_answerIps'], ['decisionData_deviceId'] = toreal(r['decisionData_deviceId']), ['decisionData_host'] = tostring(r['decisionData_host']), ['decisionData_queryType'] = tostring(r['decisionData_queryType']), ['decisionData_clientOfferedSuites'] = r['decisionData_clientOfferedSuites'], ['decisionData_selectedSuite'] = tostring(r['decisionData_selectedSuite']), ['decisionData_selectedSuiteSecurityLevel'] = tostring(r['decisionData_selectedSuiteSecurityLevel']), ['decisionData_srcDeviceId'] = toreal(r['decisionData_srcDeviceId']), ['decisionData_srcIp'] = tostring(r['decisionData_srcIp']), ['decisionData_srcMac'] = tostring(r['decisionData_srcMac']), ['decisionData_version'] = tostring(r['decisionData_version']), ['decisionData_sslConnectionStatus'] = tostring(r['decisionData_sslConnectionStatus']), ['decisionData_method'] = tostring(r['decisionData_method']), ['decisionData_port'] = toreal(r['decisionData_port']), ['decisionData_userAgent'] = tostring(r['decisionData_userAgent']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['protocol'] = tostring(r['protocol']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['sites'] = r['sites'], ['sourceEndpoints'] = r['sourceEndpoints'], ['armis_activity_time'] = todatetime(r['time']), ['activity_title'] = tostring(r['title']), ['activity_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_decisionData = parse_json(decisionData), json_sensor = parse_json(sensor), json_site = parse_json(site)\n| extend decisionData_answerIps = todynamic(json_decisionData.answerIps), decisionData_deviceId = toreal(json_decisionData.deviceId), decisionData_host = tostring(json_decisionData.host), decisionData_queryType = tostring(json_decisionData.queryType), decisionData_clientOfferedSuites = todynamic(json_decisionData.clientOfferedSuites), decisionData_selectedSuite = tostring(json_decisionData.selectedSuite), decisionData_selectedSuiteSecurityLevel = tostring(json_decisionData.selectedSuiteSecurityLevel), decisionData_srcDeviceId = toreal(json_decisionData.srcDeviceId), decisionData_srcIp = tostring(json_decisionData.srcIp), decisionData_srcMac = tostring(json_decisionData.srcMac), decisionData_version = tostring(json_decisionData.version), decisionData_sslConnectionStatus = tostring(json_decisionData.sslConnectionStatus), decisionData_method = tostring(json_decisionData.method), decisionData_port = toreal(json_decisionData.port), decisionData_userAgent = tostring(json_decisionData.userAgent), sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name)\n| project-away json_decisionData, decisionData, json_sensor, sensor, json_site, site",
+          "outputStream": "Custom-Armis_Activities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['accessSwitch'] = tostring(r['accessSwitch']), ['boundaries'] = tostring(r['boundaries']), ['boundaryObjects'] = r['boundaryObjects'], ['businessImpact'] = tostring(r['businessImpact']), ['category'] = tostring(r['category']), ['customProperties'] = r['customProperties'], ['dataSources'] = r['dataSources'], ['displayTitle'] = tostring(r['displayTitle']), ['firstSeen'] = todatetime(r['firstSeen']), ['id'] = toreal(r['id']), ['ipAddress'] = tostring(r['ipAddress']), ['ipAddresses'] = r['ipAddresses'], ['ipv6'] = r['ipv6'], ['armis_device_time'] = todatetime(r['time']), ['lastSeen'] = todatetime(r['lastSeen']), ['macAddress'] = tostring(r['macAddress']), ['macAddresses'] = r['macAddresses'], ['manufacturer'] = tostring(r['manufacturer']), ['model'] = tostring(r['model']), ['name'] = tostring(r['name']), ['names'] = tostring(r['names']), ['namesList'] = r['namesList'], ['operatingSystem'] = tostring(r['operatingSystem']), ['operatingSystemVersion'] = tostring(r['operatingSystemVersion']), ['protections'] = r['protections'], ['purdueLevel'] = toreal(r['purdueLevel']), ['riskLevel'] = toreal(r['riskLevel']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['siteObject'] = r['siteObject'], ['siteObject_id'] = toreal(r['siteObject_id']), ['siteObject_location'] = tostring(r['siteObject_location']), ['siteObject_name'] = tostring(r['siteObject_name']), ['siteObject_tier'] = tostring(r['siteObject_tier']), ['tags'] = r['tags'], ['tier'] = tostring(r['tier']), ['device_type'] = tostring(r['type']), ['typeEnum'] = tostring(r['typeEnum']), ['userIds'] = r['userIds'], ['visibility'] = tostring(r['visibility']), ['firmwareVersion'] = r['firmwareVersion'], ['plcModule'] = r['plcModule'], ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_sensor = parse_json(sensor), json_site = parse_json(site), json_siteObject = parse_json(siteObject)\n| extend sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name), siteObject_id = toreal(json_siteObject.id), siteObject_location = tostring(json_siteObject.location), siteObject_name = tostring(json_siteObject.name), siteObject_tier = tostring(json_siteObject.tier)\n| project-away json_sensor, sensor, json_site, site, json_siteObject, siteObject",
+          "outputStream": "Custom-Armis_Devices_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUIDs'] = r['activityUUIDs'], ['affectedDevicesCount'] = toreal(r['affectedDevicesCount']), ['alertId'] = toreal(r['alertId']), ['classification'] = tostring(r['classification']), ['connectionIds'] = r['connectionIds'], ['description'] = tostring(r['description']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['lastAlertUpdateTime'] = todatetime(r['lastAlertUpdateTime']), ['mitreAttackLabels'] = r['mitreAttackLabels'], ['policyId'] = tostring(r['policyId']), ['policyLabels'] = r['policyLabels'], ['policyTitle'] = tostring(r['policyTitle']), ['severity'] = tostring(r['severity']), ['sourceEndpoints'] = r['sourceEndpoints'], ['status'] = tostring(r['status']), ['statusChangeTime'] = todatetime(r['statusChangeTime']), ['armis_alert_time'] = todatetime(r['time']), ['alert_title'] = tostring(r['title']), ['alert_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now())",
+          "outputStream": "Custom-Armis_Alerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUID'] = tostring(r['activityUUID']), ['connectionIds'] = r['connectionIds'], ['content'] = tostring(r['content']), ['decisionData'] = r['decisionData'], ['decisionData_answerIps'] = r['decisionData_answerIps'], ['decisionData_deviceId'] = toreal(r['decisionData_deviceId']), ['decisionData_host'] = tostring(r['decisionData_host']), ['decisionData_queryType'] = tostring(r['decisionData_queryType']), ['decisionData_clientOfferedSuites'] = r['decisionData_clientOfferedSuites'], ['decisionData_selectedSuite'] = tostring(r['decisionData_selectedSuite']), ['decisionData_selectedSuiteSecurityLevel'] = tostring(r['decisionData_selectedSuiteSecurityLevel']), ['decisionData_srcDeviceId'] = toreal(r['decisionData_srcDeviceId']), ['decisionData_srcIp'] = tostring(r['decisionData_srcIp']), ['decisionData_srcMac'] = tostring(r['decisionData_srcMac']), ['decisionData_version'] = tostring(r['decisionData_version']), ['decisionData_sslConnectionStatus'] = tostring(r['decisionData_sslConnectionStatus']), ['decisionData_method'] = tostring(r['decisionData_method']), ['decisionData_port'] = toreal(r['decisionData_port']), ['decisionData_userAgent'] = tostring(r['decisionData_userAgent']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['protocol'] = tostring(r['protocol']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['sites'] = r['sites'], ['sourceEndpoints'] = r['sourceEndpoints'], ['armis_activity_time'] = todatetime(r['time']), ['activity_title'] = tostring(r['title']), ['activity_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_decisionData = parse_json(decisionData), json_sensor = parse_json(sensor), json_site = parse_json(site)\n| extend decisionData_answerIps = todynamic(json_decisionData.answerIps), decisionData_deviceId = toreal(json_decisionData.deviceId), decisionData_host = tostring(json_decisionData.host), decisionData_queryType = tostring(json_decisionData.queryType), decisionData_clientOfferedSuites = todynamic(json_decisionData.clientOfferedSuites), decisionData_selectedSuite = tostring(json_decisionData.selectedSuite), decisionData_selectedSuiteSecurityLevel = tostring(json_decisionData.selectedSuiteSecurityLevel), decisionData_srcDeviceId = toreal(json_decisionData.srcDeviceId), decisionData_srcIp = tostring(json_decisionData.srcIp), decisionData_srcMac = tostring(json_decisionData.srcMac), decisionData_version = tostring(json_decisionData.version), decisionData_sslConnectionStatus = tostring(json_decisionData.sslConnectionStatus), decisionData_method = tostring(json_decisionData.method), decisionData_port = toreal(json_decisionData.port), decisionData_userAgent = tostring(json_decisionData.userAgent), sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name)\n| project-away json_decisionData, decisionData, json_sensor, sensor, json_site, site",
+          "outputStream": "Custom-Armis_Activities_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['accessSwitch'] = tostring(r['accessSwitch']), ['boundaries'] = tostring(r['boundaries']), ['boundaryObjects'] = r['boundaryObjects'], ['businessImpact'] = tostring(r['businessImpact']), ['category'] = tostring(r['category']), ['customProperties'] = r['customProperties'], ['dataSources'] = r['dataSources'], ['displayTitle'] = tostring(r['displayTitle']), ['firstSeen'] = todatetime(r['firstSeen']), ['id'] = toreal(r['id']), ['ipAddress'] = tostring(r['ipAddress']), ['ipAddresses'] = r['ipAddresses'], ['ipv6'] = r['ipv6'], ['armis_device_time'] = todatetime(r['time']), ['lastSeen'] = todatetime(r['lastSeen']), ['macAddress'] = tostring(r['macAddress']), ['macAddresses'] = r['macAddresses'], ['manufacturer'] = tostring(r['manufacturer']), ['model'] = tostring(r['model']), ['name'] = tostring(r['name']), ['names'] = tostring(r['names']), ['namesList'] = r['namesList'], ['operatingSystem'] = tostring(r['operatingSystem']), ['operatingSystemVersion'] = tostring(r['operatingSystemVersion']), ['protections'] = r['protections'], ['purdueLevel'] = toreal(r['purdueLevel']), ['riskLevel'] = toreal(r['riskLevel']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['siteObject'] = r['siteObject'], ['siteObject_id'] = toreal(r['siteObject_id']), ['siteObject_location'] = tostring(r['siteObject_location']), ['siteObject_name'] = tostring(r['siteObject_name']), ['siteObject_tier'] = tostring(r['siteObject_tier']), ['tags'] = r['tags'], ['tier'] = tostring(r['tier']), ['device_type'] = tostring(r['type']), ['typeEnum'] = tostring(r['typeEnum']), ['userIds'] = r['userIds'], ['visibility'] = tostring(r['visibility']), ['firmwareVersion'] = r['firmwareVersion'], ['plcModule'] = r['plcModule'], ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_sensor = parse_json(sensor), json_site = parse_json(site), json_siteObject = parse_json(siteObject)\n| extend sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name), siteObject_id = toreal(json_siteObject.id), siteObject_location = tostring(json_siteObject.location), siteObject_name = tostring(json_siteObject.name), siteObject_tier = tostring(json_siteObject.tier)\n| project-away json_sensor, sensor, json_site, site, json_siteObject, siteObject",
+          "outputStream": "Custom-Armis_Devices_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

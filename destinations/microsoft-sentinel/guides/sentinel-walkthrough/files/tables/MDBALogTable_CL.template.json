@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "The Microsoft Sentinel workspace, in this resource group."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspaceName'), '/MDBALogTable_CL')]",
+      "properties": {
+        "plan": "Analytics",
+        "schema": {
+          "name": "MDBALogTable_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "datetime"
+            },
+            {
+              "name": "clusterId",
+              "type": "string"
+            },
+            {
+              "name": "severity",
+              "type": "string"
+            },
+            {
+              "name": "category",
+              "type": "string"
+            },
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "ctx",
+              "type": "string"
+            },
+            {
+              "name": "msg",
+              "type": "string"
+            },
+            {
+              "name": "attr",
+              "type": "dynamic"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

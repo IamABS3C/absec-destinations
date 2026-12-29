@@ -46,7 +46,7 @@ union isfuzzy=true
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = DeviceProduct, EventMessage = Activity, SrcIpAddr = SourceIP,
             ActorUsername = SourceUserName, AbstractInsightId = "", SourceTable = "CommonSecurityLog", SentinelScope_CF = tostring(column_ifexists("SentinelScope_CF", ""))),
     (Syslog
-        | where array_length(set_intersect(_nv, dynamic(['syslog', 'syslog-appliances', 'syslog-f5', 'cisco-ios']))) > 0
+        | where array_length(set_intersect(_nv, dynamic(['syslog', 'syslog-appliances', 'syslog-f5', 'cisco-ios', 'watchguard']))) > 0
         | where TimeGenerated > ago(lookback)
         | where CollectorHostName == "Abstract" and SeverityLevel in ("crit", "alert", "emerg")
         | project TimeGenerated, AbstractSeverity = "high", EventProduct = ProcessName, EventMessage = SyslogMessage, SrcIpAddr = HostIP,

@@ -10,7 +10,8 @@
 // including routes added after install.
 // V and P are the source as the health rules compare it: vendor and product in lower case. A table that takes several
 // Abstract products names one of them in _vt, so while that route is on every product in _mp is one source (P is empty):
-// a product that moved into the table is then neither silent nor new. With the route off each product is its own source.
+// a product that moved into the table is then neither silent nor new. The route is one whose name starts with the vendor's first word.
+// With the route off each product is its own source.
 // The project lines carry no spaces, and columns every part names alike are renamed or defaulted once after the union:
 // a rule query may hold 10,000 characters with every route on, and each vendor table needs its share of them.
 let _nv = dynamic(__ABSTRACT_NATIVE_VENDORS__);
@@ -45,9 +46,18 @@ let _vt = dynamic({"ProofPointTAPClicksBlockedV2_CL":["proofpoint-tap-","Proofpo
     "Tenable_VM_Vuln_CL":["tenable-","Tenable","Tenable Vulnerability Management"],
     "Tenable_VM_Asset_CL":["tenable-","Tenable","Tenable Vulnerability Management"],
     "LookoutMtdV2_CL":["lookout","Lookout","Mobile Endpoint Security"],"AkamaiSIEMEvent_CL":["akamai-siem-native","Akamai","SIEM"],
-    "Illumio_Flow_Events_CL":["illumio-","Illumio","Illumio S3"],"Illumio_Auditable_Events_CL":["illumio-","Illumio","Illumio S3"]});
+    "Illumio_Flow_Events_CL":["illumio-","Illumio","Illumio S3"],"Illumio_Auditable_Events_CL":["illumio-","Illumio","Illumio S3"],
+    "ApacheHTTPServer_CL":["apache","Apache","Apache HTTP Server"],"NGINX_CL":["nginx","F5","nginx"],"SquidProxy_CL":["squid","Squid","Squid Proxy"],
+    "PostgreSQL_CL":["postgresql","PostgreSQL","PostgreSQL"],"MDBALogTable_CL":["mongodb","MongoDB","MongoDB"],"vcenter_CL":["vcenter","VMware","VCENTER"],
+    "ZPA_CL":["zscaler-zpa","Zscaler","ZPA"],"AWSCloudFront_AccessLog_CL":["aws-cloudfront","AWS","CloudFront"],
+    "DruvaInsyncEvents_CL":["druva","Druva","InSync"],
+    "Armis_Alerts_CL":["armis-","Armis","Armis"],"Armis_Activities_CL":["armis-","Armis","Armis"],"Armis_Devices_CL":["armis-","Armis","Armis"],
+    "RelevanceSystemAlerts_CL":["gti-alerts","Google","Google Threat Intelligence"],"OrcaAlerts_CL":["orca","Orca Security","Orca Security"],
+    "PingOne_AuditActivitiesV2_CL":["pingone","PingIdentity","PingOne"],"OneLoginEventsV2_CL":["onelogin","Onelogin","Onelogin Events"],
+    "LastPassNativePoller_CL":["lastpass","LastPass","LastPass Enterprise"],"BeyondTrustPM_ActivityAudits_CL":["beyondtrust-","BeyondTrust","EPM API"],
+    "BeyondTrustPM_ClientEvents_CL":["beyondtrust-","BeyondTrust","EPM API"]});
 let _mp=dynamic({"cloudflare":["cloudflare logpush","waf","cloudflare dns"],
-    "mimecast":["siem log","audit log","dlp log"]});
+    "mimecast":["siem log","audit log","dlp log"],"orca security":["orca security","cve logs"],"beyondtrust":["epm api","s3 siem"]});
 let AbstractRows = (s:datetime,e:datetime) {
     union isfuzzy=true
         (AbstractEventLogs_CL
@@ -74,20 +84,14 @@ let AbstractRows = (s:datetime,e:datetime) {
             | project TimeGenerated,Ingested=ingestion_time(),Vendor=iff(Type=="Syslog",Type,DeviceVendor),
                 Product=iff(Type=="Syslog",ProcessName,DeviceProduct),Type,
                 Scope=column_ifexists("SentinelScope_CF","")),
-        (SecurityEvent
-            | where set_has_element(_nv, "windows-securityevent")
-            | where TimeGenerated between (s .. e) and SourceSystem == "Abstract"
-            | project TimeGenerated,Ingested=ingestion_time(),Vendor="Microsoft",Product="Windows",Type,
-                Scope=column_ifexists("SentinelScope_CF","")),
-        (AWSCloudTrail
-            | where set_has_element(_nv, "aws-cloudtrail")
+        // Three Microsoft tables other writers share. Each is read only when its route is on: the gate stands before anything else.
+        (union isfuzzy=true
+            (SecurityEvent | where set_has_element(_nv, "windows-securityevent") | where SourceSystem == "Abstract"),
+            (AWSCloudTrail | where set_has_element(_nv, "aws-cloudtrail")),
+            (AWSVPCFlow | where set_has_element(_nv, "aws-vpcflow"))
             | where TimeGenerated between (s .. e)
-            | project TimeGenerated,Ingested=ingestion_time(),Vendor="AWS",Product="CloudTrail",Type,
-                Scope=column_ifexists("SentinelScope_CF","")),
-        (AWSVPCFlow
-            | where set_has_element(_nv, "aws-vpcflow")
-            | where TimeGenerated between (s .. e)
-            | project TimeGenerated,Ingested=ingestion_time(),Vendor="AWS",Product="VPC Flow Logs",Type,
+            | project TimeGenerated,Ingested=ingestion_time(),Vendor=iff(Type=="SecurityEvent","Microsoft","AWS"),
+                Product=case(Type=="SecurityEvent","Windows",Type=="AWSCloudTrail","CloudTrail","VPC Flow Logs"),Type,
                 Scope=column_ifexists("SentinelScope_CF","")),
         // The vendor tables, one part for all of them. In the standard Azure tables Abstract's rows carry SourceSystem "Abstract"; WindowsEvent and the _CL tables have no marker (rows another connector writes there count too): _vt gives each table
         // its route (read when the route list holds a name starting with it) and the vendor and product of its rows, so a
@@ -101,7 +105,11 @@ let AbstractRows = (s:datetime,e:datetime) {
             ThinkstCanaryIncidents_CL,WindowsEvent,AWSWAF,AWSS3ServerAccess,AWSRoute53Resolver,AWSGuardDuty,AWSALBAccessLogs,GCPAuditLogs,
             BV_ClaudeCompliance_ComplianceActivities_CL,GoogleWorkspaceReports,DuoAuthentication_CL,DuoActivity_CL,DuoTelephony_CL,SailPointISC_Events_CL,
             Tenable_WAS_Asset_CL,Tenable_VM_Vuln_CL,Tenable_VM_Asset_CL,LookoutMtdV2_CL,AkamaiSIEMEvent_CL,
-            Illumio_Flow_Events_CL,Illumio_Auditable_Events_CL
+            Illumio_Flow_Events_CL,Illumio_Auditable_Events_CL,
+            ApacheHTTPServer_CL,NGINX_CL,SquidProxy_CL,PostgreSQL_CL,MDBALogTable_CL,vcenter_CL,ZPA_CL,AWSCloudFront_AccessLog_CL,DruvaInsyncEvents_CL,
+            Armis_Alerts_CL,Armis_Activities_CL,Armis_Devices_CL,
+            RelevanceSystemAlerts_CL,OrcaAlerts_CL,PingOne_AuditActivitiesV2_CL,OneLoginEventsV2_CL,LastPassNativePoller_CL,BeyondTrustPM_ActivityAudits_CL,
+            BeyondTrustPM_ClientEvents_CL
             | where TimeGenerated between (s .. e)
             | extend _m = _vt[tostring(Type)]
             | where indexof(tostring(_nv), strcat('"', tostring(_m[0]))) >= 0
@@ -110,6 +118,6 @@ let AbstractRows = (s:datetime,e:datetime) {
                 Scope=column_ifexists("SentinelScope_CF",""))
     | extend Vendor=iff(isempty(Vendor),"Unknown",Vendor),Product=iff(isempty(Product),"Unknown",Product)
     | extend V=tolower(Vendor),P=tolower(Product)
-    | extend P=iff(set_has_element(_nv,V) and set_has_element(_mp[V],P),"",P)
+    | extend P=iff(indexof(tostring(_nv),strcat('"',split(V," ")[0]))>=0 and set_has_element(_mp[V],P),"",P)
     | project-rename SourceTable=Type,SentinelScope_CF=Scope
 };

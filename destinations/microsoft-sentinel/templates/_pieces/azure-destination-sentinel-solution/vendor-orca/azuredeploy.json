@@ -1,0 +1,732 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Orca Security alerts"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-orca, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-orca"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "security-tools",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "OrcaAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "alert_id",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "alert_labels",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "risk_level",
+            "type": "string"
+          },
+          {
+            "name": "orca_score",
+            "type": "real"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "details",
+            "type": "string"
+          },
+          {
+            "name": "recommendation",
+            "type": "string"
+          },
+          {
+            "name": "source",
+            "type": "string"
+          },
+          {
+            "name": "account_name",
+            "type": "string"
+          },
+          {
+            "name": "cloud_provider_id",
+            "type": "string"
+          },
+          {
+            "name": "cloud_vendor_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_unique_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_name",
+            "type": "string"
+          },
+          {
+            "name": "asset_hostname",
+            "type": "string"
+          },
+          {
+            "name": "asset_type",
+            "type": "string"
+          },
+          {
+            "name": "asset_state",
+            "type": "string"
+          },
+          {
+            "name": "vm_id",
+            "type": "string"
+          },
+          {
+            "name": "cluster_name",
+            "type": "string"
+          },
+          {
+            "name": "cluster_type",
+            "type": "string"
+          },
+          {
+            "name": "cve_list",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_tags_info_list",
+            "type": "dynamic"
+          },
+          {
+            "name": "findings",
+            "type": "string"
+          },
+          {
+            "name": "account_id",
+            "type": "string"
+          },
+          {
+            "name": "account_tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "alert_category",
+            "type": "string"
+          },
+          {
+            "name": "alert_ui_link",
+            "type": "string"
+          },
+          {
+            "name": "asset_category",
+            "type": "string"
+          },
+          {
+            "name": "asset_labels",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_regions",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_vendor_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_vpcs",
+            "type": "dynamic"
+          },
+          {
+            "name": "business_units",
+            "type": "dynamic"
+          },
+          {
+            "name": "cloud_provider",
+            "type": "string"
+          },
+          {
+            "name": "created_at",
+            "type": "datetime"
+          },
+          {
+            "name": "custom_tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "last_seen",
+            "type": "datetime"
+          },
+          {
+            "name": "last_updated",
+            "type": "datetime"
+          },
+          {
+            "name": "max_cvss_score",
+            "type": "real"
+          },
+          {
+            "name": "related_compliances",
+            "type": "dynamic"
+          },
+          {
+            "name": "resource_group_name",
+            "type": "string"
+          },
+          {
+            "name": "rule_id",
+            "type": "string"
+          },
+          {
+            "name": "rule_type",
+            "type": "string"
+          },
+          {
+            "name": "security_domains",
+            "type": "dynamic"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))\n| extend r = parse_json(tostring(event.original))\n| project ['time'] = todatetime(r['time']), ['alert_id'] = tostring(r['state']['alert_id']), ['alert_type'] = tostring(r['alert_type']), ['type'] = tostring(r['type']), ['alert_labels'] = tostring(r['alert_labels']), ['status'] = tostring(r['state']['status']), ['risk_level'] = tostring(r['state']['risk_level']), ['orca_score'] = r['state']['orca_score'], ['description'] = tostring(r['description']), ['details'] = tostring(r['details']), ['recommendation'] = tostring(r['recommendation']), ['source'] = tostring(r['source']), ['account_name'] = tostring(r['account_name']), ['cloud_provider_id'] = tostring(r['cloud_provider_id']), ['cloud_vendor_id'] = tostring(r['cloud_vendor_id']), ['asset_unique_id'] = tostring(r['asset_unique_id']), ['asset_name'] = tostring(r['asset_name']), ['asset_hostname'] = tostring(r['asset_hostname']), ['asset_type'] = tostring(r['asset_type']), ['asset_state'] = tostring(r['asset_state']), ['vm_id'] = tostring(r['vm_id']), ['cluster_name'] = tostring(r['cluster_name']), ['cluster_type'] = tostring(r['cluster_type']), ['cve_list'] = r['cve_list'], ['asset_tags_info_list'] = r['asset_tags_info_list'], ['asset_tags'] = r['asset_tags'], ['findings'] = tostring(r['findings']), ['account_id'] = tostring(r['account_id']), ['account_tags'] = r['account_tags'], ['alert_category'] = tostring(r['category']), ['alert_ui_link'] = tostring(r['alert_ui_link']), ['asset_category'] = tostring(r['asset_category']), ['asset_labels'] = r['asset_labels'], ['asset_regions'] = r['asset_regions'], ['asset_vendor_id'] = tostring(r['asset_vendor_id']), ['asset_vpcs'] = r['asset_vpcs'], ['business_units'] = r['business_units'], ['cloud_provider'] = tostring(r['cloud_provider']), ['created_at'] = todatetime(r['state']['created_at']), ['custom_tags'] = r['custom_tags'], ['last_seen'] = todatetime(r['state']['last_seen']), ['last_updated'] = todatetime(r['state']['last_updated']), ['max_cvss_score'] = toreal(r['max_cvss_score']), ['related_compliances'] = r['related_compliances'], ['resource_group_name'] = tostring(r['resource_group_name']), ['rule_id'] = tostring(r['rule_id']), ['rule_type'] = tostring(r['rule_type']), ['security_domains'] = r['security_domains'];\nabstractSource\n| extend TimeGenerated = iif(isnotnull(todatetime(['time'])), todatetime(['time']), now())\n| extend orca_score = toreal(orca_score)\n| extend alert_type = iif(isnotempty(alert_type), alert_type, tostring(['type']))\n| extend asset_tags_info_list = iif(isnotnull(asset_tags_info_list), asset_tags_info_list, asset_tags)\n| project-away ['time'], ['type'], asset_tags",
+          "outputStream": "Custom-OrcaAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))\n| extend r = parse_json(tostring(event.original))\n| project ['time'] = todatetime(r['time']), ['alert_id'] = tostring(r['state']['alert_id']), ['alert_type'] = tostring(r['alert_type']), ['type'] = tostring(r['type']), ['alert_labels'] = tostring(r['alert_labels']), ['status'] = tostring(r['state']['status']), ['risk_level'] = tostring(r['state']['risk_level']), ['orca_score'] = r['state']['orca_score'], ['description'] = tostring(r['description']), ['details'] = tostring(r['details']), ['recommendation'] = tostring(r['recommendation']), ['source'] = tostring(r['source']), ['account_name'] = tostring(r['account_name']), ['cloud_provider_id'] = tostring(r['cloud_provider_id']), ['cloud_vendor_id'] = tostring(r['cloud_vendor_id']), ['asset_unique_id'] = tostring(r['asset_unique_id']), ['asset_name'] = tostring(r['asset_name']), ['asset_hostname'] = tostring(r['asset_hostname']), ['asset_type'] = tostring(r['asset_type']), ['asset_state'] = tostring(r['asset_state']), ['vm_id'] = tostring(r['vm_id']), ['cluster_name'] = tostring(r['cluster_name']), ['cluster_type'] = tostring(r['cluster_type']), ['cve_list'] = r['cve_list'], ['asset_tags_info_list'] = r['asset_tags_info_list'], ['asset_tags'] = r['asset_tags'], ['findings'] = tostring(r['findings']), ['account_id'] = tostring(r['account_id']), ['account_tags'] = r['account_tags'], ['alert_category'] = tostring(r['category']), ['alert_ui_link'] = tostring(r['alert_ui_link']), ['asset_category'] = tostring(r['asset_category']), ['asset_labels'] = r['asset_labels'], ['asset_regions'] = r['asset_regions'], ['asset_vendor_id'] = tostring(r['asset_vendor_id']), ['asset_vpcs'] = r['asset_vpcs'], ['business_units'] = r['business_units'], ['cloud_provider'] = tostring(r['cloud_provider']), ['created_at'] = todatetime(r['state']['created_at']), ['custom_tags'] = r['custom_tags'], ['last_seen'] = todatetime(r['state']['last_seen']), ['last_updated'] = todatetime(r['state']['last_updated']), ['max_cvss_score'] = toreal(r['max_cvss_score']), ['related_compliances'] = r['related_compliances'], ['resource_group_name'] = tostring(r['resource_group_name']), ['rule_id'] = tostring(r['rule_id']), ['rule_type'] = tostring(r['rule_type']), ['security_domains'] = r['security_domains'];\nabstractSource\n| extend TimeGenerated = iif(isnotnull(todatetime(['time'])), todatetime(['time']), now())\n| extend orca_score = toreal(orca_score)\n| extend alert_type = iif(isnotempty(alert_type), alert_type, tostring(['type']))\n| extend asset_tags_info_list = iif(isnotnull(asset_tags_info_list), asset_tags_info_list, asset_tags)\n| project-away ['time'], ['type'], asset_tags",
+          "outputStream": "Custom-OrcaAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))\n| extend r = parse_json(tostring(event.original))\n| project ['time'] = todatetime(r['time']), ['alert_id'] = tostring(r['state']['alert_id']), ['alert_type'] = tostring(r['alert_type']), ['type'] = tostring(r['type']), ['alert_labels'] = tostring(r['alert_labels']), ['status'] = tostring(r['state']['status']), ['risk_level'] = tostring(r['state']['risk_level']), ['orca_score'] = r['state']['orca_score'], ['description'] = tostring(r['description']), ['details'] = tostring(r['details']), ['recommendation'] = tostring(r['recommendation']), ['source'] = tostring(r['source']), ['account_name'] = tostring(r['account_name']), ['cloud_provider_id'] = tostring(r['cloud_provider_id']), ['cloud_vendor_id'] = tostring(r['cloud_vendor_id']), ['asset_unique_id'] = tostring(r['asset_unique_id']), ['asset_name'] = tostring(r['asset_name']), ['asset_hostname'] = tostring(r['asset_hostname']), ['asset_type'] = tostring(r['asset_type']), ['asset_state'] = tostring(r['asset_state']), ['vm_id'] = tostring(r['vm_id']), ['cluster_name'] = tostring(r['cluster_name']), ['cluster_type'] = tostring(r['cluster_type']), ['cve_list'] = r['cve_list'], ['asset_tags_info_list'] = r['asset_tags_info_list'], ['asset_tags'] = r['asset_tags'], ['findings'] = tostring(r['findings']), ['account_id'] = tostring(r['account_id']), ['account_tags'] = r['account_tags'], ['alert_category'] = tostring(r['category']), ['alert_ui_link'] = tostring(r['alert_ui_link']), ['asset_category'] = tostring(r['asset_category']), ['asset_labels'] = r['asset_labels'], ['asset_regions'] = r['asset_regions'], ['asset_vendor_id'] = tostring(r['asset_vendor_id']), ['asset_vpcs'] = r['asset_vpcs'], ['business_units'] = r['business_units'], ['cloud_provider'] = tostring(r['cloud_provider']), ['created_at'] = todatetime(r['state']['created_at']), ['custom_tags'] = r['custom_tags'], ['last_seen'] = todatetime(r['state']['last_seen']), ['last_updated'] = todatetime(r['state']['last_updated']), ['max_cvss_score'] = toreal(r['max_cvss_score']), ['related_compliances'] = r['related_compliances'], ['resource_group_name'] = tostring(r['resource_group_name']), ['rule_id'] = tostring(r['rule_id']), ['rule_type'] = tostring(r['rule_type']), ['security_domains'] = r['security_domains'];\nabstractSource\n| extend TimeGenerated = iif(isnotnull(todatetime(['time'])), todatetime(['time']), now())\n| extend orca_score = toreal(orca_score)\n| extend alert_type = iif(isnotempty(alert_type), alert_type, tostring(['type']))\n| extend asset_tags_info_list = iif(isnotnull(asset_tags_info_list), asset_tags_info_list, asset_tags)\n| project-away ['time'], ['type'], asset_tags",
+          "outputStream": "Custom-OrcaAlerts_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

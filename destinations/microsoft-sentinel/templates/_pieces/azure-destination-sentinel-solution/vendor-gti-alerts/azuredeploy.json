@@ -1,0 +1,668 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Google Threat Intelligence alerts"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-gti-alerts, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-gti-alerts"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "security-tools",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "RelevanceSystemAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "etag",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "displayName",
+            "type": "string"
+          },
+          {
+            "name": "findingCount",
+            "type": "string"
+          },
+          {
+            "name": "aiSummary",
+            "type": "string"
+          },
+          {
+            "name": "findings",
+            "type": "dynamic"
+          },
+          {
+            "name": "audit_createTime",
+            "type": "datetime"
+          },
+          {
+            "name": "audit_updateTime",
+            "type": "datetime"
+          },
+          {
+            "name": "audit_creator",
+            "type": "string"
+          },
+          {
+            "name": "audit_updater",
+            "type": "string"
+          },
+          {
+            "name": "detail_detailType",
+            "type": "string"
+          },
+          {
+            "name": "detail_dataLeak_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_dataLeak_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "detail_insiderThreat_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_insiderThreat_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "detail_initialAccessBroker_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_initialAccessBroker_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "relevanceAnalysis_relevant",
+            "type": "boolean"
+          },
+          {
+            "name": "relevanceAnalysis_relevanceLevel",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_confidence",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_reasoning",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_evidence_commonThemes",
+            "type": "dynamic"
+          },
+          {
+            "name": "relevanceAnalysis_evidence_distinctThemes",
+            "type": "dynamic"
+          },
+          {
+            "name": "severityAnalysis_severityLevel",
+            "type": "string"
+          },
+          {
+            "name": "severityAnalysis_confidence",
+            "type": "string"
+          },
+          {
+            "name": "severityAnalysis_reasoning",
+            "type": "string"
+          },
+          {
+            "name": "priorityAnalysis_priorityLevel",
+            "type": "string"
+          },
+          {
+            "name": "priorityAnalysis_reasoning",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['name'] = tostring(r['name']), ['etag'] = tostring(r['etag']), ['state'] = tostring(r['state']), ['displayName'] = tostring(r['displayName']), ['findingCount'] = tostring(r['findingCount']), ['aiSummary'] = tostring(r['aiSummary']), ['findings'] = r['findings'], ['audit'] = r['audit'], ['detail'] = r['detail'], ['relevanceAnalysis'] = r['relevanceAnalysis'], ['severityAnalysis'] = r['severityAnalysis'], ['priorityAnalysis'] = r['priorityAnalysis'];\nabstractSource\n| extend TimeGenerated = now()\n| extend json_audit = parse_json(audit), json_detail = parse_json(detail), json_relevanceAnalysis = parse_json(relevanceAnalysis), json_severityAnalysis = parse_json(severityAnalysis), json_priorityAnalysis = parse_json(priorityAnalysis)\n| extend json_detail_dataLeak = parse_json(json_detail.dataLeak), json_detail_insiderThreat = parse_json(json_detail.insiderThreat), json_detail_initialAccessBroker = parse_json(json_detail.initialAccessBroker), json_relevance_evidence = parse_json(json_relevanceAnalysis.evidence)\n| extend audit_createTime = todatetime(json_audit.createTime), audit_updateTime = todatetime(json_audit.updateTime), audit_creator = tostring(json_audit.creator), audit_updater = tostring(json_audit.updater)\n| extend detail_detailType = tostring(json_detail.detailType), detail_dataLeak_severity = tostring(json_detail_dataLeak.severity), detail_dataLeak_discoveryDocumentIds = json_detail_dataLeak.discoveryDocumentIds\n| extend detail_insiderThreat_severity = tostring(json_detail_insiderThreat.severity), detail_insiderThreat_discoveryDocumentIds = json_detail_insiderThreat.discoveryDocumentIds\n| extend detail_initialAccessBroker_severity = tostring(json_detail_initialAccessBroker.severity), detail_initialAccessBroker_discoveryDocumentIds = json_detail_initialAccessBroker.discoveryDocumentIds\n| extend relevanceAnalysis_relevant = tobool(json_relevanceAnalysis.relevant), relevanceAnalysis_relevanceLevel = tostring(json_relevanceAnalysis.relevanceLevel), relevanceAnalysis_confidence = tostring(json_relevanceAnalysis.confidence), relevanceAnalysis_reasoning = tostring(json_relevanceAnalysis.reasoning)\n| extend relevanceAnalysis_evidence_commonThemes = json_relevance_evidence.commonThemes, relevanceAnalysis_evidence_distinctThemes = json_relevance_evidence.distinctThemes\n| extend severityAnalysis_severityLevel = tostring(json_severityAnalysis.severityLevel), severityAnalysis_confidence = tostring(json_severityAnalysis.confidence), severityAnalysis_reasoning = tostring(json_severityAnalysis.reasoning)\n| extend priorityAnalysis_priorityLevel = tostring(json_priorityAnalysis.priorityLevel), priorityAnalysis_reasoning = tostring(json_priorityAnalysis.reasoning)\n| project-away json_audit, json_detail, json_relevanceAnalysis, json_severityAnalysis, json_priorityAnalysis, json_detail_dataLeak, json_detail_insiderThreat, json_detail_initialAccessBroker, json_relevance_evidence, audit, detail, relevanceAnalysis, severityAnalysis, priorityAnalysis",
+          "outputStream": "Custom-RelevanceSystemAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['name'] = tostring(r['name']), ['etag'] = tostring(r['etag']), ['state'] = tostring(r['state']), ['displayName'] = tostring(r['displayName']), ['findingCount'] = tostring(r['findingCount']), ['aiSummary'] = tostring(r['aiSummary']), ['findings'] = r['findings'], ['audit'] = r['audit'], ['detail'] = r['detail'], ['relevanceAnalysis'] = r['relevanceAnalysis'], ['severityAnalysis'] = r['severityAnalysis'], ['priorityAnalysis'] = r['priorityAnalysis'];\nabstractSource\n| extend TimeGenerated = now()\n| extend json_audit = parse_json(audit), json_detail = parse_json(detail), json_relevanceAnalysis = parse_json(relevanceAnalysis), json_severityAnalysis = parse_json(severityAnalysis), json_priorityAnalysis = parse_json(priorityAnalysis)\n| extend json_detail_dataLeak = parse_json(json_detail.dataLeak), json_detail_insiderThreat = parse_json(json_detail.insiderThreat), json_detail_initialAccessBroker = parse_json(json_detail.initialAccessBroker), json_relevance_evidence = parse_json(json_relevanceAnalysis.evidence)\n| extend audit_createTime = todatetime(json_audit.createTime), audit_updateTime = todatetime(json_audit.updateTime), audit_creator = tostring(json_audit.creator), audit_updater = tostring(json_audit.updater)\n| extend detail_detailType = tostring(json_detail.detailType), detail_dataLeak_severity = tostring(json_detail_dataLeak.severity), detail_dataLeak_discoveryDocumentIds = json_detail_dataLeak.discoveryDocumentIds\n| extend detail_insiderThreat_severity = tostring(json_detail_insiderThreat.severity), detail_insiderThreat_discoveryDocumentIds = json_detail_insiderThreat.discoveryDocumentIds\n| extend detail_initialAccessBroker_severity = tostring(json_detail_initialAccessBroker.severity), detail_initialAccessBroker_discoveryDocumentIds = json_detail_initialAccessBroker.discoveryDocumentIds\n| extend relevanceAnalysis_relevant = tobool(json_relevanceAnalysis.relevant), relevanceAnalysis_relevanceLevel = tostring(json_relevanceAnalysis.relevanceLevel), relevanceAnalysis_confidence = tostring(json_relevanceAnalysis.confidence), relevanceAnalysis_reasoning = tostring(json_relevanceAnalysis.reasoning)\n| extend relevanceAnalysis_evidence_commonThemes = json_relevance_evidence.commonThemes, relevanceAnalysis_evidence_distinctThemes = json_relevance_evidence.distinctThemes\n| extend severityAnalysis_severityLevel = tostring(json_severityAnalysis.severityLevel), severityAnalysis_confidence = tostring(json_severityAnalysis.confidence), severityAnalysis_reasoning = tostring(json_severityAnalysis.reasoning)\n| extend priorityAnalysis_priorityLevel = tostring(json_priorityAnalysis.priorityLevel), priorityAnalysis_reasoning = tostring(json_priorityAnalysis.reasoning)\n| project-away json_audit, json_detail, json_relevanceAnalysis, json_severityAnalysis, json_priorityAnalysis, json_detail_dataLeak, json_detail_insiderThreat, json_detail_initialAccessBroker, json_relevance_evidence, audit, detail, relevanceAnalysis, severityAnalysis, priorityAnalysis",
+          "outputStream": "Custom-RelevanceSystemAlerts_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['name'] = tostring(r['name']), ['etag'] = tostring(r['etag']), ['state'] = tostring(r['state']), ['displayName'] = tostring(r['displayName']), ['findingCount'] = tostring(r['findingCount']), ['aiSummary'] = tostring(r['aiSummary']), ['findings'] = r['findings'], ['audit'] = r['audit'], ['detail'] = r['detail'], ['relevanceAnalysis'] = r['relevanceAnalysis'], ['severityAnalysis'] = r['severityAnalysis'], ['priorityAnalysis'] = r['priorityAnalysis'];\nabstractSource\n| extend TimeGenerated = now()\n| extend json_audit = parse_json(audit), json_detail = parse_json(detail), json_relevanceAnalysis = parse_json(relevanceAnalysis), json_severityAnalysis = parse_json(severityAnalysis), json_priorityAnalysis = parse_json(priorityAnalysis)\n| extend json_detail_dataLeak = parse_json(json_detail.dataLeak), json_detail_insiderThreat = parse_json(json_detail.insiderThreat), json_detail_initialAccessBroker = parse_json(json_detail.initialAccessBroker), json_relevance_evidence = parse_json(json_relevanceAnalysis.evidence)\n| extend audit_createTime = todatetime(json_audit.createTime), audit_updateTime = todatetime(json_audit.updateTime), audit_creator = tostring(json_audit.creator), audit_updater = tostring(json_audit.updater)\n| extend detail_detailType = tostring(json_detail.detailType), detail_dataLeak_severity = tostring(json_detail_dataLeak.severity), detail_dataLeak_discoveryDocumentIds = json_detail_dataLeak.discoveryDocumentIds\n| extend detail_insiderThreat_severity = tostring(json_detail_insiderThreat.severity), detail_insiderThreat_discoveryDocumentIds = json_detail_insiderThreat.discoveryDocumentIds\n| extend detail_initialAccessBroker_severity = tostring(json_detail_initialAccessBroker.severity), detail_initialAccessBroker_discoveryDocumentIds = json_detail_initialAccessBroker.discoveryDocumentIds\n| extend relevanceAnalysis_relevant = tobool(json_relevanceAnalysis.relevant), relevanceAnalysis_relevanceLevel = tostring(json_relevanceAnalysis.relevanceLevel), relevanceAnalysis_confidence = tostring(json_relevanceAnalysis.confidence), relevanceAnalysis_reasoning = tostring(json_relevanceAnalysis.reasoning)\n| extend relevanceAnalysis_evidence_commonThemes = json_relevance_evidence.commonThemes, relevanceAnalysis_evidence_distinctThemes = json_relevance_evidence.distinctThemes\n| extend severityAnalysis_severityLevel = tostring(json_severityAnalysis.severityLevel), severityAnalysis_confidence = tostring(json_severityAnalysis.confidence), severityAnalysis_reasoning = tostring(json_severityAnalysis.reasoning)\n| extend priorityAnalysis_priorityLevel = tostring(json_priorityAnalysis.priorityLevel), priorityAnalysis_reasoning = tostring(json_priorityAnalysis.reasoning)\n| project-away json_audit, json_detail, json_relevanceAnalysis, json_severityAnalysis, json_priorityAnalysis, json_detail_dataLeak, json_detail_insiderThreat, json_detail_initialAccessBroker, json_relevance_evidence, audit, detail, relevanceAnalysis, severityAnalysis, priorityAnalysis",
+          "outputStream": "Custom-RelevanceSystemAlerts_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}
