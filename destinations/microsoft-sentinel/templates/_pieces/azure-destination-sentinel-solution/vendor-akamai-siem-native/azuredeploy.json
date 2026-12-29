@@ -1,0 +1,768 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Akamai SIEM (separate Akamai table)"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-akamai-siem-native, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-akamai-siem-native"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "security-tools",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "AkamaiSIEMEvent_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventType",
+            "type": "string"
+          },
+          {
+            "name": "ApiVersion",
+            "type": "string"
+          },
+          {
+            "name": "Format",
+            "type": "string"
+          },
+          {
+            "name": "ConfigId",
+            "type": "string"
+          },
+          {
+            "name": "PolicyId",
+            "type": "string"
+          },
+          {
+            "name": "ClientIp",
+            "type": "string"
+          },
+          {
+            "name": "AppliedAction",
+            "type": "string"
+          },
+          {
+            "name": "ClientReputation",
+            "type": "string"
+          },
+          {
+            "name": "ApiId",
+            "type": "string"
+          },
+          {
+            "name": "SlowPostAction",
+            "type": "string"
+          },
+          {
+            "name": "SlowPostRate",
+            "type": "string"
+          },
+          {
+            "name": "RuleActions",
+            "type": "string"
+          },
+          {
+            "name": "RuleData",
+            "type": "string"
+          },
+          {
+            "name": "RuleMessages",
+            "type": "string"
+          },
+          {
+            "name": "RuleSelectors",
+            "type": "string"
+          },
+          {
+            "name": "RuleTags",
+            "type": "string"
+          },
+          {
+            "name": "RuleVersions",
+            "type": "string"
+          },
+          {
+            "name": "Rules",
+            "type": "string"
+          },
+          {
+            "name": "GeoAsn",
+            "type": "string"
+          },
+          {
+            "name": "GeoCity",
+            "type": "string"
+          },
+          {
+            "name": "GeoContinent",
+            "type": "string"
+          },
+          {
+            "name": "GeoCountry",
+            "type": "string"
+          },
+          {
+            "name": "GeoRegionCode",
+            "type": "string"
+          },
+          {
+            "name": "HttpRequestId",
+            "type": "string"
+          },
+          {
+            "name": "HttpRequestTime",
+            "type": "datetime"
+          },
+          {
+            "name": "HttpHost",
+            "type": "string"
+          },
+          {
+            "name": "HttpMethod",
+            "type": "string"
+          },
+          {
+            "name": "HttpPath",
+            "type": "string"
+          },
+          {
+            "name": "HttpPort",
+            "type": "string"
+          },
+          {
+            "name": "HttpProtocol",
+            "type": "string"
+          },
+          {
+            "name": "HttpQueryString",
+            "type": "string"
+          },
+          {
+            "name": "HttpResponseCode",
+            "type": "string"
+          },
+          {
+            "name": "HttpResponseBytes",
+            "type": "string"
+          },
+          {
+            "name": "HttpRequestHeaders",
+            "type": "string"
+          },
+          {
+            "name": "HttpResponseHeaders",
+            "type": "string"
+          },
+          {
+            "name": "BotScore",
+            "type": "string"
+          },
+          {
+            "name": "BotResponseSegment",
+            "type": "string"
+          },
+          {
+            "name": "ClientAppBundleId",
+            "type": "string"
+          },
+          {
+            "name": "ClientAppVersion",
+            "type": "string"
+          },
+          {
+            "name": "ClientSdkVersion",
+            "type": "string"
+          },
+          {
+            "name": "ClientTelemetryType",
+            "type": "string"
+          },
+          {
+            "name": "IdentityJa4",
+            "type": "string"
+          },
+          {
+            "name": "IdentityTlsFingerprintV2",
+            "type": "string"
+          },
+          {
+            "name": "IdentityTlsFingerprintV3",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskAllow",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskEmailDomain",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskGeneral",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskOriginUserId",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskRisk",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskScore",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskStatus",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskTrust",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskUsername",
+            "type": "string"
+          },
+          {
+            "name": "UserRiskUuid",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'akamai' and tolower(product) == 'siem' and tostring(event.original) contains '\"attackData\"' and tostring(event.original) contains '\"httpMessage\"' and isnotempty(tostring(parse_json(tostring(event.original))['type']))\n| extend r = parse_json(tostring(event.original))\n| project ['type'] = tostring(r['type']), ['version'] = tostring(r['version']), ['format'] = tostring(r['format']), ['attackData'] = r['attackData'], ['geo'] = r['geo'], ['httpMessage'] = r['httpMessage'], ['botData'] = r['botData'], ['clientData'] = r['clientData'], ['identity'] = r['identity'], ['userRiskData'] = r['userRiskData'];\nabstractSource | extend TimeGenerated = iff(isempty(tostring(httpMessage.start)) or isnull(tolong(httpMessage.start)), now(), datetime(1970-01-01) + tolong(httpMessage.start) * 1s) , EventType = ['type'] , ApiVersion = ['version'] , Format = ['format'] , ConfigId = tostring(attackData.configId) , PolicyId = tostring(attackData.policyId) , ClientIp = tostring(attackData.clientIP) , AppliedAction = tostring(attackData.appliedAction) , ClientReputation = tostring(attackData.clientReputation) , ApiId = tostring(attackData.apiId) , SlowPostAction = tostring(attackData.slowPostAction) , SlowPostRate = tostring(attackData.slowPostRate) , RuleActions = tostring(attackData.ruleActions) , RuleData = tostring(attackData.ruleData) , RuleMessages = tostring(attackData.ruleMessages) , RuleSelectors = tostring(attackData.ruleSelectors) , RuleTags = tostring(attackData.ruleTags) , RuleVersions = tostring(attackData.ruleVersions) , Rules = tostring(attackData.rules) , GeoAsn = tostring(geo.asn) , GeoCity = tostring(geo.city) , GeoContinent = tostring(geo.continent) , GeoCountry = tostring(geo.country) , GeoRegionCode = tostring(geo.regionCode) , HttpRequestId = tostring(httpMessage.requestId) , HttpRequestTime = iff(isnull(httpMessage) or isempty(tostring(httpMessage.start)), datetime(null), datetime(1970-01-01) + (tolong(httpMessage.start) * 1s)) , HttpHost = tostring(httpMessage.host) , HttpMethod = tostring(httpMessage.method) , HttpPath = tostring(httpMessage.path) , HttpPort = tostring(httpMessage.port) , HttpProtocol = tostring(httpMessage.protocol) , HttpQueryString = tostring(httpMessage.query) , HttpResponseCode = tostring(httpMessage.status) , HttpResponseBytes = tostring(httpMessage.bytes) , HttpRequestHeaders = tostring(httpMessage.requestHeaders) , HttpResponseHeaders = tostring(httpMessage.responseHeaders) , BotScore = tostring(botData.botScore) , BotResponseSegment = tostring(botData.responseSegment) , ClientAppBundleId = tostring(clientData.appBundleId) , ClientAppVersion = tostring(clientData.appVersion) , ClientSdkVersion = tostring(clientData.sdkVersion) , ClientTelemetryType = tostring(clientData.telemetryType) , IdentityJa4 = tostring(identity.ja4) , IdentityTlsFingerprintV2 = tostring(identity.tlsFingerprintV2) , IdentityTlsFingerprintV3 = tostring(identity.tlsFingerprintV3) , UserRiskAllow = tostring(userRiskData.allow) , UserRiskEmailDomain = tostring(userRiskData.emailDomain) , UserRiskGeneral = tostring(userRiskData.general) , UserRiskOriginUserId = tostring(userRiskData.originUserId) , UserRiskRisk = tostring(userRiskData.risk) , UserRiskScore = tostring(userRiskData.score) , UserRiskStatus = tostring(userRiskData.status) , UserRiskTrust = tostring(userRiskData.trust) , UserRiskUsername = tostring(userRiskData.username) , UserRiskUuid = tostring(userRiskData.uuid) | where isnotempty(EventType) | project TimeGenerated , EventType , ApiVersion , Format , ConfigId , PolicyId , ClientIp , AppliedAction , ClientReputation , ApiId , SlowPostAction , SlowPostRate , RuleActions , RuleData , RuleMessages , RuleSelectors , RuleTags , RuleVersions , Rules , GeoAsn , GeoCity , GeoContinent , GeoCountry , GeoRegionCode , HttpRequestId , HttpRequestTime , HttpHost , HttpMethod , HttpPath , HttpPort , HttpProtocol , HttpQueryString , HttpResponseCode , HttpResponseBytes , HttpRequestHeaders , HttpResponseHeaders , BotScore , BotResponseSegment , ClientAppBundleId , ClientAppVersion , ClientSdkVersion , ClientTelemetryType , IdentityJa4 , IdentityTlsFingerprintV2 , IdentityTlsFingerprintV3 , UserRiskAllow , UserRiskEmailDomain , UserRiskGeneral , UserRiskOriginUserId , UserRiskRisk , UserRiskScore , UserRiskStatus , UserRiskTrust , UserRiskUsername , UserRiskUuid",
+          "outputStream": "Custom-AkamaiSIEMEvent_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'akamai' and tolower(product) == 'siem' and tostring(event.original) contains '\"attackData\"' and tostring(event.original) contains '\"httpMessage\"' and isnotempty(tostring(parse_json(tostring(event.original))['type']))))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'akamai' and tolower(product) == 'siem' and tostring(event.original) contains '\"attackData\"' and tostring(event.original) contains '\"httpMessage\"' and isnotempty(tostring(parse_json(tostring(event.original))['type']))\n| extend r = parse_json(tostring(event.original))\n| project ['type'] = tostring(r['type']), ['version'] = tostring(r['version']), ['format'] = tostring(r['format']), ['attackData'] = r['attackData'], ['geo'] = r['geo'], ['httpMessage'] = r['httpMessage'], ['botData'] = r['botData'], ['clientData'] = r['clientData'], ['identity'] = r['identity'], ['userRiskData'] = r['userRiskData'];\nabstractSource | extend TimeGenerated = iff(isempty(tostring(httpMessage.start)) or isnull(tolong(httpMessage.start)), now(), datetime(1970-01-01) + tolong(httpMessage.start) * 1s) , EventType = ['type'] , ApiVersion = ['version'] , Format = ['format'] , ConfigId = tostring(attackData.configId) , PolicyId = tostring(attackData.policyId) , ClientIp = tostring(attackData.clientIP) , AppliedAction = tostring(attackData.appliedAction) , ClientReputation = tostring(attackData.clientReputation) , ApiId = tostring(attackData.apiId) , SlowPostAction = tostring(attackData.slowPostAction) , SlowPostRate = tostring(attackData.slowPostRate) , RuleActions = tostring(attackData.ruleActions) , RuleData = tostring(attackData.ruleData) , RuleMessages = tostring(attackData.ruleMessages) , RuleSelectors = tostring(attackData.ruleSelectors) , RuleTags = tostring(attackData.ruleTags) , RuleVersions = tostring(attackData.ruleVersions) , Rules = tostring(attackData.rules) , GeoAsn = tostring(geo.asn) , GeoCity = tostring(geo.city) , GeoContinent = tostring(geo.continent) , GeoCountry = tostring(geo.country) , GeoRegionCode = tostring(geo.regionCode) , HttpRequestId = tostring(httpMessage.requestId) , HttpRequestTime = iff(isnull(httpMessage) or isempty(tostring(httpMessage.start)), datetime(null), datetime(1970-01-01) + (tolong(httpMessage.start) * 1s)) , HttpHost = tostring(httpMessage.host) , HttpMethod = tostring(httpMessage.method) , HttpPath = tostring(httpMessage.path) , HttpPort = tostring(httpMessage.port) , HttpProtocol = tostring(httpMessage.protocol) , HttpQueryString = tostring(httpMessage.query) , HttpResponseCode = tostring(httpMessage.status) , HttpResponseBytes = tostring(httpMessage.bytes) , HttpRequestHeaders = tostring(httpMessage.requestHeaders) , HttpResponseHeaders = tostring(httpMessage.responseHeaders) , BotScore = tostring(botData.botScore) , BotResponseSegment = tostring(botData.responseSegment) , ClientAppBundleId = tostring(clientData.appBundleId) , ClientAppVersion = tostring(clientData.appVersion) , ClientSdkVersion = tostring(clientData.sdkVersion) , ClientTelemetryType = tostring(clientData.telemetryType) , IdentityJa4 = tostring(identity.ja4) , IdentityTlsFingerprintV2 = tostring(identity.tlsFingerprintV2) , IdentityTlsFingerprintV3 = tostring(identity.tlsFingerprintV3) , UserRiskAllow = tostring(userRiskData.allow) , UserRiskEmailDomain = tostring(userRiskData.emailDomain) , UserRiskGeneral = tostring(userRiskData.general) , UserRiskOriginUserId = tostring(userRiskData.originUserId) , UserRiskRisk = tostring(userRiskData.risk) , UserRiskScore = tostring(userRiskData.score) , UserRiskStatus = tostring(userRiskData.status) , UserRiskTrust = tostring(userRiskData.trust) , UserRiskUsername = tostring(userRiskData.username) , UserRiskUuid = tostring(userRiskData.uuid) | where isnotempty(EventType) | project TimeGenerated , EventType , ApiVersion , Format , ConfigId , PolicyId , ClientIp , AppliedAction , ClientReputation , ApiId , SlowPostAction , SlowPostRate , RuleActions , RuleData , RuleMessages , RuleSelectors , RuleTags , RuleVersions , Rules , GeoAsn , GeoCity , GeoContinent , GeoCountry , GeoRegionCode , HttpRequestId , HttpRequestTime , HttpHost , HttpMethod , HttpPath , HttpPort , HttpProtocol , HttpQueryString , HttpResponseCode , HttpResponseBytes , HttpRequestHeaders , HttpResponseHeaders , BotScore , BotResponseSegment , ClientAppBundleId , ClientAppVersion , ClientSdkVersion , ClientTelemetryType , IdentityJa4 , IdentityTlsFingerprintV2 , IdentityTlsFingerprintV3 , UserRiskAllow , UserRiskEmailDomain , UserRiskGeneral , UserRiskOriginUserId , UserRiskRisk , UserRiskScore , UserRiskStatus , UserRiskTrust , UserRiskUsername , UserRiskUuid",
+          "outputStream": "Custom-AkamaiSIEMEvent_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'akamai' and tolower(product) == 'siem' and tostring(event.original) contains '\"attackData\"' and tostring(event.original) contains '\"httpMessage\"' and isnotempty(tostring(parse_json(tostring(event.original))['type']))\n| extend r = parse_json(tostring(event.original))\n| project ['type'] = tostring(r['type']), ['version'] = tostring(r['version']), ['format'] = tostring(r['format']), ['attackData'] = r['attackData'], ['geo'] = r['geo'], ['httpMessage'] = r['httpMessage'], ['botData'] = r['botData'], ['clientData'] = r['clientData'], ['identity'] = r['identity'], ['userRiskData'] = r['userRiskData'];\nabstractSource | extend TimeGenerated = iff(isempty(tostring(httpMessage.start)) or isnull(tolong(httpMessage.start)), now(), datetime(1970-01-01) + tolong(httpMessage.start) * 1s) , EventType = ['type'] , ApiVersion = ['version'] , Format = ['format'] , ConfigId = tostring(attackData.configId) , PolicyId = tostring(attackData.policyId) , ClientIp = tostring(attackData.clientIP) , AppliedAction = tostring(attackData.appliedAction) , ClientReputation = tostring(attackData.clientReputation) , ApiId = tostring(attackData.apiId) , SlowPostAction = tostring(attackData.slowPostAction) , SlowPostRate = tostring(attackData.slowPostRate) , RuleActions = tostring(attackData.ruleActions) , RuleData = tostring(attackData.ruleData) , RuleMessages = tostring(attackData.ruleMessages) , RuleSelectors = tostring(attackData.ruleSelectors) , RuleTags = tostring(attackData.ruleTags) , RuleVersions = tostring(attackData.ruleVersions) , Rules = tostring(attackData.rules) , GeoAsn = tostring(geo.asn) , GeoCity = tostring(geo.city) , GeoContinent = tostring(geo.continent) , GeoCountry = tostring(geo.country) , GeoRegionCode = tostring(geo.regionCode) , HttpRequestId = tostring(httpMessage.requestId) , HttpRequestTime = iff(isnull(httpMessage) or isempty(tostring(httpMessage.start)), datetime(null), datetime(1970-01-01) + (tolong(httpMessage.start) * 1s)) , HttpHost = tostring(httpMessage.host) , HttpMethod = tostring(httpMessage.method) , HttpPath = tostring(httpMessage.path) , HttpPort = tostring(httpMessage.port) , HttpProtocol = tostring(httpMessage.protocol) , HttpQueryString = tostring(httpMessage.query) , HttpResponseCode = tostring(httpMessage.status) , HttpResponseBytes = tostring(httpMessage.bytes) , HttpRequestHeaders = tostring(httpMessage.requestHeaders) , HttpResponseHeaders = tostring(httpMessage.responseHeaders) , BotScore = tostring(botData.botScore) , BotResponseSegment = tostring(botData.responseSegment) , ClientAppBundleId = tostring(clientData.appBundleId) , ClientAppVersion = tostring(clientData.appVersion) , ClientSdkVersion = tostring(clientData.sdkVersion) , ClientTelemetryType = tostring(clientData.telemetryType) , IdentityJa4 = tostring(identity.ja4) , IdentityTlsFingerprintV2 = tostring(identity.tlsFingerprintV2) , IdentityTlsFingerprintV3 = tostring(identity.tlsFingerprintV3) , UserRiskAllow = tostring(userRiskData.allow) , UserRiskEmailDomain = tostring(userRiskData.emailDomain) , UserRiskGeneral = tostring(userRiskData.general) , UserRiskOriginUserId = tostring(userRiskData.originUserId) , UserRiskRisk = tostring(userRiskData.risk) , UserRiskScore = tostring(userRiskData.score) , UserRiskStatus = tostring(userRiskData.status) , UserRiskTrust = tostring(userRiskData.trust) , UserRiskUsername = tostring(userRiskData.username) , UserRiskUuid = tostring(userRiskData.uuid) | where isnotempty(EventType) | project TimeGenerated , EventType , ApiVersion , Format , ConfigId , PolicyId , ClientIp , AppliedAction , ClientReputation , ApiId , SlowPostAction , SlowPostRate , RuleActions , RuleData , RuleMessages , RuleSelectors , RuleTags , RuleVersions , Rules , GeoAsn , GeoCity , GeoContinent , GeoCountry , GeoRegionCode , HttpRequestId , HttpRequestTime , HttpHost , HttpMethod , HttpPath , HttpPort , HttpProtocol , HttpQueryString , HttpResponseCode , HttpResponseBytes , HttpRequestHeaders , HttpResponseHeaders , BotScore , BotResponseSegment , ClientAppBundleId , ClientAppVersion , ClientSdkVersion , ClientTelemetryType , IdentityJa4 , IdentityTlsFingerprintV2 , IdentityTlsFingerprintV3 , UserRiskAllow , UserRiskEmailDomain , UserRiskGeneral , UserRiskOriginUserId , UserRiskRisk , UserRiskScore , UserRiskStatus , UserRiskTrust , UserRiskUsername , UserRiskUuid",
+          "outputStream": "Custom-AkamaiSIEMEvent_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

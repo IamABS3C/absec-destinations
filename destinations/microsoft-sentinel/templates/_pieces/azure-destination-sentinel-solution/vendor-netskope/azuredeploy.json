@@ -1,0 +1,1953 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Netskope alerts and application events"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-netskope, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-netskope"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "apps",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "NetskopeAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "access_method",
+            "type": "string"
+          },
+          {
+            "name": "account_id",
+            "type": "string"
+          },
+          {
+            "name": "account_name",
+            "type": "string"
+          },
+          {
+            "name": "acked",
+            "type": "string"
+          },
+          {
+            "name": "action",
+            "type": "string"
+          },
+          {
+            "name": "activity",
+            "type": "string"
+          },
+          {
+            "name": "alert",
+            "type": "string"
+          },
+          {
+            "name": "alert_id",
+            "type": "string"
+          },
+          {
+            "name": "alert_name",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "app",
+            "type": "string"
+          },
+          {
+            "name": "app_activity",
+            "type": "string"
+          },
+          {
+            "name": "app_sessionid",
+            "type": "string"
+          },
+          {
+            "name": "appcategory",
+            "type": "string"
+          },
+          {
+            "name": "appsuite",
+            "type": "string"
+          },
+          {
+            "name": "asset_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_object_id",
+            "type": "string"
+          },
+          {
+            "name": "breach_date",
+            "type": "int"
+          },
+          {
+            "name": "breach_description",
+            "type": "string"
+          },
+          {
+            "name": "breach_id",
+            "type": "string"
+          },
+          {
+            "name": "breach_media_references",
+            "type": "string"
+          },
+          {
+            "name": "breach_score",
+            "type": "string"
+          },
+          {
+            "name": "breach_target_references",
+            "type": "string"
+          },
+          {
+            "name": "browser",
+            "type": "string"
+          },
+          {
+            "name": "browser_sessionid",
+            "type": "string"
+          },
+          {
+            "name": "browser_version",
+            "type": "string"
+          },
+          {
+            "name": "bypass_traffic",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "cci",
+            "type": "int"
+          },
+          {
+            "name": "ccl",
+            "type": "string"
+          },
+          {
+            "name": "client_bytes",
+            "type": "int"
+          },
+          {
+            "name": "compliance_standards",
+            "type": "dynamic"
+          },
+          {
+            "name": "conn_duration",
+            "type": "int"
+          },
+          {
+            "name": "conn_endtime",
+            "type": "int"
+          },
+          {
+            "name": "conn_starttime",
+            "type": "int"
+          },
+          {
+            "name": "connectionid",
+            "type": "string"
+          },
+          {
+            "name": "CononicalName",
+            "type": "string"
+          },
+          {
+            "name": "count_i",
+            "type": "int"
+          },
+          {
+            "name": "data_type",
+            "type": "string"
+          },
+          {
+            "name": "device",
+            "type": "string"
+          },
+          {
+            "name": "device_classification",
+            "type": "string"
+          },
+          {
+            "name": "dlp_file",
+            "type": "string"
+          },
+          {
+            "name": "dlp_incidentid",
+            "type": "string"
+          },
+          {
+            "name": "dlp_is_unique_count",
+            "type": "string"
+          },
+          {
+            "name": "dlp_mail_parent_id",
+            "type": "string"
+          },
+          {
+            "name": "dlp_parentid",
+            "type": "string"
+          },
+          {
+            "name": "dlp_profile",
+            "type": "string"
+          },
+          {
+            "name": "dlp_rule",
+            "type": "string"
+          },
+          {
+            "name": "dlp_rule_count",
+            "type": "int"
+          },
+          {
+            "name": "dlp_rule_severity",
+            "type": "string"
+          },
+          {
+            "name": "dlp_unique_count",
+            "type": "int"
+          },
+          {
+            "name": "domain",
+            "type": "string"
+          },
+          {
+            "name": "dst_country",
+            "type": "string"
+          },
+          {
+            "name": "dst_geoip_src",
+            "type": "int"
+          },
+          {
+            "name": "dst_latitude",
+            "type": "int"
+          },
+          {
+            "name": "dst_location",
+            "type": "string"
+          },
+          {
+            "name": "dst_longitude",
+            "type": "int"
+          },
+          {
+            "name": "dst_region",
+            "type": "string"
+          },
+          {
+            "name": "dst_timezone",
+            "type": "string"
+          },
+          {
+            "name": "dst_zipcode",
+            "type": "string"
+          },
+          {
+            "name": "dstip",
+            "type": "string"
+          },
+          {
+            "name": "dsthost",
+            "type": "string"
+          },
+          {
+            "name": "dstport",
+            "type": "int"
+          },
+          {
+            "name": "email_source",
+            "type": "string"
+          },
+          {
+            "name": "event_type",
+            "type": "string"
+          },
+          {
+            "name": "evt_src_chnl",
+            "type": "string"
+          },
+          {
+            "name": "exposure",
+            "type": "string"
+          },
+          {
+            "name": "external_collaborator_count",
+            "type": "int"
+          },
+          {
+            "name": "external_email",
+            "type": "int"
+          },
+          {
+            "name": "file_cls_encrypted",
+            "type": "boolean"
+          },
+          {
+            "name": "file_lang",
+            "type": "string"
+          },
+          {
+            "name": "file_path",
+            "type": "string"
+          },
+          {
+            "name": "file_size",
+            "type": "int"
+          },
+          {
+            "name": "file_type",
+            "type": "string"
+          },
+          {
+            "name": "from_user",
+            "type": "string"
+          },
+          {
+            "name": "fromlogs",
+            "type": "string"
+          },
+          {
+            "name": "hostname",
+            "type": "string"
+          },
+          {
+            "name": "http_transaction_count",
+            "type": "int"
+          },
+          {
+            "name": "iaas_asset_tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "iaas_remediated",
+            "type": "string"
+          },
+          {
+            "name": "instance",
+            "type": "string"
+          },
+          {
+            "name": "instance_id",
+            "type": "string"
+          },
+          {
+            "name": "internal_collaborator_count",
+            "type": "int"
+          },
+          {
+            "name": "justification_reason",
+            "type": "string"
+          },
+          {
+            "name": "justification_type",
+            "type": "string"
+          },
+          {
+            "name": "last_app",
+            "type": "string"
+          },
+          {
+            "name": "last_country",
+            "type": "string"
+          },
+          {
+            "name": "last_device",
+            "type": "string"
+          },
+          {
+            "name": "last_location",
+            "type": "string"
+          },
+          {
+            "name": "last_region",
+            "type": "string"
+          },
+          {
+            "name": "last_timestamp",
+            "type": "int"
+          },
+          {
+            "name": "log_file_name",
+            "type": "string"
+          },
+          {
+            "name": "malicious",
+            "type": "string"
+          },
+          {
+            "name": "malsite_category",
+            "type": "dynamic"
+          },
+          {
+            "name": "malsite_country",
+            "type": "string"
+          },
+          {
+            "name": "malsite_id",
+            "type": "string"
+          },
+          {
+            "name": "malsite_ip_host",
+            "type": "string"
+          },
+          {
+            "name": "malsite_latitude",
+            "type": "int"
+          },
+          {
+            "name": "malsite_longitude",
+            "type": "int"
+          },
+          {
+            "name": "malsite_region",
+            "type": "string"
+          },
+          {
+            "name": "managed_app",
+            "type": "string"
+          },
+          {
+            "name": "managementID",
+            "type": "string"
+          },
+          {
+            "name": "matched_username",
+            "type": "string"
+          },
+          {
+            "name": "md5",
+            "type": "string"
+          },
+          {
+            "name": "mime_type",
+            "type": "string"
+          },
+          {
+            "name": "modified",
+            "type": "int"
+          },
+          {
+            "name": "netskope_activity",
+            "type": "string"
+          },
+          {
+            "name": "netskope_pop",
+            "type": "string"
+          },
+          {
+            "name": "notify_template",
+            "type": "string"
+          },
+          {
+            "name": "nsdeviceuid",
+            "type": "string"
+          },
+          {
+            "name": "numbytes",
+            "type": "int"
+          },
+          {
+            "name": "object",
+            "type": "string"
+          },
+          {
+            "name": "object_id",
+            "type": "string"
+          },
+          {
+            "name": "object_type",
+            "type": "string"
+          },
+          {
+            "name": "org",
+            "type": "string"
+          },
+          {
+            "name": "organization_unit",
+            "type": "string"
+          },
+          {
+            "name": "orig_ty",
+            "type": "string"
+          },
+          {
+            "name": "orignal_file_path",
+            "type": "string"
+          },
+          {
+            "name": "os",
+            "type": "string"
+          },
+          {
+            "name": "os_version",
+            "type": "string"
+          },
+          {
+            "name": "other_categories",
+            "type": "dynamic"
+          },
+          {
+            "name": "outer_doc_type",
+            "type": "int"
+          },
+          {
+            "name": "owner",
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "type": "string"
+          },
+          {
+            "name": "page_site",
+            "type": "string"
+          },
+          {
+            "name": "parent_id",
+            "type": "string"
+          },
+          {
+            "name": "password_type",
+            "type": "string"
+          },
+          {
+            "name": "policy",
+            "type": "string"
+          },
+          {
+            "name": "policy_actions",
+            "type": "dynamic"
+          },
+          {
+            "name": "policy_id",
+            "type": "string"
+          },
+          {
+            "name": "profile_id",
+            "type": "string"
+          },
+          {
+            "name": "protocol",
+            "type": "string"
+          },
+          {
+            "name": "referer",
+            "type": "string"
+          },
+          {
+            "name": "region_id",
+            "type": "string"
+          },
+          {
+            "name": "region_name",
+            "type": "string"
+          },
+          {
+            "name": "req_cnt",
+            "type": "int"
+          },
+          {
+            "name": "requestid",
+            "type": "string"
+          },
+          {
+            "name": "resource_category",
+            "type": "string"
+          },
+          {
+            "name": "resource_group",
+            "type": "string"
+          },
+          {
+            "name": "resp_cnt",
+            "type": "int"
+          },
+          {
+            "name": "sa_profile_id",
+            "type": "int"
+          },
+          {
+            "name": "sa_profile_name",
+            "type": "string"
+          },
+          {
+            "name": "sa_rule_id",
+            "type": "string"
+          },
+          {
+            "name": "sa_rule_name",
+            "type": "string"
+          },
+          {
+            "name": "sa_rule_severity",
+            "type": "string"
+          },
+          {
+            "name": "sAMAccountName",
+            "type": "string"
+          },
+          {
+            "name": "sanctioned_instance",
+            "type": "string"
+          },
+          {
+            "name": "scan_type",
+            "type": "string"
+          },
+          {
+            "name": "serial",
+            "type": "string"
+          },
+          {
+            "name": "server_bytes",
+            "type": "int"
+          },
+          {
+            "name": "sessionid",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "string"
+          },
+          {
+            "name": "severity_level",
+            "type": "string"
+          },
+          {
+            "name": "severity_level_id",
+            "type": "int"
+          },
+          {
+            "name": "sfwder",
+            "type": "string"
+          },
+          {
+            "name": "sha256",
+            "type": "string"
+          },
+          {
+            "name": "shared_domains",
+            "type": "string"
+          },
+          {
+            "name": "shared_with",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          },
+          {
+            "name": "src_country",
+            "type": "string"
+          },
+          {
+            "name": "src_geoip_src",
+            "type": "int"
+          },
+          {
+            "name": "src_latitude",
+            "type": "int"
+          },
+          {
+            "name": "src_location",
+            "type": "string"
+          },
+          {
+            "name": "src_longitude",
+            "type": "int"
+          },
+          {
+            "name": "src_region",
+            "type": "string"
+          },
+          {
+            "name": "src_time",
+            "type": "string"
+          },
+          {
+            "name": "src_timezone",
+            "type": "string"
+          },
+          {
+            "name": "src_zipcode",
+            "type": "string"
+          },
+          {
+            "name": "srcip",
+            "type": "string"
+          },
+          {
+            "name": "suppression_end_time",
+            "type": "int"
+          },
+          {
+            "name": "suppression_key",
+            "type": "string"
+          },
+          {
+            "name": "suppression_start_time",
+            "type": "int"
+          },
+          {
+            "name": "telemetry_app",
+            "type": "string"
+          },
+          {
+            "name": "threat_match_field",
+            "type": "string"
+          },
+          {
+            "name": "threat_match_value",
+            "type": "string"
+          },
+          {
+            "name": "threat_source_id",
+            "type": "int"
+          },
+          {
+            "name": "threshold",
+            "type": "int"
+          },
+          {
+            "name": "threshold_time",
+            "type": "int"
+          },
+          {
+            "name": "timestamp",
+            "type": "int"
+          },
+          {
+            "name": "title_s",
+            "type": "string"
+          },
+          {
+            "name": "to_object",
+            "type": "string"
+          },
+          {
+            "name": "total_collaborator_count",
+            "type": "int"
+          },
+          {
+            "name": "traffic_type",
+            "type": "string"
+          },
+          {
+            "name": "transactionid",
+            "type": "string"
+          },
+          {
+            "name": "true_obj_category",
+            "type": "string"
+          },
+          {
+            "name": "true_obj_type",
+            "type": "string"
+          },
+          {
+            "name": "tss_mode",
+            "type": "string"
+          },
+          {
+            "name": "two_factor_auth",
+            "type": "string"
+          },
+          {
+            "name": "type_s",
+            "type": "string"
+          },
+          {
+            "name": "universal_connector",
+            "type": "string"
+          },
+          {
+            "name": "ur_normalized",
+            "type": "string"
+          },
+          {
+            "name": "url",
+            "type": "string"
+          },
+          {
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "name": "user_generated",
+            "type": "string"
+          },
+          {
+            "name": "user_id",
+            "type": "string"
+          },
+          {
+            "name": "useragent",
+            "type": "string"
+          },
+          {
+            "name": "userip",
+            "type": "string"
+          },
+          {
+            "name": "userkey",
+            "type": "string"
+          },
+          {
+            "name": "userPrincipalName",
+            "type": "string"
+          },
+          {
+            "name": "web_universal_connector",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "NetskopeEventsApplication_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "access_method",
+            "type": "string"
+          },
+          {
+            "name": "action",
+            "type": "string"
+          },
+          {
+            "name": "activity",
+            "type": "string"
+          },
+          {
+            "name": "alert",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "app",
+            "type": "string"
+          },
+          {
+            "name": "app_activity",
+            "type": "string"
+          },
+          {
+            "name": "app_sessionid",
+            "type": "string"
+          },
+          {
+            "name": "appcategory",
+            "type": "string"
+          },
+          {
+            "name": "appsuite",
+            "type": "string"
+          },
+          {
+            "name": "audit_category",
+            "type": "string"
+          },
+          {
+            "name": "audit_type",
+            "type": "string"
+          },
+          {
+            "name": "browser",
+            "type": "string"
+          },
+          {
+            "name": "browser_sessionid",
+            "type": "string"
+          },
+          {
+            "name": "browser_version",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "cci",
+            "type": "int"
+          },
+          {
+            "name": "ccl",
+            "type": "string"
+          },
+          {
+            "name": "channel_id",
+            "type": "string"
+          },
+          {
+            "name": "client_bytes",
+            "type": "int"
+          },
+          {
+            "name": "conn_duration",
+            "type": "int"
+          },
+          {
+            "name": "connectionid",
+            "type": "string"
+          },
+          {
+            "name": "CononicalName",
+            "type": "string"
+          },
+          {
+            "name": "count_i",
+            "type": "int"
+          },
+          {
+            "name": "custom_connector",
+            "type": "string"
+          },
+          {
+            "name": "data_center",
+            "type": "string"
+          },
+          {
+            "name": "data_type",
+            "type": "string"
+          },
+          {
+            "name": "device",
+            "type": "string"
+          },
+          {
+            "name": "device_classification",
+            "type": "string"
+          },
+          {
+            "name": "dlp_file",
+            "type": "string"
+          },
+          {
+            "name": "dlp_incidentid",
+            "type": "string"
+          },
+          {
+            "name": "dlp_is_unique_count",
+            "type": "string"
+          },
+          {
+            "name": "dlp_mail_parent_id",
+            "type": "string"
+          },
+          {
+            "name": "dlp_parentid",
+            "type": "string"
+          },
+          {
+            "name": "dlp_profile",
+            "type": "string"
+          },
+          {
+            "name": "dlp_rule",
+            "type": "string"
+          },
+          {
+            "name": "dlp_rule_count",
+            "type": "int"
+          },
+          {
+            "name": "dlp_rule_severity",
+            "type": "string"
+          },
+          {
+            "name": "dlp_unique_count",
+            "type": "int"
+          },
+          {
+            "name": "dst_country",
+            "type": "string"
+          },
+          {
+            "name": "dst_geoip_src",
+            "type": "int"
+          },
+          {
+            "name": "dst_latitude",
+            "type": "int"
+          },
+          {
+            "name": "dst_location",
+            "type": "string"
+          },
+          {
+            "name": "dst_longitude",
+            "type": "int"
+          },
+          {
+            "name": "dst_region",
+            "type": "string"
+          },
+          {
+            "name": "dst_timezone",
+            "type": "string"
+          },
+          {
+            "name": "dst_zipcode",
+            "type": "string"
+          },
+          {
+            "name": "dsthost",
+            "type": "string"
+          },
+          {
+            "name": "dstip",
+            "type": "string"
+          },
+          {
+            "name": "dstport",
+            "type": "int"
+          },
+          {
+            "name": "exposure",
+            "type": "string"
+          },
+          {
+            "name": "file_lang",
+            "type": "string"
+          },
+          {
+            "name": "file_path",
+            "type": "string"
+          },
+          {
+            "name": "file_size",
+            "type": "int"
+          },
+          {
+            "name": "file_type",
+            "type": "string"
+          },
+          {
+            "name": "from_user",
+            "type": "string"
+          },
+          {
+            "name": "from_user_category",
+            "type": "string"
+          },
+          {
+            "name": "fromlogs",
+            "type": "string"
+          },
+          {
+            "name": "hostname",
+            "type": "string"
+          },
+          {
+            "name": "instance",
+            "type": "string"
+          },
+          {
+            "name": "instance_id",
+            "type": "string"
+          },
+          {
+            "name": "internal_collaborator_count",
+            "type": "int"
+          },
+          {
+            "name": "log_file_name",
+            "type": "string"
+          },
+          {
+            "name": "logintype",
+            "type": "string"
+          },
+          {
+            "name": "loginurl",
+            "type": "string"
+          },
+          {
+            "name": "managed_app",
+            "type": "string"
+          },
+          {
+            "name": "managementID",
+            "type": "string"
+          },
+          {
+            "name": "md5",
+            "type": "string"
+          },
+          {
+            "name": "mime_type",
+            "type": "string"
+          },
+          {
+            "name": "modified",
+            "type": "int"
+          },
+          {
+            "name": "netskope_activity",
+            "type": "string"
+          },
+          {
+            "name": "netskope_pop",
+            "type": "string"
+          },
+          {
+            "name": "notify_template",
+            "type": "string"
+          },
+          {
+            "name": "nsdeviceuid",
+            "type": "string"
+          },
+          {
+            "name": "numbytes",
+            "type": "int"
+          },
+          {
+            "name": "object",
+            "type": "string"
+          },
+          {
+            "name": "object_id",
+            "type": "string"
+          },
+          {
+            "name": "object_type",
+            "type": "string"
+          },
+          {
+            "name": "org",
+            "type": "string"
+          },
+          {
+            "name": "organization_unit",
+            "type": "string"
+          },
+          {
+            "name": "orignal_file_path",
+            "type": "string"
+          },
+          {
+            "name": "os",
+            "type": "string"
+          },
+          {
+            "name": "os_version",
+            "type": "string"
+          },
+          {
+            "name": "other_categories",
+            "type": "dynamic"
+          },
+          {
+            "name": "outer_doc_type",
+            "type": "int"
+          },
+          {
+            "name": "owner",
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "type": "string"
+          },
+          {
+            "name": "page_site",
+            "type": "string"
+          },
+          {
+            "name": "parent_id",
+            "type": "string"
+          },
+          {
+            "name": "policy",
+            "type": "string"
+          },
+          {
+            "name": "policy_id",
+            "type": "string"
+          },
+          {
+            "name": "protocol",
+            "type": "string"
+          },
+          {
+            "name": "referer",
+            "type": "string"
+          },
+          {
+            "name": "req_cnt",
+            "type": "int"
+          },
+          {
+            "name": "requestid",
+            "type": "string"
+          },
+          {
+            "name": "resp_cnt",
+            "type": "int"
+          },
+          {
+            "name": "sAMAccountName",
+            "type": "string"
+          },
+          {
+            "name": "sanctioned_instance",
+            "type": "string"
+          },
+          {
+            "name": "scan_type",
+            "type": "string"
+          },
+          {
+            "name": "serial",
+            "type": "string"
+          },
+          {
+            "name": "server_bytes",
+            "type": "int"
+          },
+          {
+            "name": "sessionid",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "string"
+          },
+          {
+            "name": "sfwder",
+            "type": "string"
+          },
+          {
+            "name": "sha256",
+            "type": "string"
+          },
+          {
+            "name": "shared_with",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          },
+          {
+            "name": "smtp_to",
+            "type": "dynamic"
+          },
+          {
+            "name": "src_country",
+            "type": "string"
+          },
+          {
+            "name": "src_geoip_src",
+            "type": "int"
+          },
+          {
+            "name": "src_latitude",
+            "type": "int"
+          },
+          {
+            "name": "src_location",
+            "type": "string"
+          },
+          {
+            "name": "src_longitude",
+            "type": "int"
+          },
+          {
+            "name": "src_region",
+            "type": "string"
+          },
+          {
+            "name": "src_time",
+            "type": "string"
+          },
+          {
+            "name": "src_timezone",
+            "type": "string"
+          },
+          {
+            "name": "src_zipcode",
+            "type": "string"
+          },
+          {
+            "name": "srcip",
+            "type": "string"
+          },
+          {
+            "name": "suppression_end_time",
+            "type": "int"
+          },
+          {
+            "name": "suppression_key",
+            "type": "string"
+          },
+          {
+            "name": "suppression_start_time",
+            "type": "int"
+          },
+          {
+            "name": "telemetry_app",
+            "type": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "int"
+          },
+          {
+            "name": "title_s",
+            "type": "string"
+          },
+          {
+            "name": "to_user",
+            "type": "string"
+          },
+          {
+            "name": "total_collaborator_count",
+            "type": "int"
+          },
+          {
+            "name": "traffic_type",
+            "type": "string"
+          },
+          {
+            "name": "transactionid",
+            "type": "string"
+          },
+          {
+            "name": "true_obj_category",
+            "type": "string"
+          },
+          {
+            "name": "true_obj_type",
+            "type": "string"
+          },
+          {
+            "name": "tss_mode",
+            "type": "string"
+          },
+          {
+            "name": "type_s",
+            "type": "string"
+          },
+          {
+            "name": "universal_connector",
+            "type": "string"
+          },
+          {
+            "name": "ur_normalized",
+            "type": "string"
+          },
+          {
+            "name": "url",
+            "type": "string"
+          },
+          {
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "name": "user_category",
+            "type": "string"
+          },
+          {
+            "name": "user_id",
+            "type": "string"
+          },
+          {
+            "name": "useragent",
+            "type": "string"
+          },
+          {
+            "name": "userip",
+            "type": "string"
+          },
+          {
+            "name": "userkey",
+            "type": "string"
+          },
+          {
+            "name": "userPrincipalName",
+            "type": "string"
+          },
+          {
+            "name": "web_universal_connector",
+            "type": "string"
+          },
+          {
+            "name": "workspace",
+            "type": "string"
+          },
+          {
+            "name": "workspace_id",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['account_id'] = tostring(r['account_id']), ['account_name'] = tostring(r['account_name']), ['acked'] = tostring(r['acked']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_id'] = tostring(r['alert_id']), ['alert_name'] = tostring(r['alert_name']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['asset_id'] = tostring(r['asset_id']), ['asset_object_id'] = tostring(r['asset_object_id']), ['breach_date'] = toint(r['breach_date']), ['breach_description'] = tostring(r['breach_description']), ['breach_id'] = tostring(r['breach_id']), ['breach_media_references'] = tostring(r['breach_media_references']), ['breach_score'] = tostring(r['breach_score']), ['breach_target_references'] = tostring(r['breach_target_references']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['bypass_traffic'] = tostring(r['bypass_traffic']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['client_bytes'] = toint(r['client_bytes']), ['compliance_standards'] = r['compliance_standards'], ['conn_duration'] = toint(r['conn_duration']), ['conn_endtime'] = toint(r['conn_endtime']), ['conn_starttime'] = toint(r['conn_starttime']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['domain'] = tostring(r['domain']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dstip'] = tostring(r['dstip']), ['dsthost'] = tostring(r['dsthost']), ['dstport'] = toint(r['dstport']), ['email_source'] = tostring(r['email_source']), ['event_type'] = tostring(r['event_type']), ['evt_src_chnl'] = tostring(r['evt_src_chnl']), ['exposure'] = tostring(r['exposure']), ['external_collaborator_count'] = toint(r['external_collaborator_count']), ['external_email'] = toint(r['external_email']), ['file_cls_encrypted'] = tobool(r['file_cls_encrypted']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['http_transaction_count'] = toint(r['http_transaction_count']), ['iaas_asset_tags'] = r['iaas_asset_tags'], ['iaas_remediated'] = tostring(r['iaas_remediated']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['justification_reason'] = tostring(r['justification_reason']), ['justification_type'] = tostring(r['justification_type']), ['last_app'] = tostring(r['last_app']), ['last_country'] = tostring(r['last_country']), ['last_device'] = tostring(r['last_device']), ['last_location'] = tostring(r['last_location']), ['last_region'] = tostring(r['last_region']), ['last_timestamp'] = toint(r['last_timestamp']), ['log_file_name'] = tostring(r['log_file_name']), ['malicious'] = tostring(r['malicious']), ['malsite_category'] = r['malsite_category'], ['malsite_country'] = tostring(r['malsite_country']), ['malsite_id'] = tostring(r['malsite_id']), ['malsite_ip_host'] = tostring(r['malsite_ip_host']), ['malsite_latitude'] = toint(r['malsite_latitude']), ['malsite_longitude'] = toint(r['malsite_longitude']), ['malsite_region'] = tostring(r['malsite_region']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['matched_username'] = tostring(r['matched_username']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orig_ty'] = tostring(r['orig_ty']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['password_type'] = tostring(r['password_type']), ['policy'] = tostring(r['policy']), ['policy_actions'] = r['policy_actions'], ['policy_id'] = tostring(r['policy_id']), ['profile_id'] = tostring(r['profile_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['region_id'] = tostring(r['region_id']), ['region_name'] = tostring(r['region_name']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resource_category'] = tostring(r['resource_category']), ['resource_group'] = tostring(r['resource_group']), ['resp_cnt'] = toint(r['resp_cnt']), ['sa_profile_id'] = toint(r['sa_profile_id']), ['sa_profile_name'] = tostring(r['sa_profile_name']), ['sa_rule_id'] = tostring(r['sa_rule_id']), ['sa_rule_name'] = tostring(r['sa_rule_name']), ['sa_rule_severity'] = tostring(r['sa_rule_severity']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['severity_level'] = tostring(r['severity_level']), ['severity_level_id'] = toint(r['severity_level_id']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_domains'] = tostring(r['shared_domains']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['threat_match_field'] = tostring(r['threat_match_field']), ['threat_match_value'] = tostring(r['threat_match_value']), ['threat_source_id'] = toint(r['threat_source_id']), ['threshold'] = toint(r['threshold']), ['threshold_time'] = toint(r['threshold_time']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_object'] = tostring(r['to_object']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['two_factor_auth'] = tostring(r['two_factor_auth']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_generated'] = tostring(r['user_generated']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeAlerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) contains '\"alert\"' and tostring(event.original) contains '\"activity\"' and not(tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"')) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['audit_category'] = tostring(r['audit_category']), ['audit_type'] = tostring(r['audit_type']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['channel_id'] = tostring(r['channel_id']), ['client_bytes'] = toint(r['client_bytes']), ['conn_duration'] = toint(r['conn_duration']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['custom_connector'] = tostring(r['custom_connector']), ['data_center'] = tostring(r['data_center']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dsthost'] = tostring(r['dsthost']), ['dstip'] = tostring(r['dstip']), ['dstport'] = toint(r['dstport']), ['exposure'] = tostring(r['exposure']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['from_user_category'] = tostring(r['from_user_category']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['log_file_name'] = tostring(r['log_file_name']), ['logintype'] = tostring(r['logintype']), ['loginurl'] = tostring(r['loginurl']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['policy'] = tostring(r['policy']), ['policy_id'] = tostring(r['policy_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resp_cnt'] = toint(r['resp_cnt']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['smtp_to'] = r['smtp_to'], ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_user'] = tostring(r['to_user']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_category'] = tostring(r['user_category']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']), ['workspace'] = tostring(r['workspace']), ['workspace_id'] = tostring(r['workspace_id']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeEventsApplication_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) contains '\"alert\"' and tostring(event.original) contains '\"activity\"' and not(tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"')))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['account_id'] = tostring(r['account_id']), ['account_name'] = tostring(r['account_name']), ['acked'] = tostring(r['acked']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_id'] = tostring(r['alert_id']), ['alert_name'] = tostring(r['alert_name']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['asset_id'] = tostring(r['asset_id']), ['asset_object_id'] = tostring(r['asset_object_id']), ['breach_date'] = toint(r['breach_date']), ['breach_description'] = tostring(r['breach_description']), ['breach_id'] = tostring(r['breach_id']), ['breach_media_references'] = tostring(r['breach_media_references']), ['breach_score'] = tostring(r['breach_score']), ['breach_target_references'] = tostring(r['breach_target_references']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['bypass_traffic'] = tostring(r['bypass_traffic']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['client_bytes'] = toint(r['client_bytes']), ['compliance_standards'] = r['compliance_standards'], ['conn_duration'] = toint(r['conn_duration']), ['conn_endtime'] = toint(r['conn_endtime']), ['conn_starttime'] = toint(r['conn_starttime']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['domain'] = tostring(r['domain']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dstip'] = tostring(r['dstip']), ['dsthost'] = tostring(r['dsthost']), ['dstport'] = toint(r['dstport']), ['email_source'] = tostring(r['email_source']), ['event_type'] = tostring(r['event_type']), ['evt_src_chnl'] = tostring(r['evt_src_chnl']), ['exposure'] = tostring(r['exposure']), ['external_collaborator_count'] = toint(r['external_collaborator_count']), ['external_email'] = toint(r['external_email']), ['file_cls_encrypted'] = tobool(r['file_cls_encrypted']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['http_transaction_count'] = toint(r['http_transaction_count']), ['iaas_asset_tags'] = r['iaas_asset_tags'], ['iaas_remediated'] = tostring(r['iaas_remediated']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['justification_reason'] = tostring(r['justification_reason']), ['justification_type'] = tostring(r['justification_type']), ['last_app'] = tostring(r['last_app']), ['last_country'] = tostring(r['last_country']), ['last_device'] = tostring(r['last_device']), ['last_location'] = tostring(r['last_location']), ['last_region'] = tostring(r['last_region']), ['last_timestamp'] = toint(r['last_timestamp']), ['log_file_name'] = tostring(r['log_file_name']), ['malicious'] = tostring(r['malicious']), ['malsite_category'] = r['malsite_category'], ['malsite_country'] = tostring(r['malsite_country']), ['malsite_id'] = tostring(r['malsite_id']), ['malsite_ip_host'] = tostring(r['malsite_ip_host']), ['malsite_latitude'] = toint(r['malsite_latitude']), ['malsite_longitude'] = toint(r['malsite_longitude']), ['malsite_region'] = tostring(r['malsite_region']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['matched_username'] = tostring(r['matched_username']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orig_ty'] = tostring(r['orig_ty']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['password_type'] = tostring(r['password_type']), ['policy'] = tostring(r['policy']), ['policy_actions'] = r['policy_actions'], ['policy_id'] = tostring(r['policy_id']), ['profile_id'] = tostring(r['profile_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['region_id'] = tostring(r['region_id']), ['region_name'] = tostring(r['region_name']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resource_category'] = tostring(r['resource_category']), ['resource_group'] = tostring(r['resource_group']), ['resp_cnt'] = toint(r['resp_cnt']), ['sa_profile_id'] = toint(r['sa_profile_id']), ['sa_profile_name'] = tostring(r['sa_profile_name']), ['sa_rule_id'] = tostring(r['sa_rule_id']), ['sa_rule_name'] = tostring(r['sa_rule_name']), ['sa_rule_severity'] = tostring(r['sa_rule_severity']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['severity_level'] = tostring(r['severity_level']), ['severity_level_id'] = toint(r['severity_level_id']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_domains'] = tostring(r['shared_domains']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['threat_match_field'] = tostring(r['threat_match_field']), ['threat_match_value'] = tostring(r['threat_match_value']), ['threat_source_id'] = toint(r['threat_source_id']), ['threshold'] = toint(r['threshold']), ['threshold_time'] = toint(r['threshold_time']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_object'] = tostring(r['to_object']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['two_factor_auth'] = tostring(r['two_factor_auth']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_generated'] = tostring(r['user_generated']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeAlerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) contains '\"alert\"' and tostring(event.original) contains '\"activity\"' and not(tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"')) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['audit_category'] = tostring(r['audit_category']), ['audit_type'] = tostring(r['audit_type']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['channel_id'] = tostring(r['channel_id']), ['client_bytes'] = toint(r['client_bytes']), ['conn_duration'] = toint(r['conn_duration']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['custom_connector'] = tostring(r['custom_connector']), ['data_center'] = tostring(r['data_center']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dsthost'] = tostring(r['dsthost']), ['dstip'] = tostring(r['dstip']), ['dstport'] = toint(r['dstport']), ['exposure'] = tostring(r['exposure']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['from_user_category'] = tostring(r['from_user_category']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['log_file_name'] = tostring(r['log_file_name']), ['logintype'] = tostring(r['logintype']), ['loginurl'] = tostring(r['loginurl']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['policy'] = tostring(r['policy']), ['policy_id'] = tostring(r['policy_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resp_cnt'] = toint(r['resp_cnt']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['smtp_to'] = r['smtp_to'], ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_user'] = tostring(r['to_user']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_category'] = tostring(r['user_category']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']), ['workspace'] = tostring(r['workspace']), ['workspace_id'] = tostring(r['workspace_id']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeEventsApplication_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['account_id'] = tostring(r['account_id']), ['account_name'] = tostring(r['account_name']), ['acked'] = tostring(r['acked']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_id'] = tostring(r['alert_id']), ['alert_name'] = tostring(r['alert_name']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['asset_id'] = tostring(r['asset_id']), ['asset_object_id'] = tostring(r['asset_object_id']), ['breach_date'] = toint(r['breach_date']), ['breach_description'] = tostring(r['breach_description']), ['breach_id'] = tostring(r['breach_id']), ['breach_media_references'] = tostring(r['breach_media_references']), ['breach_score'] = tostring(r['breach_score']), ['breach_target_references'] = tostring(r['breach_target_references']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['bypass_traffic'] = tostring(r['bypass_traffic']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['client_bytes'] = toint(r['client_bytes']), ['compliance_standards'] = r['compliance_standards'], ['conn_duration'] = toint(r['conn_duration']), ['conn_endtime'] = toint(r['conn_endtime']), ['conn_starttime'] = toint(r['conn_starttime']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['domain'] = tostring(r['domain']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dstip'] = tostring(r['dstip']), ['dsthost'] = tostring(r['dsthost']), ['dstport'] = toint(r['dstport']), ['email_source'] = tostring(r['email_source']), ['event_type'] = tostring(r['event_type']), ['evt_src_chnl'] = tostring(r['evt_src_chnl']), ['exposure'] = tostring(r['exposure']), ['external_collaborator_count'] = toint(r['external_collaborator_count']), ['external_email'] = toint(r['external_email']), ['file_cls_encrypted'] = tobool(r['file_cls_encrypted']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['http_transaction_count'] = toint(r['http_transaction_count']), ['iaas_asset_tags'] = r['iaas_asset_tags'], ['iaas_remediated'] = tostring(r['iaas_remediated']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['justification_reason'] = tostring(r['justification_reason']), ['justification_type'] = tostring(r['justification_type']), ['last_app'] = tostring(r['last_app']), ['last_country'] = tostring(r['last_country']), ['last_device'] = tostring(r['last_device']), ['last_location'] = tostring(r['last_location']), ['last_region'] = tostring(r['last_region']), ['last_timestamp'] = toint(r['last_timestamp']), ['log_file_name'] = tostring(r['log_file_name']), ['malicious'] = tostring(r['malicious']), ['malsite_category'] = r['malsite_category'], ['malsite_country'] = tostring(r['malsite_country']), ['malsite_id'] = tostring(r['malsite_id']), ['malsite_ip_host'] = tostring(r['malsite_ip_host']), ['malsite_latitude'] = toint(r['malsite_latitude']), ['malsite_longitude'] = toint(r['malsite_longitude']), ['malsite_region'] = tostring(r['malsite_region']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['matched_username'] = tostring(r['matched_username']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orig_ty'] = tostring(r['orig_ty']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['password_type'] = tostring(r['password_type']), ['policy'] = tostring(r['policy']), ['policy_actions'] = r['policy_actions'], ['policy_id'] = tostring(r['policy_id']), ['profile_id'] = tostring(r['profile_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['region_id'] = tostring(r['region_id']), ['region_name'] = tostring(r['region_name']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resource_category'] = tostring(r['resource_category']), ['resource_group'] = tostring(r['resource_group']), ['resp_cnt'] = toint(r['resp_cnt']), ['sa_profile_id'] = toint(r['sa_profile_id']), ['sa_profile_name'] = tostring(r['sa_profile_name']), ['sa_rule_id'] = tostring(r['sa_rule_id']), ['sa_rule_name'] = tostring(r['sa_rule_name']), ['sa_rule_severity'] = tostring(r['sa_rule_severity']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['severity_level'] = tostring(r['severity_level']), ['severity_level_id'] = toint(r['severity_level_id']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_domains'] = tostring(r['shared_domains']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['threat_match_field'] = tostring(r['threat_match_field']), ['threat_match_value'] = tostring(r['threat_match_value']), ['threat_source_id'] = toint(r['threat_source_id']), ['threshold'] = toint(r['threshold']), ['threshold_time'] = toint(r['threshold_time']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_object'] = tostring(r['to_object']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['two_factor_auth'] = tostring(r['two_factor_auth']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_generated'] = tostring(r['user_generated']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeAlerts_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) contains '\"alert\"' and tostring(event.original) contains '\"activity\"' and not(tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"')) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'netskope' and tostring(product) =~ 'one' and tostring(event.original) matches regex @'\"alert\"\\s*:\\s*\"yes\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['_id'] = tostring(r['_id']), ['access_method'] = tostring(r['access_method']), ['action'] = tostring(r['action']), ['activity'] = tostring(r['activity']), ['alert'] = tostring(r['alert']), ['alert_type'] = tostring(r['alert_type']), ['app'] = tostring(r['app']), ['app_activity'] = tostring(r['app_activity']), ['app_session_id'] = tolong(r['app_session_id']), ['appcategory'] = tostring(r['appcategory']), ['appsuite'] = tostring(r['appsuite']), ['audit_category'] = tostring(r['audit_category']), ['audit_type'] = tostring(r['audit_type']), ['browser'] = tostring(r['browser']), ['browser_session_id'] = tolong(r['browser_session_id']), ['browser_version'] = tostring(r['browser_version']), ['category'] = tostring(r['category']), ['cci'] = toint(r['cci']), ['ccl'] = tostring(r['ccl']), ['channel_id'] = tostring(r['channel_id']), ['client_bytes'] = toint(r['client_bytes']), ['conn_duration'] = toint(r['conn_duration']), ['connection_id'] = tolong(r['connection_id']), ['CononicalName'] = tostring(r['CononicalName']), ['count'] = toint(r['count']), ['custom_connector'] = tostring(r['custom_connector']), ['data_center'] = tostring(r['data_center']), ['data_type'] = tostring(r['data_type']), ['device'] = tostring(r['device']), ['device_classification'] = tostring(r['device_classification']), ['dlp_file'] = tostring(r['dlp_file']), ['dlp_incident_id'] = tolong(r['dlp_incident_id']), ['dlp_is_unique_count'] = tostring(r['dlp_is_unique_count']), ['dlp_mail_parent_id'] = tostring(r['dlp_mail_parent_id']), ['dlp_parent_id'] = tolong(r['dlp_parent_id']), ['dlp_profile'] = tostring(r['dlp_profile']), ['dlp_rule'] = tostring(r['dlp_rule']), ['dlp_rule_count'] = toint(r['dlp_rule_count']), ['dlp_rule_severity'] = tostring(r['dlp_rule_severity']), ['dlp_unique_count'] = toint(r['dlp_unique_count']), ['dst_country'] = tostring(r['dst_country']), ['dst_geoip_src'] = toint(r['dst_geoip_src']), ['dst_latitude'] = toint(r['dst_latitude']), ['dst_location'] = tostring(r['dst_location']), ['dst_longitude'] = toint(r['dst_longitude']), ['dst_region'] = tostring(r['dst_region']), ['dst_timezone'] = tostring(r['dst_timezone']), ['dst_zipcode'] = tostring(r['dst_zipcode']), ['dsthost'] = tostring(r['dsthost']), ['dstip'] = tostring(r['dstip']), ['dstport'] = toint(r['dstport']), ['exposure'] = tostring(r['exposure']), ['file_lang'] = tostring(r['file_lang']), ['file_path'] = tostring(r['file_path']), ['file_size'] = toint(r['file_size']), ['file_type'] = tostring(r['file_type']), ['from_user'] = tostring(r['from_user']), ['from_user_category'] = tostring(r['from_user_category']), ['fromlogs'] = tostring(r['fromlogs']), ['hostname'] = tostring(r['hostname']), ['instance'] = tostring(r['instance']), ['instance_id'] = tostring(r['instance_id']), ['internal_collaborator_count'] = toint(r['internal_collaborator_count']), ['log_file_name'] = tostring(r['log_file_name']), ['logintype'] = tostring(r['logintype']), ['loginurl'] = tostring(r['loginurl']), ['managed_app'] = tostring(r['managed_app']), ['managementID'] = tostring(r['managementID']), ['md5'] = tostring(r['md5']), ['mime_type'] = tostring(r['mime_type']), ['modified'] = toint(r['modified']), ['netskope_activity'] = tostring(r['netskope_activity']), ['netskope_pop'] = tostring(r['netskope_pop']), ['notify_template'] = tostring(r['notify_template']), ['nsdeviceuid'] = tostring(r['nsdeviceuid']), ['numbytes'] = toint(r['numbytes']), ['object'] = tostring(r['object']), ['object_id'] = tostring(r['object_id']), ['object_type'] = tostring(r['object_type']), ['org'] = tostring(r['org']), ['organization_unit'] = tostring(r['organization_unit']), ['orignal_file_path'] = tostring(r['orignal_file_path']), ['os'] = tostring(r['os']), ['os_version'] = tostring(r['os_version']), ['other_categories'] = r['other_categories'], ['outer_doc_type'] = toint(r['outer_doc_type']), ['owner'] = tostring(r['owner']), ['page'] = tostring(r['page']), ['page_site'] = tostring(r['page_site']), ['parent_id'] = tostring(r['parent_id']), ['policy'] = tostring(r['policy']), ['policy_id'] = tostring(r['policy_id']), ['protocol'] = tostring(r['protocol']), ['referer'] = tostring(r['referer']), ['req_cnt'] = toint(r['req_cnt']), ['request_id'] = tolong(r['request_id']), ['resp_cnt'] = toint(r['resp_cnt']), ['sAMAccountName'] = tostring(r['sAMAccountName']), ['sanctioned_instance'] = tostring(r['sanctioned_instance']), ['scan_type'] = tostring(r['scan_type']), ['serial'] = tostring(r['serial']), ['server_bytes'] = toint(r['server_bytes']), ['sessionid'] = tostring(r['sessionid']), ['severity'] = tostring(r['severity']), ['sfwder'] = tostring(r['sfwder']), ['sha256'] = tostring(r['sha256']), ['shared_with'] = tostring(r['shared_with']), ['site'] = tostring(r['site']), ['smtp_to'] = r['smtp_to'], ['src_country'] = tostring(r['src_country']), ['src_geoip_src'] = toint(r['src_geoip_src']), ['src_latitude'] = toint(r['src_latitude']), ['src_location'] = tostring(r['src_location']), ['src_longitude'] = toint(r['src_longitude']), ['src_region'] = tostring(r['src_region']), ['src_time'] = tostring(r['src_time']), ['src_timezone'] = tostring(r['src_timezone']), ['src_zipcode'] = tostring(r['src_zipcode']), ['srcip'] = tostring(r['srcip']), ['suppression_end_time'] = toint(r['suppression_end_time']), ['suppression_key'] = tostring(r['suppression_key']), ['suppression_start_time'] = toint(r['suppression_start_time']), ['telemetry_app'] = tostring(r['telemetry_app']), ['timestamp'] = toint(r['timestamp']), ['title'] = tostring(r['title']), ['to_user'] = tostring(r['to_user']), ['total_collaborator_count'] = toint(r['total_collaborator_count']), ['traffic_type'] = tostring(r['traffic_type']), ['transaction_id'] = tolong(r['transaction_id']), ['true_obj_category'] = tostring(r['true_obj_category']), ['true_obj_type'] = tostring(r['true_obj_type']), ['tss_mode'] = tostring(r['tss_mode']), ['type'] = tostring(r['type']), ['universal_connector'] = tostring(r['universal_connector']), ['ur_normalized'] = tostring(r['ur_normalized']), ['url'] = tostring(r['url']), ['user'] = tostring(r['user']), ['user_category'] = tostring(r['user_category']), ['user_id'] = tostring(r['user_id']), ['useragent'] = tostring(r['useragent']), ['userip'] = tostring(r['userip']), ['userkey'] = tostring(r['userkey']), ['userPrincipalName'] = tostring(r['userPrincipalName']), ['web_universal_connector'] = tostring(r['web_universal_connector']), ['workspace'] = tostring(r['workspace']), ['workspace_id'] = tostring(r['workspace_id']);\nabstractSource | extend TimeGenerated = datetime(1970-01-01) + timestamp * 1sec | extend app_sessionid = tostring(app_session_id), browser_sessionid = tostring(browser_session_id), connectionid = tostring(connection_id), dlp_incidentid = tostring(dlp_incident_id), dlp_parentid = tostring(dlp_parent_id), requestid = tostring(request_id), transactionid = tostring(transaction_id) | project-rename count_i = ['count'], title_s = ['title'], type_s = ['type'] | project-away _id ",
+          "outputStream": "Custom-NetskopeEventsApplication_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

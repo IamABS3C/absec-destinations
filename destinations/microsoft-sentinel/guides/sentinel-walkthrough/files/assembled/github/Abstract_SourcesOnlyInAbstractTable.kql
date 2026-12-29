@@ -1,0 +1,45 @@
+let _nv=dynamic(["github"]);
+let _vt=dynamic({"ofP":"proofpoint-tap-|Proofpoint|TAP","ofp":"proofpoint-pod-|Proofpoint|Proofpoint on Demand","lsc":"tailscale-|Tailscale|Tailscale","a_A":"jira-|Atlassian|Jira","flu":"confluence-|Atlassian|Confluence","ckA":"slack-|Slack|Slack","h0L":"auth0-|Auth0|Auth0","nAI":"openai-|OpenAI|OpenAI","per":"keeper-|Keeper|Keeper Security","oFo":"zerofox-|ZeroFOX|Alerts","aV2":"okta|Okta|Okta","wdS":"crowdstrike-hosts|CrowdStrike|Hosts","coU":"cisco-umbrella-|Cisco|Umbrella","esf":"salesforce|Salesforce|Salesforce","Hub":"github|GitHub|GitHub Audit Logs","udf":"cloudflare|Cloudflare|Cloudflare Logpush","sko":"netskope-|Netskope|One","wfl":"snowflake-|Snowflake|Snowflake","ORM":"abnormal-|Abnormal Security|Threat Detection","eca":"mimecast|Mimecast|SIEM log","Eve":"box|Box|Box Audit Events","mV2":"zoom|Zoom|Zoom","Pas":"onepassword|1Password|1Password Activity Logs","abr":"databricks|Databricks|Audit Logs","tin":"sentinelone-|SentinelOne|SingularityXDR","lys":"qualys|Qualys|Qualys VMDR","nks":"thinkst|Thinkst|Canary","dow":"windows-event|Microsoft|Windows Events","WAF":"aws-waf|AWS|WAF","S3S":"aws-s3|AWS|S3 Access","Rou":"aws-route53|AWS|Route53","Gua":"aws-guardduty|AWS|GuardDuty","ALB":"aws-alb|AWS|Elastic Load Balancing","Aud":"gcp-audit|GCP|GCP Audit Logs","Cla":"claude-|Anthropic|Claude Compliance","gle":"google-|Google|Google Workspace Logs","Aut":"duo-|Cisco Duo|Cisco Duo Logs","Act":"duo-|Cisco Duo|Cisco Duo Logs","Tel":"duo-|Cisco Duo|Cisco Duo Logs","lPo":"sailpoint-|SailPoint|Identity Security Cloud","abl":"tenable-|Tenable|Tenable Vulnerability Management","kou":"lookout|Lookout|Mobile Endpoint Security","mai":"akamai-siem-native|Akamai|SIEM","umi":"illumio-|Illumio|Illumio S3"});
+let _mp=dynamic({"cloudflare":["cloudflare logpush","waf","cloudflare dns"],"mimecast":["siem log","audit log","dlp log"]});
+let AbstractRows=(s:datetime,e:datetime){
+union isfuzzy=true
+(AbstractEventLogs_CL
+|where TimeGenerated between(s..e)
+|project TimeGenerated,Ingested=ingestion_time(),Vendor=tostring(vendor),Product=tostring(product),Type,Category=case(isnotempty(tostring(column_ifexists("dns",dynamic(null)).question.name)),"dns",tostring(column_ifexists("network",dynamic(null)).protocol)=~"dhcp"
+and tolower(tostring(column_ifexists("action","")))startswith "dhcp","dhcp",tolower(tostring(column_ifexists("event",dynamic(null)).category))),Scope=column_ifexists("SentinelScope_CF","")),(union isfuzzy=true ASimAuditEventLogs,ASimAuthenticationEventLogs,ASimDnsActivityLogs,ASimFileEventLogs,ASimNetworkSessionLogs,ASimProcessEventLogs,ASimRegistryEventLogs,ASimWebSessionLogs,ASimAlertEventLogs,ASimDhcpEventLogs,ASimUserManagementActivityLogs
+|where TimeGenerated between(s..e)and(isnotnull(AdditionalFields.AbstractEventId)
+or(tostring(_nv)contains "crowdstrike-fdr-" and EventProduct=="Falcon Data Replicator")
+or(tostring(_nv)contains "meraki-" and EventProduct=="Meraki")
+or(tostring(_nv)contains "workday-" and EventProduct=="Workday"))
+|project TimeGenerated,Ingested=ingestion_time(),Vendor=EventVendor,Product=iff(EventProduct=="Workday","Audit Logs",EventProduct),Type,Scope=column_ifexists("SentinelScope_CF","")),(union isfuzzy=true CommonSecurityLog,Syslog
+|where TimeGenerated between(s..e)and CollectorHostName=="Abstract"
+|project TimeGenerated,Ingested=ingestion_time(),Vendor=iff(Type=="Syslog",Type,DeviceVendor),Product=iff(Type=="Syslog",ProcessName,DeviceProduct),Type,Scope=column_ifexists("SentinelScope_CF","")),(SecurityEvent
+|where set_has_element(_nv,"windows-securityevent")
+|where TimeGenerated between(s..e)and SourceSystem=="Abstract"
+|project TimeGenerated,Ingested=ingestion_time(),Vendor="Microsoft",Product="Windows",Type,Scope=column_ifexists("SentinelScope_CF","")),(AWSCloudTrail
+|where set_has_element(_nv,"aws-cloudtrail")
+|where TimeGenerated between(s..e)
+|project TimeGenerated,Ingested=ingestion_time(),Vendor="AWS",Product="CloudTrail",Type,Scope=column_ifexists("SentinelScope_CF","")),(AWSVPCFlow
+|where set_has_element(_nv,"aws-vpcflow")
+|where TimeGenerated between(s..e)
+|project TimeGenerated,Ingested=ingestion_time(),Vendor="AWS",Product="VPC Flow Logs",Type,Scope=column_ifexists("SentinelScope_CF","")),(union isfuzzy=true ProofPointTAPClicksBlockedV2_CL,ProofPointTAPClicksPermittedV2_CL,ProofPointTAPMessagesBlockedV2_CL,ProofPointTAPMessagesDeliveredV2_CL,ProofpointPODMessage_CL,ProofpointPODMailLog_CL,Tailscale_Audit_CL,Jira_Audit_v2_CL,ConfluenceAuditLogs_CL,SlackAuditV2_CL,Auth0Logs_CL,OpenAIAuditLogs_CL,KeeperSecurityEventNewLogs_CL,ZeroFoxAlertPoller_CL,OktaV2_CL,CrowdStrikeHostsV2_CL,CiscoUmbrellaWebTraffic_CL,CiscoUmbrellaDNS_CL,CiscoUmbrellaCloudFirewall_CL,SalesforceServiceCloudV3_CL,GitHubAuditLogsV3_CL,CloudflareV2_CL,NetskopeAlerts_CL,NetskopeEventsApplication_CL,SnowflakeQueryV3_CL,SnowflakeLoginV3_CL,ABNORMAL_SECURITY_THREAT_LOG_CL,MimecastEvents_CL,BoxEventsV2_CL,ZoomV2_CL,OnePasswordEventLogs_CL,DatabricksAudit_CL,SentinelOneThreats_CL,SentinelOneActivities_CL,SentinelOneAlerts_CL,QualysHostDetectionV3_CL,ThinkstCanaryIncidents_CL,WindowsEvent,AWSWAF,AWSS3ServerAccess,AWSRoute53Resolver,AWSGuardDuty,AWSALBAccessLogs,GCPAuditLogs,BV_ClaudeCompliance_ComplianceActivities_CL,GoogleWorkspaceReports,DuoAuthentication_CL,DuoActivity_CL,DuoTelephony_CL,SailPointISC_Events_CL,Tenable_WAS_Asset_CL,Tenable_VM_Vuln_CL,Tenable_VM_Asset_CL,LookoutMtdV2_CL,AkamaiSIEMEvent_CL,Illumio_Flow_Events_CL,Illumio_Auditable_Events_CL
+|where TimeGenerated between(s..e)
+|extend _m=split(tostring(_vt[substring(Type,3,3)]),"|")
+|where indexof(tostring(_nv),strcat('"',tostring(_m[0])))>=0
+|where SourceSystem=="Abstract" or Type endswith "_CL" or Type=="WindowsEvent"
+|project TimeGenerated,Ingested=ingestion_time(),Vendor=tostring(_m[1]),Product=tostring(_m[2]),Type,Scope=column_ifexists("SentinelScope_CF",""))
+|extend Vendor=iff(isempty(Vendor),"Unknown",Vendor),Product=iff(isempty(Product),"Unknown",Product)
+|extend V=tolower(Vendor),P=tolower(Product)
+|extend P=iff(set_has_element(_nv,V)and set_has_element(_mp[V],P),"",P)
+|project-rename SourceTable=Type,SentinelScope_CF=Scope
+};
+
+let _now=now();
+AbstractRows(_now - 1d,_now)
+|extend V=tolower(Vendor),P=tolower(Product)
+|summarize Events=count(),Tables=make_set(SourceTable,10),Categories=make_set_if(Category,isnotempty(Category),5),Vendor=take_any(Vendor),Product=take_any(Product)by V,P
+|where array_length(Tables)==1 and tostring(Tables[0])=="AbstractEventLogs_CL"
+|extend Categories=strcat_array(Categories,", ")
+|extend LikelyAsimTable=case(Categories has "dns","ASimDnsActivityLogs",Categories has "dhcp","ASimDhcpEventLogs",Categories has "authentication","ASimAuthenticationEventLogs",Categories has "network","ASimNetworkSessionLogs",Categories has "web","ASimWebSessionLogs",Categories has "process","ASimProcessEventLogs",Categories has "file","ASimFileEventLogs",Categories has "registry","ASimRegistryEventLogs",Categories has_any("iam","configuration"),"ASimAuditEventLogs","no ASIM table suggested")
+|project Vendor,Product,Events,Categories,LikelyAsimTable
+|sort by Events desc

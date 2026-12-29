@@ -28,7 +28,139 @@
   },
   "variables": {
     "huntFindingsByTechnique": "// Abstract Security - Findings by MITRE technique.\n// Abstract findings per MITRE ATT&CK technique, with the tactics, findings, rules, accounts and hosts behind each. Only\n// the technique list is expanded: a finding's tactic and technique lists are separate fields (threat.tactic_id and\n// threat.technique_id), not pairs, so expanding both would invent technique and tactic pairs. Tactics lists every tactic\n// the technique's findings carry. A finding with several techniques is counted once under each of them, so the rows are\n// per technique and are not added up; TotalFindings is the number of distinct findings in the window.\n// Settings: lookbackDays.\nlet lookbackDays = 7;\nlet _now = now();\nlet findings = materialize(AbstractFindings(_now - lookbackDays * 1d, _now) | summarize arg_max(Ingested, *) by AbstractInsightId);\nlet total = toscalar(findings | summarize dcount(AbstractInsightId));\nfindings\n| extend Technique = split(AttackTechniques, \",\")\n| mv-expand Technique to typeof(string)\n| extend Technique = trim(\" \", Technique)\n| extend Technique = iff(isempty(Technique), \"none\", Technique)\n| summarize Findings = dcount(AbstractInsightId), Highest = max(SeverityRank), Tactics = make_set_if(Tactics, isnotempty(Tactics), 20),\n    Rules = make_set(RuleName, 10), Accounts = make_set_if(Username, isnotempty(Username), 10),\n    Hosts = make_set_if(DvcHostname, isnotempty(DvcHostname), 10), Sources = make_set(Dataset, 10), LastSeen = max(TimeGenerated)\n    by Technique\n| extend HighestSeverity = tostring(_sevName[Highest]),\n    Tactics = strcat_array(set_union(extract_all(@\"([A-Za-z]+)\", strcat_array(Tactics, \",\")), dynamic([])), \", \"),\n    TotalFindings = total\n| project Technique, Tactics, Findings, TotalFindings, HighestSeverity, Rules, Accounts, Hosts, Sources, LastSeen\n| order by Findings desc\n",
-    "kqlFindings": "let _sevRank = dynamic({\"Informational\": 0, \"Low\": 1, \"Medium\": 2, \"High\": 3});\nlet _sevName = dynamic([\"Informational\", \"Low\", \"Medium\", \"High\"]);\nlet _tacticNames = (ids: string) {\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\n\"TA0043\", \"Reconnaissance\"), \"TA0042\", \"ResourceDevelopment\"), \"TA0001\", \"InitialAccess\"), \"TA0002\", \"Execution\"),\n\"TA0003\", \"Persistence\"), \"TA0004\", \"PrivilegeEscalation\"), \"TA0005\", \"DefenseEvasion\"), \"TA0006\", \"CredentialAccess\"),\n\"TA0007\", \"Discovery\"), \"TA0008\", \"LateralMovement\"), \"TA0009\", \"Collection\"), \"TA0011\", \"CommandAndControl\"),\n\"TA0010\", \"Exfiltration\"), \"TA0040\", \"Impact\")\n};\nlet AbstractFindings = (start: datetime, end: datetime) {\nASimAlertEventLogs\n| where TimeGenerated between (start .. end)\n| where isnotnull(AdditionalFields.AbstractEventId) and EventVendor == \"Abstract Security\"\n| extend AbstractInsightId = tostring(AdditionalFields.AbstractEventId), Dataset = tostring(AdditionalFields.AbstractDataset),\nRelatedEvents = AdditionalFields.AbstractRelatedEvents, SeverityRank = coalesce(toint(_sevRank[EventSeverity]), 0),\nIngested = ingestion_time(), SentinelScope_CF = tostring(column_ifexists(\"SentinelScope_CF\", \"\"))\n| extend Dataset = iff(isempty(Dataset), \"unknown\", Dataset), Kind = iff(strlen(AbstractInsightId) == 10, \"insight\", \"finding\"),\nAccountName = iff(Username has \"@\", tostring(split(Username, \"@\")[0]), Username),\nUPNSuffix = iff(Username has \"@\", tostring(split(Username, \"@\")[1]), \"\"),\nHostName = tostring(split(DvcHostname, \".\")[0]),\nDnsDomain = iff(DvcHostname has \".\", substring(DvcHostname, indexof(DvcHostname, \".\") + 1), \"\"),\nTactics = strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",\n_tacticNames(AttackTactics)), dynamic([])), \",\"),\nTechniques = strcat_array(set_union(extract_all(@\"(T\\d{4})\", AttackTechniques), dynamic([])), \",\")\n};\n\n"
+    "kqlFindings": "let _sevRank=dynamic({\"Informational\": 0,\"Low\": 1,\"Medium\": 2,\"High\": 3});\nlet _sevName=dynamic([\"Informational\",\"Low\",\"Medium\",\"High\"]);\nlet _tacticNames=(ids: string){\nreplace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(replace_string(ids,\"TA0043\",\"Reconnaissance\"),\"TA0042\",\"ResourceDevelopment\"),\"TA0001\",\"InitialAccess\"),\"TA0002\",\"Execution\"),\"TA0003\",\"Persistence\"),\"TA0004\",\"PrivilegeEscalation\"),\"TA0005\",\"DefenseEvasion\"),\"TA0006\",\"CredentialAccess\"),\"TA0007\",\"Discovery\"),\"TA0008\",\"LateralMovement\"),\"TA0009\",\"Collection\"),\"TA0011\",\"CommandAndControl\"),\"TA0010\",\"Exfiltration\"),\"TA0040\",\"Impact\")\n};\nlet AbstractFindings=(start: datetime,end: datetime){\nASimAlertEventLogs\n|where TimeGenerated between(start..end)\n|where isnotnull(AdditionalFields.AbstractEventId)and EventVendor==\"Abstract Security\"\n|extend AbstractInsightId=tostring(AdditionalFields.AbstractEventId),Dataset=tostring(AdditionalFields.AbstractDataset),RelatedEvents=AdditionalFields.AbstractRelatedEvents,SeverityRank=coalesce(toint(_sevRank[EventSeverity]),0),Ingested=ingestion_time(),SentinelScope_CF=tostring(column_ifexists(\"SentinelScope_CF\",\"\"))\n|extend Dataset=iff(isempty(Dataset),\"unknown\",Dataset),Kind=iff(strlen(AbstractInsightId)==10,\"insight\",\"finding\"),AccountName=iff(Username has \"@\",tostring(split(Username,\"@\")[0]),Username),UPNSuffix=iff(Username has \"@\",tostring(split(Username,\"@\")[1]),\"\"),HostName=tostring(split(DvcHostname,\".\")[0]),DnsDomain=iff(DvcHostname has \".\",substring(DvcHostname,indexof(DvcHostname,\".\")+1),\"\"),Tactics=strcat_array(set_union(extract_all(@\"(Reconnaissance|ResourceDevelopment|InitialAccess|Execution|Persistence|PrivilegeEscalation|DefenseEvasion|CredentialAccess|Discovery|LateralMovement|Collection|CommandAndControl|Exfiltration|Impact)\",_tacticNames(AttackTactics)),dynamic([])),\",\"),Techniques=strcat_array(set_union(extract_all(@\"(T\\d{4})\",AttackTechniques),dynamic([])),\",\")\n};\n\n",
+    "optionRoutes": {
+      "palo-syslog": [
+        "csl-vendors"
+      ],
+      "fortigate": [
+        "csl-vendors"
+      ],
+      "fortigate-all": [
+        "csl-vendors"
+      ],
+      "ftd": [
+        "csl-vendors"
+      ],
+      "sonicwall": [
+        "csl-vendors"
+      ],
+      "asa": [
+        "csl-vendors"
+      ],
+      "crowdstrike-fdr": [
+        "crowdstrike-fdr-audit",
+        "crowdstrike-fdr-file",
+        "crowdstrike-fdr-network",
+        "crowdstrike-fdr-process",
+        "crowdstrike-fdr-auth",
+        "crowdstrike-fdr-dns",
+        "crowdstrike-fdr-registry",
+        "crowdstrike-fdr-user",
+        "crowdstrike-fdr-other"
+      ],
+      "akamai-siem": [
+        "csl-acs-vendors"
+      ],
+      "aruba-clearpass": [
+        "csl-acs-vendors"
+      ],
+      "netscaler": [
+        "csl-acs-vendors"
+      ],
+      "cyberark-privilege-cloud": [
+        "csl-acs-vendors"
+      ],
+      "delinea-secret-server": [
+        "csl-acs-vendors"
+      ],
+      "dragos": [
+        "csl-acs-vendors"
+      ],
+      "illumio": [
+        "csl-acs-vendors"
+      ],
+      "meraki": [
+        "csl-acs-vendors"
+      ],
+      "cisco-umbrella": [
+        "cisco-umbrella-web",
+        "cisco-umbrella-dns",
+        "cisco-umbrella-firewall"
+      ],
+      "proofpoint-tap": [
+        "proofpoint-tap-clicks-blocked",
+        "proofpoint-tap-clicks-permitted",
+        "proofpoint-tap-messages-blocked",
+        "proofpoint-tap-messages-delivered"
+      ],
+      "proofpoint-pod": [
+        "proofpoint-pod-message",
+        "proofpoint-pod-maillog"
+      ],
+      "tailscale": [
+        "tailscale-audit"
+      ],
+      "meraki-asim": [
+        "meraki-security",
+        "meraki-configuration"
+      ],
+      "jira": [
+        "jira-audit"
+      ],
+      "confluence": [
+        "confluence-audit"
+      ],
+      "slack": [
+        "slack-audit"
+      ],
+      "auth0": [
+        "auth0-logs"
+      ],
+      "openai": [
+        "openai-audit"
+      ],
+      "keeper-security": [
+        "keeper-security-events"
+      ],
+      "zerofox": [
+        "zerofox-alerts"
+      ],
+      "netskope": [
+        "netskope-alerts",
+        "netskope-application"
+      ],
+      "snowflake": [
+        "snowflake-query",
+        "snowflake-login"
+      ],
+      "sentinelone": [
+        "sentinelone-threats",
+        "sentinelone-activities",
+        "sentinelone-alerts"
+      ],
+      "cisco-duo": [
+        "duo-auth",
+        "duo-activity",
+        "duo-telephony"
+      ],
+      "sailpoint": [
+        "sailpoint-events"
+      ],
+      "workday-asim": [
+        "workday-audit"
+      ],
+      "tenable": [
+        "tenable-web-assets",
+        "tenable-vulnerabilities",
+        "tenable-assets"
+      ],
+      "illumio-s3": [
+        "illumio-flow",
+        "illumio-auditable"
+      ]
+    },
+    "enabledNativeVendorsRoutes": "[union(flatten(map(parameters('enabledNativeVendors'), lambda('o', coalesce(tryGet(variables('optionRoutes'), lambdaVariables('o')), createArray(lambdaVariables('o')))))), createArray())]"
   },
   "resources": [
     {
@@ -40,7 +172,7 @@
         "displayName": "Abstract Security - Findings by MITRE technique",
         "category": "Hunting Queries",
         "version": 2,
-        "query": "[replace(concat(variables('kqlFindings'), variables('huntFindingsByTechnique')), '__ABSTRACT_NATIVE_VENDORS__', string(parameters('enabledNativeVendors')))]",
+        "query": "[replace(concat(variables('kqlFindings'), variables('huntFindingsByTechnique')), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "tags": [
           {
             "name": "description",

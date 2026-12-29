@@ -1,0 +1,902 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Cisco Duo sign-ins, activity and telephony"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-cisco-duo, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-cisco-duo"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "identity",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "DuoAuthentication_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "TxId",
+            "type": "string"
+          },
+          {
+            "name": "EventTimestamp",
+            "type": "real"
+          },
+          {
+            "name": "IsoTimestamp",
+            "type": "datetime"
+          },
+          {
+            "name": "Result",
+            "type": "string"
+          },
+          {
+            "name": "Reason",
+            "type": "string"
+          },
+          {
+            "name": "Factor",
+            "type": "string"
+          },
+          {
+            "name": "EventType",
+            "type": "string"
+          },
+          {
+            "name": "Alias",
+            "type": "string"
+          },
+          {
+            "name": "Email",
+            "type": "string"
+          },
+          {
+            "name": "OodSoftware",
+            "type": "string"
+          },
+          {
+            "name": "TrustedEndpointStatus",
+            "type": "string"
+          },
+          {
+            "name": "UserKey",
+            "type": "string"
+          },
+          {
+            "name": "UserName",
+            "type": "string"
+          },
+          {
+            "name": "UserGroups",
+            "type": "dynamic"
+          },
+          {
+            "name": "ApplicationKey",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationName",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationDestinationName",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceName",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceKey",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceCountry",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceHostname",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOs",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowser",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowserVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceEpkey",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceFlashVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceJavaVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsEncryptionEnabled",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsFirewallEnabled",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsPasswordSet",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCountry",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceSecurityAgents",
+            "type": "dynamic"
+          },
+          {
+            "name": "AdaptiveTrustAssessments",
+            "type": "dynamic"
+          },
+          {
+            "name": "TrustedSessionUuid",
+            "type": "string"
+          },
+          {
+            "name": "PassportAssessment",
+            "type": "dynamic"
+          }
+        ]
+      },
+      {
+        "name": "DuoActivity_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventCount",
+            "type": "int"
+          },
+          {
+            "name": "ActivityId",
+            "type": "string"
+          },
+          {
+            "name": "AccountKey",
+            "type": "string"
+          },
+          {
+            "name": "Ts",
+            "type": "datetime"
+          },
+          {
+            "name": "ActionName",
+            "type": "string"
+          },
+          {
+            "name": "ActionDetails",
+            "type": "string"
+          },
+          {
+            "name": "ActorKey",
+            "type": "string"
+          },
+          {
+            "name": "ActorName",
+            "type": "string"
+          },
+          {
+            "name": "ActorType",
+            "type": "string"
+          },
+          {
+            "name": "ActorDetails",
+            "type": "string"
+          },
+          {
+            "name": "TargetKey",
+            "type": "string"
+          },
+          {
+            "name": "TargetName",
+            "type": "string"
+          },
+          {
+            "name": "TargetType",
+            "type": "string"
+          },
+          {
+            "name": "TargetDetails",
+            "type": "string"
+          },
+          {
+            "name": "OldTarget",
+            "type": "dynamic"
+          },
+          {
+            "name": "OutcomeResult",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationKey",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationName",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationType",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowser",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowserVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOs",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceEpkey",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCountry",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "DuoTelephony_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Ts",
+            "type": "datetime"
+          },
+          {
+            "name": "Context",
+            "type": "string"
+          },
+          {
+            "name": "Credits",
+            "type": "int"
+          },
+          {
+            "name": "Phone",
+            "type": "string"
+          },
+          {
+            "name": "TelephonyId",
+            "type": "string"
+          },
+          {
+            "name": "TxId",
+            "type": "string"
+          },
+          {
+            "name": "TelephonyType",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}
