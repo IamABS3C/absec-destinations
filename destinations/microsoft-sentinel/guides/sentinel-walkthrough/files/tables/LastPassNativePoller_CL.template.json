@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "The Microsoft Sentinel workspace, in this resource group."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspaceName'), '/LastPassNativePoller_CL')]",
+      "properties": {
+        "plan": "Analytics",
+        "schema": {
+          "name": "LastPassNativePoller_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "datetime"
+            },
+            {
+              "name": "Time_s",
+              "type": "string"
+            },
+            {
+              "name": "Username_s",
+              "type": "string"
+            },
+            {
+              "name": "IP_Address_s",
+              "type": "string"
+            },
+            {
+              "name": "Action_s",
+              "type": "string"
+            },
+            {
+              "name": "Data_s",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

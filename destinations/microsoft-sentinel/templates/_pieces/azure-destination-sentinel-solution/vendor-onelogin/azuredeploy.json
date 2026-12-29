@@ -1,0 +1,760 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for OneLogin events"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-onelogin, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-onelogin"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "identity",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "OneLoginEventsV2_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventId",
+            "type": "real"
+          },
+          {
+            "name": "AppName",
+            "type": "string"
+          },
+          {
+            "name": "AppId",
+            "type": "real"
+          },
+          {
+            "name": "RoleName",
+            "type": "string"
+          },
+          {
+            "name": "RoleId",
+            "type": "real"
+          },
+          {
+            "name": "PolicyName",
+            "type": "string"
+          },
+          {
+            "name": "PolicyId",
+            "type": "real"
+          },
+          {
+            "name": "PolicyType",
+            "type": "string"
+          },
+          {
+            "name": "UserId",
+            "type": "real"
+          },
+          {
+            "name": "UserName",
+            "type": "string"
+          },
+          {
+            "name": "ActorSystem",
+            "type": "string"
+          },
+          {
+            "name": "CustomMessage",
+            "type": "string"
+          },
+          {
+            "name": "AccountId",
+            "type": "real"
+          },
+          {
+            "name": "Ipaddr",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserName",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserId",
+            "type": "real"
+          },
+          {
+            "name": "Notes",
+            "type": "string"
+          },
+          {
+            "name": "EventTypeId",
+            "type": "real"
+          },
+          {
+            "name": "PrivilegeId",
+            "type": "real"
+          },
+          {
+            "name": "PrivilegeName",
+            "type": "string"
+          },
+          {
+            "name": "GroupId",
+            "type": "real"
+          },
+          {
+            "name": "GroupName",
+            "type": "string"
+          },
+          {
+            "name": "OtpDeviceId",
+            "type": "real"
+          },
+          {
+            "name": "OtpDeviceName",
+            "type": "string"
+          },
+          {
+            "name": "AssumingActingUserId",
+            "type": "real"
+          },
+          {
+            "name": "LoginName",
+            "type": "string"
+          },
+          {
+            "name": "LoginId",
+            "type": "real"
+          },
+          {
+            "name": "Uuid",
+            "type": "string"
+          },
+          {
+            "name": "RiskScore",
+            "type": "real"
+          },
+          {
+            "name": "RiskReasons",
+            "type": "string"
+          },
+          {
+            "name": "RiskCookieId",
+            "type": "string"
+          },
+          {
+            "name": "BrowserFingerprint",
+            "type": "string"
+          },
+          {
+            "name": "Resolution",
+            "type": "real"
+          },
+          {
+            "name": "DirectoryId",
+            "type": "real"
+          },
+          {
+            "name": "DirectorySyncRunId",
+            "type": "real"
+          },
+          {
+            "name": "ErrorDescription",
+            "type": "string"
+          },
+          {
+            "name": "ProxyIp",
+            "type": "string"
+          },
+          {
+            "name": "ClientId",
+            "type": "string"
+          },
+          {
+            "name": "ResourceTypeId",
+            "type": "real"
+          },
+          {
+            "name": "OperationName",
+            "type": "string"
+          },
+          {
+            "name": "Solved",
+            "type": "boolean"
+          },
+          {
+            "name": "MappingId",
+            "type": "real"
+          },
+          {
+            "name": "CertificateId",
+            "type": "real"
+          },
+          {
+            "name": "RadiusConfigId",
+            "type": "real"
+          },
+          {
+            "name": "TrustedIdpId",
+            "type": "real"
+          },
+          {
+            "name": "AdcId",
+            "type": "real"
+          },
+          {
+            "name": "Param",
+            "type": "string"
+          },
+          {
+            "name": "ObjectId",
+            "type": "real"
+          },
+          {
+            "name": "UserFieldId",
+            "type": "real"
+          },
+          {
+            "name": "ServiceDirectoryId",
+            "type": "real"
+          },
+          {
+            "name": "ResolvedAt",
+            "type": "string"
+          },
+          {
+            "name": "AssumedBySuperadminOrReseller",
+            "type": "real"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'\n| extend r = parse_json(iif(tostring(event.original) contains '\"event_timestamp\"', tostring(parse_json(tostring(event.original))['event']), tostring(event.original)))\n| project ['id'] = toreal(r['id']), ['app_name'] = tostring(r['app_name']), ['app_id'] = toreal(r['app_id']), ['role_name'] = tostring(r['role_name']), ['role_id'] = toreal(r['role_id']), ['policy_name'] = tostring(r['policy_name']), ['policy_id'] = toreal(r['policy_id']), ['policy_type'] = tostring(r['policy_type']), ['user_id'] = toreal(r['user_id']), ['user_name'] = tostring(r['user_name']), ['actor_system'] = tostring(r['actor_system']), ['custom_message'] = tostring(r['custom_message']), ['account_id'] = toreal(r['account_id']), ['ipaddr'] = tostring(r['ipaddr']), ['actor_user_name'] = tostring(r['actor_user_name']), ['actor_user_id'] = toreal(r['actor_user_id']), ['notes'] = tostring(r['notes']), ['event_type_id'] = toreal(r['event_type_id']), ['privilege_id'] = toreal(r['privilege_id']), ['privilege_name'] = tostring(r['privilege_name']), ['group_id'] = toreal(r['group_id']), ['group_name'] = tostring(r['group_name']), ['otp_device_id'] = toreal(r['otp_device_id']), ['otp_device_name'] = tostring(r['otp_device_name']), ['assuming_acting_user_id'] = toreal(r['assuming_acting_user_id']), ['login_name'] = tostring(r['login_name']), ['login_id'] = toreal(r['login_id']), ['uuid'] = tostring(r['uuid']), ['risk_score'] = toreal(r['risk_score']), ['risk_reasons'] = tostring(r['risk_reasons']), ['risk_cookie_id'] = tostring(r['risk_cookie_id']), ['browser_fingerprint'] = tostring(r['browser_fingerprint']), ['resolution'] = toreal(r['resolution']), ['directory_id'] = toreal(r['directory_id']), ['directory_sync_run_id'] = toreal(r['directory_sync_run_id']), ['error_description'] = tostring(r['error_description']), ['proxy_ip'] = tostring(r['proxy_ip']), ['client_id'] = tostring(r['client_id']), ['resource_type_id'] = toreal(r['resource_type_id']), ['operation_name'] = tostring(r['operation_name']), ['solved'] = tobool(r['solved']), ['mapping_id'] = toreal(r['mapping_id']), ['certificate_id'] = toreal(r['certificate_id']), ['radius_config_id'] = toreal(r['radius_config_id']), ['trusted_idp_id'] = toreal(r['trusted_idp_id']), ['adc_id'] = toreal(r['adc_id']), ['param'] = tostring(r['param']), ['object_id'] = toreal(r['object_id']), ['user_field_id'] = toreal(r['user_field_id']), ['service_directory_id'] = toreal(r['service_directory_id']), ['resolved_at'] = tostring(r['resolved_at']), ['assumed_by_superadmin_or_reseller'] = toreal(r['assumed_by_superadmin_or_reseller']), ['created_at'] = todatetime(case(isnotempty(tostring(r['created_at'])), tostring(r['created_at']), replace(' UTC$', 'Z', tostring(r['event_timestamp']))));\nabstractSource | project-rename EventId = id, AppName = app_name, AppId = app_id, RoleName = role_name, RoleId = role_id, PolicyName = policy_name, PolicyId = policy_id, PolicyType = policy_type, UserId = user_id, UserName = user_name, ActorSystem = actor_system, CustomMessage = custom_message, AccountId = account_id, Ipaddr = ipaddr, ActorUserName = actor_user_name, ActorUserId = actor_user_id, Notes = notes, EventTypeId = event_type_id, PrivilegeId = privilege_id, PrivilegeName = privilege_name, GroupId = group_id, GroupName = group_name, OtpDeviceId = otp_device_id, OtpDeviceName = otp_device_name, AssumingActingUserId = assuming_acting_user_id, LoginName = login_name, LoginId = login_id, Uuid = uuid, RiskScore = risk_score, RiskReasons = risk_reasons, RiskCookieId = risk_cookie_id, BrowserFingerprint = browser_fingerprint, Resolution = resolution, DirectoryId = directory_id, DirectorySyncRunId = directory_sync_run_id, ErrorDescription = error_description, ProxyIp = proxy_ip, ClientId = client_id, ResourceTypeId = resource_type_id, OperationName = operation_name, Solved = solved, MappingId = mapping_id, CertificateId = certificate_id, RadiusConfigId = radius_config_id, TrustedIdpId = trusted_idp_id, AdcId = adc_id, Param = param, ObjectId = object_id, UserFieldId = user_field_id, ServiceDirectoryId = service_directory_id, ResolvedAt = resolved_at, AssumedBySuperadminOrReseller = assumed_by_superadmin_or_reseller, TimeGenerated = created_at",
+          "outputStream": "Custom-OneLoginEventsV2_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'\n| extend r = parse_json(iif(tostring(event.original) contains '\"event_timestamp\"', tostring(parse_json(tostring(event.original))['event']), tostring(event.original)))\n| project ['id'] = toreal(r['id']), ['app_name'] = tostring(r['app_name']), ['app_id'] = toreal(r['app_id']), ['role_name'] = tostring(r['role_name']), ['role_id'] = toreal(r['role_id']), ['policy_name'] = tostring(r['policy_name']), ['policy_id'] = toreal(r['policy_id']), ['policy_type'] = tostring(r['policy_type']), ['user_id'] = toreal(r['user_id']), ['user_name'] = tostring(r['user_name']), ['actor_system'] = tostring(r['actor_system']), ['custom_message'] = tostring(r['custom_message']), ['account_id'] = toreal(r['account_id']), ['ipaddr'] = tostring(r['ipaddr']), ['actor_user_name'] = tostring(r['actor_user_name']), ['actor_user_id'] = toreal(r['actor_user_id']), ['notes'] = tostring(r['notes']), ['event_type_id'] = toreal(r['event_type_id']), ['privilege_id'] = toreal(r['privilege_id']), ['privilege_name'] = tostring(r['privilege_name']), ['group_id'] = toreal(r['group_id']), ['group_name'] = tostring(r['group_name']), ['otp_device_id'] = toreal(r['otp_device_id']), ['otp_device_name'] = tostring(r['otp_device_name']), ['assuming_acting_user_id'] = toreal(r['assuming_acting_user_id']), ['login_name'] = tostring(r['login_name']), ['login_id'] = toreal(r['login_id']), ['uuid'] = tostring(r['uuid']), ['risk_score'] = toreal(r['risk_score']), ['risk_reasons'] = tostring(r['risk_reasons']), ['risk_cookie_id'] = tostring(r['risk_cookie_id']), ['browser_fingerprint'] = tostring(r['browser_fingerprint']), ['resolution'] = toreal(r['resolution']), ['directory_id'] = toreal(r['directory_id']), ['directory_sync_run_id'] = toreal(r['directory_sync_run_id']), ['error_description'] = tostring(r['error_description']), ['proxy_ip'] = tostring(r['proxy_ip']), ['client_id'] = tostring(r['client_id']), ['resource_type_id'] = toreal(r['resource_type_id']), ['operation_name'] = tostring(r['operation_name']), ['solved'] = tobool(r['solved']), ['mapping_id'] = toreal(r['mapping_id']), ['certificate_id'] = toreal(r['certificate_id']), ['radius_config_id'] = toreal(r['radius_config_id']), ['trusted_idp_id'] = toreal(r['trusted_idp_id']), ['adc_id'] = toreal(r['adc_id']), ['param'] = tostring(r['param']), ['object_id'] = toreal(r['object_id']), ['user_field_id'] = toreal(r['user_field_id']), ['service_directory_id'] = toreal(r['service_directory_id']), ['resolved_at'] = tostring(r['resolved_at']), ['assumed_by_superadmin_or_reseller'] = toreal(r['assumed_by_superadmin_or_reseller']), ['created_at'] = todatetime(case(isnotempty(tostring(r['created_at'])), tostring(r['created_at']), replace(' UTC$', 'Z', tostring(r['event_timestamp']))));\nabstractSource | project-rename EventId = id, AppName = app_name, AppId = app_id, RoleName = role_name, RoleId = role_id, PolicyName = policy_name, PolicyId = policy_id, PolicyType = policy_type, UserId = user_id, UserName = user_name, ActorSystem = actor_system, CustomMessage = custom_message, AccountId = account_id, Ipaddr = ipaddr, ActorUserName = actor_user_name, ActorUserId = actor_user_id, Notes = notes, EventTypeId = event_type_id, PrivilegeId = privilege_id, PrivilegeName = privilege_name, GroupId = group_id, GroupName = group_name, OtpDeviceId = otp_device_id, OtpDeviceName = otp_device_name, AssumingActingUserId = assuming_acting_user_id, LoginName = login_name, LoginId = login_id, Uuid = uuid, RiskScore = risk_score, RiskReasons = risk_reasons, RiskCookieId = risk_cookie_id, BrowserFingerprint = browser_fingerprint, Resolution = resolution, DirectoryId = directory_id, DirectorySyncRunId = directory_sync_run_id, ErrorDescription = error_description, ProxyIp = proxy_ip, ClientId = client_id, ResourceTypeId = resource_type_id, OperationName = operation_name, Solved = solved, MappingId = mapping_id, CertificateId = certificate_id, RadiusConfigId = radius_config_id, TrustedIdpId = trusted_idp_id, AdcId = adc_id, Param = param, ObjectId = object_id, UserFieldId = user_field_id, ServiceDirectoryId = service_directory_id, ResolvedAt = resolved_at, AssumedBySuperadminOrReseller = assumed_by_superadmin_or_reseller, TimeGenerated = created_at",
+          "outputStream": "Custom-OneLoginEventsV2_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'\n| extend r = parse_json(iif(tostring(event.original) contains '\"event_timestamp\"', tostring(parse_json(tostring(event.original))['event']), tostring(event.original)))\n| project ['id'] = toreal(r['id']), ['app_name'] = tostring(r['app_name']), ['app_id'] = toreal(r['app_id']), ['role_name'] = tostring(r['role_name']), ['role_id'] = toreal(r['role_id']), ['policy_name'] = tostring(r['policy_name']), ['policy_id'] = toreal(r['policy_id']), ['policy_type'] = tostring(r['policy_type']), ['user_id'] = toreal(r['user_id']), ['user_name'] = tostring(r['user_name']), ['actor_system'] = tostring(r['actor_system']), ['custom_message'] = tostring(r['custom_message']), ['account_id'] = toreal(r['account_id']), ['ipaddr'] = tostring(r['ipaddr']), ['actor_user_name'] = tostring(r['actor_user_name']), ['actor_user_id'] = toreal(r['actor_user_id']), ['notes'] = tostring(r['notes']), ['event_type_id'] = toreal(r['event_type_id']), ['privilege_id'] = toreal(r['privilege_id']), ['privilege_name'] = tostring(r['privilege_name']), ['group_id'] = toreal(r['group_id']), ['group_name'] = tostring(r['group_name']), ['otp_device_id'] = toreal(r['otp_device_id']), ['otp_device_name'] = tostring(r['otp_device_name']), ['assuming_acting_user_id'] = toreal(r['assuming_acting_user_id']), ['login_name'] = tostring(r['login_name']), ['login_id'] = toreal(r['login_id']), ['uuid'] = tostring(r['uuid']), ['risk_score'] = toreal(r['risk_score']), ['risk_reasons'] = tostring(r['risk_reasons']), ['risk_cookie_id'] = tostring(r['risk_cookie_id']), ['browser_fingerprint'] = tostring(r['browser_fingerprint']), ['resolution'] = toreal(r['resolution']), ['directory_id'] = toreal(r['directory_id']), ['directory_sync_run_id'] = toreal(r['directory_sync_run_id']), ['error_description'] = tostring(r['error_description']), ['proxy_ip'] = tostring(r['proxy_ip']), ['client_id'] = tostring(r['client_id']), ['resource_type_id'] = toreal(r['resource_type_id']), ['operation_name'] = tostring(r['operation_name']), ['solved'] = tobool(r['solved']), ['mapping_id'] = toreal(r['mapping_id']), ['certificate_id'] = toreal(r['certificate_id']), ['radius_config_id'] = toreal(r['radius_config_id']), ['trusted_idp_id'] = toreal(r['trusted_idp_id']), ['adc_id'] = toreal(r['adc_id']), ['param'] = tostring(r['param']), ['object_id'] = toreal(r['object_id']), ['user_field_id'] = toreal(r['user_field_id']), ['service_directory_id'] = toreal(r['service_directory_id']), ['resolved_at'] = tostring(r['resolved_at']), ['assumed_by_superadmin_or_reseller'] = toreal(r['assumed_by_superadmin_or_reseller']), ['created_at'] = todatetime(case(isnotempty(tostring(r['created_at'])), tostring(r['created_at']), replace(' UTC$', 'Z', tostring(r['event_timestamp']))));\nabstractSource | project-rename EventId = id, AppName = app_name, AppId = app_id, RoleName = role_name, RoleId = role_id, PolicyName = policy_name, PolicyId = policy_id, PolicyType = policy_type, UserId = user_id, UserName = user_name, ActorSystem = actor_system, CustomMessage = custom_message, AccountId = account_id, Ipaddr = ipaddr, ActorUserName = actor_user_name, ActorUserId = actor_user_id, Notes = notes, EventTypeId = event_type_id, PrivilegeId = privilege_id, PrivilegeName = privilege_name, GroupId = group_id, GroupName = group_name, OtpDeviceId = otp_device_id, OtpDeviceName = otp_device_name, AssumingActingUserId = assuming_acting_user_id, LoginName = login_name, LoginId = login_id, Uuid = uuid, RiskScore = risk_score, RiskReasons = risk_reasons, RiskCookieId = risk_cookie_id, BrowserFingerprint = browser_fingerprint, Resolution = resolution, DirectoryId = directory_id, DirectorySyncRunId = directory_sync_run_id, ErrorDescription = error_description, ProxyIp = proxy_ip, ClientId = client_id, ResourceTypeId = resource_type_id, OperationName = operation_name, Solved = solved, MappingId = mapping_id, CertificateId = certificate_id, RadiusConfigId = radius_config_id, TrustedIdpId = trusted_idp_id, AdcId = adc_id, Param = param, ObjectId = object_id, UserFieldId = user_field_id, ServiceDirectoryId = service_directory_id, ResolvedAt = resolved_at, AssumedBySuperadminOrReseller = assumed_by_superadmin_or_reseller, TimeGenerated = created_at",
+          "outputStream": "Custom-OneLoginEventsV2_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

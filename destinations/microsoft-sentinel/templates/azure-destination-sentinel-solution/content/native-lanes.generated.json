@@ -4,12 +4,12 @@
   "families": {
     "main": "The main rule: the catch-all into AbstractEventLogs_CL, the ASIM routes, the lake, Abstract findings and the ASIM DHCP and user-management lanes. Always deployed.",
     "csl": "CommonSecurityLog lanes (CEF lines, ACS-mapped firewalls, Zscaler NSS, Palo Alto Strata).",
-    "syslog": "Syslog lanes.",
+    "syslog": "Syslog lanes, and the server and proxy log lines Microsoft's parsers read (Apache, NGINX, Squid, PostgreSQL, MongoDB, VMware vCenter).",
     "windows": "Windows event lanes (SecurityEvent, WindowsEvent).",
-    "cloud": "AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow, AWSWAF, AWSS3ServerAccess, AWSRoute53Resolver, AWSGuardDuty, AWSALBAccessLogs, GCPAuditLogs) and the Atlassian cloud audit tables (Jira, Confluence).",
+    "cloud": "AWS and other cloud provider tables (AWSCloudTrail, AWSVPCFlow, AWSWAF, AWSS3ServerAccess, AWSRoute53Resolver, AWSGuardDuty, AWSALBAccessLogs, GCPAuditLogs, CloudFront), Zscaler Private Access, Druva and the Atlassian cloud audit tables (Jira, Confluence).",
     "apps": "Cloud application tables (Salesforce, GitHub, Cloudflare, Netskope, Snowflake, Abnormal Security, Mimecast, Box, Zoom, 1Password, Databricks).",
-    "identity": "Identity, workforce and AI account tables (Google Workspace, Workday, Cisco Duo, SailPoint, Claude Compliance).",
-    "security-tools": "Vulnerability, mobile, edge and segmentation tables (Tenable, Lookout, Akamai, Illumio).",
+    "identity": "Identity, workforce and AI account tables (Google Workspace, Workday, Cisco Duo, SailPoint, Claude Compliance, PingOne, OneLogin, LastPass, BeyondTrust).",
+    "security-tools": "Vulnerability, mobile, edge, device and segmentation tables (Tenable, Lookout, Akamai, Illumio, Armis, Google Threat Intelligence, Orca Security).",
     "endpoint": "Endpoint tables (CrowdStrike FDR into the ASim tables, CrowdStrike hosts, SentinelOne, Qualys, Thinkst Canary).",
     "saas": "SaaS vendor tables (Okta, Cisco Umbrella, Proofpoint, Tailscale, Cisco Meraki, Slack, Auth0, OpenAI, Keeper Security, ZeroFox)."
   },
@@ -17896,6 +17896,2541 @@
       "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'illumio' and tolower(product) == 'illumio s3' and tostring(event.original) contains '\"event_type\"' and tostring(event.original) contains '\"href\"' and tostring(event.original) !contains '\"pd_qualifier\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
       "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'illumio' and tolower(product) == 'illumio s3' and tostring(event.original) contains '\"event_type\"' and tostring(event.original) contains '\"href\"' and tostring(event.original) !contains '\"pd_qualifier\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['timestamp'])), todatetime(_r['timestamp']), isnotnull(['timestamp']), ['timestamp'], now()),\n    href = tostring(_r['href']),\n    pce_fqdn = tostring(_r['pce_fqdn']),\n    created_by = _r['created_by'],\n    event_type = tostring(_r['event_type']),\n    status = tostring(_r['status']),\n    severity = tostring(_r['severity']),\n    action = _r['action'],\n    resource_changes = _r['resource_changes'],\n    notifications = _r['notifications'],\n    version = toint(_r['version'])\n",
       "transformChars": 1014
+    },
+    {
+      "name": "apache",
+      "group": "apache",
+      "outputStream": "Custom-ApacheHTTPServer_CL",
+      "family": "syslog",
+      "option": "apache",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/ApacheRaw.kql",
+        "columns": "src/tables/ApacheHTTPServer_CL.json"
+      },
+      "table": {
+        "name": "ApacheHTTPServer_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "RawData",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'apache' and tolower(product) == 'apache http server' and tostring(event.original) matches regex @'(?:\\x5B[^\\x5D]+\\x5D\\s\\x5B[^\\x5D]+\\x5D\\s|\\x5B[^\\x5D]+\\x5D\\s\".*\"\\s[1-5]\\d\\d\\s)' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'apache' and tolower(product) == 'apache http server' and tostring(event.original) matches regex @'(?:\\x5B[^\\x5D]+\\x5D\\s\\x5B[^\\x5D]+\\x5D\\s|\\x5B[^\\x5D]+\\x5D\\s\".*\"\\s[1-5]\\d\\d\\s)' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| extend _body = extract(@'(?s)^(?:<\\d{1,3}>)?(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}\\s\\d\\d:\\d\\d:\\d\\d)\\s+\\S+\\s+[\\w./-]+(?:\\[\\d+\\])?:\\s(.*)$', 1, _raw)\n| extend _line = case(_body != '', _body, _raw)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    RawData = _line\n",
+      "transformChars": 853
+    },
+    {
+      "name": "nginx",
+      "group": "nginx",
+      "outputStream": "Custom-NGINX_CL",
+      "family": "syslog",
+      "option": "nginx",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/NginxRaw.kql",
+        "columns": "src/tables/NGINX_CL.json"
+      },
+      "table": {
+        "name": "NGINX_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "RawData",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'f5' and tolower(product) == 'nginx' and tostring(event.original) matches regex @'(?:\\x5B[^\\x5D]+\\x5D\\s\".*\"\\s[1-5]\\d\\d\\s|\\d{4}/\\d\\d/\\d\\d\\s\\d\\d:\\d\\d:\\d\\d\\s\\x5B\\w+\\x5D\\s\\d+#\\d+:)' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'f5' and tolower(product) == 'nginx' and tostring(event.original) matches regex @'(?:\\x5B[^\\x5D]+\\x5D\\s\".*\"\\s[1-5]\\d\\d\\s|\\d{4}/\\d\\d/\\d\\d\\s\\d\\d:\\d\\d:\\d\\d\\s\\x5B\\w+\\x5D\\s\\d+#\\d+:)' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| extend _body = extract(@'(?s)^(?:<\\d{1,3}>)?(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}\\s\\d\\d:\\d\\d:\\d\\d)\\s+\\S+\\s+[\\w./-]+(?:\\[\\d+\\])?:\\s(.*)$', 1, _raw)\n| extend _line = case(_body != '', _body, _raw)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    RawData = _line\n",
+      "transformChars": 854
+    },
+    {
+      "name": "squid",
+      "group": "squid",
+      "outputStream": "Custom-SquidProxy_CL",
+      "family": "syslog",
+      "option": "squid",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/SquidRaw.kql",
+        "columns": "src/tables/SquidProxy_CL.json"
+      },
+      "table": {
+        "name": "SquidProxy_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "RawData",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'squid' and tolower(product) == 'squid proxy' and tostring(event.original) matches regex @'(?:^|\\s)\\d{9,10}\\.\\d{3}\\s+\\d+\\s\\S+\\s[A-Z_]+/\\d{3}\\s' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'squid' and tolower(product) == 'squid proxy' and tostring(event.original) matches regex @'(?:^|\\s)\\d{9,10}\\.\\d{3}\\s+\\d+\\s\\S+\\s[A-Z_]+/\\d{3}\\s' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| extend _body = extract(@'(?s)^(?:<\\d{1,3}>)?(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}\\s\\d\\d:\\d\\d:\\d\\d)\\s+\\S+\\s+[\\w./-]+(?:\\[\\d+\\])?:\\s(.*)$', 1, _raw)\n| extend _line = case(_body != '', _body, _raw)\n| extend _one = replace(@'^(\\d+\\.\\d+)\\s+', @'\\1 ', _line)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    RawData = _one\n",
+      "transformChars": 877
+    },
+    {
+      "name": "postgresql",
+      "group": "postgresql",
+      "outputStream": "Custom-PostgreSQL_CL",
+      "family": "syslog",
+      "option": "postgresql",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/PostgresRaw.kql",
+        "columns": "src/tables/PostgreSQL_CL.json"
+      },
+      "table": {
+        "name": "PostgreSQL_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "RawData",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'postgresql' and tolower(product) == 'postgresql' and tostring(event.original) matches regex @'(?:^|\\s)\\d{4}-\\d\\d-\\d\\d\\s\\d\\d:\\d\\d:\\d\\d\\S*\\s\\S+\\s\\[\\d+\\]\\s' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'postgresql' and tolower(product) == 'postgresql' and tostring(event.original) matches regex @'(?:^|\\s)\\d{4}-\\d\\d-\\d\\d\\s\\d\\d:\\d\\d:\\d\\d\\S*\\s\\S+\\s\\[\\d+\\]\\s' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| extend _body = extract(@'(?s)^(?:<\\d{1,3}>)?(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}\\s\\d\\d:\\d\\d:\\d\\d)\\s+\\S+\\s+[\\w./-]+(?:\\[\\d+\\])?:\\s(.*)$', 1, _raw)\n| extend _line = case(_body != '', _body, _raw)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    RawData = _line\n",
+      "transformChars": 831
+    },
+    {
+      "name": "mongodb",
+      "group": "mongodb",
+      "outputStream": "Custom-MDBALogTable_CL",
+      "family": "syslog",
+      "option": "mongodb",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/MongoDbLog.kql",
+        "columns": "src/tables/MDBALogTable_CL.json"
+      },
+      "table": {
+        "name": "MDBALogTable_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "clusterId",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "ctx",
+            "type": "string"
+          },
+          {
+            "name": "msg",
+            "type": "string"
+          },
+          {
+            "name": "attr",
+            "type": "dynamic"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'mongodb' and tolower(product) == 'mongodb' and tostring(event.original) contains '\"ctx\"' and tostring(event.original) contains '\"msg\"' and tostring(event.original) contains '\"$date\"' and tostring(event.original) matches regex @'^\\x7B' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'mongodb' and tolower(product) == 'mongodb' and tostring(event.original) contains '\"ctx\"' and tostring(event.original) contains '\"msg\"' and tostring(event.original) contains '\"$date\"' and tostring(event.original) matches regex @'^\\x7B' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    clusterId = '',\n    severity = tostring(_r['s']),\n    category = tostring(_r['c']),\n    id = toint(_r['id']),\n    ctx = tostring(_r['ctx']),\n    msg = tostring(_r['msg']),\n    attr = _r['attr']\n",
+      "transformChars": 835
+    },
+    {
+      "name": "vcenter",
+      "group": "vcenter",
+      "outputStream": "Custom-vcenter_CL",
+      "family": "syslog",
+      "option": "vcenter",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/VCenterRaw.kql",
+        "columns": "src/tables/vcenter_CL.json"
+      },
+      "table": {
+        "name": "vcenter_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "Message",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'vmware' and tolower(product) == 'vcenter' and tostring(event.original) matches regex @'^[^\\x7B\\s]' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'vmware' and tolower(product) == 'vcenter' and tostring(event.original) matches regex @'^[^\\x7B\\s]' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    Message = _raw\n",
+      "transformChars": 569
+    },
+    {
+      "name": "watchguard",
+      "group": "syslog",
+      "outputStream": "Microsoft-Syslog",
+      "family": "syslog",
+      "option": "watchguard",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/Syslog.kql",
+        "columns": "src/tables/Syslog.json"
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and (tolower(vendor) == 'watchguard' and tolower(product) == 'firebox' and tostring(event.original) contains 'msg_id=') and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and (tolower(vendor) == 'watchguard' and tolower(product) == 'firebox' and tostring(event.original) contains 'msg_id=') and isnotempty(tostring(event.original)) and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| where (tolower(vendor) == 'watchguard' and tolower(product) == 'firebox' and tostring(event.original) contains 'msg_id=')\n| extend _raw = tostring(event.original)\n| where isnotempty(_raw) and not(_raw matches regex @'CEF:\\s?\\d+\\|')\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _pri = toint(extract(@'^<(\\d{1,3})>', 1, _raw)), _b = replace(@'^<\\d{1,3}>', '', _raw)\n| extend _is5424 = _b matches regex @'^\\d\\s+\\d{4}-\\d\\d-\\d\\d'\n| extend _ts = case(_is5424, extract(@'^\\d\\s+(\\S+)\\s', 1, _b), extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b) != '', extract(@'^(\\d{4}-\\d\\d-\\d\\dT\\S+)\\s', 1, _b), extract(@'^([A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s', 1, _b))\n| extend _rest = case(_is5424, replace(@'^\\d\\s+\\S+\\s+', '', _b), _ts != '', replace(@'^(?:\\d{4}-\\d\\d-\\d\\dT\\S+|[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d)\\s+', '', _b), _b)\n| extend _host = case(_ts != '', extract(@'^(\\S+)', 1, _rest), '')\n| extend _tail = case(_ts != '', replace(@'^\\S+\\s+', '', _rest), _rest)\n| extend _proc5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 1, _tail), _msg5424 = extract(@'^(\\S+)\\s+\\S+\\s+\\S+\\s+(?:-|\\[.*?\\])\\s*(.*)$', 2, _tail), _pid5424 = extract(@'^\\S+\\s+(\\d+)\\s', 1, _tail)\n| extend _proc3164 = extract(@'^(?:\\S+\\s+)??([A-Za-z_][\\w./-]*?)(?:\\[\\d+\\])?:\\s', 1, _tail), _pid3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?\\[(\\d+)\\]:\\s', 1, _tail), _msg3164 = extract(@'^(?:\\S+\\s+)??[A-Za-z_][\\w./-]*?(?:\\[\\d+\\])?:\\s(.*)$', 1, _tail)\n| extend _sev = binary_and(_pri, 7), _fac = binary_shift_right(_pri, 3)\n| extend _facNames = parse_json('[\"kern\",\"user\",\"mail\",\"daemon\",\"auth\",\"syslog\",\"lpr\",\"news\",\"uucp\",\"cron\",\"authpriv\",\"ftp\",\"ntp\",\"audit\",\"alert\",\"clock\",\"local0\",\"local1\",\"local2\",\"local3\",\"local4\",\"local5\",\"local6\",\"local7\"]')\n| extend _sevNames = parse_json('[\"emerg\",\"alert\",\"crit\",\"err\",\"warning\",\"notice\",\"info\",\"debug\"]')\n| project\n    TimeGenerated = _time,\n    EventTime = _time,\n    Computer = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostName = case(_host != '', _host, isnotempty(host_name), host_name, ''),\n    HostIP = case(isnotempty(host_ipv4), host_ipv4, host_address),\n    Facility = tostring(_facNames[_fac]),\n    SeverityLevel = tostring(_sevNames[_sev]),\n    ProcessName = case(_is5424, _proc5424, _proc3164),\n    ProcessID = toint(case(_is5424, _pid5424, _pid3164)),\n    SyslogMessage = case(_is5424 and _msg5424 != '', _msg5424, _msg3164 != '', _msg3164, _tail),\n    CollectorHostName = 'Abstract'\n",
+      "transformChars": 3088
+    },
+    {
+      "name": "zscaler-zpa",
+      "group": "zscaler-zpa",
+      "outputStream": "Custom-ZPA_CL",
+      "family": "cloud",
+      "option": "zscaler-zpa",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/ZpaRaw.kql",
+        "columns": "src/tables/ZPA_CL.json"
+      },
+      "table": {
+        "name": "ZPA_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Computer",
+            "type": "string"
+          },
+          {
+            "name": "Message",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'zpa' and (tostring(event.original) contains '\"LogTimestamp\"' or tostring(event.original) contains '\"AuditOperationType\"') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'zpa' and (tostring(event.original) contains '\"LogTimestamp\"' or tostring(event.original) contains '\"AuditOperationType\"') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _raw = tostring(event.original)\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Computer = case(isnotempty(host_name), host_name, ''),\n    Message = _raw\n",
+      "transformChars": 626
+    },
+    {
+      "name": "aws-cloudfront",
+      "group": "aws-cloudfront",
+      "outputStream": "Custom-AWSCloudFront_AccessLog_CL",
+      "family": "cloud",
+      "option": "aws-cloudfront",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/AWS CloudFront/Data Connectors/AWSCloudFrontLog_CCF/AWSCloudFrontLog_DCR.json",
+        "inputStream": "Custom-AwsCloudfront-AccessLog",
+        "rawColumns": [
+          "Field1",
+          "Field2",
+          "Field3",
+          "Field4",
+          "Field5",
+          "Field6",
+          "Field7",
+          "Field8",
+          "Field9",
+          "Field10",
+          "Field11",
+          "Field12",
+          "Field13",
+          "Field14",
+          "Field15",
+          "Field16",
+          "Field17",
+          "Field18",
+          "Field19",
+          "Field20",
+          "Field21",
+          "Field22",
+          "Field23",
+          "Field24",
+          "Field25",
+          "Field26",
+          "Field27",
+          "Field28",
+          "Field29",
+          "Field30",
+          "Field31",
+          "Field32",
+          "Field33",
+          "Field34",
+          "Field35",
+          "Field36",
+          "Field37",
+          "Field38",
+          "Field39",
+          "Field40",
+          "Field41",
+          "Field42",
+          "Field43"
+        ],
+        "tables": "Solutions/AWS CloudFront/Data Connectors/AWSCloudFrontLog_CCF/AWSCloudFrontLog_Table.json",
+        "kind": "microsoft+split"
+      },
+      "table": {
+        "name": "AWSCloudFront_AccessLog_CL",
+        "columns": [
+          {
+            "name": "Date",
+            "type": "string"
+          },
+          {
+            "name": "Time",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "XEdgeLocation",
+            "type": "string"
+          },
+          {
+            "name": "ScBytes",
+            "type": "string"
+          },
+          {
+            "name": "CIp",
+            "type": "string"
+          },
+          {
+            "name": "CsMethod",
+            "type": "string"
+          },
+          {
+            "name": "CsHost",
+            "type": "string"
+          },
+          {
+            "name": "CsUriStem",
+            "type": "string"
+          },
+          {
+            "name": "ScStatus",
+            "type": "string"
+          },
+          {
+            "name": "CsReferer",
+            "type": "string"
+          },
+          {
+            "name": "CsUserAgent",
+            "type": "string"
+          },
+          {
+            "name": "CsUriQuery",
+            "type": "string"
+          },
+          {
+            "name": "CsCookie",
+            "type": "string"
+          },
+          {
+            "name": "XEdgeResultType",
+            "type": "string"
+          },
+          {
+            "name": "XEdgeRequestId",
+            "type": "string"
+          },
+          {
+            "name": "XHostHeader",
+            "type": "string"
+          },
+          {
+            "name": "CsProtocol",
+            "type": "string"
+          },
+          {
+            "name": "CsBytes",
+            "type": "string"
+          },
+          {
+            "name": "TimeTaken",
+            "type": "string"
+          },
+          {
+            "name": "XForwardedFor",
+            "type": "string"
+          },
+          {
+            "name": "SslProtocol",
+            "type": "string"
+          },
+          {
+            "name": "SslCipher",
+            "type": "string"
+          },
+          {
+            "name": "XEdgeResponseResultType",
+            "type": "string"
+          },
+          {
+            "name": "CsProtocolVersion",
+            "type": "string"
+          },
+          {
+            "name": "FleStatus",
+            "type": "string"
+          },
+          {
+            "name": "FleEncryptedFields",
+            "type": "string"
+          },
+          {
+            "name": "CPort",
+            "type": "string"
+          },
+          {
+            "name": "TimeToFirstByte",
+            "type": "string"
+          },
+          {
+            "name": "XEdgeDetailedResultType",
+            "type": "string"
+          },
+          {
+            "name": "ScContentType",
+            "type": "string"
+          },
+          {
+            "name": "ScContentLen",
+            "type": "string"
+          },
+          {
+            "name": "ScRangeStart",
+            "type": "string"
+          },
+          {
+            "name": "ScRangeEnd",
+            "type": "string"
+          },
+          {
+            "name": "Timestamp",
+            "type": "string"
+          },
+          {
+            "name": "DistributionId",
+            "type": "string"
+          },
+          {
+            "name": "TimestampMs",
+            "type": "string"
+          },
+          {
+            "name": "OriginFbl",
+            "type": "string"
+          },
+          {
+            "name": "OriginLbl",
+            "type": "string"
+          },
+          {
+            "name": "Asn",
+            "type": "string"
+          },
+          {
+            "name": "CCountry",
+            "type": "string"
+          },
+          {
+            "name": "CacheBehaviorPathPattern",
+            "type": "string"
+          },
+          {
+            "name": "Distributionid",
+            "type": "string"
+          },
+          {
+            "name": "DistributionTenantId",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('aws', 'amazon web services') and tolower(product) == 'cloudfront' and tostring(event.original) matches regex @'^\\d{4}-\\d\\d-\\d\\d\\t\\d\\d:\\d\\d:\\d\\d\\t'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('aws', 'amazon web services') and tolower(product) == 'cloudfront' and tostring(event.original) matches regex @'^\\d{4}-\\d\\d-\\d\\d\\t\\d\\d:\\d\\d:\\d\\d\\t'\n| extend _f = split(tostring(event.original), '\\t')\n| project ['Field1'] = tostring(_f[0]), ['Field2'] = tostring(_f[1]), ['Field3'] = tostring(_f[2]), ['Field4'] = tostring(_f[3]), ['Field5'] = tostring(_f[4]), ['Field6'] = tostring(_f[5]), ['Field7'] = tostring(_f[6]), ['Field8'] = tostring(_f[7]), ['Field9'] = tostring(_f[8]), ['Field10'] = tostring(_f[9]), ['Field11'] = tostring(_f[10]), ['Field12'] = tostring(_f[11]), ['Field13'] = tostring(_f[12]), ['Field14'] = tostring(_f[13]), ['Field15'] = tostring(_f[14]), ['Field16'] = tostring(_f[15]), ['Field17'] = tostring(_f[16]), ['Field18'] = tostring(_f[17]), ['Field19'] = tostring(_f[18]), ['Field20'] = tostring(_f[19]), ['Field21'] = tostring(_f[20]), ['Field22'] = tostring(_f[21]), ['Field23'] = tostring(_f[22]), ['Field24'] = tostring(_f[23]), ['Field25'] = tostring(_f[24]), ['Field26'] = tostring(_f[25]), ['Field27'] = tostring(_f[26]), ['Field28'] = tostring(_f[27]), ['Field29'] = tostring(_f[28]), ['Field30'] = tostring(_f[29]), ['Field31'] = tostring(_f[30]), ['Field32'] = tostring(_f[31]), ['Field33'] = tostring(_f[32]), ['Field34'] = tostring(_f[33]), ['Field35'] = tostring(_f[34]), ['Field36'] = tostring(_f[35]), ['Field37'] = tostring(_f[36]), ['Field38'] = tostring(_f[37]), ['Field39'] = tostring(_f[38]), ['Field40'] = tostring(_f[39]), ['Field41'] = tostring(_f[40]), ['Field42'] = tostring(_f[41]), ['Field43'] = tostring(_f[42]);\nabstractSource | where Field1 != \"date\" | extend Date = tostring(Field1), Time = tostring(Field2), XEdgeLocation = tostring(Field3), ScBytes = tostring(Field4), CIp = tostring(Field5), CsMethod = tostring(Field6), CsHost = tostring(Field7), CsUriStem = tostring(Field8), ScStatus = tostring(Field9), CsReferer = tostring(Field10), CsUserAgent = tostring(Field11), CsUriQuery = tostring(Field12), CsCookie = tostring(Field13), XEdgeResultType = tostring(Field14), XEdgeRequestId = tostring(Field15), XHostHeader = tostring(Field16), CsProtocol = tostring(Field17), CsBytes = tostring(Field18), TimeTaken = tostring(Field19), XForwardedFor = tostring(Field20), SslProtocol = tostring(Field21), SslCipher = tostring(Field22), XEdgeResponseResultType = tostring(Field23), CsProtocolVersion = tostring(Field24), FleStatus = tostring(Field25), FleEncryptedFields = tostring(Field26), CPort = tostring(Field27), TimeToFirstByte = tostring(Field28), XEdgeDetailedResultType = tostring(Field29), ScContentType = tostring(Field30), ScContentLen = tostring(Field31), ScRangeStart = tostring(Field32), ScRangeEnd = tostring(Field33), Timestamp = tostring(Field34), DistributionId = tostring(Field35), TimestampMs = tostring(Field36), OriginFbl = tostring(Field37), OriginLbl = tostring(Field38), Asn = tostring(Field39), CCountry = tostring(Field40), CacheBehaviorPathPattern = tostring(Field41), Distributionid = tostring(Field42), DistributionTenantId = tostring(Field43) | extend TimeGenerated = now() | project Date, Time, XEdgeLocation, ScBytes, CIp, CsMethod, CsHost, CsUriStem, ScStatus, CsReferer, CsUserAgent, CsUriQuery, CsCookie, XEdgeResultType, XEdgeRequestId, XHostHeader, CsProtocol, CsBytes, TimeTaken, XForwardedFor, SslProtocol, SslCipher, XEdgeResponseResultType, CsProtocolVersion, FleStatus, FleEncryptedFields, CPort, TimeToFirstByte, XEdgeDetailedResultType, ScContentType, ScContentLen, ScRangeStart, ScRangeEnd, Timestamp, DistributionId, TimestampMs, OriginFbl, OriginLbl, Asn, CCountry, CacheBehaviorPathPattern, Distributionid, DistributionTenantId, TimeGenerated",
+      "transformChars": 3785
+    },
+    {
+      "name": "druva",
+      "group": "druva",
+      "outputStream": "Custom-DruvaInsyncEvents_CL",
+      "family": "cloud",
+      "option": "druva",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/DruvaDataSecurityCloud/Data Connectors/Druva_ccp/Druva_DCR.json",
+        "inputStream": "Custom-DruvaInsyncEvents_CL",
+        "rawColumns": [
+          "eventType",
+          "eventState",
+          "eventID",
+          "eventDetails",
+          "timestamp",
+          "initiator",
+          "ip",
+          "profileID",
+          "profileName",
+          "inSyncUserID",
+          "inSyncUserName",
+          "inSyncUserEmail",
+          "inSyncDataSourceID",
+          "inSyncDataSourceName",
+          "clientOS",
+          "clientVersion",
+          "severity",
+          "facility"
+        ],
+        "tables": "Solutions/DruvaDataSecurityCloud/Data Connectors/Druva_ccp/Druva_Tables_DruvaInsyncEvents_CL.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "DruvaInsyncEvents_CL",
+        "columns": [
+          {
+            "name": "clientOS",
+            "type": "string"
+          },
+          {
+            "name": "clientVersion",
+            "type": "string"
+          },
+          {
+            "name": "eventDetails",
+            "type": "string"
+          },
+          {
+            "name": "eventState",
+            "type": "string"
+          },
+          {
+            "name": "eventType",
+            "type": "string"
+          },
+          {
+            "name": "facility",
+            "type": "int"
+          },
+          {
+            "name": "initiator",
+            "type": "string"
+          },
+          {
+            "name": "inSyncDataSourceID",
+            "type": "string"
+          },
+          {
+            "name": "inSyncDataSourceName",
+            "type": "string"
+          },
+          {
+            "name": "inSyncUserEmail",
+            "type": "string"
+          },
+          {
+            "name": "inSyncUserID",
+            "type": "string"
+          },
+          {
+            "name": "inSyncUserName",
+            "type": "string"
+          },
+          {
+            "name": "ip",
+            "type": "string"
+          },
+          {
+            "name": "profileID",
+            "type": "string"
+          },
+          {
+            "name": "profileName",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "int"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventUid",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'druva' and tolower(product) == 'insync' and tostring(event.original) contains '\"eventID\"' and tostring(event.original) contains '\"inSyncUserID\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'druva' and tolower(product) == 'insync' and tostring(event.original) contains '\"eventID\"' and tostring(event.original) contains '\"inSyncUserID\"'\n| extend r = parse_json(tostring(event.original))\n| project ['eventType'] = tostring(r['eventType']), ['eventState'] = tostring(r['eventState']), ['eventID'] = toint(r['eventID']), ['eventDetails'] = tostring(r['eventDetails']), ['timestamp'] = todatetime(r['timestamp']), ['initiator'] = tostring(r['initiator']), ['ip'] = tostring(r['ip']), ['profileID'] = tostring(r['profileID']), ['profileName'] = tostring(r['profileName']), ['inSyncUserID'] = tostring(r['inSyncUserID']), ['inSyncUserName'] = tostring(r['inSyncUserName']), ['inSyncUserEmail'] = tostring(r['inSyncUserEmail']), ['inSyncDataSourceID'] = tostring(r['inSyncDataSourceID']), ['inSyncDataSourceName'] = tostring(r['inSyncDataSourceName']), ['clientOS'] = tostring(r['clientOS']), ['clientVersion'] = tostring(r['clientVersion']), ['severity'] = toint(r['severity']), ['facility'] = toint(r['facility']);\nabstractSource\n| extend TimeGenerated = timestamp\n| extend eventID = tostring(eventID)\n| project-rename EventUid = eventID\n| project-away timestamp\n",
+      "transformChars": 1305
+    },
+    {
+      "name": "armis-alerts",
+      "group": "armis",
+      "outputStream": "Custom-Armis_Alerts_CL",
+      "family": "security-tools",
+      "option": "armis",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/Armis/Data Connectors/ArmisAlertsActivities/azuredeploy_Connector_ArmisAlertsActivitiesAPI_AzureFunction.json",
+        "inputStream": "Custom-Armis_Alerts",
+        "rawColumns": [
+          "activityUUIDs",
+          "affectedDevicesCount",
+          "alertId",
+          "classification",
+          "connectionIds",
+          "description",
+          "destinationEndpoints",
+          "deviceIds",
+          "lastAlertUpdateTime",
+          "mitreAttackLabels",
+          "policyId",
+          "policyLabels",
+          "policyTitle",
+          "severity",
+          "sourceEndpoints",
+          "status",
+          "statusChangeTime",
+          "armis_alert_time",
+          "alert_title",
+          "alert_type",
+          "TimeGenerated"
+        ],
+        "tables": "Solutions/Armis/Data Connectors/ArmisAlertsActivities/azuredeploy_Connector_ArmisAlertsActivitiesAPI_AzureFunction.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "Armis_Alerts_CL",
+        "columns": [
+          {
+            "name": "activityUUIDs",
+            "type": "dynamic"
+          },
+          {
+            "name": "affectedDevicesCount",
+            "type": "real"
+          },
+          {
+            "name": "alertId",
+            "type": "real"
+          },
+          {
+            "name": "classification",
+            "type": "string"
+          },
+          {
+            "name": "connectionIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "destinationEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "deviceIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "lastAlertUpdateTime",
+            "type": "datetime"
+          },
+          {
+            "name": "mitreAttackLabels",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyId",
+            "type": "string"
+          },
+          {
+            "name": "policyLabels",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyTitle",
+            "type": "string"
+          },
+          {
+            "name": "severity",
+            "type": "string"
+          },
+          {
+            "name": "sourceEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "statusChangeTime",
+            "type": "datetime"
+          },
+          {
+            "name": "armis_alert_time",
+            "type": "datetime"
+          },
+          {
+            "name": "alert_title",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"alertId\"' and tostring(event.original) contains '\"policyTitle\"'\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUIDs'] = r['activityUUIDs'], ['affectedDevicesCount'] = toreal(r['affectedDevicesCount']), ['alertId'] = toreal(r['alertId']), ['classification'] = tostring(r['classification']), ['connectionIds'] = r['connectionIds'], ['description'] = tostring(r['description']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['lastAlertUpdateTime'] = todatetime(r['lastAlertUpdateTime']), ['mitreAttackLabels'] = r['mitreAttackLabels'], ['policyId'] = tostring(r['policyId']), ['policyLabels'] = r['policyLabels'], ['policyTitle'] = tostring(r['policyTitle']), ['severity'] = tostring(r['severity']), ['sourceEndpoints'] = r['sourceEndpoints'], ['status'] = tostring(r['status']), ['statusChangeTime'] = todatetime(r['statusChangeTime']), ['armis_alert_time'] = todatetime(r['time']), ['alert_title'] = tostring(r['title']), ['alert_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now())",
+      "transformChars": 1351
+    },
+    {
+      "name": "armis-activities",
+      "group": "armis",
+      "outputStream": "Custom-Armis_Activities_CL",
+      "family": "security-tools",
+      "option": "armis",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/Armis/Data Connectors/ArmisAlertsActivities/azuredeploy_Connector_ArmisAlertsActivitiesAPI_AzureFunction.json",
+        "inputStream": "Custom-Armis_Activities",
+        "rawColumns": [
+          "activityUUID",
+          "connectionIds",
+          "content",
+          "decisionData",
+          "decisionData_answerIps",
+          "decisionData_deviceId",
+          "decisionData_host",
+          "decisionData_queryType",
+          "decisionData_clientOfferedSuites",
+          "decisionData_selectedSuite",
+          "decisionData_selectedSuiteSecurityLevel",
+          "decisionData_srcDeviceId",
+          "decisionData_srcIp",
+          "decisionData_srcMac",
+          "decisionData_version",
+          "decisionData_sslConnectionStatus",
+          "decisionData_method",
+          "decisionData_port",
+          "decisionData_userAgent",
+          "destinationEndpoints",
+          "deviceIds",
+          "protocol",
+          "sensor",
+          "sensor_name",
+          "sensor_type",
+          "site",
+          "site_location",
+          "site_name",
+          "sites",
+          "sourceEndpoints",
+          "armis_activity_time",
+          "activity_title",
+          "activity_type",
+          "TimeGenerated"
+        ],
+        "tables": "Solutions/Armis/Data Connectors/ArmisAlertsActivities/azuredeploy_Connector_ArmisAlertsActivitiesAPI_AzureFunction.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "Armis_Activities_CL",
+        "columns": [
+          {
+            "name": "activityUUID",
+            "type": "string"
+          },
+          {
+            "name": "connectionIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "content",
+            "type": "string"
+          },
+          {
+            "name": "decisionData",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_answerIps",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_deviceId",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_host",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_queryType",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_clientOfferedSuites",
+            "type": "dynamic"
+          },
+          {
+            "name": "decisionData_selectedSuite",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_selectedSuiteSecurityLevel",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_srcDeviceId",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_srcIp",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_srcMac",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_version",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_sslConnectionStatus",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_method",
+            "type": "string"
+          },
+          {
+            "name": "decisionData_port",
+            "type": "real"
+          },
+          {
+            "name": "decisionData_userAgent",
+            "type": "string"
+          },
+          {
+            "name": "destinationEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "deviceIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "protocol",
+            "type": "string"
+          },
+          {
+            "name": "sensor",
+            "type": "dynamic"
+          },
+          {
+            "name": "sensor_name",
+            "type": "string"
+          },
+          {
+            "name": "sensor_type",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "dynamic"
+          },
+          {
+            "name": "site_location",
+            "type": "string"
+          },
+          {
+            "name": "site_name",
+            "type": "string"
+          },
+          {
+            "name": "sites",
+            "type": "dynamic"
+          },
+          {
+            "name": "sourceEndpoints",
+            "type": "dynamic"
+          },
+          {
+            "name": "armis_activity_time",
+            "type": "datetime"
+          },
+          {
+            "name": "activity_title",
+            "type": "string"
+          },
+          {
+            "name": "activity_type",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"activityUUID\"' and tostring(event.original) !contains '\"alertId\"'\n| extend r = parse_json(tostring(event.original))\n| project ['activityUUID'] = tostring(r['activityUUID']), ['connectionIds'] = r['connectionIds'], ['content'] = tostring(r['content']), ['decisionData'] = r['decisionData'], ['decisionData_answerIps'] = r['decisionData_answerIps'], ['decisionData_deviceId'] = toreal(r['decisionData_deviceId']), ['decisionData_host'] = tostring(r['decisionData_host']), ['decisionData_queryType'] = tostring(r['decisionData_queryType']), ['decisionData_clientOfferedSuites'] = r['decisionData_clientOfferedSuites'], ['decisionData_selectedSuite'] = tostring(r['decisionData_selectedSuite']), ['decisionData_selectedSuiteSecurityLevel'] = tostring(r['decisionData_selectedSuiteSecurityLevel']), ['decisionData_srcDeviceId'] = toreal(r['decisionData_srcDeviceId']), ['decisionData_srcIp'] = tostring(r['decisionData_srcIp']), ['decisionData_srcMac'] = tostring(r['decisionData_srcMac']), ['decisionData_version'] = tostring(r['decisionData_version']), ['decisionData_sslConnectionStatus'] = tostring(r['decisionData_sslConnectionStatus']), ['decisionData_method'] = tostring(r['decisionData_method']), ['decisionData_port'] = toreal(r['decisionData_port']), ['decisionData_userAgent'] = tostring(r['decisionData_userAgent']), ['destinationEndpoints'] = r['destinationEndpoints'], ['deviceIds'] = r['deviceIds'], ['protocol'] = tostring(r['protocol']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['sites'] = r['sites'], ['sourceEndpoints'] = r['sourceEndpoints'], ['armis_activity_time'] = todatetime(r['time']), ['activity_title'] = tostring(r['title']), ['activity_type'] = tostring(r['type']), ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_decisionData = parse_json(decisionData), json_sensor = parse_json(sensor), json_site = parse_json(site)\n| extend decisionData_answerIps = todynamic(json_decisionData.answerIps), decisionData_deviceId = toreal(json_decisionData.deviceId), decisionData_host = tostring(json_decisionData.host), decisionData_queryType = tostring(json_decisionData.queryType), decisionData_clientOfferedSuites = todynamic(json_decisionData.clientOfferedSuites), decisionData_selectedSuite = tostring(json_decisionData.selectedSuite), decisionData_selectedSuiteSecurityLevel = tostring(json_decisionData.selectedSuiteSecurityLevel), decisionData_srcDeviceId = toreal(json_decisionData.srcDeviceId), decisionData_srcIp = tostring(json_decisionData.srcIp), decisionData_srcMac = tostring(json_decisionData.srcMac), decisionData_version = tostring(json_decisionData.version), decisionData_sslConnectionStatus = tostring(json_decisionData.sslConnectionStatus), decisionData_method = tostring(json_decisionData.method), decisionData_port = toreal(json_decisionData.port), decisionData_userAgent = tostring(json_decisionData.userAgent), sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name)\n| project-away json_decisionData, decisionData, json_sensor, sensor, json_site, site",
+      "transformChars": 3577
+    },
+    {
+      "name": "armis-devices",
+      "group": "armis",
+      "outputStream": "Custom-Armis_Devices_CL",
+      "family": "security-tools",
+      "option": "armis",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/Armis/Data Connectors/ArmisDevice/azuredeploy_Connector_ArmisDeviceAPI_AzureFunction.json",
+        "inputStream": "Custom-Armis_Devices",
+        "rawColumns": [
+          "accessSwitch",
+          "boundaries",
+          "boundaryObjects",
+          "businessImpact",
+          "category",
+          "customProperties",
+          "dataSources",
+          "displayTitle",
+          "firstSeen",
+          "id",
+          "ipAddress",
+          "ipAddresses",
+          "ipv6",
+          "armis_device_time",
+          "lastSeen",
+          "macAddress",
+          "macAddresses",
+          "manufacturer",
+          "model",
+          "name",
+          "names",
+          "namesList",
+          "operatingSystem",
+          "operatingSystemVersion",
+          "protections",
+          "purdueLevel",
+          "riskLevel",
+          "sensor",
+          "sensor_name",
+          "sensor_type",
+          "site",
+          "site_location",
+          "site_name",
+          "siteObject",
+          "siteObject_id",
+          "siteObject_location",
+          "siteObject_name",
+          "siteObject_tier",
+          "tags",
+          "tier",
+          "device_type",
+          "typeEnum",
+          "userIds",
+          "visibility",
+          "firmwareVersion",
+          "plcModule",
+          "TimeGenerated"
+        ],
+        "tables": "Solutions/Armis/Data Connectors/ArmisDevice/azuredeploy_Connector_ArmisDeviceAPI_AzureFunction.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "Armis_Devices_CL",
+        "columns": [
+          {
+            "name": "accessSwitch",
+            "type": "string"
+          },
+          {
+            "name": "boundaries",
+            "type": "string"
+          },
+          {
+            "name": "boundaryObjects",
+            "type": "dynamic"
+          },
+          {
+            "name": "businessImpact",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "customProperties",
+            "type": "dynamic"
+          },
+          {
+            "name": "dataSources",
+            "type": "dynamic"
+          },
+          {
+            "name": "displayTitle",
+            "type": "string"
+          },
+          {
+            "name": "firstSeen",
+            "type": "datetime"
+          },
+          {
+            "name": "id",
+            "type": "real"
+          },
+          {
+            "name": "ipAddress",
+            "type": "string"
+          },
+          {
+            "name": "ipAddresses",
+            "type": "dynamic"
+          },
+          {
+            "name": "ipv6",
+            "type": "dynamic"
+          },
+          {
+            "name": "armis_device_time",
+            "type": "datetime"
+          },
+          {
+            "name": "lastSeen",
+            "type": "datetime"
+          },
+          {
+            "name": "macAddress",
+            "type": "string"
+          },
+          {
+            "name": "macAddresses",
+            "type": "dynamic"
+          },
+          {
+            "name": "manufacturer",
+            "type": "string"
+          },
+          {
+            "name": "model",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "names",
+            "type": "string"
+          },
+          {
+            "name": "namesList",
+            "type": "dynamic"
+          },
+          {
+            "name": "operatingSystem",
+            "type": "string"
+          },
+          {
+            "name": "operatingSystemVersion",
+            "type": "string"
+          },
+          {
+            "name": "protections",
+            "type": "dynamic"
+          },
+          {
+            "name": "purdueLevel",
+            "type": "real"
+          },
+          {
+            "name": "riskLevel",
+            "type": "real"
+          },
+          {
+            "name": "sensor",
+            "type": "dynamic"
+          },
+          {
+            "name": "sensor_name",
+            "type": "string"
+          },
+          {
+            "name": "sensor_type",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "dynamic"
+          },
+          {
+            "name": "site_location",
+            "type": "string"
+          },
+          {
+            "name": "site_name",
+            "type": "string"
+          },
+          {
+            "name": "siteObject",
+            "type": "dynamic"
+          },
+          {
+            "name": "siteObject_id",
+            "type": "real"
+          },
+          {
+            "name": "siteObject_location",
+            "type": "string"
+          },
+          {
+            "name": "siteObject_name",
+            "type": "string"
+          },
+          {
+            "name": "siteObject_tier",
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "tier",
+            "type": "string"
+          },
+          {
+            "name": "device_type",
+            "type": "string"
+          },
+          {
+            "name": "typeEnum",
+            "type": "string"
+          },
+          {
+            "name": "userIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "visibility",
+            "type": "string"
+          },
+          {
+            "name": "firmwareVersion",
+            "type": "dynamic"
+          },
+          {
+            "name": "plcModule",
+            "type": "dynamic"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'armis' and tolower(product) == 'armis' and tostring(event.original) contains '\"lastSeen\"' and tostring(event.original) !contains '\"_armis_v3\"' and tostring(event.original) !contains '\"cveUid\"' and tostring(event.original) !contains '\"alertId\"' and tostring(event.original) !contains '\"activityUUID\"'\n| extend r = parse_json(tostring(event.original))\n| project ['accessSwitch'] = tostring(r['accessSwitch']), ['boundaries'] = tostring(r['boundaries']), ['boundaryObjects'] = r['boundaryObjects'], ['businessImpact'] = tostring(r['businessImpact']), ['category'] = tostring(r['category']), ['customProperties'] = r['customProperties'], ['dataSources'] = r['dataSources'], ['displayTitle'] = tostring(r['displayTitle']), ['firstSeen'] = todatetime(r['firstSeen']), ['id'] = toreal(r['id']), ['ipAddress'] = tostring(r['ipAddress']), ['ipAddresses'] = r['ipAddresses'], ['ipv6'] = r['ipv6'], ['armis_device_time'] = todatetime(r['time']), ['lastSeen'] = todatetime(r['lastSeen']), ['macAddress'] = tostring(r['macAddress']), ['macAddresses'] = r['macAddresses'], ['manufacturer'] = tostring(r['manufacturer']), ['model'] = tostring(r['model']), ['name'] = tostring(r['name']), ['names'] = tostring(r['names']), ['namesList'] = r['namesList'], ['operatingSystem'] = tostring(r['operatingSystem']), ['operatingSystemVersion'] = tostring(r['operatingSystemVersion']), ['protections'] = r['protections'], ['purdueLevel'] = toreal(r['purdueLevel']), ['riskLevel'] = toreal(r['riskLevel']), ['sensor'] = r['sensor'], ['sensor_name'] = tostring(r['sensor_name']), ['sensor_type'] = tostring(r['sensor_type']), ['site'] = r['site'], ['site_location'] = tostring(r['site_location']), ['site_name'] = tostring(r['site_name']), ['siteObject'] = r['siteObject'], ['siteObject_id'] = toreal(r['siteObject_id']), ['siteObject_location'] = tostring(r['siteObject_location']), ['siteObject_name'] = tostring(r['siteObject_name']), ['siteObject_tier'] = tostring(r['siteObject_tier']), ['tags'] = r['tags'], ['tier'] = tostring(r['tier']), ['device_type'] = tostring(r['type']), ['typeEnum'] = tostring(r['typeEnum']), ['userIds'] = r['userIds'], ['visibility'] = tostring(r['visibility']), ['firmwareVersion'] = r['firmwareVersion'], ['plcModule'] = r['plcModule'], ['TimeGenerated'] = todatetime(r['TimeGenerated']);\nabstractSource\n| extend TimeGenerated = todatetime(now()), json_sensor = parse_json(sensor), json_site = parse_json(site), json_siteObject = parse_json(siteObject)\n| extend sensor_name = tostring(json_sensor.name), sensor_type = tostring(json_sensor.type), site_location = tostring(json_site.location), site_name = tostring(json_site.name), siteObject_id = toreal(json_siteObject.id), siteObject_location = tostring(json_siteObject.location), siteObject_name = tostring(json_siteObject.name), siteObject_tier = tostring(json_siteObject.tier)\n| project-away json_sensor, sensor, json_site, site, json_siteObject, siteObject",
+      "transformChars": 3059
+    },
+    {
+      "name": "gti-alerts",
+      "group": "gti-alerts",
+      "outputStream": "Custom-RelevanceSystemAlerts_CL",
+      "family": "security-tools",
+      "option": "gti-alerts",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/Google Threat Intelligence/Data Connectors/GTIRelevanceSystemAlerts/azuredeploy_GTIRelevanceSystemAlerts.json",
+        "inputStream": "Custom-RelevanceSystemAlerts",
+        "rawColumns": [
+          "TimeGenerated",
+          "name",
+          "etag",
+          "state",
+          "displayName",
+          "findingCount",
+          "aiSummary",
+          "findings",
+          "audit",
+          "detail",
+          "relevanceAnalysis",
+          "severityAnalysis",
+          "priorityAnalysis"
+        ],
+        "tables": "Solutions/Google Threat Intelligence/Data Connectors/GTIRelevanceSystemAlerts/azuredeploy_GTIRelevanceSystemAlerts.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "RelevanceSystemAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "etag",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "displayName",
+            "type": "string"
+          },
+          {
+            "name": "findingCount",
+            "type": "string"
+          },
+          {
+            "name": "aiSummary",
+            "type": "string"
+          },
+          {
+            "name": "findings",
+            "type": "dynamic"
+          },
+          {
+            "name": "audit_createTime",
+            "type": "datetime"
+          },
+          {
+            "name": "audit_updateTime",
+            "type": "datetime"
+          },
+          {
+            "name": "audit_creator",
+            "type": "string"
+          },
+          {
+            "name": "audit_updater",
+            "type": "string"
+          },
+          {
+            "name": "detail_detailType",
+            "type": "string"
+          },
+          {
+            "name": "detail_dataLeak_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_dataLeak_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "detail_insiderThreat_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_insiderThreat_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "detail_initialAccessBroker_severity",
+            "type": "string"
+          },
+          {
+            "name": "detail_initialAccessBroker_discoveryDocumentIds",
+            "type": "dynamic"
+          },
+          {
+            "name": "relevanceAnalysis_relevant",
+            "type": "boolean"
+          },
+          {
+            "name": "relevanceAnalysis_relevanceLevel",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_confidence",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_reasoning",
+            "type": "string"
+          },
+          {
+            "name": "relevanceAnalysis_evidence_commonThemes",
+            "type": "dynamic"
+          },
+          {
+            "name": "relevanceAnalysis_evidence_distinctThemes",
+            "type": "dynamic"
+          },
+          {
+            "name": "severityAnalysis_severityLevel",
+            "type": "string"
+          },
+          {
+            "name": "severityAnalysis_confidence",
+            "type": "string"
+          },
+          {
+            "name": "severityAnalysis_reasoning",
+            "type": "string"
+          },
+          {
+            "name": "priorityAnalysis_priorityLevel",
+            "type": "string"
+          },
+          {
+            "name": "priorityAnalysis_reasoning",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google threat intelligence' and tostring(event.original) contains '\"detailType\"' and tostring(event.original) contains '\"findings\"' and tostring(event.original) contains '\"audit\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['name'] = tostring(r['name']), ['etag'] = tostring(r['etag']), ['state'] = tostring(r['state']), ['displayName'] = tostring(r['displayName']), ['findingCount'] = tostring(r['findingCount']), ['aiSummary'] = tostring(r['aiSummary']), ['findings'] = r['findings'], ['audit'] = r['audit'], ['detail'] = r['detail'], ['relevanceAnalysis'] = r['relevanceAnalysis'], ['severityAnalysis'] = r['severityAnalysis'], ['priorityAnalysis'] = r['priorityAnalysis'];\nabstractSource\n| extend TimeGenerated = now()\n| extend json_audit = parse_json(audit), json_detail = parse_json(detail), json_relevanceAnalysis = parse_json(relevanceAnalysis), json_severityAnalysis = parse_json(severityAnalysis), json_priorityAnalysis = parse_json(priorityAnalysis)\n| extend json_detail_dataLeak = parse_json(json_detail.dataLeak), json_detail_insiderThreat = parse_json(json_detail.insiderThreat), json_detail_initialAccessBroker = parse_json(json_detail.initialAccessBroker), json_relevance_evidence = parse_json(json_relevanceAnalysis.evidence)\n| extend audit_createTime = todatetime(json_audit.createTime), audit_updateTime = todatetime(json_audit.updateTime), audit_creator = tostring(json_audit.creator), audit_updater = tostring(json_audit.updater)\n| extend detail_detailType = tostring(json_detail.detailType), detail_dataLeak_severity = tostring(json_detail_dataLeak.severity), detail_dataLeak_discoveryDocumentIds = json_detail_dataLeak.discoveryDocumentIds\n| extend detail_insiderThreat_severity = tostring(json_detail_insiderThreat.severity), detail_insiderThreat_discoveryDocumentIds = json_detail_insiderThreat.discoveryDocumentIds\n| extend detail_initialAccessBroker_severity = tostring(json_detail_initialAccessBroker.severity), detail_initialAccessBroker_discoveryDocumentIds = json_detail_initialAccessBroker.discoveryDocumentIds\n| extend relevanceAnalysis_relevant = tobool(json_relevanceAnalysis.relevant), relevanceAnalysis_relevanceLevel = tostring(json_relevanceAnalysis.relevanceLevel), relevanceAnalysis_confidence = tostring(json_relevanceAnalysis.confidence), relevanceAnalysis_reasoning = tostring(json_relevanceAnalysis.reasoning)\n| extend relevanceAnalysis_evidence_commonThemes = json_relevance_evidence.commonThemes, relevanceAnalysis_evidence_distinctThemes = json_relevance_evidence.distinctThemes\n| extend severityAnalysis_severityLevel = tostring(json_severityAnalysis.severityLevel), severityAnalysis_confidence = tostring(json_severityAnalysis.confidence), severityAnalysis_reasoning = tostring(json_severityAnalysis.reasoning)\n| extend priorityAnalysis_priorityLevel = tostring(json_priorityAnalysis.priorityLevel), priorityAnalysis_reasoning = tostring(json_priorityAnalysis.reasoning)\n| project-away json_audit, json_detail, json_relevanceAnalysis, json_severityAnalysis, json_priorityAnalysis, json_detail_dataLeak, json_detail_insiderThreat, json_detail_initialAccessBroker, json_relevance_evidence, audit, detail, relevanceAnalysis, severityAnalysis, priorityAnalysis",
+      "transformChars": 3447
+    },
+    {
+      "name": "orca",
+      "group": "orca",
+      "outputStream": "Custom-OrcaAlerts_CL",
+      "family": "security-tools",
+      "option": "orca",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/Orca Security Alerts/Data Connectors/OrcaSecurityAlertsCCF/OrcaSecurityAlerts_DCR.json",
+        "inputStream": "Custom-OrcaSecurityAlerts",
+        "rawColumns": [
+          "time",
+          "alert_id",
+          "alert_type",
+          "type",
+          "alert_labels",
+          "status",
+          "risk_level",
+          "orca_score",
+          "description",
+          "details",
+          "recommendation",
+          "source",
+          "account_name",
+          "cloud_provider_id",
+          "cloud_vendor_id",
+          "asset_unique_id",
+          "asset_name",
+          "asset_hostname",
+          "asset_type",
+          "asset_state",
+          "vm_id",
+          "cluster_name",
+          "cluster_type",
+          "cve_list",
+          "asset_tags_info_list",
+          "asset_tags",
+          "findings",
+          "account_id",
+          "account_tags",
+          "alert_category",
+          "alert_ui_link",
+          "asset_category",
+          "asset_labels",
+          "asset_regions",
+          "asset_vendor_id",
+          "asset_vpcs",
+          "business_units",
+          "cloud_provider",
+          "created_at",
+          "custom_tags",
+          "last_seen",
+          "last_updated",
+          "max_cvss_score",
+          "related_compliances",
+          "resource_group_name",
+          "rule_id",
+          "rule_type",
+          "security_domains"
+        ],
+        "tables": "Solutions/Orca Security Alerts/Data Connectors/OrcaSecurityAlertsCCF/OrcaSecurityAlerts_Table.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "OrcaAlerts_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "alert_id",
+            "type": "string"
+          },
+          {
+            "name": "alert_type",
+            "type": "string"
+          },
+          {
+            "name": "alert_labels",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "risk_level",
+            "type": "string"
+          },
+          {
+            "name": "orca_score",
+            "type": "real"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "details",
+            "type": "string"
+          },
+          {
+            "name": "recommendation",
+            "type": "string"
+          },
+          {
+            "name": "source",
+            "type": "string"
+          },
+          {
+            "name": "account_name",
+            "type": "string"
+          },
+          {
+            "name": "cloud_provider_id",
+            "type": "string"
+          },
+          {
+            "name": "cloud_vendor_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_unique_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_name",
+            "type": "string"
+          },
+          {
+            "name": "asset_hostname",
+            "type": "string"
+          },
+          {
+            "name": "asset_type",
+            "type": "string"
+          },
+          {
+            "name": "asset_state",
+            "type": "string"
+          },
+          {
+            "name": "vm_id",
+            "type": "string"
+          },
+          {
+            "name": "cluster_name",
+            "type": "string"
+          },
+          {
+            "name": "cluster_type",
+            "type": "string"
+          },
+          {
+            "name": "cve_list",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_tags_info_list",
+            "type": "dynamic"
+          },
+          {
+            "name": "findings",
+            "type": "string"
+          },
+          {
+            "name": "account_id",
+            "type": "string"
+          },
+          {
+            "name": "account_tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "alert_category",
+            "type": "string"
+          },
+          {
+            "name": "alert_ui_link",
+            "type": "string"
+          },
+          {
+            "name": "asset_category",
+            "type": "string"
+          },
+          {
+            "name": "asset_labels",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_regions",
+            "type": "dynamic"
+          },
+          {
+            "name": "asset_vendor_id",
+            "type": "string"
+          },
+          {
+            "name": "asset_vpcs",
+            "type": "dynamic"
+          },
+          {
+            "name": "business_units",
+            "type": "dynamic"
+          },
+          {
+            "name": "cloud_provider",
+            "type": "string"
+          },
+          {
+            "name": "created_at",
+            "type": "datetime"
+          },
+          {
+            "name": "custom_tags",
+            "type": "dynamic"
+          },
+          {
+            "name": "last_seen",
+            "type": "datetime"
+          },
+          {
+            "name": "last_updated",
+            "type": "datetime"
+          },
+          {
+            "name": "max_cvss_score",
+            "type": "real"
+          },
+          {
+            "name": "related_compliances",
+            "type": "dynamic"
+          },
+          {
+            "name": "resource_group_name",
+            "type": "string"
+          },
+          {
+            "name": "rule_id",
+            "type": "string"
+          },
+          {
+            "name": "rule_type",
+            "type": "string"
+          },
+          {
+            "name": "security_domains",
+            "type": "dynamic"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'orca security' and tolower(product) in ('orca security', 'cve logs') and isnotempty(tostring(parse_json(tostring(event.original))['state']['alert_id']))\n| extend r = parse_json(tostring(event.original))\n| project ['time'] = todatetime(r['time']), ['alert_id'] = tostring(r['state']['alert_id']), ['alert_type'] = tostring(r['alert_type']), ['type'] = tostring(r['type']), ['alert_labels'] = tostring(r['alert_labels']), ['status'] = tostring(r['state']['status']), ['risk_level'] = tostring(r['state']['risk_level']), ['orca_score'] = r['state']['orca_score'], ['description'] = tostring(r['description']), ['details'] = tostring(r['details']), ['recommendation'] = tostring(r['recommendation']), ['source'] = tostring(r['source']), ['account_name'] = tostring(r['account_name']), ['cloud_provider_id'] = tostring(r['cloud_provider_id']), ['cloud_vendor_id'] = tostring(r['cloud_vendor_id']), ['asset_unique_id'] = tostring(r['asset_unique_id']), ['asset_name'] = tostring(r['asset_name']), ['asset_hostname'] = tostring(r['asset_hostname']), ['asset_type'] = tostring(r['asset_type']), ['asset_state'] = tostring(r['asset_state']), ['vm_id'] = tostring(r['vm_id']), ['cluster_name'] = tostring(r['cluster_name']), ['cluster_type'] = tostring(r['cluster_type']), ['cve_list'] = r['cve_list'], ['asset_tags_info_list'] = r['asset_tags_info_list'], ['asset_tags'] = r['asset_tags'], ['findings'] = tostring(r['findings']), ['account_id'] = tostring(r['account_id']), ['account_tags'] = r['account_tags'], ['alert_category'] = tostring(r['category']), ['alert_ui_link'] = tostring(r['alert_ui_link']), ['asset_category'] = tostring(r['asset_category']), ['asset_labels'] = r['asset_labels'], ['asset_regions'] = r['asset_regions'], ['asset_vendor_id'] = tostring(r['asset_vendor_id']), ['asset_vpcs'] = r['asset_vpcs'], ['business_units'] = r['business_units'], ['cloud_provider'] = tostring(r['cloud_provider']), ['created_at'] = todatetime(r['state']['created_at']), ['custom_tags'] = r['custom_tags'], ['last_seen'] = todatetime(r['state']['last_seen']), ['last_updated'] = todatetime(r['state']['last_updated']), ['max_cvss_score'] = toreal(r['max_cvss_score']), ['related_compliances'] = r['related_compliances'], ['resource_group_name'] = tostring(r['resource_group_name']), ['rule_id'] = tostring(r['rule_id']), ['rule_type'] = tostring(r['rule_type']), ['security_domains'] = r['security_domains'];\nabstractSource\n| extend TimeGenerated = iif(isnotnull(todatetime(['time'])), todatetime(['time']), now())\n| extend orca_score = toreal(orca_score)\n| extend alert_type = iif(isnotempty(alert_type), alert_type, tostring(['type']))\n| extend asset_tags_info_list = iif(isnotnull(asset_tags_info_list), asset_tags_info_list, asset_tags)\n| project-away ['time'], ['type'], asset_tags",
+      "transformChars": 2920
+    },
+    {
+      "name": "pingone",
+      "group": "pingone",
+      "outputStream": "Custom-PingOne_AuditActivitiesV2_CL",
+      "family": "identity",
+      "option": "pingone",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/PingOne/Data Connectors/PingOneAuditLogs_ccp/PingOneAuditLogs_DCR.json",
+        "inputStream": "Custom-PingOne_AuditActivitiesV2_CL",
+        "rawColumns": [
+          "id",
+          "correlationId",
+          "recordedAt",
+          "createdAt",
+          "internalCorrelation",
+          "actors",
+          "source",
+          "action",
+          "resources",
+          "result"
+        ],
+        "tables": "Solutions/PingOne/Data Connectors/PingOneAuditLogs_ccp/PingOneAuditLogs_Table.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "PingOne_AuditActivitiesV2_CL",
+        "columns": [
+          {
+            "name": "Id",
+            "type": "string"
+          },
+          {
+            "name": "CorrelationId",
+            "type": "string"
+          },
+          {
+            "name": "RecordedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "CreatedAt",
+            "type": "datetime"
+          },
+          {
+            "name": "InternalCorrelationSessionId",
+            "type": "string"
+          },
+          {
+            "name": "ClientId",
+            "type": "string"
+          },
+          {
+            "name": "ClientName",
+            "type": "string"
+          },
+          {
+            "name": "ClientType",
+            "type": "string"
+          },
+          {
+            "name": "UserId",
+            "type": "string"
+          },
+          {
+            "name": "UserName",
+            "type": "string"
+          },
+          {
+            "name": "UserEnvironmentId",
+            "type": "string"
+          },
+          {
+            "name": "UserPopulationId",
+            "type": "string"
+          },
+          {
+            "name": "UserType",
+            "type": "string"
+          },
+          {
+            "name": "SourceUserAgent",
+            "type": "string"
+          },
+          {
+            "name": "SourceIpAddress",
+            "type": "string"
+          },
+          {
+            "name": "ActionType",
+            "type": "string"
+          },
+          {
+            "name": "ActionDescription",
+            "type": "string"
+          },
+          {
+            "name": "Resources",
+            "type": "dynamic"
+          },
+          {
+            "name": "ResultStatus",
+            "type": "string"
+          },
+          {
+            "name": "ResultDescription",
+            "type": "string"
+          },
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'pingidentity' and tolower(product) == 'pingone' and tostring(event.original) contains '\"recordedAt\"' and tostring(event.original) contains '\"action\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'pingidentity' and tolower(product) == 'pingone' and tostring(event.original) contains '\"recordedAt\"' and tostring(event.original) contains '\"action\"'\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['correlationId'] = tostring(r['correlationId']), ['recordedAt'] = todatetime(r['recordedAt']), ['createdAt'] = todatetime(r['createdAt']), ['internalCorrelation'] = r['internalCorrelation'], ['actors'] = r['actors'], ['source'] = r['source'], ['action'] = r['action'], ['resources'] = r['resources'], ['result'] = r['result'];\nabstractSource | extend Id = tostring(id), CorrelationId = tostring(correlationId), RecordedAt = todatetime(recordedAt), CreatedAt = todatetime(createdAt), InternalCorrelationSessionId = tostring(internalCorrelation.sessionId), ClientId = tostring(actors.client.id), ClientName = tostring(actors.client.name), ClientType = tostring(actors.client.type), UserId = tostring(actors.user.id), UserName = tostring(actors.user.name), UserEnvironmentId = tostring(actors.user.environment.id), UserPopulationId = tostring(actors.user.population.id), UserType = tostring(actors.user.type), SourceUserAgent = tostring(source.userAgent), SourceIpAddress = tostring(source.ipAddress), ActionType= tostring(action.type), ActionDescription= tostring(action.description), Resources = resources, ResultStatus = tostring(result.status), ResultDescription = tostring(result.description), TimeGenerated = todatetime(createdAt) | project Id, CorrelationId, RecordedAt, CreatedAt, InternalCorrelationSessionId, ClientId, ClientName, ClientType, UserId, UserName, UserEnvironmentId, UserPopulationId, UserType, SourceUserAgent, SourceIpAddress, ActionType, ActionDescription, Resources, ResultStatus, ResultDescription, TimeGenerated",
+      "transformChars": 1915
+    },
+    {
+      "name": "onelogin",
+      "group": "onelogin",
+      "outputStream": "Custom-OneLoginEventsV2_CL",
+      "family": "identity",
+      "option": "onelogin",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "repository": "Azure/Azure-Sentinel",
+        "ref": "718b23c60cbe96675d1d7fb5272dc51f36c06474",
+        "dcr": "Solutions/OneLoginIAM/Data Connectors/OneLoginIAMLogs_ccp/OneLoginIAMLogs_DCR.json",
+        "inputStream": "Custom-OneLoginEventsV2_CL",
+        "rawColumns": [
+          "id",
+          "app_name",
+          "app_id",
+          "role_name",
+          "role_id",
+          "policy_name",
+          "policy_id",
+          "policy_type",
+          "user_id",
+          "user_name",
+          "actor_system",
+          "custom_message",
+          "account_id",
+          "ipaddr",
+          "actor_user_name",
+          "actor_user_id",
+          "notes",
+          "event_type_id",
+          "privilege_id",
+          "privilege_name",
+          "group_id",
+          "group_name",
+          "otp_device_id",
+          "otp_device_name",
+          "assuming_acting_user_id",
+          "login_name",
+          "login_id",
+          "uuid",
+          "risk_score",
+          "risk_reasons",
+          "risk_cookie_id",
+          "browser_fingerprint",
+          "resolution",
+          "directory_id",
+          "directory_sync_run_id",
+          "error_description",
+          "proxy_ip",
+          "client_id",
+          "resource_type_id",
+          "operation_name",
+          "solved",
+          "mapping_id",
+          "certificate_id",
+          "radius_config_id",
+          "trusted_idp_id",
+          "adc_id",
+          "param",
+          "object_id",
+          "user_field_id",
+          "service_directory_id",
+          "resolved_at",
+          "assumed_by_superadmin_or_reseller",
+          "created_at"
+        ],
+        "tables": "Solutions/OneLoginIAM/Data Connectors/OneLoginIAMLogs_ccp/OneLoginIAMEventsLogs_Table.json",
+        "kind": "microsoft"
+      },
+      "table": {
+        "name": "OneLoginEventsV2_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventId",
+            "type": "real"
+          },
+          {
+            "name": "AppName",
+            "type": "string"
+          },
+          {
+            "name": "AppId",
+            "type": "real"
+          },
+          {
+            "name": "RoleName",
+            "type": "string"
+          },
+          {
+            "name": "RoleId",
+            "type": "real"
+          },
+          {
+            "name": "PolicyName",
+            "type": "string"
+          },
+          {
+            "name": "PolicyId",
+            "type": "real"
+          },
+          {
+            "name": "PolicyType",
+            "type": "string"
+          },
+          {
+            "name": "UserId",
+            "type": "real"
+          },
+          {
+            "name": "UserName",
+            "type": "string"
+          },
+          {
+            "name": "ActorSystem",
+            "type": "string"
+          },
+          {
+            "name": "CustomMessage",
+            "type": "string"
+          },
+          {
+            "name": "AccountId",
+            "type": "real"
+          },
+          {
+            "name": "Ipaddr",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserName",
+            "type": "string"
+          },
+          {
+            "name": "ActorUserId",
+            "type": "real"
+          },
+          {
+            "name": "Notes",
+            "type": "string"
+          },
+          {
+            "name": "EventTypeId",
+            "type": "real"
+          },
+          {
+            "name": "PrivilegeId",
+            "type": "real"
+          },
+          {
+            "name": "PrivilegeName",
+            "type": "string"
+          },
+          {
+            "name": "GroupId",
+            "type": "real"
+          },
+          {
+            "name": "GroupName",
+            "type": "string"
+          },
+          {
+            "name": "OtpDeviceId",
+            "type": "real"
+          },
+          {
+            "name": "OtpDeviceName",
+            "type": "string"
+          },
+          {
+            "name": "AssumingActingUserId",
+            "type": "real"
+          },
+          {
+            "name": "LoginName",
+            "type": "string"
+          },
+          {
+            "name": "LoginId",
+            "type": "real"
+          },
+          {
+            "name": "Uuid",
+            "type": "string"
+          },
+          {
+            "name": "RiskScore",
+            "type": "real"
+          },
+          {
+            "name": "RiskReasons",
+            "type": "string"
+          },
+          {
+            "name": "RiskCookieId",
+            "type": "string"
+          },
+          {
+            "name": "BrowserFingerprint",
+            "type": "string"
+          },
+          {
+            "name": "Resolution",
+            "type": "real"
+          },
+          {
+            "name": "DirectoryId",
+            "type": "real"
+          },
+          {
+            "name": "DirectorySyncRunId",
+            "type": "real"
+          },
+          {
+            "name": "ErrorDescription",
+            "type": "string"
+          },
+          {
+            "name": "ProxyIp",
+            "type": "string"
+          },
+          {
+            "name": "ClientId",
+            "type": "string"
+          },
+          {
+            "name": "ResourceTypeId",
+            "type": "real"
+          },
+          {
+            "name": "OperationName",
+            "type": "string"
+          },
+          {
+            "name": "Solved",
+            "type": "boolean"
+          },
+          {
+            "name": "MappingId",
+            "type": "real"
+          },
+          {
+            "name": "CertificateId",
+            "type": "real"
+          },
+          {
+            "name": "RadiusConfigId",
+            "type": "real"
+          },
+          {
+            "name": "TrustedIdpId",
+            "type": "real"
+          },
+          {
+            "name": "AdcId",
+            "type": "real"
+          },
+          {
+            "name": "Param",
+            "type": "string"
+          },
+          {
+            "name": "ObjectId",
+            "type": "real"
+          },
+          {
+            "name": "UserFieldId",
+            "type": "real"
+          },
+          {
+            "name": "ServiceDirectoryId",
+            "type": "real"
+          },
+          {
+            "name": "ResolvedAt",
+            "type": "string"
+          },
+          {
+            "name": "AssumedBySuperadminOrReseller",
+            "type": "real"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'",
+      "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'onelogin' and tolower(product) == 'onelogin events' and tostring(event.original) contains '\"event_type_id\"'\n| extend r = parse_json(iif(tostring(event.original) contains '\"event_timestamp\"', tostring(parse_json(tostring(event.original))['event']), tostring(event.original)))\n| project ['id'] = toreal(r['id']), ['app_name'] = tostring(r['app_name']), ['app_id'] = toreal(r['app_id']), ['role_name'] = tostring(r['role_name']), ['role_id'] = toreal(r['role_id']), ['policy_name'] = tostring(r['policy_name']), ['policy_id'] = toreal(r['policy_id']), ['policy_type'] = tostring(r['policy_type']), ['user_id'] = toreal(r['user_id']), ['user_name'] = tostring(r['user_name']), ['actor_system'] = tostring(r['actor_system']), ['custom_message'] = tostring(r['custom_message']), ['account_id'] = toreal(r['account_id']), ['ipaddr'] = tostring(r['ipaddr']), ['actor_user_name'] = tostring(r['actor_user_name']), ['actor_user_id'] = toreal(r['actor_user_id']), ['notes'] = tostring(r['notes']), ['event_type_id'] = toreal(r['event_type_id']), ['privilege_id'] = toreal(r['privilege_id']), ['privilege_name'] = tostring(r['privilege_name']), ['group_id'] = toreal(r['group_id']), ['group_name'] = tostring(r['group_name']), ['otp_device_id'] = toreal(r['otp_device_id']), ['otp_device_name'] = tostring(r['otp_device_name']), ['assuming_acting_user_id'] = toreal(r['assuming_acting_user_id']), ['login_name'] = tostring(r['login_name']), ['login_id'] = toreal(r['login_id']), ['uuid'] = tostring(r['uuid']), ['risk_score'] = toreal(r['risk_score']), ['risk_reasons'] = tostring(r['risk_reasons']), ['risk_cookie_id'] = tostring(r['risk_cookie_id']), ['browser_fingerprint'] = tostring(r['browser_fingerprint']), ['resolution'] = toreal(r['resolution']), ['directory_id'] = toreal(r['directory_id']), ['directory_sync_run_id'] = toreal(r['directory_sync_run_id']), ['error_description'] = tostring(r['error_description']), ['proxy_ip'] = tostring(r['proxy_ip']), ['client_id'] = tostring(r['client_id']), ['resource_type_id'] = toreal(r['resource_type_id']), ['operation_name'] = tostring(r['operation_name']), ['solved'] = tobool(r['solved']), ['mapping_id'] = toreal(r['mapping_id']), ['certificate_id'] = toreal(r['certificate_id']), ['radius_config_id'] = toreal(r['radius_config_id']), ['trusted_idp_id'] = toreal(r['trusted_idp_id']), ['adc_id'] = toreal(r['adc_id']), ['param'] = tostring(r['param']), ['object_id'] = toreal(r['object_id']), ['user_field_id'] = toreal(r['user_field_id']), ['service_directory_id'] = toreal(r['service_directory_id']), ['resolved_at'] = tostring(r['resolved_at']), ['assumed_by_superadmin_or_reseller'] = toreal(r['assumed_by_superadmin_or_reseller']), ['created_at'] = todatetime(case(isnotempty(tostring(r['created_at'])), tostring(r['created_at']), replace(' UTC$', 'Z', tostring(r['event_timestamp']))));\nabstractSource | project-rename EventId = id, AppName = app_name, AppId = app_id, RoleName = role_name, RoleId = role_id, PolicyName = policy_name, PolicyId = policy_id, PolicyType = policy_type, UserId = user_id, UserName = user_name, ActorSystem = actor_system, CustomMessage = custom_message, AccountId = account_id, Ipaddr = ipaddr, ActorUserName = actor_user_name, ActorUserId = actor_user_id, Notes = notes, EventTypeId = event_type_id, PrivilegeId = privilege_id, PrivilegeName = privilege_name, GroupId = group_id, GroupName = group_name, OtpDeviceId = otp_device_id, OtpDeviceName = otp_device_name, AssumingActingUserId = assuming_acting_user_id, LoginName = login_name, LoginId = login_id, Uuid = uuid, RiskScore = risk_score, RiskReasons = risk_reasons, RiskCookieId = risk_cookie_id, BrowserFingerprint = browser_fingerprint, Resolution = resolution, DirectoryId = directory_id, DirectorySyncRunId = directory_sync_run_id, ErrorDescription = error_description, ProxyIp = proxy_ip, ClientId = client_id, ResourceTypeId = resource_type_id, OperationName = operation_name, Solved = solved, MappingId = mapping_id, CertificateId = certificate_id, RadiusConfigId = radius_config_id, TrustedIdpId = trusted_idp_id, AdcId = adc_id, Param = param, ObjectId = object_id, UserFieldId = user_field_id, ServiceDirectoryId = service_directory_id, ResolvedAt = resolved_at, AssumedBySuperadminOrReseller = assumed_by_superadmin_or_reseller, TimeGenerated = created_at",
+      "transformChars": 4444
+    },
+    {
+      "name": "lastpass",
+      "group": "lastpass",
+      "outputStream": "Custom-LastPassNativePoller_CL",
+      "family": "identity",
+      "option": "lastpass",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/LastPassEvents.kql",
+        "columns": "src/tables/LastPassNativePoller_CL.json"
+      },
+      "table": {
+        "name": "LastPassNativePoller_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Time_s",
+            "type": "string"
+          },
+          {
+            "name": "Username_s",
+            "type": "string"
+          },
+          {
+            "name": "IP_Address_s",
+            "type": "string"
+          },
+          {
+            "name": "Action_s",
+            "type": "string"
+          },
+          {
+            "name": "Data_s",
+            "type": "string"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'lastpass' and tolower(product) == 'lastpass enterprise' and tostring(event.original) contains '\"Action\"' and tostring(event.original) contains '\"IP_Address\"' and tostring(event.original) contains '\"Username\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'lastpass' and tolower(product) == 'lastpass enterprise' and tostring(event.original) contains '\"Action\"' and tostring(event.original) contains '\"IP_Address\"' and tostring(event.original) contains '\"Username\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    Time_s = tostring(_r['Time']),\n    Username_s = tostring(_r['Username']),\n    IP_Address_s = tostring(_r['IP_Address']),\n    Action_s = tostring(_r['Action']),\n    Data_s = tostring(_r['Data'])\n",
+      "transformChars": 809
+    },
+    {
+      "name": "beyondtrust-audits",
+      "group": "beyondtrust-epm",
+      "outputStream": "Custom-BeyondTrustPM_ActivityAudits_CL",
+      "family": "identity",
+      "option": "beyondtrust-epm",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/BeyondTrustAudits.kql",
+        "columns": "src/tables/BeyondTrustPM_ActivityAudits_CL.json"
+      },
+      "table": {
+        "name": "BeyondTrustPM_ActivityAudits_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "details",
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "type": "string"
+          },
+          {
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "name": "entity",
+            "type": "string"
+          },
+          {
+            "name": "entityName",
+            "type": "string"
+          },
+          {
+            "name": "auditType",
+            "type": "string"
+          },
+          {
+            "name": "created",
+            "type": "datetime"
+          },
+          {
+            "name": "changedBy",
+            "type": "string"
+          },
+          {
+            "name": "apiClientDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "computerDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "groupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "installationKeyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyRevisionDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "settingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "userDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "mapToIdentityProviderGroupAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "openIdConfigDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "mmcRemoteClientDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "computerPolicyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "azureADIntegrationDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "authorizationRequestDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "reputationSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "securitySettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationBaseDetailModel",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationQradarAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationS3Auditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationSentinelAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "agentDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "managementRuleDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateRateLimitDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupConfigSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupClientSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "permissionGroupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupMacClientSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "identityProviderGroupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "timeTransmitted",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    id = toint(_r['id']),\n    details = tostring(_r['details']),\n    userId = tostring(_r['userId']),\n    user = tostring(_r['user']),\n    entity = tostring(_r['entity']),\n    entityName = tostring(_r['entityName']),\n    auditType = tostring(_r['auditType']),\n    created = todatetime(_r['created']),\n    changedBy = tostring(_r['changedBy']),\n    apiClientDataAuditing = _r['apiClientDataAuditing'],\n    computerDataAuditing = _r['computerDataAuditing'],\n    groupDataAuditing = _r['groupDataAuditing'],\n    installationKeyDataAuditing = _r['installationKeyDataAuditing'],\n    policyDataAuditing = _r['policyDataAuditing'],\n    policyRevisionDataAuditing = _r['policyRevisionDataAuditing'],\n    settingsDataAuditing = _r['settingsDataAuditing'],\n    userDataAuditing = _r['userDataAuditing'],\n    mapToIdentityProviderGroupAuditing = _r['mapToIdentityProviderGroupAuditing'],\n    openIdConfigDataAuditing = _r['openIdConfigDataAuditing'],\n    mmcRemoteClientDataAuditing = _r['mmcRemoteClientDataAuditing'],\n    computerPolicyDataAuditing = _r['computerPolicyDataAuditing'],\n    azureADIntegrationDataAuditing = _r['azureADIntegrationDataAuditing'],\n    authorizationRequestDataAuditing = _r['authorizationRequestDataAuditing'],\n    reputationSettingsDataAuditing = _r['reputationSettingsDataAuditing'],\n    securitySettingsDataAuditing = _r['securitySettingsDataAuditing'],\n    siemIntegrationBaseDetailModel = _r['siemIntegrationBaseDetailModel'],\n    siemIntegrationQradarAuditing = _r['siemIntegrationQradarAuditing'],\n    siemIntegrationS3Auditing = _r['siemIntegrationS3Auditing'],\n    siemIntegrationSentinelAuditing = _r['siemIntegrationSentinelAuditing'],\n    agentDataAuditing = _r['agentDataAuditing'],\n    managementRuleDataAuditing = _r['managementRuleDataAuditing'],\n    autoUpdateRateLimitDataAuditing = _r['autoUpdateRateLimitDataAuditing'],\n    autoUpdateGroupConfigSettingsDataAuditing = _r['autoUpdateGroupConfigSettingsDataAuditing'],\n    autoUpdateGroupClientSettingsDataAuditing = _r['autoUpdateGroupClientSettingsDataAuditing'],\n    permissionGroupDataAuditing = _r['permissionGroupDataAuditing'],\n    autoUpdateGroupMacClientSettingsDataAuditing = _r['autoUpdateGroupMacClientSettingsDataAuditing'],\n    identityProviderGroupDataAuditing = _r['identityProviderGroupDataAuditing'],\n    timeTransmitted = now()\n",
+      "transformChars": 2887
+    },
+    {
+      "name": "beyondtrust-events",
+      "group": "beyondtrust-epm",
+      "outputStream": "Custom-BeyondTrustPM_ClientEvents_CL",
+      "family": "identity",
+      "option": "beyondtrust-epm",
+      "familyOnly": true,
+      "default": false,
+      "status": "built from docs",
+      "provenance": {
+        "kind": "authored",
+        "source": "kql/BeyondTrustClientEvents.kql",
+        "columns": "src/tables/BeyondTrustPM_ClientEvents_CL.json"
+      },
+      "table": {
+        "name": "BeyondTrustPM_ClientEvents_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "eventId",
+            "type": "string"
+          },
+          {
+            "name": "eventCode",
+            "type": "string"
+          },
+          {
+            "name": "eventKind",
+            "type": "string"
+          },
+          {
+            "name": "eventCategory",
+            "type": "string"
+          },
+          {
+            "name": "eventAction",
+            "type": "string"
+          },
+          {
+            "name": "eventOutcome",
+            "type": "string"
+          },
+          {
+            "name": "eventType",
+            "type": "string"
+          },
+          {
+            "name": "eventProvider",
+            "type": "string"
+          },
+          {
+            "name": "eventIngested",
+            "type": "datetime"
+          },
+          {
+            "name": "eventReason",
+            "type": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "datetime"
+          },
+          {
+            "name": "agentVersion",
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "type": "string"
+          },
+          {
+            "name": "hostHostname",
+            "type": "string"
+          },
+          {
+            "name": "hostName",
+            "type": "string"
+          },
+          {
+            "name": "hostId",
+            "type": "string"
+          },
+          {
+            "name": "hostIp",
+            "type": "string"
+          },
+          {
+            "name": "hostArchitecture",
+            "type": "string"
+          },
+          {
+            "name": "hostDomain",
+            "type": "string"
+          },
+          {
+            "name": "hostOsType",
+            "type": "string"
+          },
+          {
+            "name": "hostOsPlatform",
+            "type": "string"
+          },
+          {
+            "name": "hostOsName",
+            "type": "string"
+          },
+          {
+            "name": "hostOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "userDomain",
+            "type": "string"
+          },
+          {
+            "name": "fileName",
+            "type": "string"
+          },
+          {
+            "name": "filePath",
+            "type": "string"
+          },
+          {
+            "name": "fileHashMd5",
+            "type": "string"
+          },
+          {
+            "name": "fileHashSha1",
+            "type": "string"
+          },
+          {
+            "name": "fileHashSha256",
+            "type": "string"
+          },
+          {
+            "name": "processPid",
+            "type": "int"
+          },
+          {
+            "name": "processExecutable",
+            "type": "string"
+          },
+          {
+            "name": "processCommandLine",
+            "type": "string"
+          },
+          {
+            "name": "epmSchemaVersion",
+            "type": "string"
+          },
+          {
+            "name": "epmGroupId",
+            "type": "string"
+          },
+          {
+            "name": "epmTenantId",
+            "type": "string"
+          },
+          {
+            "name": "epmEventAction",
+            "type": "string"
+          },
+          {
+            "name": "epmEventType",
+            "type": "string"
+          },
+          {
+            "name": "ecsVersion",
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "type": "string"
+          },
+          {
+            "name": "hostData",
+            "type": "dynamic"
+          },
+          {
+            "name": "userData",
+            "type": "dynamic"
+          },
+          {
+            "name": "fileData",
+            "type": "dynamic"
+          },
+          {
+            "name": "processData",
+            "type": "dynamic"
+          },
+          {
+            "name": "epmConfigurationData",
+            "type": "dynamic"
+          },
+          {
+            "name": "networkData",
+            "type": "dynamic"
+          },
+          {
+            "name": "destinationData",
+            "type": "dynamic"
+          },
+          {
+            "name": "sourceData",
+            "type": "dynamic"
+          },
+          {
+            "name": "relatedData",
+            "type": "dynamic"
+          },
+          {
+            "name": "timeTransmitted",
+            "type": "datetime"
+          }
+        ]
+      },
+      "selectKql": "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| extend _e = _r['event'], _h = _r['host'], _u = _r['user'], _f = _r['file'], _p = _r['process'], _w = _r['EPMWinMac']\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    eventId = tostring(_e['id']),\n    eventCode = tostring(_e['code']),\n    eventKind = tostring(_e['kind']),\n    eventCategory = tostring(_e['category']),\n    eventAction = tostring(_e['action']),\n    eventOutcome = tostring(_e['outcome']),\n    eventType = tostring(_e['type']),\n    eventProvider = tostring(_e['provider']),\n    eventIngested = todatetime(_e['ingested']),\n    eventReason = tostring(_e['reason']),\n    ['timestamp'] = todatetime(_r['@timestamp']),\n    agentVersion = tostring(_r['agent']['version']),\n    agentId = tostring(_r['agent']['id']),\n    hostHostname = tostring(_h['hostname']),\n    hostName = tostring(_h['name']),\n    hostId = tostring(_h['id']),\n    hostIp = tostring(_h['ip']),\n    hostArchitecture = tostring(_h['architecture']),\n    hostDomain = tostring(_h['domain']),\n    hostOsType = tostring(_h['os']['type']),\n    hostOsPlatform = tostring(_h['os']['platform']),\n    hostOsName = tostring(_h['os']['name']),\n    hostOsVersion = tostring(_h['os']['version']),\n    userId = tostring(_u['id']),\n    userName = tostring(_u['name']),\n    userDomain = tostring(_u['domain']),\n    fileName = tostring(_f['name']),\n    filePath = tostring(_f['path']),\n    fileHashMd5 = tostring(_f['hash']['md5']),\n    fileHashSha1 = tostring(_f['hash']['sha1']),\n    fileHashSha256 = tostring(_f['hash']['sha256']),\n    processPid = toint(_p['pid']),\n    processExecutable = tostring(_p['executable']),\n    processCommandLine = tostring(_p['command_line']),\n    epmSchemaVersion = tostring(_w['SchemaVersion']),\n    epmGroupId = tostring(_w['GroupId']),\n    epmTenantId = tostring(_w['TenantId']),\n    epmEventAction = tostring(_w['Event']['Action']),\n    epmEventType = tostring(_w['Event']['Type']),\n    ecsVersion = tostring(_r['ecs']['version']),\n    tags = tostring(_r['tags']),\n    hostData = _h,\n    userData = _u,\n    fileData = _f,\n    processData = _p,\n    epmConfigurationData = _w['Configuration'],\n    networkData = _r['network'],\n    destinationData = _r['destination'],\n    sourceData = _r['source'],\n    relatedData = _r['related'],\n    timeTransmitted = now()\n",
+      "transformChars": 2726
     }
   ],
   "switchLanes": {

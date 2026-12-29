@@ -1,0 +1,400 @@
+// =============================================================================
+// ASim_AbstractEvent: every Abstract event, wherever this solution's routes stored it
+// -----------------------------------------------------------------------------
+// One row per stored Abstract event, with ASIM-aligned column names, read from:
+//   - AbstractEventLogs_CL: every event no other route took (all events when the
+//     store-once option is off);
+//   - the ASim tables, only with the store-once option on (otherwise the same
+//     events are already in AbstractEventLogs_CL): Abstract rows only, recognised
+//     by AdditionalFields.AbstractEventId;
+//   - each vendor table whose events are stored only there (the store-once option
+//     and excludeNativeVendorsFromAsim both on, with or without the ASIM routes):
+//     OktaV2_CL (okta), CommonSecurityLog
+//     and Syslog rows with CollectorHostName 'Abstract' (csl-cef, csl-acs, csl-vendors, csl-acs-vendors, syslog),
+//     AWSCloudTrail (aws-cloudtrail), CrowdStrikeHostsV2_CL (crowdstrike-hosts), and
+//     Abstract rows in ASimAlertEventLogs, ASimDhcpEventLogs and
+//     ASimUserManagementActivityLogs. OktaV2_CL, AWSCloudTrail and
+//     CrowdStrikeHostsV2_CL carry no Abstract marker, so rows Microsoft's own
+//     connector writes into them are read too;
+//   - each vendor table a vendor family's own Data Collection Rule writes,
+//     always, because a family rule sends nothing to AbstractEventLogs_CL and its events are stored
+//     nowhere else: SecurityEvent rows with SourceSystem 'Abstract'
+//     (windows-securityevent), CommonSecurityLog and Syslog rows with
+//     CollectorHostName 'Abstract' (zscaler-nss-web, zscaler-zia-web,
+//     zscaler-zia-firewall, zscaler-zia-dns, palo-strata, syslog-appliances, syslog-f5, cisco-ios, watchguard), the
+//     CrowdStrike Falcon Data Replicator rows in the ASim tables (crowdstrike-fdr:
+//     Microsoft's transformations, so they carry no AbstractEventId), AWSVPCFlow
+//     (aws-vpcflow), the three CiscoUmbrella*_CL tables (cisco-umbrella), the Proofpoint
+//     and Tailscale vendor tables, the Jira, Confluence, Slack, Auth0, OpenAI, Keeper Security and
+//     ZeroFox vendor tables, the Salesforce, GitHub, Cloudflare, Netskope, Snowflake, Abnormal Security,
+//     Mimecast, Box, Zoom, 1Password, Databricks, SentinelOne, Qualys and Thinkst Canary
+//     vendor tables, WindowsEvent (windows-event), AWSWAF, AWSS3ServerAccess, AWSRoute53Resolver, AWSGuardDuty,
+//     AWSALBAccessLogs and GCPAuditLogs (aws-waf, aws-s3-access, aws-route53-resolver, aws-guardduty, aws-alb, gcp-audit), and the Cisco Meraki rows in the ASim tables (meraki-asim, also
+//     Microsoft's transformations) and the Workday rows in ASimAuditEventLogs (workday-audit, written the same way), the
+//     Claude Compliance, Google Workspace, Cisco Duo, SailPoint, Tenable, Lookout, Akamai and Illumio vendor
+//     tables, and the Apache, NGINX, Squid, PostgreSQL, MongoDB, vCenter, Zscaler Private Access, CloudFront, Druva, Armis,
+//     Google Threat Intelligence, Orca Security, PingOne, OneLogin, LastPass and BeyondTrust vendor tables. The _CL vendor tables carry no Abstract marker either, as OktaV2_CL.
+// The lake table (Auxiliary plan) is not read: the query API does not serve it.
+// The deployment fills in false and ["nginx","csl-unrouted"]
+// from the routes it built, so the parser never counts one event twice.
+// AbstractSourceTable names the table each row came from. AbstractEvent is one bag per row in every case, so tiles that
+// read AbstractEvent.product, .severity or .aggregation_count work on all of them. risk_score, identity and tags are carried
+// only on rows in AbstractEventLogs_CL, so a tile that measures them counts those rows.
+// =============================================================================
+let ASim_AbstractEvent = (disabled: bool = false) {
+    let readAsim = false;
+    let nativeVendors = dynamic(["nginx","csl-unrouted"]);
+    let fdrOn = tostring(nativeVendors) contains 'crowdstrike-fdr-';
+    let merakiOn = tostring(nativeVendors) contains 'meraki-';
+    let workdayOn = tostring(nativeVendors) contains 'workday-';
+    let abstractRows = AbstractEventLogs_CL
+        | extend AbstractEvent = iff(isnotnull(column_ifexists('AbstractEvent', dynamic(null))), column_ifexists('AbstractEvent', dynamic(null)), pack_all()), Message = tostring(column_ifexists('Message', ''))
+        | extend e = AbstractEvent
+        | extend
+            EventVendor      = tostring(e.vendor),
+            EventProduct     = tostring(e.product),
+            EventType        = coalesce(tostring(e.type), tostring(e.acs_type)),
+            EventResult      = tostring(e.action),
+            EventSeverity    = tostring(e.severity),
+            EventMessage     = coalesce(tostring(e.message), Message),
+            EventCount       = toreal(e.aggregation_count),
+            EventRiskScore   = toreal(e.risk_score),
+            SrcIpAddr        = coalesce(tostring(e.source_ipv4), tostring(e.source_ipv6), tostring(e.source_address)),
+            DstIpAddr        = coalesce(tostring(e.dest_ipv4), tostring(e.dest_ipv6), tostring(e.dest_address)),
+            SrcPortNumber    = toint(e.source_port),
+            DstPortNumber    = toint(e.dest_port),
+            DvcIpAddr        = coalesce(tostring(e.host_ipv4), tostring(e.host_ipv6), tostring(e.host_address)),
+            DvcHostname      = tostring(e.host_name),
+            ActorUsername    = coalesce(tostring(e.user_name), tostring(e.user_id)),
+            TargetUsername   = coalesce(tostring(e.user.target.name), tostring(e['user.target.name'])),
+            UserAgent        = tostring(e.user_agent),
+            AbstractEventId  = coalesce(tostring(e.id), tostring(e.acs_id)),
+            AbstractDataset  = tostring(e.data_stream.dataset),
+            AbstractIdentity = tostring(e.identity),
+            AbstractMatchedRules = e.matched_rules,
+            AbstractTags     = e.tags,
+            AbstractTimestamp = coalesce(todatetime(e['@timestamp']), todatetime(e.timestamp)),
+            AbstractSourceTable = 'AbstractEventLogs_CL';
+    let asimRows = union isfuzzy=true ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs,
+            ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs,
+            (ASimAlertEventLogs | where set_has_element(nativeVendors, 'asim-alert')),
+            (ASimDhcpEventLogs | where set_has_element(nativeVendors, 'asim-dhcp')),
+            (ASimUserManagementActivityLogs | where set_has_element(nativeVendors, 'asim-user-management') or fdrOn),
+            (datatable(TimeGenerated: datetime)[])
+        | extend _row = pack_all(), _af = column_ifexists('AdditionalFields', dynamic(null))
+        // Abstract rows the ASIM routes and asim-* routes wrote (AbstractEventId), and the crowdstrike-fdr routes' rows. An
+        // asim-* route's rows are read whenever that route is listed, so also with no ASIM route (readAsim false).
+        | where ((readAsim
+                or (tostring(column_ifexists('Type', '')) == 'ASimAlertEventLogs' and set_has_element(nativeVendors, 'asim-alert'))
+                or (tostring(column_ifexists('Type', '')) == 'ASimDhcpEventLogs' and set_has_element(nativeVendors, 'asim-dhcp'))
+                or (tostring(column_ifexists('Type', '')) == 'ASimUserManagementActivityLogs' and set_has_element(nativeVendors, 'asim-user-management')))
+                and isnotnull(_af.AbstractEventId))
+            or (fdrOn and isnull(_af.AbstractEventId) and tostring(column_ifexists('EventProduct', '')) == 'Falcon Data Replicator')
+            or (merakiOn and isnull(_af.AbstractEventId) and tostring(column_ifexists('EventProduct', '')) == 'Meraki')
+            or (workdayOn and isnull(_af.AbstractEventId) and tostring(column_ifexists('EventProduct', '')) == 'Workday')
+        | extend
+            EventVendor      = tostring(column_ifexists('EventVendor', '')),
+            EventProduct     = tostring(column_ifexists('EventProduct', '')),
+            EventType        = tostring(column_ifexists('EventType', '')),
+            EventResult      = tostring(column_ifexists('EventResult', '')),
+            EventSeverity    = tostring(column_ifexists('EventSeverity', '')),
+            EventMessage     = tostring(column_ifexists('EventMessage', '')),
+            EventCount       = toreal(column_ifexists('EventCount', int(null))),
+            EventRiskScore   = real(null),
+            SrcIpAddr        = tostring(column_ifexists('SrcIpAddr', '')),
+            DstIpAddr        = tostring(column_ifexists('DstIpAddr', '')),
+            SrcPortNumber    = toint(column_ifexists('SrcPortNumber', int(null))),
+            DstPortNumber    = toint(column_ifexists('DstPortNumber', int(null))),
+            DvcIpAddr        = tostring(column_ifexists('DvcIpAddr', '')),
+            DvcHostname      = tostring(column_ifexists('DvcHostname', '')),
+            ActorUsername    = coalesce(tostring(column_ifexists('ActorUsername', '')), tostring(column_ifexists('TargetUsername', '')), tostring(column_ifexists('Username', ''))),
+            TargetUsername   = tostring(column_ifexists('TargetUsername', '')),
+            UserAgent        = tostring(column_ifexists('HttpUserAgent', '')),
+            AbstractEventId  = tostring(_af.AbstractEventId),
+            AbstractDataset  = tostring(_af.AbstractDataset),
+            AbstractIdentity = '',
+            AbstractMatchedRules = _af.AbstractMatchedRules,
+            AbstractTags     = dynamic(null),
+            AbstractTimestamp = TimeGenerated,
+            AbstractSourceTable = tostring(column_ifexists('Type', ''))
+        | extend AbstractEvent = bag_merge(pack('vendor', EventVendor, 'product', EventProduct, 'severity', tolower(EventSeverity),
+            'aggregation_count', EventCount, 'matched_rules', AbstractMatchedRules), _row);
+    let oktaRows = union isfuzzy=true (OktaV2_CL | where set_has_element(nativeVendors, 'okta')), (datatable(TimeGenerated: datetime)[] | where false)
+        | extend _row = pack_all()
+        | extend
+            EventVendor      = 'Okta',
+            EventProduct     = 'Okta',
+            EventType        = tostring(column_ifexists('EventOriginalType', '')),
+            EventResult      = tostring(column_ifexists('EventResult', '')),
+            EventSeverity    = tostring(column_ifexists('EventSeverity', '')),
+            EventMessage     = tostring(column_ifexists('EventMessage', '')),
+            EventCount       = real(1),
+            EventRiskScore   = real(null),
+            SrcIpAddr        = tostring(column_ifexists('SrcIpAddr', '')),
+            DstIpAddr        = '',
+            SrcPortNumber    = int(null),
+            DstPortNumber    = int(null),
+            DvcIpAddr        = '',
+            DvcHostname      = '',
+            ActorUsername    = tostring(column_ifexists('ActorUsername', '')),
+            TargetUsername   = '',
+            UserAgent        = tostring(column_ifexists('HttpUserAgent', '')),
+            AbstractEventId  = '',
+            AbstractDataset  = '',
+            AbstractIdentity = '',
+            AbstractMatchedRules = dynamic(null),
+            AbstractTags     = dynamic(null),
+            AbstractTimestamp = TimeGenerated,
+            AbstractSourceTable = 'OktaV2_CL'
+        | extend AbstractEvent = bag_merge(pack('vendor', EventVendor, 'product', EventProduct, 'severity', tolower(EventSeverity),
+            'aggregation_count', EventCount), _row);
+    // The routes into Microsoft's own tables. Columns are read with column_ifexists so a missing table or column is empty.
+    let laneRows = union isfuzzy=true
+            (CommonSecurityLog | where (array_length(set_intersect(nativeVendors, dynamic(['csl-cef', 'csl-acs', 'csl-vendors', 'asa', 'fortigate', 'fortigate-all', 'ftd', 'palo-syslog', 'palo-strata', 'sonicwall', 'zscaler-nss-web', 'zscaler-zia-web', 'zscaler-zia-firewall', 'zscaler-zia-dns', 'csl-acs-vendors', 'akamai-siem', 'aruba-clearpass', 'netscaler', 'cyberark-privilege-cloud', 'delinea-secret-server', 'dragos', 'illumio', 'meraki', 'csl-unrouted']))) > 0) and CollectorHostName == 'Abstract'
+                | extend _v = DeviceVendor, _p = DeviceProduct, _t = Activity, _r = DeviceAction, _s = LogSeverity, _m = Message,
+                    _src = SourceIP, _dst = DestinationIP, _sp = SourcePort, _dp = DestinationPort, _dvc = DeviceName, _u = SourceUserName, _src_t = 'CommonSecurityLog'),
+            (Syslog | where (array_length(set_intersect(nativeVendors, dynamic(['syslog', 'syslog-appliances', 'syslog-f5', 'cisco-ios', 'watchguard']))) > 0) and CollectorHostName == 'Abstract'
+                | extend _v = '', _p = ProcessName, _t = Facility, _r = '', _s = SeverityLevel, _m = SyslogMessage,
+                    _src = HostIP, _dst = '', _sp = int(null), _dp = int(null), _dvc = Computer, _u = '', _src_t = 'Syslog'),
+            (AWSCloudTrail | where set_has_element(nativeVendors, 'aws-cloudtrail')
+                | extend _v = 'AWS', _p = EventSource, _t = EventName, _r = iff(isempty(ErrorCode), 'Success', 'Failure'), _s = '', _m = EventName,
+                    _src = SourceIpAddress, _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = UserIdentityArn, _src_t = 'AWSCloudTrail'),
+            (CrowdStrikeHostsV2_CL | where set_has_element(nativeVendors, 'crowdstrike-hosts')
+                | extend _v = 'CrowdStrike', _p = 'Falcon', _t = 'host', _r = '', _s = '', _m = '',
+                    _src = tostring(column_ifexists('LocalIp', '')), _dst = '', _sp = int(null), _dp = int(null), _dvc = tostring(column_ifexists('Hostname', '')), _u = '', _src_t = 'CrowdStrikeHostsV2_CL'),
+            // windows family: EventOriginId is the Abstract event id.
+            (SecurityEvent | where set_has_element(nativeVendors, 'windows-securityevent') and SourceSystem == 'Abstract'
+                | extend _v = 'Microsoft', _p = 'Windows',
+                    _t = case(EventID in (4624, 4625, 4648), 'Logon', EventID in (4634, 4647), 'Logoff', EventID == 4672, 'Elevate', EventID == 4688, 'ProcessCreated', tostring(EventID)),
+                    _r = case(EventID == 4625, 'Failure', EventID in (4624, 4648), 'Success', ''), _s = '', _m = Activity,
+                    _src = IpAddress, _dst = '', _sp = toint(IpPort), _dp = int(null), _dvc = Computer,
+                    _u = iff(EventID in (4624, 4625, 4648, 4634, 4647), TargetUserName, SubjectUserName), _id = EventOriginId, _src_t = 'SecurityEvent'),
+            (AWSVPCFlow | where set_has_element(nativeVendors, 'aws-vpcflow')
+                | extend _v = 'AWS', _p = 'VPC Flow Logs', _t = 'flow', _r = tostring(Action), _s = '', _m = '',
+                    _src = tostring(SrcAddr), _dst = tostring(DstAddr), _sp = toint(SrcPort), _dp = toint(DstPort), _dvc = tostring(InterfaceId), _u = '', _src_t = 'AWSVPCFlow'),
+            (union isfuzzy=true CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL
+                | where tostring(nativeVendors) contains 'cisco-umbrella-'
+                | extend _v = 'Cisco', _p = 'Umbrella', _t = tostring(column_ifexists('Domain', column_ifexists('Url', ''))), _r = tostring(column_ifexists('Action', '')), _s = '', _m = '',
+                    _src = tostring(coalesce(column_ifexists('InternalClientIp', ''), column_ifexists('InternalIp', ''), column_ifexists('SourceIp', ''))),
+                    _dst = tostring(column_ifexists('DestinationIp', '')), _sp = toint(column_ifexists('SourcePort', '')), _dp = toint(column_ifexists('DestinationPort', '')),
+                    _dvc = '', _u = tostring(coalesce(column_ifexists('PolicyIdentityLabel', ''), column_ifexists('MostGranularIdentity', ''), column_ifexists('Identities', ''))), _src_t = Type),
+            // Vendor tables of the Proofpoint TAP, Proofpoint on Demand and Tailscale routes (Microsoft's own tables, no Abstract
+            // marker), read when the deployment turned that route on.
+            (union isfuzzy=true ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL
+                | extend _o = case(Type startswith 'ProofPointTAP', 'proofpoint-tap-', Type startswith 'ProofpointPOD', 'proofpoint-pod-', 'tailscale-')
+                | where indexof(tostring(nativeVendors), _o) >= 0
+                | extend _v = iff(_o == 'tailscale-', 'Tailscale', 'Proofpoint'), _p = case(_o == 'proofpoint-tap-', 'TAP', _o == 'proofpoint-pod-', 'Proofpoint on Demand', 'Tailscale'),
+                    _t = tostring(coalesce(column_ifexists('classification', ''), column_ifexists('EventType', ''))), _r = tostring(column_ifexists('threatStatus', '')), _s = '',
+                    _m = tostring(coalesce(column_ifexists('subject', ''), column_ifexists('Action', ''))),
+                    _src = tostring(coalesce(column_ifexists('clickIP', ''), column_ifexists('senderIP', ''), tostring(column_ifexists('connection', dynamic(null)).ip))),
+                    _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = '', _src_t = Type),
+            // Vendor tables of the Jira, Confluence, Slack, Auth0, OpenAI, Keeper Security and ZeroFox routes (Microsoft's own
+            // tables, no Abstract marker), read when the deployment turned that route on. EventCreationTime is a datetime in one
+            // table and a long in another, so it is not read here.
+            (union isfuzzy=true Jira_Audit_v2_CL, ConfluenceAuditLogs_CL, SlackAuditV2_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL
+                | extend _o = case(Type == 'Jira_Audit_v2_CL', 'jira-', Type == 'ConfluenceAuditLogs_CL', 'confluence-', Type == 'SlackAuditV2_CL', 'slack-',
+                    Type == 'Auth0Logs_CL', 'auth0-', Type == 'OpenAIAuditLogs_CL', 'openai-', Type == 'KeeperSecurityEventNewLogs_CL', 'keeper-security-', 'zerofox-')
+                | where indexof(tostring(nativeVendors), strcat('"', _o)) >= 0
+                | extend _v = case(_o in ('jira-', 'confluence-'), 'Atlassian', _o == 'slack-', 'Slack', _o == 'auth0-', 'Auth0', _o == 'openai-', 'OpenAI', _o == 'keeper-security-', 'Keeper', 'ZeroFOX'),
+                    _p = case(_o == 'jira-', 'Jira', _o == 'confluence-', 'Confluence', _o == 'slack-', 'Slack', _o == 'auth0-', 'Auth0', _o == 'openai-', 'OpenAI', _o == 'keeper-security-', 'Keeper Security', 'Alerts'),
+                    _t = tostring(coalesce(column_ifexists('EventCategoryType', ''), column_ifexists('Category', ''), column_ifexists('Action', ''), column_ifexists('EventType', ''),
+                        column_ifexists('AuditEvent', ''), column_ifexists('alert_type_s', ''))),
+                    _r = '', _s = '',
+                    _m = tostring(coalesce(column_ifexists('EventMessage', ''), column_ifexists('Description', ''), column_ifexists('Action', ''), column_ifexists('EventType', ''),
+                        column_ifexists('AuditEvent', ''), column_ifexists('rule_name_s', ''))),
+                    _src = tostring(coalesce(column_ifexists('SrcIpAddr', ''), column_ifexists('RemoteAddress', ''), tostring(parse_json(tostring(column_ifexists('Context', dynamic(null)))).ip_address),
+                        tostring(column_ifexists('ActorSession', dynamic(null)).ip_address))),
+                    _dst = '', _sp = int(null), _dp = int(null), _dvc = '',
+                    _u = tostring(coalesce(column_ifexists('SrcUserName', ''), column_ifexists('ActorUsername', ''), column_ifexists('Username', ''),
+                        tostring(parse_json(tostring(column_ifexists('Actor', dynamic(null)))).user.email), tostring(column_ifexists('ActorSession', dynamic(null)).user.email))),
+                    _src_t = Type),
+            // windows-event: the Windows channels other than Security. EventOriginId is the Abstract event id; the table has no
+            // Abstract marker, so rows Microsoft's Windows Forwarded Events connector writes are read too, and a product name of its own.
+            (WindowsEvent | where set_has_element(nativeVendors, 'windows-event')
+                | extend _v = 'Microsoft', _p = 'Windows Events', _t = strcat(Channel, ' ', EventID), _r = '', _s = EventLevelName, _m = Provider,
+                    _src = '', _dst = '', _sp = int(null), _dp = int(null), _dvc = Computer, _u = SystemUserId, _id = EventOriginId, _src_t = 'WindowsEvent'),
+            // The AWS and Google Cloud tables: Abstract's rows carry SourceSystem 'Abstract', as in SecurityEvent.
+            (AWSWAF | where set_has_element(nativeVendors, 'aws-waf') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'WAF', _t = 'web request', _r = Action, _s = '', _m = strcat(HttpMethod, ' ', Uri),
+                    _src = ClientIp, _dst = '', _sp = int(null), _dp = int(null), _dvc = HttpSourceId, _u = '', _src_t = 'AWSWAF'),
+            (AWSS3ServerAccess | where set_has_element(nativeVendors, 'aws-s3-access') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'S3 Access', _t = Operation, _r = tostring(HttpStatus), _s = '', _m = RequestUri,
+                    _src = RemoteIp, _dst = '', _sp = int(null), _dp = int(null), _dvc = Bucket, _u = Requester, _src_t = 'AWSS3ServerAccess'),
+            (AWSRoute53Resolver | where set_has_element(nativeVendors, 'aws-route53-resolver') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'Route53', _t = QueryType, _r = Rcode, _s = '', _m = QueryName,
+                    _src = SrcAddr, _dst = '', _sp = toint(SrcPort), _dp = int(null), _dvc = VpcId, _u = '', _src_t = 'AWSRoute53Resolver'),
+            (AWSGuardDuty | where set_has_element(nativeVendors, 'aws-guardduty') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'GuardDuty', _t = ActivityType, _r = '', _s = tostring(Severity), _m = Title,
+                    _src = '', _dst = '', _sp = int(null), _dp = int(null), _dvc = '', _u = '', _src_t = 'AWSGuardDuty'),
+            (AWSALBAccessLogs | where set_has_element(nativeVendors, 'aws-alb') and SourceSystem == 'Abstract'
+                | extend _v = 'AWS', _p = 'Elastic Load Balancing', _t = ALBType, _r = tostring(ElbStatusCode), _s = '', _m = RequestRaw,
+                    _src = ClientIp, _dst = TargetIp, _sp = ClientPort, _dp = TargetPort, _dvc = Alb, _u = '', _src_t = 'AWSALBAccessLogs'),
+            (GCPAuditLogs | where set_has_element(nativeVendors, 'gcp-audit') and SourceSystem == 'Abstract'
+                | extend _v = 'GCP', _p = 'GCP Audit Logs', _t = MethodName, _r = StatusMessage, _s = Severity, _m = GCPResourceName,
+                    _src = tostring(parse_json(tostring(RequestMetadata)).callerIp), _dst = '', _sp = int(null), _dp = int(null), _dvc = ProjectId, _u = PrincipalEmail, _src_t = 'GCPAuditLogs'),
+            // Vendor tables of the fifth batch (Salesforce, GitHub, Cloudflare, Netskope, Snowflake, Abnormal Security, Mimecast, Box,
+            // Zoom, 1Password, Databricks, SentinelOne, Qualys, Thinkst Canary), read when the deployment turned that route
+            // on. _x gives each table its route, vendor and product. Only columns that are strings in every one of these tables
+            // are read by name: a name with two types across them is renamed by the union. These tables hold more than 1,500
+            // columns between them, so a row's own columns (those with a value) go into AbstractEvent and not into the result.
+            (union isfuzzy=true SalesforceServiceCloudV3_CL,GitHubAuditLogsV3_CL,CloudflareV2_CL,NetskopeAlerts_CL,NetskopeEventsApplication_CL,
+                        SnowflakeQueryV3_CL,SnowflakeLoginV3_CL,ABNORMAL_SECURITY_THREAT_LOG_CL,MimecastEvents_CL,BoxEventsV2_CL,ZoomV2_CL,
+                        OnePasswordEventLogs_CL,DatabricksAudit_CL,SentinelOneThreats_CL,SentinelOneActivities_CL,SentinelOneAlerts_CL,
+                        QualysHostDetectionV3_CL,ThinkstCanaryIncidents_CL
+                | extend _x = dynamic({'SalesforceServiceCloudV3_CL':['salesforce','Salesforce','Salesforce'],
+                    'GitHubAuditLogsV3_CL':['github','GitHub','GitHub Audit Logs'],
+                    'CloudflareV2_CL':['cloudflare','Cloudflare','Cloudflare Logpush'],'NetskopeAlerts_CL':['netskope-','Netskope','One'],
+                    'NetskopeEventsApplication_CL':['netskope-','Netskope','One'],
+                    'SnowflakeQueryV3_CL':['snowflake-','Snowflake','Snowflake'],
+                    'SnowflakeLoginV3_CL':['snowflake-','Snowflake','Snowflake'],
+                    'ABNORMAL_SECURITY_THREAT_LOG_CL':['abnormal-security','Abnormal Security','Threat Detection'],
+                    'MimecastEvents_CL':['mimecast','Mimecast','SIEM log'],'BoxEventsV2_CL':['box','Box','Box Audit Events'],
+                    'ZoomV2_CL':['zoom','Zoom','Zoom'],'OnePasswordEventLogs_CL':['onepassword','1Password','1Password Activity Logs'],
+                    'DatabricksAudit_CL':['databricks','Databricks','Audit Logs'],
+                    'SentinelOneThreats_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'SentinelOneActivities_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'SentinelOneAlerts_CL':['sentinelone-','SentinelOne','SingularityXDR'],
+                    'QualysHostDetectionV3_CL':['qualys','Qualys','Qualys VMDR'],
+                    'ThinkstCanaryIncidents_CL':['thinkst','Thinkst','Canary']})[tostring(Type)]
+                | where indexof(tostring(nativeVendors), strcat('"', tostring(_x[0]))) >= 0
+                | project TimeGenerated, _BilledSize, _raw = bag_remove_keys(pack_all(true), dynamic(['_x'])), _v = tostring(_x[1]), _p = tostring(_x[2]),
+                    _t = coalesce(column_ifexists('EventType', ''), column_ifexists('event_type', ''), column_ifexists('Action', ''),
+                        column_ifexists('ActionName', ''), column_ifexists('action', ''), column_ifexists('abx_metadata_event_type_s', ''),
+                        column_ifexists('mimecastEventType', ''), column_ifexists('LogType', ''), column_ifexists('Classification', '')),
+                    _r = '', _s = column_ifexists('severity', ''),
+                    _m = coalesce(column_ifexists('Message', ''), column_ifexists('EventName', ''), column_ifexists('alert_name', ''),
+                        column_ifexists('abx_body_abx_body_subject_s', ''), column_ifexists('ThreatName', ''),
+                        column_ifexists('PrimaryDescription', ''), column_ifexists('Description', ''), column_ifexists('ErrorMessage', '')),
+                    _src = coalesce(column_ifexists('SourceIp', ''), column_ifexists('SourceIP', ''), column_ifexists('ClientIp', ''),
+                        column_ifexists('ClientIP', ''), column_ifexists('ActorIp', ''), column_ifexists('ActorIP', ''),
+                        column_ifexists('SourceIPAddress', ''), column_ifexists('srcip', ''), column_ifexists('ip_address', ''),
+                        column_ifexists('IpAddress', '')),
+                    _dst = coalesce(column_ifexists('DestinationIP', ''), column_ifexists('dstip', '')), _sp = int(null), _dp = int(null),
+                    _dvc = coalesce(column_ifexists('AgentComputerName', ''), column_ifexists('MachineName', ''), column_ifexists('DnsName', ''),
+                        column_ifexists('NetBios', '')),
+                    _u = coalesce(column_ifexists('UserName', ''), column_ifexists('UserEmail', ''), column_ifexists('Email', ''),
+                        column_ifexists('ActorEmail', ''), column_ifexists('Actor', ''), column_ifexists('userPrincipalName', ''),
+                        column_ifexists('userkey', ''), column_ifexists('created_by_login', ''), column_ifexists('Username', ''),
+                        tostring(column_ifexists('actor_details', dynamic(null)).email)),
+                    _src_t = Type, Type),
+            // Vendor tables of the sixth batch (Claude Compliance, Google Workspace, Cisco Duo, SailPoint, Tenable, Lookout, Akamai,
+            // Illumio), read the same way. GoogleWorkspaceReports is a standard table, where
+            // Abstract's rows carry SourceSystem 'Abstract'. The columns action, network, plugin_id and version
+            // have two types across these tables, so they are in AbstractEvent and are not read by name here.
+            (union isfuzzy=true BV_ClaudeCompliance_ComplianceActivities_CL,DuoAuthentication_CL,DuoActivity_CL,DuoTelephony_CL,
+                        SailPointISC_Events_CL,Tenable_WAS_Asset_CL,Tenable_VM_Vuln_CL,Tenable_VM_Asset_CL,LookoutMtdV2_CL,
+                        AkamaiSIEMEvent_CL,Illumio_Flow_Events_CL,Illumio_Auditable_Events_CL,
+                        (GoogleWorkspaceReports | where SourceSystem == 'Abstract')
+                | extend _x = dynamic({'BV_ClaudeCompliance_ComplianceActivities_CL':['claude-compliance','Anthropic','Claude Compliance'],
+                    'GoogleWorkspaceReports':['google-workspace','Google','Google Workspace Logs'],
+                    'DuoAuthentication_CL':['duo-','Cisco Duo','Cisco Duo Logs'],'DuoActivity_CL':['duo-','Cisco Duo','Cisco Duo Logs'],
+                    'DuoTelephony_CL':['duo-','Cisco Duo','Cisco Duo Logs'],
+                    'SailPointISC_Events_CL':['sailpoint-','SailPoint','Identity Security Cloud'],
+                    'Tenable_WAS_Asset_CL':['tenable-','Tenable','Tenable Vulnerability Management'],
+                    'Tenable_VM_Vuln_CL':['tenable-','Tenable','Tenable Vulnerability Management'],
+                    'Tenable_VM_Asset_CL':['tenable-','Tenable','Tenable Vulnerability Management'],
+                    'LookoutMtdV2_CL':['lookout','Lookout','Mobile Endpoint Security'],
+                    'AkamaiSIEMEvent_CL':['akamai-siem-native','Akamai','SIEM'],
+                    'Illumio_Flow_Events_CL':['illumio-','Illumio','Illumio S3'],
+                    'Illumio_Auditable_Events_CL':['illumio-','Illumio','Illumio S3']})[tostring(Type)]
+                | where indexof(tostring(nativeVendors), strcat('"', tostring(_x[0]))) >= 0
+                | project TimeGenerated, _BilledSize, _raw = bag_remove_keys(pack_all(true), dynamic(['_x'])), _v = tostring(_x[1]), _p = tostring(_x[2]),
+                    _t = coalesce(column_ifexists('EventName', ''), column_ifexists('EventType', ''), column_ifexists('ActionName', ''),
+                        column_ifexists('TelephonyType', ''), column_ifexists('type_CF', ''), column_ifexists('event_type', ''),
+                        column_ifexists('log_type', ''), column_ifexists('class', '')),
+                    _r = coalesce(column_ifexists('Result', ''), column_ifexists('OutcomeResult', ''), column_ifexists('EventResult', ''),
+                        column_ifexists('Status', ''), column_ifexists('status', ''), column_ifexists('AppliedAction', '')),
+                    _s = coalesce(column_ifexists('severity', ''), column_ifexists('Severity', ''), column_ifexists('threat_severity', '')),
+                    _m = coalesce(column_ifexists('EventMessage', ''), column_ifexists('Name', ''), column_ifexists('Reason', ''),
+                        column_ifexists('VulnerabilityTitle', ''), column_ifexists('plugin_name', ''), column_ifexists('threat_description', ''),
+                        column_ifexists('RuleMessages', '')),
+                    _src = coalesce(column_ifexists('SrcIpAddr', ''), column_ifexists('AccessDeviceIp', ''), column_ifexists('ClientIp', ''),
+                        column_ifexists('src_ip', ''), tostring(column_ifexists('actor', dynamic(null)).ip_address)),
+                    _dst = column_ifexists('dst_ip', ''), _sp = int(null), _dp = column_ifexists('dst_port', int(null)),
+                    _dvc = coalesce(column_ifexists('HostName', ''), column_ifexists('asset_hostname', ''), column_ifexists('DeviceName', ''),
+                        column_ifexists('AccessDeviceHostname', ''), column_ifexists('HttpHost', ''), column_ifexists('src_hostname', '')),
+                    _u = coalesce(column_ifexists('ActorEmail', ''), column_ifexists('UserName', ''), column_ifexists('ActorName', ''),
+                        column_ifexists('device_email_address', ''), tostring(column_ifexists('actor', dynamic(null)).email_address),
+                        tostring(column_ifexists('created_by', dynamic(null)).user.username)),
+                    _src_t = Type, Type),
+            // Vendor tables of the seventh batch, read the same way. The server and proxy tables hold the log line in RawData or
+            // Message, which Microsoft's parser for the product reads. Columns with two types across these tables (details, id,
+            // status, tags) are in AbstractEvent and are not read by name here.
+            (union isfuzzy=true ApacheHTTPServer_CL,NGINX_CL,SquidProxy_CL,PostgreSQL_CL,MDBALogTable_CL,vcenter_CL,ZPA_CL,AWSCloudFront_AccessLog_CL,
+                        DruvaInsyncEvents_CL,Armis_Alerts_CL,
+                        Armis_Activities_CL,Armis_Devices_CL,RelevanceSystemAlerts_CL,OrcaAlerts_CL,PingOne_AuditActivitiesV2_CL,
+                        OneLoginEventsV2_CL,LastPassNativePoller_CL,BeyondTrustPM_ActivityAudits_CL,BeyondTrustPM_ClientEvents_CL
+                | extend _x = dynamic({'ApacheHTTPServer_CL':['apache','Apache','Apache HTTP Server'],'NGINX_CL':['nginx','F5','nginx'],
+                    'SquidProxy_CL':['squid','Squid','Squid Proxy'],'PostgreSQL_CL':['postgresql','PostgreSQL','PostgreSQL'],
+                    'MDBALogTable_CL':['mongodb','MongoDB','MongoDB'],'vcenter_CL':['vcenter','VMware','VCENTER'],
+                    'ZPA_CL':['zscaler-zpa','Zscaler','ZPA'],'AWSCloudFront_AccessLog_CL':['aws-cloudfront','AWS','CloudFront'],
+                    'DruvaInsyncEvents_CL':['druva','Druva','InSync'],'Armis_Alerts_CL':['armis-','Armis','Armis'],
+                    'Armis_Activities_CL':['armis-','Armis','Armis'],'Armis_Devices_CL':['armis-','Armis','Armis'],
+                    'RelevanceSystemAlerts_CL':['gti-alerts','Google','Google Threat Intelligence'],
+                    'OrcaAlerts_CL':['orca','Orca Security','Orca Security'],
+                    'PingOne_AuditActivitiesV2_CL':['pingone','PingIdentity','PingOne'],
+                    'OneLoginEventsV2_CL':['onelogin','Onelogin','Onelogin Events'],
+                    'LastPassNativePoller_CL':['lastpass','LastPass','LastPass Enterprise'],
+                    'BeyondTrustPM_ActivityAudits_CL':['beyondtrust-','BeyondTrust','EPM API'],
+                    'BeyondTrustPM_ClientEvents_CL':['beyondtrust-','BeyondTrust','EPM API']})[tostring(Type)]
+                | where indexof(tostring(nativeVendors), strcat('"', tostring(_x[0]))) >= 0
+                | project TimeGenerated, _BilledSize, _raw = bag_remove_keys(pack_all(true), dynamic(['_x'])), _v = tostring(_x[1]), _p = tostring(_x[2]),
+                    _t = coalesce(column_ifexists('EventType', ''), column_ifexists('eventType', ''), column_ifexists('ActionType', ''),
+                        column_ifexists('Action_s', ''), column_ifexists('auditType', ''), column_ifexists('alert_type', ''),
+                        column_ifexists('activity_type', ''), column_ifexists('category', ''), column_ifexists('detail_detailType', '')),
+                    _r = coalesce(column_ifexists('Verdict', ''), column_ifexists('ResultStatus', ''), column_ifexists('eventOutcome', ''),
+                        column_ifexists('eventState', ''), column_ifexists('ScStatus', '')),
+                    _s = coalesce(column_ifexists('severity', ''), column_ifexists('Severity', ''), column_ifexists('risk_level', ''),
+                        column_ifexists('severityAnalysis_severityLevel', '')),
+                    _m = coalesce(column_ifexists('Message', ''), column_ifexists('RawData', ''), column_ifexists('msg', ''),
+                        column_ifexists('ActionDescription', ''), column_ifexists('Data_s', ''), column_ifexists('alert_title', ''),
+                        column_ifexists('activity_title', ''), column_ifexists('displayName', ''), column_ifexists('eventReason', ''),
+                        column_ifexists('eventDetails', '')),
+                    _src = coalesce(column_ifexists('SourceIp', ''), column_ifexists('SourceIpAddress', ''), column_ifexists('CIp', ''),
+                        column_ifexists('Ipaddr', ''), column_ifexists('IP_Address_s', ''), column_ifexists('ip', ''),
+                        column_ifexists('ipAddress', ''), column_ifexists('hostIp', '')),
+                    _dst = '', _sp = int(null), _dp = int(null),
+                    _dvc = coalesce(column_ifexists('Computer', ''), column_ifexists('MachineName', ''), column_ifexists('hostName', ''),
+                        column_ifexists('asset_name', ''), column_ifexists('displayTitle', '')),
+                    _u = coalesce(column_ifexists('UserName', ''), column_ifexists('Email', ''), column_ifexists('Username_s', ''),
+                        column_ifexists('userName', ''), column_ifexists('user', ''), column_ifexists('inSyncUserEmail', '')),
+                    _src_t = Type, Type),
+            (datatable(TimeGenerated: datetime, _id: string, _raw: dynamic)[] | where false)
+        | extend _row = coalesce(column_ifexists('_raw', dynamic(null)), pack_all())
+        | extend
+            EventVendor      = tostring(column_ifexists('_v', '')),
+            EventProduct     = tostring(column_ifexists('_p', '')),
+            EventType        = tostring(column_ifexists('_t', '')),
+            EventResult      = tostring(column_ifexists('_r', '')),
+            EventSeverity    = tostring(column_ifexists('_s', '')),
+            EventMessage     = tostring(column_ifexists('_m', '')),
+            EventCount       = real(1),
+            EventRiskScore   = real(null),
+            SrcIpAddr        = tostring(column_ifexists('_src', '')),
+            DstIpAddr        = tostring(column_ifexists('_dst', '')),
+            SrcPortNumber    = toint(column_ifexists('_sp', int(null))),
+            DstPortNumber    = toint(column_ifexists('_dp', int(null))),
+            DvcIpAddr        = '',
+            DvcHostname      = tostring(column_ifexists('_dvc', '')),
+            ActorUsername    = tostring(column_ifexists('_u', '')),
+            TargetUsername   = '',
+            UserAgent        = '',
+            AbstractEventId  = tostring(column_ifexists('_id', '')),
+            AbstractDataset  = '',
+            AbstractIdentity = '',
+            AbstractMatchedRules = dynamic(null),
+            AbstractTags     = dynamic(null),
+            AbstractTimestamp = TimeGenerated,
+            AbstractSourceTable = tostring(column_ifexists('_src_t', ''))
+        | extend AbstractEvent = bag_merge(pack('vendor', EventVendor, 'product', EventProduct, 'severity', tolower(EventSeverity),
+            'aggregation_count', EventCount), _row)
+        | project-away _v, _p, _t, _r, _s, _m, _src, _dst, _sp, _dp, _dvc, _u, _src_t, _id, _raw;
+    union isfuzzy=true abstractRows, asimRows, oktaRows, laneRows
+    | where not(disabled)
+    | project-away _af, _row
+    | project-reorder
+        TimeGenerated, EventVendor, EventProduct, EventType, EventResult, EventSeverity,
+        SrcIpAddr, DstIpAddr, SrcPortNumber, DstPortNumber, ActorUsername, EventMessage,
+        EventRiskScore, AbstractEventId, AbstractIdentity, AbstractSourceTable
+};
+ASim_AbstractEvent

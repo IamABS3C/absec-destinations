@@ -4,8 +4,13 @@
 // and the checks that refuse a combination are all computed here, from parameters, so they hold however the catalog
 // arrives. Every module that writes something depends on this one, so a refused combination fails before anything is
 // created.
+//
+// Azure counts a nested deployment's parameters and outputs together and refuses it (RequestedSizeExceeded) somewhere
+// above 1.19 million characters (measured 2026-12-28). So a route that only a family rule can run comes without its
+// transformation and table: the plan returns each family's routes in order with their selections, and
+// route-rules.bicep writes the transformations.
 
-@description('The route catalog: one entry per dataflow a route can turn on (native-vendors.json and native-lanes.generated.json).')
+@description('The route catalog (content/route-plan.generated.json), one entry per dataflow a route can turn on. A route only a family rule can run has an empty transformKql and no table.')
 param nativeCatalog array
 
 @description('The switch routes (csl-vendors): their options that are on fold into one dataflow.')
@@ -141,7 +146,7 @@ var familyPlan = filter(map(laneFamilyOrder, f => {
   lanes: filter(familyNative, vendor => vendor.family == f)
 }), plan => !empty(plan.lanes))
 var familyLaneFlows = map(familyPlan, plan => map(range(0, length(plan.lanes)), i => {
-  transformKql: replace(matchLaneKey ? replace(plan.lanes[i].transformKql, '| where ${plan.lanes[i].selectKql}\n', '| where ${laneKey} == \'${plan.lanes[i].name}\' or (not(${laneKey} in (${join(map(plan.lanes, lane => '\'${lane.name}\''), ', ')})) and ${i == 0 ? '(${plan.lanes[i].selectKql})' : '(${plan.lanes[i].selectKql}) and not(${join(map(take(plan.lanes, i), earlier => '(${earlier.selectKql})'), ' or ')})'})\n') : (i == 0 ? plan.lanes[i].transformKql : replace(plan.lanes[i].transformKql, '| where ${plan.lanes[i].selectKql}\n', '| where (${plan.lanes[i].selectKql}) and not(${join(map(take(plan.lanes, i), earlier => '(${earlier.selectKql})'), ' or ')})\n')), 'DomainName = ""', 'DomainName = "${oktaDomain}"')
+  lane: i
   outputStream: plan.lanes[i].outputStream
 }))
 // The fallback table on a family rule (fallbackTable set; empty keeps the rule as it was): whenNeeded adds one dataflow for
@@ -203,7 +208,6 @@ var hubSkippedLanes = map(filter(hubLanes, v => !empty(hubCatalog[v].gap)), v =>
 output nativeFlows array = deployDataPlane ? checkedNativeFlows : nativeFlows
 output nativeTables array = nativeTables
 output nativeSelection string = nativeSelection
-output mainSelectionAll string = mainSelectionAll
 // What the main rule's fallback dataflow leaves out besides the ASim tables and the lake (the data plane's
 // fallbackExcludeKql): with fallbackTable set, what the vendor tables take; with the unrouted CommonSecurityLog dataflow
 // on, also what it takes.
@@ -213,14 +217,19 @@ output fallbackExclude string = mainUnroutedOn ? join(filter([
 ], s => !empty(s)), ' or ') : (empty(fallbackTable) ? '' : mainSelectionAll)
 // The family rules' streams, waited for once on a new workspace before the main rule.
 output familyStreams array = map(familyNative, vendor => vendor.outputStream)
-// One entry per family rule to build: its family, its dataflows (checked when deployDataPlane) and the tables it creates.
+// One entry per family rule to build: its family, its dataflows (checked when deployDataPlane) and the routes whose
+// tables it creates. A dataflow is a route's (lane, its place in lanes, and outputStream) or a whole one (transformKql, outputStream).
 output families array = map(range(0, length(familyPlan)), k => {
   family: familyPlan[k].family
+  lanes: map(familyPlan[k].lanes, lane => {
+    name: lane.name
+    selectKql: lane.selectKql
+  })
   flows: checkedFamilyFlows[k]
-  tables: map(filter(familyPlan[k].lanes, vendor => contains(vendor, 'table')), vendor => vendor.table)
+  tables: map(filter(familyPlan[k].lanes, vendor => !empty(vendor.tableName)), vendor => vendor.name)
 })
 output enabledNativeNames array = map(enabledNative, vendor => vendor.name)
 output parserNativeVendors array = parserReadsAll
-output nativeVendorTables array = map(filter(enabledNative, vendor => contains(vendor, 'table')), vendor => vendor.table.name)
+output nativeVendorTables array = map(filter(enabledNative, vendor => !empty(vendor.tableName)), vendor => vendor.tableName)
 output hubContentIds array = hubContentIds
 output hubSkippedLanes array = hubSkippedLanes

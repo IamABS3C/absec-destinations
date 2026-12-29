@@ -1,0 +1,929 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for BeyondTrust Endpoint Privilege Management"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-beyondtrust-epm, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-beyondtrust-epm"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "identity",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "BeyondTrustPM_ActivityAudits_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "details",
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "type": "string"
+          },
+          {
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "name": "entity",
+            "type": "string"
+          },
+          {
+            "name": "entityName",
+            "type": "string"
+          },
+          {
+            "name": "auditType",
+            "type": "string"
+          },
+          {
+            "name": "created",
+            "type": "datetime"
+          },
+          {
+            "name": "changedBy",
+            "type": "string"
+          },
+          {
+            "name": "apiClientDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "computerDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "groupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "installationKeyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "policyRevisionDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "settingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "userDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "mapToIdentityProviderGroupAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "openIdConfigDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "mmcRemoteClientDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "computerPolicyDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "azureADIntegrationDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "authorizationRequestDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "reputationSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "securitySettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationBaseDetailModel",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationQradarAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationS3Auditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "siemIntegrationSentinelAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "agentDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "managementRuleDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateRateLimitDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupConfigSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupClientSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "permissionGroupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "autoUpdateGroupMacClientSettingsDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "identityProviderGroupDataAuditing",
+            "type": "dynamic"
+          },
+          {
+            "name": "timeTransmitted",
+            "type": "datetime"
+          }
+        ]
+      },
+      {
+        "name": "BeyondTrustPM_ClientEvents_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "eventId",
+            "type": "string"
+          },
+          {
+            "name": "eventCode",
+            "type": "string"
+          },
+          {
+            "name": "eventKind",
+            "type": "string"
+          },
+          {
+            "name": "eventCategory",
+            "type": "string"
+          },
+          {
+            "name": "eventAction",
+            "type": "string"
+          },
+          {
+            "name": "eventOutcome",
+            "type": "string"
+          },
+          {
+            "name": "eventType",
+            "type": "string"
+          },
+          {
+            "name": "eventProvider",
+            "type": "string"
+          },
+          {
+            "name": "eventIngested",
+            "type": "datetime"
+          },
+          {
+            "name": "eventReason",
+            "type": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "datetime"
+          },
+          {
+            "name": "agentVersion",
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "type": "string"
+          },
+          {
+            "name": "hostHostname",
+            "type": "string"
+          },
+          {
+            "name": "hostName",
+            "type": "string"
+          },
+          {
+            "name": "hostId",
+            "type": "string"
+          },
+          {
+            "name": "hostIp",
+            "type": "string"
+          },
+          {
+            "name": "hostArchitecture",
+            "type": "string"
+          },
+          {
+            "name": "hostDomain",
+            "type": "string"
+          },
+          {
+            "name": "hostOsType",
+            "type": "string"
+          },
+          {
+            "name": "hostOsPlatform",
+            "type": "string"
+          },
+          {
+            "name": "hostOsName",
+            "type": "string"
+          },
+          {
+            "name": "hostOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "userDomain",
+            "type": "string"
+          },
+          {
+            "name": "fileName",
+            "type": "string"
+          },
+          {
+            "name": "filePath",
+            "type": "string"
+          },
+          {
+            "name": "fileHashMd5",
+            "type": "string"
+          },
+          {
+            "name": "fileHashSha1",
+            "type": "string"
+          },
+          {
+            "name": "fileHashSha256",
+            "type": "string"
+          },
+          {
+            "name": "processPid",
+            "type": "int"
+          },
+          {
+            "name": "processExecutable",
+            "type": "string"
+          },
+          {
+            "name": "processCommandLine",
+            "type": "string"
+          },
+          {
+            "name": "epmSchemaVersion",
+            "type": "string"
+          },
+          {
+            "name": "epmGroupId",
+            "type": "string"
+          },
+          {
+            "name": "epmTenantId",
+            "type": "string"
+          },
+          {
+            "name": "epmEventAction",
+            "type": "string"
+          },
+          {
+            "name": "epmEventType",
+            "type": "string"
+          },
+          {
+            "name": "ecsVersion",
+            "type": "string"
+          },
+          {
+            "name": "tags",
+            "type": "string"
+          },
+          {
+            "name": "hostData",
+            "type": "dynamic"
+          },
+          {
+            "name": "userData",
+            "type": "dynamic"
+          },
+          {
+            "name": "fileData",
+            "type": "dynamic"
+          },
+          {
+            "name": "processData",
+            "type": "dynamic"
+          },
+          {
+            "name": "epmConfigurationData",
+            "type": "dynamic"
+          },
+          {
+            "name": "networkData",
+            "type": "dynamic"
+          },
+          {
+            "name": "destinationData",
+            "type": "dynamic"
+          },
+          {
+            "name": "sourceData",
+            "type": "dynamic"
+          },
+          {
+            "name": "relatedData",
+            "type": "dynamic"
+          },
+          {
+            "name": "timeTransmitted",
+            "type": "datetime"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    id = toint(_r['id']),\n    details = tostring(_r['details']),\n    userId = tostring(_r['userId']),\n    user = tostring(_r['user']),\n    entity = tostring(_r['entity']),\n    entityName = tostring(_r['entityName']),\n    auditType = tostring(_r['auditType']),\n    created = todatetime(_r['created']),\n    changedBy = tostring(_r['changedBy']),\n    apiClientDataAuditing = _r['apiClientDataAuditing'],\n    computerDataAuditing = _r['computerDataAuditing'],\n    groupDataAuditing = _r['groupDataAuditing'],\n    installationKeyDataAuditing = _r['installationKeyDataAuditing'],\n    policyDataAuditing = _r['policyDataAuditing'],\n    policyRevisionDataAuditing = _r['policyRevisionDataAuditing'],\n    settingsDataAuditing = _r['settingsDataAuditing'],\n    userDataAuditing = _r['userDataAuditing'],\n    mapToIdentityProviderGroupAuditing = _r['mapToIdentityProviderGroupAuditing'],\n    openIdConfigDataAuditing = _r['openIdConfigDataAuditing'],\n    mmcRemoteClientDataAuditing = _r['mmcRemoteClientDataAuditing'],\n    computerPolicyDataAuditing = _r['computerPolicyDataAuditing'],\n    azureADIntegrationDataAuditing = _r['azureADIntegrationDataAuditing'],\n    authorizationRequestDataAuditing = _r['authorizationRequestDataAuditing'],\n    reputationSettingsDataAuditing = _r['reputationSettingsDataAuditing'],\n    securitySettingsDataAuditing = _r['securitySettingsDataAuditing'],\n    siemIntegrationBaseDetailModel = _r['siemIntegrationBaseDetailModel'],\n    siemIntegrationQradarAuditing = _r['siemIntegrationQradarAuditing'],\n    siemIntegrationS3Auditing = _r['siemIntegrationS3Auditing'],\n    siemIntegrationSentinelAuditing = _r['siemIntegrationSentinelAuditing'],\n    agentDataAuditing = _r['agentDataAuditing'],\n    managementRuleDataAuditing = _r['managementRuleDataAuditing'],\n    autoUpdateRateLimitDataAuditing = _r['autoUpdateRateLimitDataAuditing'],\n    autoUpdateGroupConfigSettingsDataAuditing = _r['autoUpdateGroupConfigSettingsDataAuditing'],\n    autoUpdateGroupClientSettingsDataAuditing = _r['autoUpdateGroupClientSettingsDataAuditing'],\n    permissionGroupDataAuditing = _r['permissionGroupDataAuditing'],\n    autoUpdateGroupMacClientSettingsDataAuditing = _r['autoUpdateGroupMacClientSettingsDataAuditing'],\n    identityProviderGroupDataAuditing = _r['identityProviderGroupDataAuditing'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ActivityAudits_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend _r = parse_json(tostring(event.original))\n| extend _e = _r['event'], _h = _r['host'], _u = _r['user'], _f = _r['file'], _p = _r['process'], _w = _r['EPMWinMac']\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    eventId = tostring(_e['id']),\n    eventCode = tostring(_e['code']),\n    eventKind = tostring(_e['kind']),\n    eventCategory = tostring(_e['category']),\n    eventAction = tostring(_e['action']),\n    eventOutcome = tostring(_e['outcome']),\n    eventType = tostring(_e['type']),\n    eventProvider = tostring(_e['provider']),\n    eventIngested = todatetime(_e['ingested']),\n    eventReason = tostring(_e['reason']),\n    ['timestamp'] = todatetime(_r['@timestamp']),\n    agentVersion = tostring(_r['agent']['version']),\n    agentId = tostring(_r['agent']['id']),\n    hostHostname = tostring(_h['hostname']),\n    hostName = tostring(_h['name']),\n    hostId = tostring(_h['id']),\n    hostIp = tostring(_h['ip']),\n    hostArchitecture = tostring(_h['architecture']),\n    hostDomain = tostring(_h['domain']),\n    hostOsType = tostring(_h['os']['type']),\n    hostOsPlatform = tostring(_h['os']['platform']),\n    hostOsName = tostring(_h['os']['name']),\n    hostOsVersion = tostring(_h['os']['version']),\n    userId = tostring(_u['id']),\n    userName = tostring(_u['name']),\n    userDomain = tostring(_u['domain']),\n    fileName = tostring(_f['name']),\n    filePath = tostring(_f['path']),\n    fileHashMd5 = tostring(_f['hash']['md5']),\n    fileHashSha1 = tostring(_f['hash']['sha1']),\n    fileHashSha256 = tostring(_f['hash']['sha256']),\n    processPid = toint(_p['pid']),\n    processExecutable = tostring(_p['executable']),\n    processCommandLine = tostring(_p['command_line']),\n    epmSchemaVersion = tostring(_w['SchemaVersion']),\n    epmGroupId = tostring(_w['GroupId']),\n    epmTenantId = tostring(_w['TenantId']),\n    epmEventAction = tostring(_w['Event']['Action']),\n    epmEventType = tostring(_w['Event']['Type']),\n    ecsVersion = tostring(_r['ecs']['version']),\n    tags = tostring(_r['tags']),\n    hostData = _h,\n    userData = _u,\n    fileData = _f,\n    processData = _p,\n    epmConfigurationData = _w['Configuration'],\n    networkData = _r['network'],\n    destinationData = _r['destination'],\n    sourceData = _r['source'],\n    relatedData = _r['related'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ClientEvents_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    id = toint(_r['id']),\n    details = tostring(_r['details']),\n    userId = tostring(_r['userId']),\n    user = tostring(_r['user']),\n    entity = tostring(_r['entity']),\n    entityName = tostring(_r['entityName']),\n    auditType = tostring(_r['auditType']),\n    created = todatetime(_r['created']),\n    changedBy = tostring(_r['changedBy']),\n    apiClientDataAuditing = _r['apiClientDataAuditing'],\n    computerDataAuditing = _r['computerDataAuditing'],\n    groupDataAuditing = _r['groupDataAuditing'],\n    installationKeyDataAuditing = _r['installationKeyDataAuditing'],\n    policyDataAuditing = _r['policyDataAuditing'],\n    policyRevisionDataAuditing = _r['policyRevisionDataAuditing'],\n    settingsDataAuditing = _r['settingsDataAuditing'],\n    userDataAuditing = _r['userDataAuditing'],\n    mapToIdentityProviderGroupAuditing = _r['mapToIdentityProviderGroupAuditing'],\n    openIdConfigDataAuditing = _r['openIdConfigDataAuditing'],\n    mmcRemoteClientDataAuditing = _r['mmcRemoteClientDataAuditing'],\n    computerPolicyDataAuditing = _r['computerPolicyDataAuditing'],\n    azureADIntegrationDataAuditing = _r['azureADIntegrationDataAuditing'],\n    authorizationRequestDataAuditing = _r['authorizationRequestDataAuditing'],\n    reputationSettingsDataAuditing = _r['reputationSettingsDataAuditing'],\n    securitySettingsDataAuditing = _r['securitySettingsDataAuditing'],\n    siemIntegrationBaseDetailModel = _r['siemIntegrationBaseDetailModel'],\n    siemIntegrationQradarAuditing = _r['siemIntegrationQradarAuditing'],\n    siemIntegrationS3Auditing = _r['siemIntegrationS3Auditing'],\n    siemIntegrationSentinelAuditing = _r['siemIntegrationSentinelAuditing'],\n    agentDataAuditing = _r['agentDataAuditing'],\n    managementRuleDataAuditing = _r['managementRuleDataAuditing'],\n    autoUpdateRateLimitDataAuditing = _r['autoUpdateRateLimitDataAuditing'],\n    autoUpdateGroupConfigSettingsDataAuditing = _r['autoUpdateGroupConfigSettingsDataAuditing'],\n    autoUpdateGroupClientSettingsDataAuditing = _r['autoUpdateGroupClientSettingsDataAuditing'],\n    permissionGroupDataAuditing = _r['permissionGroupDataAuditing'],\n    autoUpdateGroupMacClientSettingsDataAuditing = _r['autoUpdateGroupMacClientSettingsDataAuditing'],\n    identityProviderGroupDataAuditing = _r['identityProviderGroupDataAuditing'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ActivityAudits_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend _r = parse_json(tostring(event.original))\n| extend _e = _r['event'], _h = _r['host'], _u = _r['user'], _f = _r['file'], _p = _r['process'], _w = _r['EPMWinMac']\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    eventId = tostring(_e['id']),\n    eventCode = tostring(_e['code']),\n    eventKind = tostring(_e['kind']),\n    eventCategory = tostring(_e['category']),\n    eventAction = tostring(_e['action']),\n    eventOutcome = tostring(_e['outcome']),\n    eventType = tostring(_e['type']),\n    eventProvider = tostring(_e['provider']),\n    eventIngested = todatetime(_e['ingested']),\n    eventReason = tostring(_e['reason']),\n    ['timestamp'] = todatetime(_r['@timestamp']),\n    agentVersion = tostring(_r['agent']['version']),\n    agentId = tostring(_r['agent']['id']),\n    hostHostname = tostring(_h['hostname']),\n    hostName = tostring(_h['name']),\n    hostId = tostring(_h['id']),\n    hostIp = tostring(_h['ip']),\n    hostArchitecture = tostring(_h['architecture']),\n    hostDomain = tostring(_h['domain']),\n    hostOsType = tostring(_h['os']['type']),\n    hostOsPlatform = tostring(_h['os']['platform']),\n    hostOsName = tostring(_h['os']['name']),\n    hostOsVersion = tostring(_h['os']['version']),\n    userId = tostring(_u['id']),\n    userName = tostring(_u['name']),\n    userDomain = tostring(_u['domain']),\n    fileName = tostring(_f['name']),\n    filePath = tostring(_f['path']),\n    fileHashMd5 = tostring(_f['hash']['md5']),\n    fileHashSha1 = tostring(_f['hash']['sha1']),\n    fileHashSha256 = tostring(_f['hash']['sha256']),\n    processPid = toint(_p['pid']),\n    processExecutable = tostring(_p['executable']),\n    processCommandLine = tostring(_p['command_line']),\n    epmSchemaVersion = tostring(_w['SchemaVersion']),\n    epmGroupId = tostring(_w['GroupId']),\n    epmTenantId = tostring(_w['TenantId']),\n    epmEventAction = tostring(_w['Event']['Action']),\n    epmEventType = tostring(_w['Event']['Type']),\n    ecsVersion = tostring(_r['ecs']['version']),\n    tags = tostring(_r['tags']),\n    hostData = _h,\n    userData = _u,\n    fileData = _f,\n    processData = _p,\n    epmConfigurationData = _w['Configuration'],\n    networkData = _r['network'],\n    destinationData = _r['destination'],\n    sourceData = _r['source'],\n    relatedData = _r['related'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ClientEvents_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    id = toint(_r['id']),\n    details = tostring(_r['details']),\n    userId = tostring(_r['userId']),\n    user = tostring(_r['user']),\n    entity = tostring(_r['entity']),\n    entityName = tostring(_r['entityName']),\n    auditType = tostring(_r['auditType']),\n    created = todatetime(_r['created']),\n    changedBy = tostring(_r['changedBy']),\n    apiClientDataAuditing = _r['apiClientDataAuditing'],\n    computerDataAuditing = _r['computerDataAuditing'],\n    groupDataAuditing = _r['groupDataAuditing'],\n    installationKeyDataAuditing = _r['installationKeyDataAuditing'],\n    policyDataAuditing = _r['policyDataAuditing'],\n    policyRevisionDataAuditing = _r['policyRevisionDataAuditing'],\n    settingsDataAuditing = _r['settingsDataAuditing'],\n    userDataAuditing = _r['userDataAuditing'],\n    mapToIdentityProviderGroupAuditing = _r['mapToIdentityProviderGroupAuditing'],\n    openIdConfigDataAuditing = _r['openIdConfigDataAuditing'],\n    mmcRemoteClientDataAuditing = _r['mmcRemoteClientDataAuditing'],\n    computerPolicyDataAuditing = _r['computerPolicyDataAuditing'],\n    azureADIntegrationDataAuditing = _r['azureADIntegrationDataAuditing'],\n    authorizationRequestDataAuditing = _r['authorizationRequestDataAuditing'],\n    reputationSettingsDataAuditing = _r['reputationSettingsDataAuditing'],\n    securitySettingsDataAuditing = _r['securitySettingsDataAuditing'],\n    siemIntegrationBaseDetailModel = _r['siemIntegrationBaseDetailModel'],\n    siemIntegrationQradarAuditing = _r['siemIntegrationQradarAuditing'],\n    siemIntegrationS3Auditing = _r['siemIntegrationS3Auditing'],\n    siemIntegrationSentinelAuditing = _r['siemIntegrationSentinelAuditing'],\n    agentDataAuditing = _r['agentDataAuditing'],\n    managementRuleDataAuditing = _r['managementRuleDataAuditing'],\n    autoUpdateRateLimitDataAuditing = _r['autoUpdateRateLimitDataAuditing'],\n    autoUpdateGroupConfigSettingsDataAuditing = _r['autoUpdateGroupConfigSettingsDataAuditing'],\n    autoUpdateGroupClientSettingsDataAuditing = _r['autoUpdateGroupClientSettingsDataAuditing'],\n    permissionGroupDataAuditing = _r['permissionGroupDataAuditing'],\n    autoUpdateGroupMacClientSettingsDataAuditing = _r['autoUpdateGroupMacClientSettingsDataAuditing'],\n    identityProviderGroupDataAuditing = _r['identityProviderGroupDataAuditing'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ActivityAudits_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) in ('epm api', 's3 siem') and tostring(event.original) contains '\"EPMWinMac\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'beyondtrust' and tolower(product) == 'epm api' and tostring(event.original) contains '\"auditType\"' and tostring(event.original) contains '\"changedBy\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend _r = parse_json(tostring(event.original))\n| extend _e = _r['event'], _h = _r['host'], _u = _r['user'], _f = _r['file'], _p = _r['process'], _w = _r['EPMWinMac']\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    eventId = tostring(_e['id']),\n    eventCode = tostring(_e['code']),\n    eventKind = tostring(_e['kind']),\n    eventCategory = tostring(_e['category']),\n    eventAction = tostring(_e['action']),\n    eventOutcome = tostring(_e['outcome']),\n    eventType = tostring(_e['type']),\n    eventProvider = tostring(_e['provider']),\n    eventIngested = todatetime(_e['ingested']),\n    eventReason = tostring(_e['reason']),\n    ['timestamp'] = todatetime(_r['@timestamp']),\n    agentVersion = tostring(_r['agent']['version']),\n    agentId = tostring(_r['agent']['id']),\n    hostHostname = tostring(_h['hostname']),\n    hostName = tostring(_h['name']),\n    hostId = tostring(_h['id']),\n    hostIp = tostring(_h['ip']),\n    hostArchitecture = tostring(_h['architecture']),\n    hostDomain = tostring(_h['domain']),\n    hostOsType = tostring(_h['os']['type']),\n    hostOsPlatform = tostring(_h['os']['platform']),\n    hostOsName = tostring(_h['os']['name']),\n    hostOsVersion = tostring(_h['os']['version']),\n    userId = tostring(_u['id']),\n    userName = tostring(_u['name']),\n    userDomain = tostring(_u['domain']),\n    fileName = tostring(_f['name']),\n    filePath = tostring(_f['path']),\n    fileHashMd5 = tostring(_f['hash']['md5']),\n    fileHashSha1 = tostring(_f['hash']['sha1']),\n    fileHashSha256 = tostring(_f['hash']['sha256']),\n    processPid = toint(_p['pid']),\n    processExecutable = tostring(_p['executable']),\n    processCommandLine = tostring(_p['command_line']),\n    epmSchemaVersion = tostring(_w['SchemaVersion']),\n    epmGroupId = tostring(_w['GroupId']),\n    epmTenantId = tostring(_w['TenantId']),\n    epmEventAction = tostring(_w['Event']['Action']),\n    epmEventType = tostring(_w['Event']['Type']),\n    ecsVersion = tostring(_r['ecs']['version']),\n    tags = tostring(_r['tags']),\n    hostData = _h,\n    userData = _u,\n    fileData = _f,\n    processData = _p,\n    epmConfigurationData = _w['Configuration'],\n    networkData = _r['network'],\n    destinationData = _r['destination'],\n    sourceData = _r['source'],\n    relatedData = _r['related'],\n    timeTransmitted = now()\n",
+          "outputStream": "Custom-BeyondTrustPM_ClientEvents_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}
