@@ -1,0 +1,2067 @@
+{
+  "option": "cloudflare",
+  "takes": "Cloudflare logs",
+  "family": "apps",
+  "familyOnly": true,
+  "rule": "abstract-dcr-apps",
+  "alsoMoves": [],
+  "how": "For each entry in rules: copy abstract-dcr-checkpoint.template.json, replace its dataFlows array with that entry's dataFlows, and deploy it with dataCollectionRuleName set to that entry's name. An entry with changed false is the Check Point rule as it is. A rule other than abstract-dcr is new: give it the error logging and the role of steps 7 and 8, and its own Abstract destination.",
+  "tables": [
+    {
+      "name": "CloudflareV2_CL",
+      "plan": "Analytics",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "AccountID",
+          "type": "string"
+        },
+        {
+          "name": "BytesReceived",
+          "type": "int"
+        },
+        {
+          "name": "BytesSent",
+          "type": "int"
+        },
+        {
+          "name": "ClientTCPHandshakeDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "ClientTLSCipher",
+          "type": "string"
+        },
+        {
+          "name": "ClientTLSHandshakeDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "ClientTLSVersion",
+          "type": "string"
+        },
+        {
+          "name": "ConnectionCloseReason",
+          "type": "string"
+        },
+        {
+          "name": "ConnectionReuse",
+          "type": "boolean"
+        },
+        {
+          "name": "DestinationTunnelID",
+          "type": "string"
+        },
+        {
+          "name": "DetectedProtocol",
+          "type": "string"
+        },
+        {
+          "name": "DeviceID",
+          "type": "string"
+        },
+        {
+          "name": "DeviceName",
+          "type": "string"
+        },
+        {
+          "name": "EgressColoName",
+          "type": "string"
+        },
+        {
+          "name": "EgressIP",
+          "type": "string"
+        },
+        {
+          "name": "EgressPort",
+          "type": "int"
+        },
+        {
+          "name": "EgressRuleID",
+          "type": "string"
+        },
+        {
+          "name": "EgressRuleName",
+          "type": "string"
+        },
+        {
+          "name": "Email",
+          "type": "string"
+        },
+        {
+          "name": "IngressColoName",
+          "type": "string"
+        },
+        {
+          "name": "Offramp",
+          "type": "string"
+        },
+        {
+          "name": "OriginIP",
+          "type": "string"
+        },
+        {
+          "name": "OriginPort",
+          "type": "int"
+        },
+        {
+          "name": "OriginTLSCertificateIssuer",
+          "type": "string"
+        },
+        {
+          "name": "OriginTLSCertificateValidationResult",
+          "type": "string"
+        },
+        {
+          "name": "OriginTLSCipher",
+          "type": "string"
+        },
+        {
+          "name": "OriginTLSHandshakeDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "OriginTLSVersion",
+          "type": "string"
+        },
+        {
+          "name": "Protocol",
+          "type": "string"
+        },
+        {
+          "name": "RegistrationID",
+          "type": "string"
+        },
+        {
+          "name": "RuleEvaluationDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "SessionEndTime",
+          "type": "datetime"
+        },
+        {
+          "name": "SessionID",
+          "type": "string"
+        },
+        {
+          "name": "SessionStartTime",
+          "type": "datetime"
+        },
+        {
+          "name": "SourceIP",
+          "type": "string"
+        },
+        {
+          "name": "SourceInternalIP",
+          "type": "string"
+        },
+        {
+          "name": "SourcePort",
+          "type": "int"
+        },
+        {
+          "name": "UserID",
+          "type": "string"
+        },
+        {
+          "name": "CPUTimeMs",
+          "type": "int"
+        },
+        {
+          "name": "DispatchNamespace",
+          "type": "string"
+        },
+        {
+          "name": "Entrypoint",
+          "type": "string"
+        },
+        {
+          "name": "Event",
+          "type": "string"
+        },
+        {
+          "name": "EventTimestampMs",
+          "type": "int"
+        },
+        {
+          "name": "EventType",
+          "type": "string"
+        },
+        {
+          "name": "Exceptions",
+          "type": "string"
+        },
+        {
+          "name": "Logs",
+          "type": "string"
+        },
+        {
+          "name": "Outcome",
+          "type": "string"
+        },
+        {
+          "name": "ScriptName",
+          "type": "string"
+        },
+        {
+          "name": "ScriptTags",
+          "type": "string"
+        },
+        {
+          "name": "ScriptVersion",
+          "type": "string"
+        },
+        {
+          "name": "WallTimeMs",
+          "type": "int"
+        },
+        {
+          "name": "ClientAddress",
+          "type": "string"
+        },
+        {
+          "name": "Error",
+          "type": "string"
+        },
+        {
+          "name": "PTY",
+          "type": "string"
+        },
+        {
+          "name": "Payload",
+          "type": "string"
+        },
+        {
+          "name": "ProgramFinishDatetime",
+          "type": "string"
+        },
+        {
+          "name": "ProgramID",
+          "type": "string"
+        },
+        {
+          "name": "ProgramStartDatetime",
+          "type": "string"
+        },
+        {
+          "name": "ProgramType",
+          "type": "string"
+        },
+        {
+          "name": "ServerAddress",
+          "type": "string"
+        },
+        {
+          "name": "SessionFinishDatetime",
+          "type": "string"
+        },
+        {
+          "name": "SessionStartDatetime",
+          "type": "string"
+        },
+        {
+          "name": "TargetID",
+          "type": "string"
+        },
+        {
+          "name": "UserEmail",
+          "type": "string"
+        },
+        {
+          "name": "Username",
+          "type": "string"
+        },
+        {
+          "name": "Body",
+          "type": "string"
+        },
+        {
+          "name": "BodyLength",
+          "type": "int"
+        },
+        {
+          "name": "DestAddr",
+          "type": "string"
+        },
+        {
+          "name": "Headers",
+          "type": "string"
+        },
+        {
+          "name": "Host",
+          "type": "string"
+        },
+        {
+          "name": "Method",
+          "type": "string"
+        },
+        {
+          "name": "Password",
+          "type": "string"
+        },
+        {
+          "name": "R2Path",
+          "type": "string"
+        },
+        {
+          "name": "Referrer",
+          "type": "string"
+        },
+        {
+          "name": "SinkholeID",
+          "type": "string"
+        },
+        {
+          "name": "SrcAddr",
+          "type": "string"
+        },
+        {
+          "name": "Timestamp",
+          "type": "string"
+        },
+        {
+          "name": "URI",
+          "type": "string"
+        },
+        {
+          "name": "URL",
+          "type": "string"
+        },
+        {
+          "name": "UserAgent",
+          "type": "string"
+        },
+        {
+          "name": "AttackCampaignID",
+          "type": "string"
+        },
+        {
+          "name": "AttackID",
+          "type": "string"
+        },
+        {
+          "name": "AttackVector",
+          "type": "string"
+        },
+        {
+          "name": "ColoCity",
+          "type": "string"
+        },
+        {
+          "name": "ColoCode",
+          "type": "string"
+        },
+        {
+          "name": "ColoCountry",
+          "type": "string"
+        },
+        {
+          "name": "ColoGeoHash",
+          "type": "string"
+        },
+        {
+          "name": "ColoName",
+          "type": "string"
+        },
+        {
+          "name": "Datetime",
+          "type": "string"
+        },
+        {
+          "name": "DestinationASN",
+          "type": "int"
+        },
+        {
+          "name": "DestinationASNName",
+          "type": "string"
+        },
+        {
+          "name": "DestinationCountry",
+          "type": "string"
+        },
+        {
+          "name": "DestinationGeoHash",
+          "type": "string"
+        },
+        {
+          "name": "DestinationPort",
+          "type": "int"
+        },
+        {
+          "name": "Direction",
+          "type": "string"
+        },
+        {
+          "name": "GREChecksum",
+          "type": "int"
+        },
+        {
+          "name": "GREEtherType",
+          "type": "int"
+        },
+        {
+          "name": "GREHeaderLength",
+          "type": "int"
+        },
+        {
+          "name": "GREKey",
+          "type": "int"
+        },
+        {
+          "name": "GRESequenceNumber",
+          "type": "int"
+        },
+        {
+          "name": "GREVersion",
+          "type": "int"
+        },
+        {
+          "name": "ICMPChecksum",
+          "type": "int"
+        },
+        {
+          "name": "ICMPCode",
+          "type": "int"
+        },
+        {
+          "name": "ICMPType",
+          "type": "int"
+        },
+        {
+          "name": "IPDestinationAddress",
+          "type": "string"
+        },
+        {
+          "name": "IPDestinationSubnet",
+          "type": "string"
+        },
+        {
+          "name": "IPFragmentOffset",
+          "type": "int"
+        },
+        {
+          "name": "IPHeaderLength",
+          "type": "int"
+        },
+        {
+          "name": "IPMoreFragments",
+          "type": "int"
+        },
+        {
+          "name": "IPProtocol",
+          "type": "int"
+        },
+        {
+          "name": "IPProtocolName",
+          "type": "string"
+        },
+        {
+          "name": "IPSourceAddress",
+          "type": "string"
+        },
+        {
+          "name": "IPSourceSubnet",
+          "type": "string"
+        },
+        {
+          "name": "IPTTL",
+          "type": "int"
+        },
+        {
+          "name": "IPTTLBuckets",
+          "type": "int"
+        },
+        {
+          "name": "IPTotalLength",
+          "type": "int"
+        },
+        {
+          "name": "IPTotalLengthBuckets",
+          "type": "int"
+        },
+        {
+          "name": "IPv4Checksum",
+          "type": "int"
+        },
+        {
+          "name": "IPv4DSCP",
+          "type": "int"
+        },
+        {
+          "name": "IPv4DontFragment",
+          "type": "int"
+        },
+        {
+          "name": "IPv4ECN",
+          "type": "int"
+        },
+        {
+          "name": "IPv4Identification",
+          "type": "int"
+        },
+        {
+          "name": "IPv4Options",
+          "type": "string"
+        },
+        {
+          "name": "IPv6DSCP",
+          "type": "int"
+        },
+        {
+          "name": "IPv6ECN",
+          "type": "int"
+        },
+        {
+          "name": "IPv6ExtensionHeaders",
+          "type": "string"
+        },
+        {
+          "name": "IPv6FlowLabel",
+          "type": "int"
+        },
+        {
+          "name": "IPv6Identification",
+          "type": "int"
+        },
+        {
+          "name": "MitigationReason",
+          "type": "string"
+        },
+        {
+          "name": "MitigationScope",
+          "type": "string"
+        },
+        {
+          "name": "MitigationSystem",
+          "type": "string"
+        },
+        {
+          "name": "ProtocolState",
+          "type": "string"
+        },
+        {
+          "name": "RuleID",
+          "type": "string"
+        },
+        {
+          "name": "RuleName",
+          "type": "string"
+        },
+        {
+          "name": "RulesetID",
+          "type": "string"
+        },
+        {
+          "name": "RulesetOverrideID",
+          "type": "string"
+        },
+        {
+          "name": "SampleInterval",
+          "type": "int"
+        },
+        {
+          "name": "SourceASN",
+          "type": "int"
+        },
+        {
+          "name": "SourceASNName",
+          "type": "string"
+        },
+        {
+          "name": "SourceCountry",
+          "type": "string"
+        },
+        {
+          "name": "SourceGeoHash",
+          "type": "string"
+        },
+        {
+          "name": "TCPAcknowledgementNumber",
+          "type": "int"
+        },
+        {
+          "name": "TCPChecksum",
+          "type": "int"
+        },
+        {
+          "name": "TCPDataOffset",
+          "type": "int"
+        },
+        {
+          "name": "TCPFlags",
+          "type": "int"
+        },
+        {
+          "name": "TCPFlagsString",
+          "type": "string"
+        },
+        {
+          "name": "TCPMSS",
+          "type": "int"
+        },
+        {
+          "name": "TCPOptions",
+          "type": "string"
+        },
+        {
+          "name": "TCPSACKBlocks",
+          "type": "string"
+        },
+        {
+          "name": "TCPSACKPermitted",
+          "type": "int"
+        },
+        {
+          "name": "TCPSequenceNumber",
+          "type": "int"
+        },
+        {
+          "name": "TCPTimestampECR",
+          "type": "int"
+        },
+        {
+          "name": "TCPTimestampValue",
+          "type": "int"
+        },
+        {
+          "name": "TCPUrgentPointer",
+          "type": "int"
+        },
+        {
+          "name": "TCPWindowScale",
+          "type": "int"
+        },
+        {
+          "name": "TCPWindowSize",
+          "type": "int"
+        },
+        {
+          "name": "UDPChecksum",
+          "type": "int"
+        },
+        {
+          "name": "UDPPayloadLength",
+          "type": "int"
+        },
+        {
+          "name": "Verdict",
+          "type": "string"
+        },
+        {
+          "name": "Action",
+          "type": "string"
+        },
+        {
+          "name": "DestinationIP",
+          "type": "string"
+        },
+        {
+          "name": "SignatureID",
+          "type": "int"
+        },
+        {
+          "name": "SignatureMessage",
+          "type": "string"
+        },
+        {
+          "name": "SignatureRevision",
+          "type": "int"
+        },
+        {
+          "name": "ApplicationIDs",
+          "type": "int"
+        },
+        {
+          "name": "ApplicationNames",
+          "type": "string"
+        },
+        {
+          "name": "CategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "CategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "DestinationIPContinentCode",
+          "type": "string"
+        },
+        {
+          "name": "DestinationIPCountryCode",
+          "type": "string"
+        },
+        {
+          "name": "OverrideIP",
+          "type": "string"
+        },
+        {
+          "name": "OverridePort",
+          "type": "int"
+        },
+        {
+          "name": "PolicyID",
+          "type": "string"
+        },
+        {
+          "name": "PolicyName",
+          "type": "string"
+        },
+        {
+          "name": "ProxyEndpoint",
+          "type": "string"
+        },
+        {
+          "name": "SNI",
+          "type": "string"
+        },
+        {
+          "name": "SourceIPContinentCode",
+          "type": "string"
+        },
+        {
+          "name": "SourceIPCountryCode",
+          "type": "string"
+        },
+        {
+          "name": "TransportProtocol",
+          "type": "string"
+        },
+        {
+          "name": "VirtualNetworkID",
+          "type": "string"
+        },
+        {
+          "name": "VirtualNetworkName",
+          "type": "string"
+        },
+        {
+          "name": "BlockedFileHash",
+          "type": "string"
+        },
+        {
+          "name": "BlockedFileName",
+          "type": "string"
+        },
+        {
+          "name": "BlockedFileReason",
+          "type": "string"
+        },
+        {
+          "name": "BlockedFileSize",
+          "type": "int"
+        },
+        {
+          "name": "BlockedFileType",
+          "type": "string"
+        },
+        {
+          "name": "DownloadMatchedDlpProfileEntries",
+          "type": "string"
+        },
+        {
+          "name": "DownloadMatchedDlpProfiles",
+          "type": "string"
+        },
+        {
+          "name": "DownloadedFileNames",
+          "type": "string"
+        },
+        {
+          "name": "FileInfo",
+          "type": "string"
+        },
+        {
+          "name": "ForensicCopyStatus",
+          "type": "string"
+        },
+        {
+          "name": "HTTPHost",
+          "type": "string"
+        },
+        {
+          "name": "HTTPMethod",
+          "type": "string"
+        },
+        {
+          "name": "HTTPStatusCode",
+          "type": "int"
+        },
+        {
+          "name": "HTTPVersion",
+          "type": "string"
+        },
+        {
+          "name": "IsIsolated",
+          "type": "boolean"
+        },
+        {
+          "name": "PrivateAppAUD",
+          "type": "string"
+        },
+        {
+          "name": "Quarantined",
+          "type": "boolean"
+        },
+        {
+          "name": "RedirectTargetURI",
+          "type": "string"
+        },
+        {
+          "name": "Referer",
+          "type": "string"
+        },
+        {
+          "name": "RequestID",
+          "type": "string"
+        },
+        {
+          "name": "UntrustedCertificateAction",
+          "type": "string"
+        },
+        {
+          "name": "UploadMatchedDlpProfileEntries",
+          "type": "string"
+        },
+        {
+          "name": "UploadMatchedDlpProfiles",
+          "type": "string"
+        },
+        {
+          "name": "UploadedFileNames",
+          "type": "string"
+        },
+        {
+          "name": "AuthoritativeNameServerIPs",
+          "type": "string"
+        },
+        {
+          "name": "CNAMECategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "CNAMECategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "CNAMEs",
+          "type": "string"
+        },
+        {
+          "name": "CNAMEsReversed",
+          "type": "string"
+        },
+        {
+          "name": "ColoID",
+          "type": "int"
+        },
+        {
+          "name": "CustomResolveDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "CustomResolverAddress",
+          "type": "string"
+        },
+        {
+          "name": "CustomResolverPolicyID",
+          "type": "string"
+        },
+        {
+          "name": "CustomResolverPolicyName",
+          "type": "string"
+        },
+        {
+          "name": "CustomResolverResponse",
+          "type": "string"
+        },
+        {
+          "name": "DoHSubdomain",
+          "type": "string"
+        },
+        {
+          "name": "DoTSubdomain",
+          "type": "string"
+        },
+        {
+          "name": "DstIP",
+          "type": "string"
+        },
+        {
+          "name": "DstPort",
+          "type": "int"
+        },
+        {
+          "name": "EDEErrors",
+          "type": "int"
+        },
+        {
+          "name": "InitialCategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "InitialCategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "InitialResolvedIPs",
+          "type": "string"
+        },
+        {
+          "name": "InternalDNSFallbackStrategy",
+          "type": "string"
+        },
+        {
+          "name": "InternalDNSRCode",
+          "type": "int"
+        },
+        {
+          "name": "InternalDNSViewID",
+          "type": "string"
+        },
+        {
+          "name": "InternalDNSZoneID",
+          "type": "string"
+        },
+        {
+          "name": "IsResponseCached",
+          "type": "boolean"
+        },
+        {
+          "name": "Location",
+          "type": "string"
+        },
+        {
+          "name": "LocationID",
+          "type": "string"
+        },
+        {
+          "name": "MatchedCategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "MatchedCategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "MatchedIndicatorFeedIDs",
+          "type": "int"
+        },
+        {
+          "name": "MatchedIndicatorFeedNames",
+          "type": "string"
+        },
+        {
+          "name": "QueryCategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "QueryCategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "QueryID",
+          "type": "string"
+        },
+        {
+          "name": "QueryIndicatorFeedIDs",
+          "type": "int"
+        },
+        {
+          "name": "QueryIndicatorFeedNames",
+          "type": "string"
+        },
+        {
+          "name": "QueryName",
+          "type": "string"
+        },
+        {
+          "name": "QueryNameReversed",
+          "type": "string"
+        },
+        {
+          "name": "QuerySize",
+          "type": "int"
+        },
+        {
+          "name": "QueryType",
+          "type": "int"
+        },
+        {
+          "name": "QueryTypeName",
+          "type": "string"
+        },
+        {
+          "name": "RCode",
+          "type": "int"
+        },
+        {
+          "name": "RData",
+          "type": "string"
+        },
+        {
+          "name": "RequestContextCategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "RequestContextCategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "ResolvedIPCategoryIDs",
+          "type": "int"
+        },
+        {
+          "name": "ResolvedIPCategoryNames",
+          "type": "string"
+        },
+        {
+          "name": "ResolvedIPContinentCodes",
+          "type": "string"
+        },
+        {
+          "name": "ResolvedIPCountryCodes",
+          "type": "string"
+        },
+        {
+          "name": "ResolverDecision",
+          "type": "string"
+        },
+        {
+          "name": "ResourceRecords",
+          "type": "string"
+        },
+        {
+          "name": "ResourceRecordsJSON",
+          "type": "string"
+        },
+        {
+          "name": "SrcIP",
+          "type": "string"
+        },
+        {
+          "name": "SrcIPContinentCode",
+          "type": "string"
+        },
+        {
+          "name": "SrcIPCountryCode",
+          "type": "string"
+        },
+        {
+          "name": "SrcPort",
+          "type": "int"
+        },
+        {
+          "name": "TimeZone",
+          "type": "string"
+        },
+        {
+          "name": "TimeZoneInferredMethod",
+          "type": "string"
+        },
+        {
+          "name": "AlertID",
+          "type": "string"
+        },
+        {
+          "name": "AlertReasons",
+          "type": "string"
+        },
+        {
+          "name": "Attachments",
+          "type": "string"
+        },
+        {
+          "name": "CC",
+          "type": "string"
+        },
+        {
+          "name": "CCName",
+          "type": "string"
+        },
+        {
+          "name": "FinalDisposition",
+          "type": "string"
+        },
+        {
+          "name": "From",
+          "type": "string"
+        },
+        {
+          "name": "FromName",
+          "type": "string"
+        },
+        {
+          "name": "Links",
+          "type": "string"
+        },
+        {
+          "name": "MessageDeliveryMode",
+          "type": "string"
+        },
+        {
+          "name": "MessageID",
+          "type": "string"
+        },
+        {
+          "name": "Origin",
+          "type": "string"
+        },
+        {
+          "name": "OriginalSender",
+          "type": "string"
+        },
+        {
+          "name": "ReplyTo",
+          "type": "string"
+        },
+        {
+          "name": "ReplyToName",
+          "type": "string"
+        },
+        {
+          "name": "SMTPEnvelopeFrom",
+          "type": "string"
+        },
+        {
+          "name": "SMTPEnvelopeTo",
+          "type": "string"
+        },
+        {
+          "name": "SMTPHeloServerIP",
+          "type": "string"
+        },
+        {
+          "name": "SMTPHeloServerIPAsName",
+          "type": "string"
+        },
+        {
+          "name": "SMTPHeloServerIPAsNumber",
+          "type": "string"
+        },
+        {
+          "name": "SMTPHeloServerIPGeo",
+          "type": "string"
+        },
+        {
+          "name": "SMTPHeloServerName",
+          "type": "string"
+        },
+        {
+          "name": "Subject",
+          "type": "string"
+        },
+        {
+          "name": "ThreatCategories",
+          "type": "string"
+        },
+        {
+          "name": "To",
+          "type": "string"
+        },
+        {
+          "name": "ToName",
+          "type": "string"
+        },
+        {
+          "name": "ClientResponseCode",
+          "type": "int"
+        },
+        {
+          "name": "ClusterID",
+          "type": "string"
+        },
+        {
+          "name": "EDNSSubnet",
+          "type": "string"
+        },
+        {
+          "name": "EDNSSubnetLength",
+          "type": "int"
+        },
+        {
+          "name": "QueryDO",
+          "type": "boolean"
+        },
+        {
+          "name": "QueryRD",
+          "type": "boolean"
+        },
+        {
+          "name": "QueryTCP",
+          "type": "boolean"
+        },
+        {
+          "name": "ResponseCached",
+          "type": "boolean"
+        },
+        {
+          "name": "ResponseCachedStale",
+          "type": "boolean"
+        },
+        {
+          "name": "ResponseReason",
+          "type": "string"
+        },
+        {
+          "name": "UpstreamIP",
+          "type": "string"
+        },
+        {
+          "name": "UpstreamResponseCode",
+          "type": "int"
+        },
+        {
+          "name": "UpstreamResponseTimeMs",
+          "type": "int"
+        },
+        {
+          "name": "ForensicCopyID",
+          "type": "string"
+        },
+        {
+          "name": "GatewayRequestID",
+          "type": "string"
+        },
+        {
+          "name": "Phase",
+          "type": "string"
+        },
+        {
+          "name": "TriggeredRuleID",
+          "type": "string"
+        },
+        {
+          "name": "ClientVersion",
+          "type": "string"
+        },
+        {
+          "name": "DeviceManufacturer",
+          "type": "string"
+        },
+        {
+          "name": "DeviceModel",
+          "type": "string"
+        },
+        {
+          "name": "DeviceSerialNumber",
+          "type": "string"
+        },
+        {
+          "name": "DeviceType",
+          "type": "string"
+        },
+        {
+          "name": "OSVersion",
+          "type": "string"
+        },
+        {
+          "name": "PostureCheckName",
+          "type": "string"
+        },
+        {
+          "name": "PostureCheckType",
+          "type": "string"
+        },
+        {
+          "name": "PostureEvaluatedResult",
+          "type": "boolean"
+        },
+        {
+          "name": "PostureExpectedJSON",
+          "type": "string"
+        },
+        {
+          "name": "PostureReceivedJSON",
+          "type": "string"
+        },
+        {
+          "name": "UserUID",
+          "type": "string"
+        },
+        {
+          "name": "AssetDisplayName",
+          "type": "string"
+        },
+        {
+          "name": "AssetExternalID",
+          "type": "string"
+        },
+        {
+          "name": "AssetLink",
+          "type": "string"
+        },
+        {
+          "name": "AssetMetadata",
+          "type": "string"
+        },
+        {
+          "name": "DetectedTimestamp",
+          "type": "string"
+        },
+        {
+          "name": "FindingTypeDisplayName",
+          "type": "string"
+        },
+        {
+          "name": "FindingTypeID",
+          "type": "string"
+        },
+        {
+          "name": "FindingTypeSeverity",
+          "type": "string"
+        },
+        {
+          "name": "InstanceID",
+          "type": "string"
+        },
+        {
+          "name": "IntegrationDisplayName",
+          "type": "string"
+        },
+        {
+          "name": "IntegrationID",
+          "type": "string"
+        },
+        {
+          "name": "IntegrationPolicyVendor",
+          "type": "string"
+        },
+        {
+          "name": "Decision",
+          "type": "string"
+        },
+        {
+          "name": "DomainName",
+          "type": "string"
+        },
+        {
+          "name": "LogType",
+          "type": "string"
+        },
+        {
+          "name": "ActionResult",
+          "type": "boolean"
+        },
+        {
+          "name": "ActionType",
+          "type": "string"
+        },
+        {
+          "name": "ActorEmail",
+          "type": "string"
+        },
+        {
+          "name": "ActorID",
+          "type": "string"
+        },
+        {
+          "name": "ActorIP",
+          "type": "string"
+        },
+        {
+          "name": "ActorType",
+          "type": "string"
+        },
+        {
+          "name": "ID",
+          "type": "string"
+        },
+        {
+          "name": "Interface",
+          "type": "string"
+        },
+        {
+          "name": "Metadata",
+          "type": "string"
+        },
+        {
+          "name": "NewValue",
+          "type": "string"
+        },
+        {
+          "name": "OldValue",
+          "type": "string"
+        },
+        {
+          "name": "OwnerID",
+          "type": "string"
+        },
+        {
+          "name": "ResourceID",
+          "type": "string"
+        },
+        {
+          "name": "ResourceType",
+          "type": "string"
+        },
+        {
+          "name": "When",
+          "type": "string"
+        },
+        {
+          "name": "Allowed",
+          "type": "boolean"
+        },
+        {
+          "name": "AppDomain",
+          "type": "string"
+        },
+        {
+          "name": "AppUUID",
+          "type": "string"
+        },
+        {
+          "name": "Connection",
+          "type": "string"
+        },
+        {
+          "name": "Country",
+          "type": "string"
+        },
+        {
+          "name": "CreatedAt",
+          "type": "string"
+        },
+        {
+          "name": "IPAddress",
+          "type": "string"
+        },
+        {
+          "name": "PurposeJustificationPrompt",
+          "type": "string"
+        },
+        {
+          "name": "PurposeJustificationResponse",
+          "type": "string"
+        },
+        {
+          "name": "RayID",
+          "type": "string"
+        },
+        {
+          "name": "TemporaryAccessApprovers",
+          "type": "string"
+        },
+        {
+          "name": "TemporaryAccessDuration",
+          "type": "int"
+        },
+        {
+          "name": "ClientASN",
+          "type": "int"
+        },
+        {
+          "name": "ClientASNDescription",
+          "type": "string"
+        },
+        {
+          "name": "ClientCountry",
+          "type": "string"
+        },
+        {
+          "name": "ClientIP",
+          "type": "string"
+        },
+        {
+          "name": "ClientIPClass",
+          "type": "string"
+        },
+        {
+          "name": "ClientRefererHost",
+          "type": "string"
+        },
+        {
+          "name": "ClientRefererPath",
+          "type": "string"
+        },
+        {
+          "name": "ClientRefererQuery",
+          "type": "string"
+        },
+        {
+          "name": "ClientRefererScheme",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestHost",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestMethod",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestPath",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestProtocol",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestQuery",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestScheme",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestUserAgent",
+          "type": "string"
+        },
+        {
+          "name": "ContentScanObjResults",
+          "type": "string"
+        },
+        {
+          "name": "ContentScanObjSizes",
+          "type": "int"
+        },
+        {
+          "name": "ContentScanObjTypes",
+          "type": "string"
+        },
+        {
+          "name": "Description",
+          "type": "string"
+        },
+        {
+          "name": "EdgeColoCode",
+          "type": "string"
+        },
+        {
+          "name": "EdgeResponseStatus",
+          "type": "int"
+        },
+        {
+          "name": "Kind",
+          "type": "string"
+        },
+        {
+          "name": "LeakedCredentialCheckResult",
+          "type": "string"
+        },
+        {
+          "name": "MatchIndex",
+          "type": "int"
+        },
+        {
+          "name": "OriginResponseStatus",
+          "type": "int"
+        },
+        {
+          "name": "OriginatorRayID",
+          "type": "string"
+        },
+        {
+          "name": "Ref",
+          "type": "string"
+        },
+        {
+          "name": "Source",
+          "type": "string"
+        },
+        {
+          "name": "BotDetectionIDs",
+          "type": "int"
+        },
+        {
+          "name": "BotDetectionTags",
+          "type": "string"
+        },
+        {
+          "name": "BotScore",
+          "type": "int"
+        },
+        {
+          "name": "BotScoreSrc",
+          "type": "string"
+        },
+        {
+          "name": "BotTags",
+          "type": "string"
+        },
+        {
+          "name": "CacheCacheStatus",
+          "type": "string"
+        },
+        {
+          "name": "CacheReserveUsed",
+          "type": "boolean"
+        },
+        {
+          "name": "CacheResponseBytes",
+          "type": "int"
+        },
+        {
+          "name": "CacheResponseStatus",
+          "type": "int"
+        },
+        {
+          "name": "CacheTieredFill",
+          "type": "boolean"
+        },
+        {
+          "name": "ClientCity",
+          "type": "string"
+        },
+        {
+          "name": "ClientDeviceType",
+          "type": "string"
+        },
+        {
+          "name": "ClientLatitude",
+          "type": "string"
+        },
+        {
+          "name": "ClientLongitude",
+          "type": "string"
+        },
+        {
+          "name": "ClientMTLSAuthCertFingerprint",
+          "type": "string"
+        },
+        {
+          "name": "ClientMTLSAuthStatus",
+          "type": "string"
+        },
+        {
+          "name": "ClientRegionCode",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestBytes",
+          "type": "int"
+        },
+        {
+          "name": "ClientRequestReferer",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestSource",
+          "type": "string"
+        },
+        {
+          "name": "ClientRequestURI",
+          "type": "string"
+        },
+        {
+          "name": "ClientSSLCipher",
+          "type": "string"
+        },
+        {
+          "name": "ClientSSLProtocol",
+          "type": "string"
+        },
+        {
+          "name": "ClientSrcPort",
+          "type": "int"
+        },
+        {
+          "name": "ClientTCPRTTMs",
+          "type": "int"
+        },
+        {
+          "name": "ClientXRequestedWith",
+          "type": "string"
+        },
+        {
+          "name": "Cookies",
+          "type": "string"
+        },
+        {
+          "name": "EdgeCFConnectingO2O",
+          "type": "boolean"
+        },
+        {
+          "name": "EdgeColoID",
+          "type": "int"
+        },
+        {
+          "name": "EdgeEndTimestamp",
+          "type": "string"
+        },
+        {
+          "name": "EdgePathingOp",
+          "type": "string"
+        },
+        {
+          "name": "EdgePathingSrc",
+          "type": "string"
+        },
+        {
+          "name": "EdgePathingStatus",
+          "type": "string"
+        },
+        {
+          "name": "EdgeRequestHost",
+          "type": "string"
+        },
+        {
+          "name": "EdgeResponseBodyBytes",
+          "type": "int"
+        },
+        {
+          "name": "EdgeResponseBytes",
+          "type": "int"
+        },
+        {
+          "name": "EdgeResponseCompressionRatio",
+          "type": "string"
+        },
+        {
+          "name": "EdgeResponseContentType",
+          "type": "string"
+        },
+        {
+          "name": "EdgeServerIP",
+          "type": "string"
+        },
+        {
+          "name": "EdgeStartTimestamp",
+          "type": "string"
+        },
+        {
+          "name": "EdgeTimeToFirstByteMs",
+          "type": "int"
+        },
+        {
+          "name": "JA3Hash",
+          "type": "string"
+        },
+        {
+          "name": "JA4",
+          "type": "string"
+        },
+        {
+          "name": "JA4Signals",
+          "type": "string"
+        },
+        {
+          "name": "OriginDNSResponseTimeMs",
+          "type": "int"
+        },
+        {
+          "name": "OriginRequestHeaderSendDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "OriginResponseBytes",
+          "type": "int"
+        },
+        {
+          "name": "OriginResponseDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "OriginResponseHTTPExpires",
+          "type": "string"
+        },
+        {
+          "name": "OriginResponseHTTPLastModified",
+          "type": "string"
+        },
+        {
+          "name": "OriginResponseHeaderReceiveDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "OriginSSLProtocol",
+          "type": "string"
+        },
+        {
+          "name": "OriginTCPHandshakeDurationMs",
+          "type": "int"
+        },
+        {
+          "name": "ParentRayID",
+          "type": "string"
+        },
+        {
+          "name": "RequestHeaders",
+          "type": "string"
+        },
+        {
+          "name": "ResponseHeaders",
+          "type": "string"
+        },
+        {
+          "name": "SecurityAction",
+          "type": "string"
+        },
+        {
+          "name": "SecurityActions",
+          "type": "string"
+        },
+        {
+          "name": "SecurityRuleDescription",
+          "type": "string"
+        },
+        {
+          "name": "SecurityRuleID",
+          "type": "string"
+        },
+        {
+          "name": "SecurityRuleIDs",
+          "type": "string"
+        },
+        {
+          "name": "SecuritySources",
+          "type": "string"
+        },
+        {
+          "name": "SmartRouteColoID",
+          "type": "int"
+        },
+        {
+          "name": "UpperTierColoID",
+          "type": "int"
+        },
+        {
+          "name": "WAFAttackScore",
+          "type": "int"
+        },
+        {
+          "name": "WAFRCEAttackScore",
+          "type": "int"
+        },
+        {
+          "name": "WAFSQLiAttackScore",
+          "type": "int"
+        },
+        {
+          "name": "WAFXSSAttackScore",
+          "type": "int"
+        },
+        {
+          "name": "WorkerCPUTime",
+          "type": "int"
+        },
+        {
+          "name": "WorkerScriptName",
+          "type": "string"
+        },
+        {
+          "name": "WorkerStatus",
+          "type": "string"
+        },
+        {
+          "name": "WorkerSubrequest",
+          "type": "boolean"
+        },
+        {
+          "name": "WorkerSubrequestCount",
+          "type": "int"
+        },
+        {
+          "name": "WorkerWallTimeUs",
+          "type": "int"
+        },
+        {
+          "name": "ZoneName",
+          "type": "string"
+        },
+        {
+          "name": "ClientIPASN",
+          "type": "int"
+        },
+        {
+          "name": "ClientIPASNDescription",
+          "type": "string"
+        },
+        {
+          "name": "ClientIPCountry",
+          "type": "string"
+        },
+        {
+          "name": "LastKnownGoodColoCode",
+          "type": "string"
+        },
+        {
+          "name": "CSPDirective",
+          "type": "string"
+        },
+        {
+          "name": "PageURL",
+          "type": "string"
+        },
+        {
+          "name": "URLContainsCDNCGIPath",
+          "type": "boolean"
+        },
+        {
+          "name": "URLHost",
+          "type": "string"
+        },
+        {
+          "name": "Application",
+          "type": "string"
+        },
+        {
+          "name": "ClientBytes",
+          "type": "int"
+        },
+        {
+          "name": "ClientMatchedIpFirewall",
+          "type": "string"
+        },
+        {
+          "name": "ClientPort",
+          "type": "int"
+        },
+        {
+          "name": "ClientProto",
+          "type": "string"
+        },
+        {
+          "name": "ClientTcpRtt",
+          "type": "int"
+        },
+        {
+          "name": "ClientTlsClientHelloServerName",
+          "type": "string"
+        },
+        {
+          "name": "ClientTlsProtocol",
+          "type": "string"
+        },
+        {
+          "name": "ClientTlsStatus",
+          "type": "string"
+        },
+        {
+          "name": "ConnectTimestamp",
+          "type": "string"
+        },
+        {
+          "name": "DisconnectTimestamp",
+          "type": "string"
+        },
+        {
+          "name": "IpFirewall",
+          "type": "boolean"
+        },
+        {
+          "name": "OriginBytes",
+          "type": "int"
+        },
+        {
+          "name": "OriginProto",
+          "type": "string"
+        },
+        {
+          "name": "OriginTcpRtt",
+          "type": "int"
+        },
+        {
+          "name": "OriginTlsFingerprint",
+          "type": "string"
+        },
+        {
+          "name": "OriginTlsMode",
+          "type": "string"
+        },
+        {
+          "name": "OriginTlsProtocol",
+          "type": "string"
+        },
+        {
+          "name": "OriginTlsStatus",
+          "type": "string"
+        },
+        {
+          "name": "ProxyProtocol",
+          "type": "string"
+        },
+        {
+          "name": "Status",
+          "type": "int"
+        },
+        {
+          "name": "EventDetails",
+          "type": "dynamic"
+        },
+        {
+          "name": "IP",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "abstract-dcr",
+      "changed": false,
+      "dataFlows": [
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| extend _lane = ((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| where not(_lane)\n| project-away _lane\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Microsoft-CommonSecurityLog",
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(event.original) matches regex @'CEF:\\s?\\d+\\|' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding'\n| extend _raw = tostring(event.original)\n| where _raw matches regex @'CEF:\\s?\\d+\\|'\n| extend _time = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| where _time > ago(2d)\n| extend _cefAt = indexof(_raw, 'CEF:')\n| extend _prefix = substring(_raw, 0, _cefAt), _cef = replace(@'^CEF:\\s+', 'CEF:', replace(';', ' ', substring(_raw, _cefAt)))\n| extend _cef = replace(@'^CEF:(\\d+)\\|SmartDefense\\|Check Point\\|', @'CEF:\\1|Check Point|SmartDefense|Check Point|', replace(@'^CEF:(\\d+)\\|\\|', @'CEF:\\1|', _cef))\n| extend d = parse_cef_dictionary(_cef)['Extension'], _h = extract_all(@'((?:[^|\\\\]|\\\\.)*)\\|', _cef)\n| extend _ext = extract(@'^CEF:\\d+(?:\\|(?:[^|\\\\]|\\\\.)*){6}\\|(.*)$', 1, _cef)\n| extend _addl = replace(@'^;', '', replace(@'(?:^|;)(?:DeviceEventClassID|act|app|c6a1|c6a1Label|c6a2|c6a2Label|c6a3|c6a3Label|c6a4|c6a4Label|cat|cfp1|cfp1Label|cfp2|cfp2Label|cfp3|cfp3Label|cfp4|cfp4Label|cn1|cn1Label|cn2|cn2Label|cn3|cn3Label|cnt|cs1|cs1Label|cs2|cs2Label|cs3|cs3Label|cs4|cs4Label|cs5|cs5Label|cs6|cs6Label|destinationDnsDomain|destinationServiceName|destinationTranslatedAddress|destinationTranslatedPort|deviceCustomDate1|deviceCustomDate1Label|deviceCustomDate2|deviceCustomDate2Label|deviceDirection|deviceDnsDomain|deviceExternalId|deviceFacility|deviceInboundInterface|deviceNtDomain|deviceOutboundInterface|devicePayloadId|deviceProcessName|deviceTranslatedAddress|dhost|dmac|dntdom|dpid|dpriv|dproc|dpt|dst|dtz|duid|duser|dvc|dvchost|dvcmac|dvcpid|end|externalId|fileCreateTime|fileHash|fileId|fileModificationTime|filePath|filePermission|fileType|flexDate1|flexDate1Label|flexNumber1|flexNumber1Label|flexNumber2|flexNumber2Label|flexString1|flexString1Label|flexString2|flexString2Label|fname|fsize|in|msg|oldFileCreateTime|oldFileHash|oldFileId|oldFileModificationTime|oldFileName|oldFilePath|oldFilePermission|oldFileSize|oldFileType|out|outcome|proto|reason|request|requestClientApplication|requestContext|requestCookies|requestMethod|rt|shost|smac|sntdom|sourceDnsDomain|sourceServiceName|sourceTranslatedAddress|sourceTranslatedPort|spid|spriv|sproc|spt|src|start|suid|suser|type)=[^;]*', '', strcat(';', replace(@' ([A-Za-z0-9_.-]+)=', @';\\1=', _ext))))\n| extend _h5424 = extract(@'^<\\d{1,3}>\\d\\s+\\S+\\s+(\\S+)', 1, _prefix), _h3164 = extract(@'^(?:<\\d{1,3}>)?[A-Z][a-z]{2}\\s+\\d{1,2}(?:\\s+\\d{4})?\\s+\\d\\d:\\d\\d:\\d\\d\\s+(\\S+)', 1, _prefix)\n| extend _act = tolower(tostring(d['act']))\n| project\n    TimeGenerated = _time,\n    DeviceVendor = replace(@'\\\\(.)', @'\\1', tostring(_h[1])),\n    DeviceProduct = replace(@'\\\\(.)', @'\\1', tostring(_h[2])),\n    DeviceVersion = replace(@'\\\\(.)', @'\\1', tostring(_h[3])),\n    DeviceEventClassID = replace(@'\\\\(.)', @'\\1', tostring(_h[4])),\n    Activity = replace(@'\\\\(.)', @'\\1', tostring(_h[5])),\n    LogSeverity = replace(@'\\\\(.)', @'\\1', tostring(_h[6])),\n    Computer = case(_h5424 != '', _h5424, _h3164 != '', _h3164, isnotempty(host_name), host_name, tostring(d['dvchost'])),\n    CollectorHostName = 'Abstract',\n    EventCount = iif(isnull(toint(d['cnt'])), toint(1), toint(d['cnt'])),\n    ExtID = tostring(d['externalId']),\n    AdditionalExtensions = _addl,\n    SimplifiedDeviceAction = case(_act in ('deny', 'denied', 'drop', 'dropped', 'block', 'blocked', 'reject', 'rejected') or _act startswith 'reset', 'Deny', _act in ('allow', 'allowed', 'accept', 'accepted', 'permit', 'permitted'), 'Allow', tostring(d['act'])),\n    DeviceAction = tostring(d['act']),\n    ApplicationProtocol = tostring(d['app']),\n    DeviceCustomIPv6Address1 = tostring(d['c6a1']),\n    DeviceCustomIPv6Address1Label = tostring(d['c6a1Label']),\n    DeviceCustomIPv6Address2 = tostring(d['c6a2']),\n    DeviceCustomIPv6Address2Label = tostring(d['c6a2Label']),\n    DeviceCustomIPv6Address3 = tostring(d['c6a3']),\n    DeviceCustomIPv6Address3Label = tostring(d['c6a3Label']),\n    DeviceCustomIPv6Address4 = tostring(d['c6a4']),\n    DeviceCustomIPv6Address4Label = tostring(d['c6a4Label']),\n    DeviceEventCategory = tostring(d['cat']),\n    DeviceCustomFloatingPoint1 = toreal(d['cfp1']),\n    DeviceCustomFloatingPoint1Label = tostring(d['cfp1Label']),\n    DeviceCustomFloatingPoint2 = toreal(d['cfp2']),\n    DeviceCustomFloatingPoint2Label = tostring(d['cfp2Label']),\n    DeviceCustomFloatingPoint3 = toreal(d['cfp3']),\n    DeviceCustomFloatingPoint3Label = tostring(d['cfp3Label']),\n    DeviceCustomFloatingPoint4 = toreal(d['cfp4']),\n    DeviceCustomFloatingPoint4Label = tostring(d['cfp4Label']),\n    DeviceCustomNumber1 = toint(d['cn1']),\n    DeviceCustomNumber1Label = tostring(d['cn1Label']),\n    DeviceCustomNumber2 = toint(d['cn2']),\n    DeviceCustomNumber2Label = tostring(d['cn2Label']),\n    DeviceCustomNumber3 = toint(d['cn3']),\n    DeviceCustomNumber3Label = tostring(d['cn3Label']),\n    DeviceCustomString1 = tostring(d['cs1']),\n    DeviceCustomString1Label = tostring(d['cs1Label']),\n    DeviceCustomString2 = tostring(d['cs2']),\n    DeviceCustomString2Label = tostring(d['cs2Label']),\n    DeviceCustomString3 = tostring(d['cs3']),\n    DeviceCustomString3Label = tostring(d['cs3Label']),\n    DeviceCustomString4 = tostring(d['cs4']),\n    DeviceCustomString4Label = tostring(d['cs4Label']),\n    DeviceCustomString5 = tostring(d['cs5']),\n    DeviceCustomString5Label = tostring(d['cs5Label']),\n    DeviceCustomString6 = tostring(d['cs6']),\n    DeviceCustomString6Label = tostring(d['cs6Label']),\n    DestinationDnsDomain = tostring(d['destinationDnsDomain']),\n    DestinationServiceName = tostring(d['destinationServiceName']),\n    DestinationTranslatedAddress = tostring(d['destinationTranslatedAddress']),\n    DestinationTranslatedPort = toint(d['destinationTranslatedPort']),\n    DeviceCustomDate1 = tostring(d['deviceCustomDate1']),\n    DeviceCustomDate1Label = tostring(d['deviceCustomDate1Label']),\n    DeviceCustomDate2 = tostring(d['deviceCustomDate2']),\n    DeviceCustomDate2Label = tostring(d['deviceCustomDate2Label']),\n    CommunicationDirection = tostring(d['deviceDirection']),\n    DeviceDnsDomain = tostring(d['deviceDnsDomain']),\n    DeviceExternalID = tostring(d['deviceExternalId']),\n    DeviceFacility = tostring(d['deviceFacility']),\n    DeviceInboundInterface = tostring(d['deviceInboundInterface']),\n    DeviceNtDomain = tostring(d['deviceNtDomain']),\n    DeviceOutboundInterface = tostring(d['deviceOutboundInterface']),\n    DevicePayloadId = tostring(d['devicePayloadId']),\n    ProcessName = tostring(d['deviceProcessName']),\n    DeviceTranslatedAddress = tostring(d['deviceTranslatedAddress']),\n    DestinationHostName = tostring(d['dhost']),\n    DestinationMACAddress = tostring(d['dmac']),\n    DestinationNTDomain = tostring(d['dntdom']),\n    DestinationProcessId = toint(d['dpid']),\n    DestinationUserPrivileges = tostring(d['dpriv']),\n    DestinationProcessName = tostring(d['dproc']),\n    DestinationPort = toint(d['dpt']),\n    DestinationIP = tostring(d['dst']),\n    DeviceTimeZone = tostring(d['dtz']),\n    DestinationUserID = tostring(d['duid']),\n    DestinationUserName = tostring(d['duser']),\n    DeviceAddress = tostring(d['dvc']),\n    DeviceName = tostring(d['dvchost']),\n    DeviceMacAddress = tostring(d['dvcmac']),\n    ProcessID = toint(d['dvcpid']),\n    EndTime = todatetime(d['end']),\n    ExternalID = toint(d['externalId']),\n    FileCreateTime = tostring(d['fileCreateTime']),\n    FileHash = tostring(d['fileHash']),\n    FileID = tostring(d['fileId']),\n    FileModificationTime = tostring(d['fileModificationTime']),\n    FilePath = tostring(d['filePath']),\n    FilePermission = tostring(d['filePermission']),\n    FileType = tostring(d['fileType']),\n    FlexDate1 = tostring(d['flexDate1']),\n    FlexDate1Label = tostring(d['flexDate1Label']),\n    FlexNumber1 = toint(d['flexNumber1']),\n    FlexNumber1Label = tostring(d['flexNumber1Label']),\n    FlexNumber2 = toint(d['flexNumber2']),\n    FlexNumber2Label = tostring(d['flexNumber2Label']),\n    FlexString1 = tostring(d['flexString1']),\n    FlexString1Label = tostring(d['flexString1Label']),\n    FlexString2 = tostring(d['flexString2']),\n    FlexString2Label = tostring(d['flexString2Label']),\n    FileName = tostring(d['fname']),\n    FileSize = toint(d['fsize']),\n    ReceivedBytes = tolong(d['in']),\n    Message = tostring(d['msg']),\n    OldFileCreateTime = tostring(d['oldFileCreateTime']),\n    OldFileHash = tostring(d['oldFileHash']),\n    OldFileID = tostring(d['oldFileId']),\n    OldFileModificationTime = tostring(d['oldFileModificationTime']),\n    OldFileName = tostring(d['oldFileName']),\n    OldFilePath = tostring(d['oldFilePath']),\n    OldFilePermission = tostring(d['oldFilePermission']),\n    OldFileSize = toint(d['oldFileSize']),\n    OldFileType = tostring(d['oldFileType']),\n    SentBytes = tolong(d['out']),\n    EventOutcome = tostring(d['outcome']),\n    Protocol = tostring(d['proto']),\n    Reason = tostring(d['reason']),\n    RequestURL = tostring(d['request']),\n    RequestClientApplication = tostring(d['requestClientApplication']),\n    RequestContext = tostring(d['requestContext']),\n    RequestCookies = tostring(d['requestCookies']),\n    RequestMethod = tostring(d['requestMethod']),\n    ReceiptTime = tostring(d['rt']),\n    SourceHostName = tostring(d['shost']),\n    SourceMACAddress = tostring(d['smac']),\n    SourceNTDomain = tostring(d['sntdom']),\n    SourceDnsDomain = tostring(d['sourceDnsDomain']),\n    SourceServiceName = tostring(d['sourceServiceName']),\n    SourceTranslatedAddress = tostring(d['sourceTranslatedAddress']),\n    SourceTranslatedPort = toint(d['sourceTranslatedPort']),\n    SourceProcessId = toint(d['spid']),\n    SourceUserPrivileges = tostring(d['spriv']),\n    SourceProcessName = tostring(d['sproc']),\n    SourcePort = toint(d['spt']),\n    SourceIP = tostring(d['src']),\n    StartTime = todatetime(d['start']),\n    SourceUserID = tostring(d['suid']),\n    SourceUserName = tostring(d['suser']),\n    EventType = toint(d['type'])\n"
+        }
+      ]
+    },
+    {
+      "name": "abstract-dcr-apps",
+      "changed": true,
+      "dataFlows": [
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-CloudflareV2_CL",
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cloudflare' and tolower(product) in ('cloudflare logpush', 'waf', 'cloudflare dns') and (tostring(event.original) contains '\"ClientRequestMethod\"' or tostring(event.original) contains '\"QueryName\"' or tostring(event.original) contains '\"SourceInternalIP\"' or tostring(event.original) contains '\"ConnectTimestamp\"' or tostring(event.original) contains '\"AppUUID\"' or tostring(event.original) contains '\"OwnerID\"' or tostring(event.original) contains '\"SignatureID\"')\n| extend r = parse_json(tostring(event.original))\n| project TimeGenerated = now(),\n    DeviceID = tostring(r.DeviceID), DeviceName = tostring(r.DeviceName), Email = tostring(r.Email),\n    OriginIP = tostring(r.OriginIP), OriginPort = toint(r.OriginPort), Protocol = tostring(r.Protocol),\n    SessionID = tostring(r.SessionID), SourceIP = tostring(r.SourceIP),\n    SourceInternalIP = tostring(r.SourceInternalIP), SourcePort = toint(r.SourcePort), UserID = tostring(r.UserID),\n    Event = tostring(r.Event), Error = tostring(r.Error), Host = tostring(r.Host), Timestamp = tostring(r.Timestamp),\n    URI = tostring(r.URI), URL = tostring(r.URL), UserAgent = tostring(r.UserAgent), ColoCode = tostring(r.ColoCode),\n    Datetime = tostring(r.Datetime), DestinationPort = toint(r.DestinationPort), RuleID = tostring(r.RuleID),\n    Action = tostring(r.Action), DestinationIP = tostring(r.DestinationIP),\n    ApplicationNames = tostring(r.ApplicationNames), CategoryNames = tostring(r.CategoryNames),\n    PolicyID = tostring(r.PolicyID), PolicyName = tostring(r.PolicyName), SNI = tostring(r.SNI),\n    TransportProtocol = tostring(r.TransportProtocol), HTTPHost = tostring(r.HTTPHost),\n    HTTPMethod = tostring(r.HTTPMethod), HTTPStatusCode = toint(r.HTTPStatusCode), Referer = tostring(r.Referer),\n    CNAMEs = tostring(r.CNAMEs), DoHSubdomain = tostring(r.DoHSubdomain), DoTSubdomain = tostring(r.DoTSubdomain),\n    DstIP = tostring(r.DstIP), DstPort = toint(r.DstPort), InitialResolvedIPs = tostring(r.InitialResolvedIPs),\n    InternalDNSFallbackStrategy = tostring(r.InternalDNSFallbackStrategy),\n    InternalDNSRCode = toint(r.InternalDNSRCode), InternalDNSViewID = tostring(r.InternalDNSViewID),\n    InternalDNSZoneID = tostring(r.InternalDNSZoneID), LocationID = tostring(r.LocationID),\n    MatchedCategoryIDs = toint(r.MatchedCategoryIDs), MatchedCategoryNames = tostring(r.MatchedCategoryNames),\n    MatchedIndicatorFeedIDs = toint(r.MatchedIndicatorFeedIDs),\n    MatchedIndicatorFeedNames = tostring(r.MatchedIndicatorFeedNames),\n    QueryCategoryNames = tostring(r.QueryCategoryNames), QueryID = tostring(r.QueryID),\n    QueryIndicatorFeedIDs = toint(r.QueryIndicatorFeedIDs),\n    QueryIndicatorFeedNames = tostring(r.QueryIndicatorFeedNames), QueryName = tostring(r.QueryName),\n    QuerySize = toint(r.QuerySize), QueryType = toint(r.QueryType), QueryTypeName = tostring(r.QueryTypeName),\n    RCode = toint(r.RCode), ResolvedIPCategoryNames = tostring(r.ResolvedIPCategoryNames),\n    ResolvedIPContinentCodes = tostring(r.ResolvedIPContinentCodes),\n    ResolvedIPCountryCodes = tostring(r.ResolvedIPCountryCodes), ResolverDecision = tostring(r.ResolverDecision),\n    ResourceRecords = tostring(r.ResourceRecords), ResourceRecordsJSON = tostring(r.ResourceRecordsJSON),\n    SrcIP = tostring(r.SrcIP), SrcIPCountryCode = tostring(r.SrcIPCountryCode), Origin = tostring(r.Origin),\n    UserUID = tostring(r.UserUID), ActionResult = tobool(r.ActionResult), ActionType = tostring(r.ActionType),\n    ActorEmail = tostring(r.ActorEmail), ActorIP = tostring(r.ActorIP), ActorType = tostring(r.ActorType),\n    Metadata = tostring(r.Metadata), ResourceID = tostring(r.ResourceID), ResourceType = tostring(r.ResourceType),\n    When = tostring(r.When), Allowed = tobool(r.Allowed), AppDomain = tostring(r.AppDomain),\n    Country = tostring(r.Country), CreatedAt = tostring(r.CreatedAt), IPAddress = tostring(r.IPAddress),\n    RayID = tostring(r.RayID), ClientASN = toint(r.ClientASN), ClientASNDescription = tostring(r.ClientASNDescription),\n    ClientCountry = tostring(r.ClientCountry), ClientIP = tostring(r.ClientIP),\n    ClientIPClass = tostring(r.ClientIPClass), ClientRefererHost = tostring(r.ClientRefererHost),\n    ClientRefererPath = tostring(r.ClientRefererPath), ClientRefererQuery = tostring(r.ClientRefererQuery),\n    ClientRefererScheme = tostring(r.ClientRefererScheme), ClientRequestHost = tostring(r.ClientRequestHost),\n    ClientRequestMethod = tostring(r.ClientRequestMethod), ClientRequestPath = tostring(r.ClientRequestPath),\n    ClientRequestProtocol = tostring(r.ClientRequestProtocol), ClientRequestQuery = tostring(r.ClientRequestQuery),\n    ClientRequestScheme = tostring(r.ClientRequestScheme), ClientRequestUserAgent = tostring(r.ClientRequestUserAgent),\n    ContentScanObjResults = tostring(r.ContentScanObjResults), ContentScanObjSizes = toint(r.ContentScanObjSizes),\n    ContentScanObjTypes = tostring(r.ContentScanObjTypes), Description = tostring(r.Description),\n    EdgeColoCode = tostring(r.EdgeColoCode), EdgeResponseStatus = toint(r.EdgeResponseStatus), Kind = tostring(r.Kind),\n    LeakedCredentialCheckResult = tostring(r.LeakedCredentialCheckResult), MatchIndex = toint(r.MatchIndex),\n    OriginResponseStatus = toint(r.OriginResponseStatus), OriginatorRayID = tostring(r.OriginatorRayID),\n    Ref = tostring(r.Ref), BotScore = toint(r.BotScore), BotScoreSrc = tostring(r.BotScoreSrc),\n    CacheCacheStatus = tostring(r.CacheCacheStatus), CacheResponseBytes = toint(r.CacheResponseBytes),\n    CacheResponseStatus = toint(r.CacheResponseStatus), CacheTieredFill = tobool(r.CacheTieredFill),\n    ClientDeviceType = tostring(r.ClientDeviceType), ClientRequestBytes = toint(r.ClientRequestBytes),\n    ClientRequestReferer = tostring(r.ClientRequestReferer), ClientRequestURI = tostring(r.ClientRequestURI),\n    ClientSSLCipher = tostring(r.ClientSSLCipher), ClientSSLProtocol = tostring(r.ClientSSLProtocol),\n    ClientSrcPort = toint(r.ClientSrcPort), ClientXRequestedWith = tostring(r.ClientXRequestedWith),\n    EdgeColoID = toint(r.EdgeColoID), EdgeEndTimestamp = tostring(r.EdgeEndTimestamp),\n    EdgePathingOp = tostring(r.EdgePathingOp), EdgePathingSrc = tostring(r.EdgePathingSrc),\n    EdgePathingStatus = tostring(r.EdgePathingStatus), EdgeRequestHost = tostring(r.EdgeRequestHost),\n    EdgeResponseBytes = toint(r.EdgeResponseBytes),\n    EdgeResponseCompressionRatio = tostring(r.EdgeResponseCompressionRatio),\n    EdgeResponseContentType = tostring(r.EdgeResponseContentType), EdgeServerIP = tostring(r.EdgeServerIP),\n    EdgeStartTimestamp = tostring(r.EdgeStartTimestamp), JA3Hash = tostring(r.JA3Hash), JA4 = tostring(r.JA4),\n    OriginResponseBytes = toint(r.OriginResponseBytes),\n    OriginResponseHTTPExpires = tostring(r.OriginResponseHTTPExpires),\n    OriginResponseHTTPLastModified = tostring(r.OriginResponseHTTPLastModified),\n    OriginSSLProtocol = tostring(r.OriginSSLProtocol), ParentRayID = tostring(r.ParentRayID),\n    SecurityAction = tostring(r.SecurityAction), SecurityRuleDescription = tostring(r.SecurityRuleDescription),\n    SecurityRuleID = tostring(r.SecurityRuleID), WAFAttackScore = toint(r.WAFAttackScore),\n    WorkerCPUTime = toint(r.WorkerCPUTime), WorkerStatus = tostring(r.WorkerStatus),\n    WorkerSubrequest = tobool(r.WorkerSubrequest), WorkerSubrequestCount = toint(r.WorkerSubrequestCount),\n    ZoneName = tostring(r.ZoneName), Application = tostring(r.Application), ClientBytes = toint(r.ClientBytes),\n    ClientMatchedIpFirewall = tostring(r.ClientMatchedIpFirewall), ClientPort = toint(r.ClientPort),\n    ClientProto = tostring(r.ClientProto), ClientTcpRtt = toint(r.ClientTcpRtt),\n    ClientTlsClientHelloServerName = tostring(r.ClientTlsClientHelloServerName),\n    ClientTlsProtocol = tostring(r.ClientTlsProtocol), ClientTlsStatus = tostring(r.ClientTlsStatus),\n    ConnectTimestamp = tostring(r.ConnectTimestamp), DisconnectTimestamp = tostring(r.DisconnectTimestamp),\n    IpFirewall = tobool(r.IpFirewall), OriginBytes = toint(r.OriginBytes), OriginProto = tostring(r.OriginProto),\n    OriginTcpRtt = toint(r.OriginTcpRtt), OriginTlsFingerprint = tostring(r.OriginTlsFingerprint),\n    OriginTlsMode = tostring(r.OriginTlsMode), OriginTlsProtocol = tostring(r.OriginTlsProtocol),\n    OriginTlsStatus = tostring(r.OriginTlsStatus), ProxyProtocol = tostring(r.ProxyProtocol), Status = toint(r.Status),\n    IP = tostring(r.IP), LogType = tostring(r.Type), Source = tostring(r.Source)\n"
+        },
+        {
+          "streams": [
+            "Custom-AbstractEventLogs_CL"
+          ],
+          "destinations": [
+            "abstractSentinelWorkspace"
+          ],
+          "outputStream": "Custom-AbstractEventLogs_CL",
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cloudflare' and tolower(product) in ('cloudflare logpush', 'waf', 'cloudflare dns') and (tostring(event.original) contains '\"ClientRequestMethod\"' or tostring(event.original) contains '\"QueryName\"' or tostring(event.original) contains '\"SourceInternalIP\"' or tostring(event.original) contains '\"ConnectTimestamp\"' or tostring(event.original) contains '\"AppUUID\"' or tostring(event.original) contains '\"OwnerID\"' or tostring(event.original) contains '\"SignatureID\"')))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n"
+        }
+      ]
+    }
+  ],
+  "laneDataFlows": [
+    {
+      "streams": [
+        "Custom-AbstractEventLogs_CL"
+      ],
+      "destinations": [
+        "abstractSentinelWorkspace"
+      ],
+      "outputStream": "Custom-CloudflareV2_CL",
+      "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cloudflare' and tolower(product) in ('cloudflare logpush', 'waf', 'cloudflare dns') and (tostring(event.original) contains '\"ClientRequestMethod\"' or tostring(event.original) contains '\"QueryName\"' or tostring(event.original) contains '\"SourceInternalIP\"' or tostring(event.original) contains '\"ConnectTimestamp\"' or tostring(event.original) contains '\"AppUUID\"' or tostring(event.original) contains '\"OwnerID\"' or tostring(event.original) contains '\"SignatureID\"')\n| extend r = parse_json(tostring(event.original))\n| project TimeGenerated = now(),\n    DeviceID = tostring(r.DeviceID), DeviceName = tostring(r.DeviceName), Email = tostring(r.Email),\n    OriginIP = tostring(r.OriginIP), OriginPort = toint(r.OriginPort), Protocol = tostring(r.Protocol),\n    SessionID = tostring(r.SessionID), SourceIP = tostring(r.SourceIP),\n    SourceInternalIP = tostring(r.SourceInternalIP), SourcePort = toint(r.SourcePort), UserID = tostring(r.UserID),\n    Event = tostring(r.Event), Error = tostring(r.Error), Host = tostring(r.Host), Timestamp = tostring(r.Timestamp),\n    URI = tostring(r.URI), URL = tostring(r.URL), UserAgent = tostring(r.UserAgent), ColoCode = tostring(r.ColoCode),\n    Datetime = tostring(r.Datetime), DestinationPort = toint(r.DestinationPort), RuleID = tostring(r.RuleID),\n    Action = tostring(r.Action), DestinationIP = tostring(r.DestinationIP),\n    ApplicationNames = tostring(r.ApplicationNames), CategoryNames = tostring(r.CategoryNames),\n    PolicyID = tostring(r.PolicyID), PolicyName = tostring(r.PolicyName), SNI = tostring(r.SNI),\n    TransportProtocol = tostring(r.TransportProtocol), HTTPHost = tostring(r.HTTPHost),\n    HTTPMethod = tostring(r.HTTPMethod), HTTPStatusCode = toint(r.HTTPStatusCode), Referer = tostring(r.Referer),\n    CNAMEs = tostring(r.CNAMEs), DoHSubdomain = tostring(r.DoHSubdomain), DoTSubdomain = tostring(r.DoTSubdomain),\n    DstIP = tostring(r.DstIP), DstPort = toint(r.DstPort), InitialResolvedIPs = tostring(r.InitialResolvedIPs),\n    InternalDNSFallbackStrategy = tostring(r.InternalDNSFallbackStrategy),\n    InternalDNSRCode = toint(r.InternalDNSRCode), InternalDNSViewID = tostring(r.InternalDNSViewID),\n    InternalDNSZoneID = tostring(r.InternalDNSZoneID), LocationID = tostring(r.LocationID),\n    MatchedCategoryIDs = toint(r.MatchedCategoryIDs), MatchedCategoryNames = tostring(r.MatchedCategoryNames),\n    MatchedIndicatorFeedIDs = toint(r.MatchedIndicatorFeedIDs),\n    MatchedIndicatorFeedNames = tostring(r.MatchedIndicatorFeedNames),\n    QueryCategoryNames = tostring(r.QueryCategoryNames), QueryID = tostring(r.QueryID),\n    QueryIndicatorFeedIDs = toint(r.QueryIndicatorFeedIDs),\n    QueryIndicatorFeedNames = tostring(r.QueryIndicatorFeedNames), QueryName = tostring(r.QueryName),\n    QuerySize = toint(r.QuerySize), QueryType = toint(r.QueryType), QueryTypeName = tostring(r.QueryTypeName),\n    RCode = toint(r.RCode), ResolvedIPCategoryNames = tostring(r.ResolvedIPCategoryNames),\n    ResolvedIPContinentCodes = tostring(r.ResolvedIPContinentCodes),\n    ResolvedIPCountryCodes = tostring(r.ResolvedIPCountryCodes), ResolverDecision = tostring(r.ResolverDecision),\n    ResourceRecords = tostring(r.ResourceRecords), ResourceRecordsJSON = tostring(r.ResourceRecordsJSON),\n    SrcIP = tostring(r.SrcIP), SrcIPCountryCode = tostring(r.SrcIPCountryCode), Origin = tostring(r.Origin),\n    UserUID = tostring(r.UserUID), ActionResult = tobool(r.ActionResult), ActionType = tostring(r.ActionType),\n    ActorEmail = tostring(r.ActorEmail), ActorIP = tostring(r.ActorIP), ActorType = tostring(r.ActorType),\n    Metadata = tostring(r.Metadata), ResourceID = tostring(r.ResourceID), ResourceType = tostring(r.ResourceType),\n    When = tostring(r.When), Allowed = tobool(r.Allowed), AppDomain = tostring(r.AppDomain),\n    Country = tostring(r.Country), CreatedAt = tostring(r.CreatedAt), IPAddress = tostring(r.IPAddress),\n    RayID = tostring(r.RayID), ClientASN = toint(r.ClientASN), ClientASNDescription = tostring(r.ClientASNDescription),\n    ClientCountry = tostring(r.ClientCountry), ClientIP = tostring(r.ClientIP),\n    ClientIPClass = tostring(r.ClientIPClass), ClientRefererHost = tostring(r.ClientRefererHost),\n    ClientRefererPath = tostring(r.ClientRefererPath), ClientRefererQuery = tostring(r.ClientRefererQuery),\n    ClientRefererScheme = tostring(r.ClientRefererScheme), ClientRequestHost = tostring(r.ClientRequestHost),\n    ClientRequestMethod = tostring(r.ClientRequestMethod), ClientRequestPath = tostring(r.ClientRequestPath),\n    ClientRequestProtocol = tostring(r.ClientRequestProtocol), ClientRequestQuery = tostring(r.ClientRequestQuery),\n    ClientRequestScheme = tostring(r.ClientRequestScheme), ClientRequestUserAgent = tostring(r.ClientRequestUserAgent),\n    ContentScanObjResults = tostring(r.ContentScanObjResults), ContentScanObjSizes = toint(r.ContentScanObjSizes),\n    ContentScanObjTypes = tostring(r.ContentScanObjTypes), Description = tostring(r.Description),\n    EdgeColoCode = tostring(r.EdgeColoCode), EdgeResponseStatus = toint(r.EdgeResponseStatus), Kind = tostring(r.Kind),\n    LeakedCredentialCheckResult = tostring(r.LeakedCredentialCheckResult), MatchIndex = toint(r.MatchIndex),\n    OriginResponseStatus = toint(r.OriginResponseStatus), OriginatorRayID = tostring(r.OriginatorRayID),\n    Ref = tostring(r.Ref), BotScore = toint(r.BotScore), BotScoreSrc = tostring(r.BotScoreSrc),\n    CacheCacheStatus = tostring(r.CacheCacheStatus), CacheResponseBytes = toint(r.CacheResponseBytes),\n    CacheResponseStatus = toint(r.CacheResponseStatus), CacheTieredFill = tobool(r.CacheTieredFill),\n    ClientDeviceType = tostring(r.ClientDeviceType), ClientRequestBytes = toint(r.ClientRequestBytes),\n    ClientRequestReferer = tostring(r.ClientRequestReferer), ClientRequestURI = tostring(r.ClientRequestURI),\n    ClientSSLCipher = tostring(r.ClientSSLCipher), ClientSSLProtocol = tostring(r.ClientSSLProtocol),\n    ClientSrcPort = toint(r.ClientSrcPort), ClientXRequestedWith = tostring(r.ClientXRequestedWith),\n    EdgeColoID = toint(r.EdgeColoID), EdgeEndTimestamp = tostring(r.EdgeEndTimestamp),\n    EdgePathingOp = tostring(r.EdgePathingOp), EdgePathingSrc = tostring(r.EdgePathingSrc),\n    EdgePathingStatus = tostring(r.EdgePathingStatus), EdgeRequestHost = tostring(r.EdgeRequestHost),\n    EdgeResponseBytes = toint(r.EdgeResponseBytes),\n    EdgeResponseCompressionRatio = tostring(r.EdgeResponseCompressionRatio),\n    EdgeResponseContentType = tostring(r.EdgeResponseContentType), EdgeServerIP = tostring(r.EdgeServerIP),\n    EdgeStartTimestamp = tostring(r.EdgeStartTimestamp), JA3Hash = tostring(r.JA3Hash), JA4 = tostring(r.JA4),\n    OriginResponseBytes = toint(r.OriginResponseBytes),\n    OriginResponseHTTPExpires = tostring(r.OriginResponseHTTPExpires),\n    OriginResponseHTTPLastModified = tostring(r.OriginResponseHTTPLastModified),\n    OriginSSLProtocol = tostring(r.OriginSSLProtocol), ParentRayID = tostring(r.ParentRayID),\n    SecurityAction = tostring(r.SecurityAction), SecurityRuleDescription = tostring(r.SecurityRuleDescription),\n    SecurityRuleID = tostring(r.SecurityRuleID), WAFAttackScore = toint(r.WAFAttackScore),\n    WorkerCPUTime = toint(r.WorkerCPUTime), WorkerStatus = tostring(r.WorkerStatus),\n    WorkerSubrequest = tobool(r.WorkerSubrequest), WorkerSubrequestCount = toint(r.WorkerSubrequestCount),\n    ZoneName = tostring(r.ZoneName), Application = tostring(r.Application), ClientBytes = toint(r.ClientBytes),\n    ClientMatchedIpFirewall = tostring(r.ClientMatchedIpFirewall), ClientPort = toint(r.ClientPort),\n    ClientProto = tostring(r.ClientProto), ClientTcpRtt = toint(r.ClientTcpRtt),\n    ClientTlsClientHelloServerName = tostring(r.ClientTlsClientHelloServerName),\n    ClientTlsProtocol = tostring(r.ClientTlsProtocol), ClientTlsStatus = tostring(r.ClientTlsStatus),\n    ConnectTimestamp = tostring(r.ConnectTimestamp), DisconnectTimestamp = tostring(r.DisconnectTimestamp),\n    IpFirewall = tobool(r.IpFirewall), OriginBytes = toint(r.OriginBytes), OriginProto = tostring(r.OriginProto),\n    OriginTcpRtt = toint(r.OriginTcpRtt), OriginTlsFingerprint = tostring(r.OriginTlsFingerprint),\n    OriginTlsMode = tostring(r.OriginTlsMode), OriginTlsProtocol = tostring(r.OriginTlsProtocol),\n    OriginTlsStatus = tostring(r.OriginTlsStatus), ProxyProtocol = tostring(r.ProxyProtocol), Status = toint(r.Status),\n    IP = tostring(r.IP), LogType = tostring(r.Type), Source = tostring(r.Source)\n"
+    }
+  ],
+  "selectKql": [
+    "tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'cloudflare' and tolower(product) in ('cloudflare logpush', 'waf', 'cloudflare dns') and (tostring(event.original) contains '\"ClientRequestMethod\"' or tostring(event.original) contains '\"QueryName\"' or tostring(event.original) contains '\"SourceInternalIP\"' or tostring(event.original) contains '\"ConnectTimestamp\"' or tostring(event.original) contains '\"AppUUID\"' or tostring(event.original) contains '\"OwnerID\"' or tostring(event.original) contains '\"SignatureID\"')"
+  ],
+  "generatedFrom": "templates/azure/azure-destination-sentinel-solution/azuredeploy.json through tools/templates/armeval.py"
+}

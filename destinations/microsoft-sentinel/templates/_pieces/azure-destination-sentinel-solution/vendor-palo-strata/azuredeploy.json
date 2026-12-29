@@ -1,0 +1,542 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Palo Alto Strata Logging Service (JSON)"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-palo-strata, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-palo-strata"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "csl",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tolower(product) in ('strata cloud manager', 'strata') and tostring(event.original) matches regex @'\\x7B' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _j = parse_json(extract(@'(\\{[\\s\\S]*\\})', 1, tostring(event.original)))\n| extend e = iif(isnotnull(_j.event), _j.event, _j)\n| extend _type = toupper(case(isnotempty(tostring(e.LogType)), tostring(e.LogType), tostring(event.dataset)))\n| extend _sub = case(isnotempty(tostring(e.Subtype)), tostring(e.Subtype), tostring(e.SubType)), _sev = tolower(tostring(e.VendorSeverity))\n| extend _src = tostring(e.SourceAddress), _dst = tostring(e.DestinationAddress), _act = tostring(e.Action)\n| extend _actl = tolower(_act), _rep = toint(tostring(e.RepeatCount))\n| extend _kv = replace(@'[{,]?\"([\\w-]+)\":(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(\\[[^\\x5D]*\\])|([^\",{}\\[\\]]+))[,}]?', @'PanOS\\1=\\2\\3\\4;', replace(';', ' ', tostring(e)))\n| extend _kv = replace(@'\\\\([\"\\\\/])', @'\\1', replace(@'PanOS[\\w-]+=(?:null)?;', '', _kv))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    DeviceVendor = 'Palo Alto Networks',\n    DeviceProduct = 'LF',\n    DeviceEventClassID = _type,\n    DeviceEventCategory = _type,\n    Activity = _sub,\n    LogSeverity = case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''),\n    Message = tostring(e.EventDescription),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'drop', 'drop-icmp', 'drop-all', 'block', 'block-url', 'block-continue', 'block-override', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'alert', 'continue', 'override'), 'Allow', _act),\n    Reason = tostring(e.SessionEndReason),\n    SourceIP = iif(_src contains ':', '', _src),\n    DestinationIP = iif(_dst contains ':', '', _dst),\n    DeviceCustomIPv6Address2 = iif(_src contains ':', _src, ''),\n    DeviceCustomIPv6Address2Label = iif(_src contains ':', 'Source IPv6 Address', ''),\n    DeviceCustomIPv6Address3 = iif(_dst contains ':', _dst, ''),\n    DeviceCustomIPv6Address3Label = iif(_dst contains ':', 'Destination IPv6 Address', ''),\n    SourcePort = toint(tostring(e.SourcePort)),\n    DestinationPort = toint(tostring(e.DestinationPort)),\n    SourceTranslatedAddress = tostring(e.NATSource),\n    SourceTranslatedPort = toint(tostring(e.NATSourcePort)),\n    DestinationTranslatedAddress = tostring(e.NATDestination),\n    DestinationTranslatedPort = toint(tostring(e.NATDestinationPort)),\n    Protocol = tostring(e.Protocol),\n    ApplicationProtocol = tostring(e.Application),\n    SourceUserName = tostring(e.SourceUser),\n    DestinationUserName = tostring(e.DestinationUser),\n    SentBytes = tolong(tostring(e.BytesSent)),\n    ReceivedBytes = tolong(tostring(e.BytesReceived)),\n    EventCount = iif(isnotnull(_rep), _rep, toint(1)),\n    DeviceName = case(isnotempty(tostring(e.DeviceName)), tostring(e.DeviceName), tostring(e.LogSourceName)),\n    DeviceExternalID = case(isnotempty(tostring(e.DeviceSN)), tostring(e.DeviceSN), tostring(e.LogSourceID)),\n    DeviceInboundInterface = tostring(e.InboundInterface),\n    DeviceOutboundInterface = tostring(e.OutboundInterface),\n    DeviceCustomNumber1 = toint(tostring(e.SessionID)),\n    DeviceCustomNumber1Label = iif(isnotempty(tostring(e.SessionID)), 'SessionID', ''),\n    DeviceCustomNumber2 = toint(tostring(e.PacketsTotal)),\n    DeviceCustomNumber2Label = iif(isnotempty(tostring(e.PacketsTotal)), 'PacketsTotal', ''),\n    DeviceCustomNumber3 = toint(tostring(e.SessionDuration)),\n    DeviceCustomNumber3Label = iif(isnotempty(tostring(e.SessionDuration)), 'SessionDuration', ''),\n    DeviceCustomString1 = tostring(e.Rule),\n    DeviceCustomString1Label = iif(isnotempty(tostring(e.Rule)), 'Rule', ''),\n    DeviceCustomString2 = tostring(e.URLCategory),\n    DeviceCustomString2Label = iif(isnotempty(tostring(e.URLCategory)), 'URLCategory', ''),\n    DeviceCustomString3 = tostring(e.VirtualLocation),\n    DeviceCustomString3Label = iif(isnotempty(tostring(e.VirtualLocation)), 'VirtualLocation', ''),\n    DeviceCustomString4 = tostring(e.FromZone),\n    DeviceCustomString4Label = iif(isnotempty(tostring(e.FromZone)), 'FromZone', ''),\n    DeviceCustomString5 = tostring(e.ToZone),\n    DeviceCustomString5Label = iif(isnotempty(tostring(e.ToZone)), 'ToZone', ''),\n    DeviceCustomString6 = tostring(e.LogSetting),\n    DeviceCustomString6Label = iif(isnotempty(tostring(e.LogSetting)), 'LogSetting', ''),\n    FlexString2 = tostring(e.DirectionOfAttack),\n    FlexString2Label = iif(isnotempty(tostring(e.DirectionOfAttack)), 'DirectionOfAttack', ''),\n    RequestURL = tostring(e.URL),\n    RequestMethod = tostring(e.HTTPMethod),\n    RequestClientApplication = tostring(e.UserAgent),\n    FileName = tostring(e.FileName),\n    ExtID = tostring(e.SequenceNo),\n    AdditionalExtensions = strcat(iif(isnotempty(tostring(e.TimeGenerated)), strcat('start=', tostring(e.TimeGenerated), ';'), ''), _kv),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tolower(product) in ('strata cloud manager', 'strata') and tostring(event.original) matches regex @'\\x7B' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tolower(product) in ('strata cloud manager', 'strata') and tostring(event.original) matches regex @'\\x7B' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _j = parse_json(extract(@'(\\{[\\s\\S]*\\})', 1, tostring(event.original)))\n| extend e = iif(isnotnull(_j.event), _j.event, _j)\n| extend _type = toupper(case(isnotempty(tostring(e.LogType)), tostring(e.LogType), tostring(event.dataset)))\n| extend _sub = case(isnotempty(tostring(e.Subtype)), tostring(e.Subtype), tostring(e.SubType)), _sev = tolower(tostring(e.VendorSeverity))\n| extend _src = tostring(e.SourceAddress), _dst = tostring(e.DestinationAddress), _act = tostring(e.Action)\n| extend _actl = tolower(_act), _rep = toint(tostring(e.RepeatCount))\n| extend _kv = replace(@'[{,]?\"([\\w-]+)\":(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(\\[[^\\x5D]*\\])|([^\",{}\\[\\]]+))[,}]?', @'PanOS\\1=\\2\\3\\4;', replace(';', ' ', tostring(e)))\n| extend _kv = replace(@'\\\\([\"\\\\/])', @'\\1', replace(@'PanOS[\\w-]+=(?:null)?;', '', _kv))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    DeviceVendor = 'Palo Alto Networks',\n    DeviceProduct = 'LF',\n    DeviceEventClassID = _type,\n    DeviceEventCategory = _type,\n    Activity = _sub,\n    LogSeverity = case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''),\n    Message = tostring(e.EventDescription),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'drop', 'drop-icmp', 'drop-all', 'block', 'block-url', 'block-continue', 'block-override', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'alert', 'continue', 'override'), 'Allow', _act),\n    Reason = tostring(e.SessionEndReason),\n    SourceIP = iif(_src contains ':', '', _src),\n    DestinationIP = iif(_dst contains ':', '', _dst),\n    DeviceCustomIPv6Address2 = iif(_src contains ':', _src, ''),\n    DeviceCustomIPv6Address2Label = iif(_src contains ':', 'Source IPv6 Address', ''),\n    DeviceCustomIPv6Address3 = iif(_dst contains ':', _dst, ''),\n    DeviceCustomIPv6Address3Label = iif(_dst contains ':', 'Destination IPv6 Address', ''),\n    SourcePort = toint(tostring(e.SourcePort)),\n    DestinationPort = toint(tostring(e.DestinationPort)),\n    SourceTranslatedAddress = tostring(e.NATSource),\n    SourceTranslatedPort = toint(tostring(e.NATSourcePort)),\n    DestinationTranslatedAddress = tostring(e.NATDestination),\n    DestinationTranslatedPort = toint(tostring(e.NATDestinationPort)),\n    Protocol = tostring(e.Protocol),\n    ApplicationProtocol = tostring(e.Application),\n    SourceUserName = tostring(e.SourceUser),\n    DestinationUserName = tostring(e.DestinationUser),\n    SentBytes = tolong(tostring(e.BytesSent)),\n    ReceivedBytes = tolong(tostring(e.BytesReceived)),\n    EventCount = iif(isnotnull(_rep), _rep, toint(1)),\n    DeviceName = case(isnotempty(tostring(e.DeviceName)), tostring(e.DeviceName), tostring(e.LogSourceName)),\n    DeviceExternalID = case(isnotempty(tostring(e.DeviceSN)), tostring(e.DeviceSN), tostring(e.LogSourceID)),\n    DeviceInboundInterface = tostring(e.InboundInterface),\n    DeviceOutboundInterface = tostring(e.OutboundInterface),\n    DeviceCustomNumber1 = toint(tostring(e.SessionID)),\n    DeviceCustomNumber1Label = iif(isnotempty(tostring(e.SessionID)), 'SessionID', ''),\n    DeviceCustomNumber2 = toint(tostring(e.PacketsTotal)),\n    DeviceCustomNumber2Label = iif(isnotempty(tostring(e.PacketsTotal)), 'PacketsTotal', ''),\n    DeviceCustomNumber3 = toint(tostring(e.SessionDuration)),\n    DeviceCustomNumber3Label = iif(isnotempty(tostring(e.SessionDuration)), 'SessionDuration', ''),\n    DeviceCustomString1 = tostring(e.Rule),\n    DeviceCustomString1Label = iif(isnotempty(tostring(e.Rule)), 'Rule', ''),\n    DeviceCustomString2 = tostring(e.URLCategory),\n    DeviceCustomString2Label = iif(isnotempty(tostring(e.URLCategory)), 'URLCategory', ''),\n    DeviceCustomString3 = tostring(e.VirtualLocation),\n    DeviceCustomString3Label = iif(isnotempty(tostring(e.VirtualLocation)), 'VirtualLocation', ''),\n    DeviceCustomString4 = tostring(e.FromZone),\n    DeviceCustomString4Label = iif(isnotempty(tostring(e.FromZone)), 'FromZone', ''),\n    DeviceCustomString5 = tostring(e.ToZone),\n    DeviceCustomString5Label = iif(isnotempty(tostring(e.ToZone)), 'ToZone', ''),\n    DeviceCustomString6 = tostring(e.LogSetting),\n    DeviceCustomString6Label = iif(isnotempty(tostring(e.LogSetting)), 'LogSetting', ''),\n    FlexString2 = tostring(e.DirectionOfAttack),\n    FlexString2Label = iif(isnotempty(tostring(e.DirectionOfAttack)), 'DirectionOfAttack', ''),\n    RequestURL = tostring(e.URL),\n    RequestMethod = tostring(e.HTTPMethod),\n    RequestClientApplication = tostring(e.UserAgent),\n    FileName = tostring(e.FileName),\n    ExtID = tostring(e.SequenceNo),\n    AdditionalExtensions = strcat(iif(isnotempty(tostring(e.TimeGenerated)), strcat('start=', tostring(e.TimeGenerated), ';'), ''), _kv),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tolower(product) in ('strata cloud manager', 'strata') and tostring(event.original) matches regex @'\\x7B' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _j = parse_json(extract(@'(\\{[\\s\\S]*\\})', 1, tostring(event.original)))\n| extend e = iif(isnotnull(_j.event), _j.event, _j)\n| extend _type = toupper(case(isnotempty(tostring(e.LogType)), tostring(e.LogType), tostring(event.dataset)))\n| extend _sub = case(isnotempty(tostring(e.Subtype)), tostring(e.Subtype), tostring(e.SubType)), _sev = tolower(tostring(e.VendorSeverity))\n| extend _src = tostring(e.SourceAddress), _dst = tostring(e.DestinationAddress), _act = tostring(e.Action)\n| extend _actl = tolower(_act), _rep = toint(tostring(e.RepeatCount))\n| extend _kv = replace(@'[{,]?\"([\\w-]+)\":(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(\\[[^\\x5D]*\\])|([^\",{}\\[\\]]+))[,}]?', @'PanOS\\1=\\2\\3\\4;', replace(';', ' ', tostring(e)))\n| extend _kv = replace(@'\\\\([\"\\\\/])', @'\\1', replace(@'PanOS[\\w-]+=(?:null)?;', '', _kv))\n| project\n    TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()),\n    DeviceVendor = 'Palo Alto Networks',\n    DeviceProduct = 'LF',\n    DeviceEventClassID = _type,\n    DeviceEventCategory = _type,\n    Activity = _sub,\n    LogSeverity = case(_sev == 'informational', '1', _sev == 'low', '2', _sev == 'medium', '3', _sev == 'high', '4', _sev == 'critical', '5', ''),\n    Message = tostring(e.EventDescription),\n    DeviceAction = _act,\n    SimplifiedDeviceAction = case(_actl in ('deny', 'drop', 'drop-icmp', 'drop-all', 'block', 'block-url', 'block-continue', 'block-override', 'sinkhole') or _actl startswith 'reset', 'Deny', _actl in ('allow', 'alert', 'continue', 'override'), 'Allow', _act),\n    Reason = tostring(e.SessionEndReason),\n    SourceIP = iif(_src contains ':', '', _src),\n    DestinationIP = iif(_dst contains ':', '', _dst),\n    DeviceCustomIPv6Address2 = iif(_src contains ':', _src, ''),\n    DeviceCustomIPv6Address2Label = iif(_src contains ':', 'Source IPv6 Address', ''),\n    DeviceCustomIPv6Address3 = iif(_dst contains ':', _dst, ''),\n    DeviceCustomIPv6Address3Label = iif(_dst contains ':', 'Destination IPv6 Address', ''),\n    SourcePort = toint(tostring(e.SourcePort)),\n    DestinationPort = toint(tostring(e.DestinationPort)),\n    SourceTranslatedAddress = tostring(e.NATSource),\n    SourceTranslatedPort = toint(tostring(e.NATSourcePort)),\n    DestinationTranslatedAddress = tostring(e.NATDestination),\n    DestinationTranslatedPort = toint(tostring(e.NATDestinationPort)),\n    Protocol = tostring(e.Protocol),\n    ApplicationProtocol = tostring(e.Application),\n    SourceUserName = tostring(e.SourceUser),\n    DestinationUserName = tostring(e.DestinationUser),\n    SentBytes = tolong(tostring(e.BytesSent)),\n    ReceivedBytes = tolong(tostring(e.BytesReceived)),\n    EventCount = iif(isnotnull(_rep), _rep, toint(1)),\n    DeviceName = case(isnotempty(tostring(e.DeviceName)), tostring(e.DeviceName), tostring(e.LogSourceName)),\n    DeviceExternalID = case(isnotempty(tostring(e.DeviceSN)), tostring(e.DeviceSN), tostring(e.LogSourceID)),\n    DeviceInboundInterface = tostring(e.InboundInterface),\n    DeviceOutboundInterface = tostring(e.OutboundInterface),\n    DeviceCustomNumber1 = toint(tostring(e.SessionID)),\n    DeviceCustomNumber1Label = iif(isnotempty(tostring(e.SessionID)), 'SessionID', ''),\n    DeviceCustomNumber2 = toint(tostring(e.PacketsTotal)),\n    DeviceCustomNumber2Label = iif(isnotempty(tostring(e.PacketsTotal)), 'PacketsTotal', ''),\n    DeviceCustomNumber3 = toint(tostring(e.SessionDuration)),\n    DeviceCustomNumber3Label = iif(isnotempty(tostring(e.SessionDuration)), 'SessionDuration', ''),\n    DeviceCustomString1 = tostring(e.Rule),\n    DeviceCustomString1Label = iif(isnotempty(tostring(e.Rule)), 'Rule', ''),\n    DeviceCustomString2 = tostring(e.URLCategory),\n    DeviceCustomString2Label = iif(isnotempty(tostring(e.URLCategory)), 'URLCategory', ''),\n    DeviceCustomString3 = tostring(e.VirtualLocation),\n    DeviceCustomString3Label = iif(isnotempty(tostring(e.VirtualLocation)), 'VirtualLocation', ''),\n    DeviceCustomString4 = tostring(e.FromZone),\n    DeviceCustomString4Label = iif(isnotempty(tostring(e.FromZone)), 'FromZone', ''),\n    DeviceCustomString5 = tostring(e.ToZone),\n    DeviceCustomString5Label = iif(isnotempty(tostring(e.ToZone)), 'ToZone', ''),\n    DeviceCustomString6 = tostring(e.LogSetting),\n    DeviceCustomString6Label = iif(isnotempty(tostring(e.LogSetting)), 'LogSetting', ''),\n    FlexString2 = tostring(e.DirectionOfAttack),\n    FlexString2Label = iif(isnotempty(tostring(e.DirectionOfAttack)), 'DirectionOfAttack', ''),\n    RequestURL = tostring(e.URL),\n    RequestMethod = tostring(e.HTTPMethod),\n    RequestClientApplication = tostring(e.UserAgent),\n    FileName = tostring(e.FileName),\n    ExtID = tostring(e.SequenceNo),\n    AdditionalExtensions = strcat(iif(isnotempty(tostring(e.TimeGenerated)), strcat('start=', tostring(e.TimeGenerated), ';'), ''), _kv),\n    CollectorHostName = 'Abstract'\n",
+          "outputStream": "Microsoft-CommonSecurityLog"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

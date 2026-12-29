@@ -1,0 +1,836 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Lookout mobile security events"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-lookout, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-lookout"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "security-tools",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "LookoutMtdV2_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "name": "oid",
+            "type": "string"
+          },
+          {
+            "name": "enterprise_guid",
+            "type": "string"
+          },
+          {
+            "name": "actor_device_guid",
+            "type": "string"
+          },
+          {
+            "name": "created_time",
+            "type": "datetime"
+          },
+          {
+            "name": "log_type",
+            "type": "string"
+          },
+          {
+            "name": "change_type",
+            "type": "string"
+          },
+          {
+            "name": "device",
+            "type": "dynamic"
+          },
+          {
+            "name": "threat",
+            "type": "dynamic"
+          },
+          {
+            "name": "audit",
+            "type": "dynamic"
+          },
+          {
+            "name": "smishing_alert",
+            "type": "dynamic"
+          },
+          {
+            "name": "target",
+            "type": "dynamic"
+          },
+          {
+            "name": "actor",
+            "type": "dynamic"
+          },
+          {
+            "name": "event_type",
+            "type": "string"
+          },
+          {
+            "name": "device_guid",
+            "type": "string"
+          },
+          {
+            "name": "device_activated_at",
+            "type": "datetime"
+          },
+          {
+            "name": "device_activation_status",
+            "type": "string"
+          },
+          {
+            "name": "device_checkin_time",
+            "type": "datetime"
+          },
+          {
+            "name": "device_customer_id",
+            "type": "string"
+          },
+          {
+            "name": "device_deactivated_at",
+            "type": "datetime"
+          },
+          {
+            "name": "device_group_guid",
+            "type": "string"
+          },
+          {
+            "name": "device_platform",
+            "type": "string"
+          },
+          {
+            "name": "device_os_version",
+            "type": "string"
+          },
+          {
+            "name": "device_manufacturer",
+            "type": "string"
+          },
+          {
+            "name": "device_model",
+            "type": "string"
+          },
+          {
+            "name": "device_email_address",
+            "type": "string"
+          },
+          {
+            "name": "device_security_status",
+            "type": "string"
+          },
+          {
+            "name": "client_lookout_sdk_version",
+            "type": "string"
+          },
+          {
+            "name": "client_ota_version",
+            "type": "string"
+          },
+          {
+            "name": "client_package_name",
+            "type": "string"
+          },
+          {
+            "name": "client_package_version",
+            "type": "string"
+          },
+          {
+            "name": "mdm_connector_id",
+            "type": "int"
+          },
+          {
+            "name": "mdm_connector_uuid",
+            "type": "string"
+          },
+          {
+            "name": "mdm_external_id",
+            "type": "string"
+          },
+          {
+            "name": "threat_id",
+            "type": "string"
+          },
+          {
+            "name": "threat_type",
+            "type": "string"
+          },
+          {
+            "name": "threat_action",
+            "type": "string"
+          },
+          {
+            "name": "threat_severity",
+            "type": "string"
+          },
+          {
+            "name": "threat_classification",
+            "type": "string"
+          },
+          {
+            "name": "threat_classifications",
+            "type": "string"
+          },
+          {
+            "name": "threat_risk",
+            "type": "string"
+          },
+          {
+            "name": "threat_status",
+            "type": "string"
+          },
+          {
+            "name": "threat_assessments",
+            "type": "string"
+          },
+          {
+            "name": "threat_description",
+            "type": "string"
+          },
+          {
+            "name": "threat_application_name",
+            "type": "string"
+          },
+          {
+            "name": "threat_package_name",
+            "type": "string"
+          },
+          {
+            "name": "threat_package_sha",
+            "type": "string"
+          },
+          {
+            "name": "threat_file_name",
+            "type": "string"
+          },
+          {
+            "name": "threat_file_path",
+            "type": "string"
+          },
+          {
+            "name": "threat_pcp_reporting_reason",
+            "type": "string"
+          },
+          {
+            "name": "threat_pcp_device_response",
+            "type": "string"
+          },
+          {
+            "name": "audit_type",
+            "type": "string"
+          },
+          {
+            "name": "actor_type",
+            "type": "string"
+          },
+          {
+            "name": "actor_guid",
+            "type": "string"
+          },
+          {
+            "name": "target_type",
+            "type": "string"
+          },
+          {
+            "name": "target_guid",
+            "type": "string"
+          },
+          {
+            "name": "target_email_address",
+            "type": "string"
+          },
+          {
+            "name": "target_platform",
+            "type": "string"
+          },
+          {
+            "name": "target_os_version",
+            "type": "string"
+          },
+          {
+            "name": "target_manufacturer",
+            "type": "string"
+          },
+          {
+            "name": "target_model",
+            "type": "string"
+          },
+          {
+            "name": "smishing_alert_id",
+            "type": "string"
+          },
+          {
+            "name": "smishing_alert_type",
+            "type": "string"
+          },
+          {
+            "name": "smishing_alert_severity",
+            "type": "string"
+          },
+          {
+            "name": "smishing_alert_description",
+            "type": "string"
+          },
+          {
+            "name": "device_permissions",
+            "type": "dynamic"
+          },
+          {
+            "name": "device_settings",
+            "type": "dynamic"
+          },
+          {
+            "name": "device_vulns",
+            "type": "dynamic"
+          },
+          {
+            "name": "risky_config",
+            "type": "dynamic"
+          },
+          {
+            "name": "audit_attribute_changes",
+            "type": "dynamic"
+          },
+          {
+            "name": "smishing_detections",
+            "type": "dynamic"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'lookout' and tostring(product) =~ 'mobile endpoint security' and tostring(parse_json(tostring(event.original))['record']) == 'event' and isnotempty(tostring(parse_json(tostring(event.original))['lookout']))\n| extend r = parse_json(tostring(parse_json(tostring(event.original))['lookout']))\n| project ['id'] = tostring(r['id']), ['oid'] = tostring(r['oid']), ['enterprise_guid'] = tostring(r['enterprise_guid']), ['created_time'] = todatetime(r['created_time']), ['type'] = tostring(r['type']), ['change_type'] = tostring(r['change_type']), ['device'] = r['device'], ['threat'] = r['threat'], ['audit'] = r['audit'], ['smishing_alert'] = r['smishing_alert'], ['target'] = r['target'], ['actor'] = r['actor'], ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['log_type'] = tostring(r['log_type']), ['actor_device_guid'] = tostring(r['actor_device_guid']), ['event_type'] = tostring(r['event_type']), ['device_guid'] = tostring(r['device_guid']), ['device_activated_at'] = todatetime(r['device_activated_at']), ['device_activation_status'] = tostring(r['device_activation_status']), ['device_checkin_time'] = todatetime(r['device_checkin_time']), ['device_customer_id'] = tostring(r['device_customer_id']), ['device_deactivated_at'] = todatetime(r['device_deactivated_at']), ['device_group_guid'] = tostring(r['device_group_guid']), ['device_platform'] = tostring(r['device_platform']), ['device_os_version'] = tostring(r['device_os_version']), ['device_manufacturer'] = tostring(r['device_manufacturer']), ['device_model'] = tostring(r['device_model']), ['device_email_address'] = tostring(r['device_email_address']), ['device_security_status'] = tostring(r['device_security_status']), ['client_lookout_sdk_version'] = tostring(r['client_lookout_sdk_version']), ['client_ota_version'] = tostring(r['client_ota_version']), ['client_package_name'] = tostring(r['client_package_name']), ['client_package_version'] = tostring(r['client_package_version']), ['mdm_connector_id'] = toint(r['mdm_connector_id']), ['mdm_connector_uuid'] = tostring(r['mdm_connector_uuid']), ['mdm_external_id'] = tostring(r['mdm_external_id']), ['threat_id'] = tostring(r['threat_id']), ['threat_type'] = tostring(r['threat_type']), ['threat_action'] = tostring(r['threat_action']), ['threat_severity'] = tostring(r['threat_severity']), ['threat_classification'] = tostring(r['threat_classification']), ['threat_classifications'] = tostring(r['threat_classifications']), ['threat_risk'] = tostring(r['threat_risk']), ['threat_status'] = tostring(r['threat_status']), ['threat_assessments'] = tostring(r['threat_assessments']), ['threat_description'] = tostring(r['threat_description']), ['threat_application_name'] = tostring(r['threat_application_name']), ['threat_package_name'] = tostring(r['threat_package_name']), ['threat_package_sha'] = tostring(r['threat_package_sha']), ['threat_file_name'] = tostring(r['threat_file_name']), ['threat_file_path'] = tostring(r['threat_file_path']), ['threat_pcp_reporting_reason'] = tostring(r['threat_pcp_reporting_reason']), ['threat_pcp_device_response'] = tostring(r['threat_pcp_device_response']), ['audit_type'] = tostring(r['audit_type']), ['actor_type'] = tostring(r['actor_type']), ['actor_guid'] = tostring(r['actor_guid']), ['target_type'] = tostring(r['target_type']), ['target_guid'] = tostring(r['target_guid']), ['target_email_address'] = tostring(r['target_email_address']), ['target_platform'] = tostring(r['target_platform']), ['target_os_version'] = tostring(r['target_os_version']), ['target_manufacturer'] = tostring(r['target_manufacturer']), ['target_model'] = tostring(r['target_model']), ['smishing_alert_id'] = tostring(r['smishing_alert_id']), ['smishing_alert_type'] = tostring(r['smishing_alert_type']), ['smishing_alert_severity'] = tostring(r['smishing_alert_severity']), ['smishing_alert_description'] = tostring(r['smishing_alert_description']), ['device_permissions'] = r['device_permissions'], ['device_settings'] = r['device_settings'], ['device_vulns'] = r['device_vulns'], ['risky_config'] = r['risky_config'], ['audit_attribute_changes'] = r['audit_attribute_changes'], ['smishing_detections'] = r['smishing_detections'];\nabstractSource | extend TimeGenerated = todatetime(created_time), id = iff(isempty(tostring(id)), tostring(oid), tostring(id)), event_type = tostring(type), log_type = tostring(type), actor_device_guid = tostring(actor.guid), device_guid = iff(isnotempty(tostring(device.guid)), tostring(device.guid), iff(isnotempty(tostring(threat.device.guid)), tostring(threat.device.guid), tostring(smishing_alert.device.guid))), device_activated_at = todatetime(device.activated_at), device_activation_status = tostring(device.status.activation_status), device_checkin_time = todatetime(device.checkin_time), device_customer_id = iff(isnotempty(tostring(device.info.customer_device_id)), tostring(device.info.customer_device_id), iff(isnotempty(tostring(threat.device.customer_device_id)), tostring(threat.device.customer_device_id), tostring(smishing_alert.device.customer_device_id))), device_deactivated_at = todatetime(device.deactivated_at), device_group_guid = tostring(device.info.device_group_guids[0]), device_platform = tostring(device.platform), device_os_version = tostring(device.software.os_version), device_manufacturer = tostring(device.hardware.manufacturer), device_model = tostring(device.hardware.model), device_email_address = iff(isnotempty(tostring(device.info.email)), tostring(device.info.email), iff(isnotempty(tostring(threat.device.email)), tostring(threat.device.email), tostring(smishing_alert.device.email))), device_security_status = tostring(device.status.security_status), client_lookout_sdk_version = tostring(device.client.lookout_sdk_version), client_ota_version = tostring(device.client.ota_version), client_package_name = tostring(device.client.package_name), client_package_version = tostring(device.client.package_version), mdm_connector_id = toint(iff(isnotempty(tostring(device.info.mdm_connector_id)), tostring(device.info.mdm_connector_id), iff(isnotempty(tostring(threat.device.details.mdm_connector_id)), tostring(threat.device.details.mdm_connector_id), tostring(smishing_alert.device.details.mdm_connector_id)))), mdm_connector_uuid = iff(isnotempty(tostring(threat.device.details.mdm_connector_uuid)), tostring(threat.device.details.mdm_connector_uuid), tostring(smishing_alert.device.details.mdm_connector_uuid)), mdm_external_id = iff(isnotempty(tostring(device.info.external_id)), tostring(device.info.external_id), iff(isnotempty(tostring(threat.device.details.external_id)), tostring(threat.device.details.external_id), tostring(smishing_alert.device.details.external_id))), threat_id = tostring(threat.guid), threat_type = tostring(threat.type), threat_action = tostring(threat.details.response), threat_severity = tostring(threat.severity), threat_classification = tostring(threat.assessments[0].classification), threat_classifications = tostring(threat.classifications), threat_risk = tostring(threat.assessments[0].risk), threat_status = tostring(threat.status), threat_assessments = tostring(threat.assessments), threat_description = tostring(threat.assessments[0].details.description), threat_application_name = tostring(threat.details.application_name), threat_package_name = tostring(threat.details.package_name), threat_package_sha = tostring(threat.details.package_sha), threat_file_name = tostring(threat.details.file_name), threat_file_path = tostring(threat.details.path), threat_pcp_reporting_reason = tostring(threat.details.reason), threat_pcp_device_response = tostring(threat.details.user_response), audit_type = tostring(audit.type), actor_type = tostring(actor.type), actor_guid = tostring(actor.guid), target_type = tostring(target.type), target_guid = tostring(target.guid), target_email_address = tostring(target.email_address), target_platform = tostring(target.platform), target_os_version = tostring(target.os_version), target_manufacturer = tostring(target.manufacturer), target_model = tostring(target.model), smishing_alert_id = tostring(smishing_alert.guid), smishing_alert_type = tostring(smishing_alert.detections[0].alert_type), smishing_alert_severity = iff(tostring(smishing_alert.detections[0].alert_type) in (\"FRAUD_DETECTION\", \"URL_DETECTION\"), \"HIGH\", iff(tostring(smishing_alert.detections[0].alert_type) == \"SUSPICIOUS_DETECTION\", \"MEDIUM\", iff(isnotempty(tostring(smishing_alert.guid)), \"LOW\", \"\"))), smishing_alert_description = tostring(smishing_alert.message_preview), device_permissions = device.device_permissions, device_settings = device.device_settings, device_vulns = device.device_vulns, risky_config = device.risky_config, audit_attribute_changes = audit.attribute_changes, smishing_detections = smishing_alert.detections",
+          "outputStream": "Custom-LookoutMtdV2_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'lookout' and tostring(product) =~ 'mobile endpoint security' and tostring(parse_json(tostring(event.original))['record']) == 'event' and isnotempty(tostring(parse_json(tostring(event.original))['lookout']))))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'lookout' and tostring(product) =~ 'mobile endpoint security' and tostring(parse_json(tostring(event.original))['record']) == 'event' and isnotempty(tostring(parse_json(tostring(event.original))['lookout']))\n| extend r = parse_json(tostring(parse_json(tostring(event.original))['lookout']))\n| project ['id'] = tostring(r['id']), ['oid'] = tostring(r['oid']), ['enterprise_guid'] = tostring(r['enterprise_guid']), ['created_time'] = todatetime(r['created_time']), ['type'] = tostring(r['type']), ['change_type'] = tostring(r['change_type']), ['device'] = r['device'], ['threat'] = r['threat'], ['audit'] = r['audit'], ['smishing_alert'] = r['smishing_alert'], ['target'] = r['target'], ['actor'] = r['actor'], ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['log_type'] = tostring(r['log_type']), ['actor_device_guid'] = tostring(r['actor_device_guid']), ['event_type'] = tostring(r['event_type']), ['device_guid'] = tostring(r['device_guid']), ['device_activated_at'] = todatetime(r['device_activated_at']), ['device_activation_status'] = tostring(r['device_activation_status']), ['device_checkin_time'] = todatetime(r['device_checkin_time']), ['device_customer_id'] = tostring(r['device_customer_id']), ['device_deactivated_at'] = todatetime(r['device_deactivated_at']), ['device_group_guid'] = tostring(r['device_group_guid']), ['device_platform'] = tostring(r['device_platform']), ['device_os_version'] = tostring(r['device_os_version']), ['device_manufacturer'] = tostring(r['device_manufacturer']), ['device_model'] = tostring(r['device_model']), ['device_email_address'] = tostring(r['device_email_address']), ['device_security_status'] = tostring(r['device_security_status']), ['client_lookout_sdk_version'] = tostring(r['client_lookout_sdk_version']), ['client_ota_version'] = tostring(r['client_ota_version']), ['client_package_name'] = tostring(r['client_package_name']), ['client_package_version'] = tostring(r['client_package_version']), ['mdm_connector_id'] = toint(r['mdm_connector_id']), ['mdm_connector_uuid'] = tostring(r['mdm_connector_uuid']), ['mdm_external_id'] = tostring(r['mdm_external_id']), ['threat_id'] = tostring(r['threat_id']), ['threat_type'] = tostring(r['threat_type']), ['threat_action'] = tostring(r['threat_action']), ['threat_severity'] = tostring(r['threat_severity']), ['threat_classification'] = tostring(r['threat_classification']), ['threat_classifications'] = tostring(r['threat_classifications']), ['threat_risk'] = tostring(r['threat_risk']), ['threat_status'] = tostring(r['threat_status']), ['threat_assessments'] = tostring(r['threat_assessments']), ['threat_description'] = tostring(r['threat_description']), ['threat_application_name'] = tostring(r['threat_application_name']), ['threat_package_name'] = tostring(r['threat_package_name']), ['threat_package_sha'] = tostring(r['threat_package_sha']), ['threat_file_name'] = tostring(r['threat_file_name']), ['threat_file_path'] = tostring(r['threat_file_path']), ['threat_pcp_reporting_reason'] = tostring(r['threat_pcp_reporting_reason']), ['threat_pcp_device_response'] = tostring(r['threat_pcp_device_response']), ['audit_type'] = tostring(r['audit_type']), ['actor_type'] = tostring(r['actor_type']), ['actor_guid'] = tostring(r['actor_guid']), ['target_type'] = tostring(r['target_type']), ['target_guid'] = tostring(r['target_guid']), ['target_email_address'] = tostring(r['target_email_address']), ['target_platform'] = tostring(r['target_platform']), ['target_os_version'] = tostring(r['target_os_version']), ['target_manufacturer'] = tostring(r['target_manufacturer']), ['target_model'] = tostring(r['target_model']), ['smishing_alert_id'] = tostring(r['smishing_alert_id']), ['smishing_alert_type'] = tostring(r['smishing_alert_type']), ['smishing_alert_severity'] = tostring(r['smishing_alert_severity']), ['smishing_alert_description'] = tostring(r['smishing_alert_description']), ['device_permissions'] = r['device_permissions'], ['device_settings'] = r['device_settings'], ['device_vulns'] = r['device_vulns'], ['risky_config'] = r['risky_config'], ['audit_attribute_changes'] = r['audit_attribute_changes'], ['smishing_detections'] = r['smishing_detections'];\nabstractSource | extend TimeGenerated = todatetime(created_time), id = iff(isempty(tostring(id)), tostring(oid), tostring(id)), event_type = tostring(type), log_type = tostring(type), actor_device_guid = tostring(actor.guid), device_guid = iff(isnotempty(tostring(device.guid)), tostring(device.guid), iff(isnotempty(tostring(threat.device.guid)), tostring(threat.device.guid), tostring(smishing_alert.device.guid))), device_activated_at = todatetime(device.activated_at), device_activation_status = tostring(device.status.activation_status), device_checkin_time = todatetime(device.checkin_time), device_customer_id = iff(isnotempty(tostring(device.info.customer_device_id)), tostring(device.info.customer_device_id), iff(isnotempty(tostring(threat.device.customer_device_id)), tostring(threat.device.customer_device_id), tostring(smishing_alert.device.customer_device_id))), device_deactivated_at = todatetime(device.deactivated_at), device_group_guid = tostring(device.info.device_group_guids[0]), device_platform = tostring(device.platform), device_os_version = tostring(device.software.os_version), device_manufacturer = tostring(device.hardware.manufacturer), device_model = tostring(device.hardware.model), device_email_address = iff(isnotempty(tostring(device.info.email)), tostring(device.info.email), iff(isnotempty(tostring(threat.device.email)), tostring(threat.device.email), tostring(smishing_alert.device.email))), device_security_status = tostring(device.status.security_status), client_lookout_sdk_version = tostring(device.client.lookout_sdk_version), client_ota_version = tostring(device.client.ota_version), client_package_name = tostring(device.client.package_name), client_package_version = tostring(device.client.package_version), mdm_connector_id = toint(iff(isnotempty(tostring(device.info.mdm_connector_id)), tostring(device.info.mdm_connector_id), iff(isnotempty(tostring(threat.device.details.mdm_connector_id)), tostring(threat.device.details.mdm_connector_id), tostring(smishing_alert.device.details.mdm_connector_id)))), mdm_connector_uuid = iff(isnotempty(tostring(threat.device.details.mdm_connector_uuid)), tostring(threat.device.details.mdm_connector_uuid), tostring(smishing_alert.device.details.mdm_connector_uuid)), mdm_external_id = iff(isnotempty(tostring(device.info.external_id)), tostring(device.info.external_id), iff(isnotempty(tostring(threat.device.details.external_id)), tostring(threat.device.details.external_id), tostring(smishing_alert.device.details.external_id))), threat_id = tostring(threat.guid), threat_type = tostring(threat.type), threat_action = tostring(threat.details.response), threat_severity = tostring(threat.severity), threat_classification = tostring(threat.assessments[0].classification), threat_classifications = tostring(threat.classifications), threat_risk = tostring(threat.assessments[0].risk), threat_status = tostring(threat.status), threat_assessments = tostring(threat.assessments), threat_description = tostring(threat.assessments[0].details.description), threat_application_name = tostring(threat.details.application_name), threat_package_name = tostring(threat.details.package_name), threat_package_sha = tostring(threat.details.package_sha), threat_file_name = tostring(threat.details.file_name), threat_file_path = tostring(threat.details.path), threat_pcp_reporting_reason = tostring(threat.details.reason), threat_pcp_device_response = tostring(threat.details.user_response), audit_type = tostring(audit.type), actor_type = tostring(actor.type), actor_guid = tostring(actor.guid), target_type = tostring(target.type), target_guid = tostring(target.guid), target_email_address = tostring(target.email_address), target_platform = tostring(target.platform), target_os_version = tostring(target.os_version), target_manufacturer = tostring(target.manufacturer), target_model = tostring(target.model), smishing_alert_id = tostring(smishing_alert.guid), smishing_alert_type = tostring(smishing_alert.detections[0].alert_type), smishing_alert_severity = iff(tostring(smishing_alert.detections[0].alert_type) in (\"FRAUD_DETECTION\", \"URL_DETECTION\"), \"HIGH\", iff(tostring(smishing_alert.detections[0].alert_type) == \"SUSPICIOUS_DETECTION\", \"MEDIUM\", iff(isnotempty(tostring(smishing_alert.guid)), \"LOW\", \"\"))), smishing_alert_description = tostring(smishing_alert.message_preview), device_permissions = device.device_permissions, device_settings = device.device_settings, device_vulns = device.device_vulns, risky_config = device.risky_config, audit_attribute_changes = audit.attribute_changes, smishing_detections = smishing_alert.detections",
+          "outputStream": "Custom-LookoutMtdV2_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tostring(vendor) =~ 'lookout' and tostring(product) =~ 'mobile endpoint security' and tostring(parse_json(tostring(event.original))['record']) == 'event' and isnotempty(tostring(parse_json(tostring(event.original))['lookout']))\n| extend r = parse_json(tostring(parse_json(tostring(event.original))['lookout']))\n| project ['id'] = tostring(r['id']), ['oid'] = tostring(r['oid']), ['enterprise_guid'] = tostring(r['enterprise_guid']), ['created_time'] = todatetime(r['created_time']), ['type'] = tostring(r['type']), ['change_type'] = tostring(r['change_type']), ['device'] = r['device'], ['threat'] = r['threat'], ['audit'] = r['audit'], ['smishing_alert'] = r['smishing_alert'], ['target'] = r['target'], ['actor'] = r['actor'], ['TimeGenerated'] = todatetime(r['TimeGenerated']), ['log_type'] = tostring(r['log_type']), ['actor_device_guid'] = tostring(r['actor_device_guid']), ['event_type'] = tostring(r['event_type']), ['device_guid'] = tostring(r['device_guid']), ['device_activated_at'] = todatetime(r['device_activated_at']), ['device_activation_status'] = tostring(r['device_activation_status']), ['device_checkin_time'] = todatetime(r['device_checkin_time']), ['device_customer_id'] = tostring(r['device_customer_id']), ['device_deactivated_at'] = todatetime(r['device_deactivated_at']), ['device_group_guid'] = tostring(r['device_group_guid']), ['device_platform'] = tostring(r['device_platform']), ['device_os_version'] = tostring(r['device_os_version']), ['device_manufacturer'] = tostring(r['device_manufacturer']), ['device_model'] = tostring(r['device_model']), ['device_email_address'] = tostring(r['device_email_address']), ['device_security_status'] = tostring(r['device_security_status']), ['client_lookout_sdk_version'] = tostring(r['client_lookout_sdk_version']), ['client_ota_version'] = tostring(r['client_ota_version']), ['client_package_name'] = tostring(r['client_package_name']), ['client_package_version'] = tostring(r['client_package_version']), ['mdm_connector_id'] = toint(r['mdm_connector_id']), ['mdm_connector_uuid'] = tostring(r['mdm_connector_uuid']), ['mdm_external_id'] = tostring(r['mdm_external_id']), ['threat_id'] = tostring(r['threat_id']), ['threat_type'] = tostring(r['threat_type']), ['threat_action'] = tostring(r['threat_action']), ['threat_severity'] = tostring(r['threat_severity']), ['threat_classification'] = tostring(r['threat_classification']), ['threat_classifications'] = tostring(r['threat_classifications']), ['threat_risk'] = tostring(r['threat_risk']), ['threat_status'] = tostring(r['threat_status']), ['threat_assessments'] = tostring(r['threat_assessments']), ['threat_description'] = tostring(r['threat_description']), ['threat_application_name'] = tostring(r['threat_application_name']), ['threat_package_name'] = tostring(r['threat_package_name']), ['threat_package_sha'] = tostring(r['threat_package_sha']), ['threat_file_name'] = tostring(r['threat_file_name']), ['threat_file_path'] = tostring(r['threat_file_path']), ['threat_pcp_reporting_reason'] = tostring(r['threat_pcp_reporting_reason']), ['threat_pcp_device_response'] = tostring(r['threat_pcp_device_response']), ['audit_type'] = tostring(r['audit_type']), ['actor_type'] = tostring(r['actor_type']), ['actor_guid'] = tostring(r['actor_guid']), ['target_type'] = tostring(r['target_type']), ['target_guid'] = tostring(r['target_guid']), ['target_email_address'] = tostring(r['target_email_address']), ['target_platform'] = tostring(r['target_platform']), ['target_os_version'] = tostring(r['target_os_version']), ['target_manufacturer'] = tostring(r['target_manufacturer']), ['target_model'] = tostring(r['target_model']), ['smishing_alert_id'] = tostring(r['smishing_alert_id']), ['smishing_alert_type'] = tostring(r['smishing_alert_type']), ['smishing_alert_severity'] = tostring(r['smishing_alert_severity']), ['smishing_alert_description'] = tostring(r['smishing_alert_description']), ['device_permissions'] = r['device_permissions'], ['device_settings'] = r['device_settings'], ['device_vulns'] = r['device_vulns'], ['risky_config'] = r['risky_config'], ['audit_attribute_changes'] = r['audit_attribute_changes'], ['smishing_detections'] = r['smishing_detections'];\nabstractSource | extend TimeGenerated = todatetime(created_time), id = iff(isempty(tostring(id)), tostring(oid), tostring(id)), event_type = tostring(type), log_type = tostring(type), actor_device_guid = tostring(actor.guid), device_guid = iff(isnotempty(tostring(device.guid)), tostring(device.guid), iff(isnotempty(tostring(threat.device.guid)), tostring(threat.device.guid), tostring(smishing_alert.device.guid))), device_activated_at = todatetime(device.activated_at), device_activation_status = tostring(device.status.activation_status), device_checkin_time = todatetime(device.checkin_time), device_customer_id = iff(isnotempty(tostring(device.info.customer_device_id)), tostring(device.info.customer_device_id), iff(isnotempty(tostring(threat.device.customer_device_id)), tostring(threat.device.customer_device_id), tostring(smishing_alert.device.customer_device_id))), device_deactivated_at = todatetime(device.deactivated_at), device_group_guid = tostring(device.info.device_group_guids[0]), device_platform = tostring(device.platform), device_os_version = tostring(device.software.os_version), device_manufacturer = tostring(device.hardware.manufacturer), device_model = tostring(device.hardware.model), device_email_address = iff(isnotempty(tostring(device.info.email)), tostring(device.info.email), iff(isnotempty(tostring(threat.device.email)), tostring(threat.device.email), tostring(smishing_alert.device.email))), device_security_status = tostring(device.status.security_status), client_lookout_sdk_version = tostring(device.client.lookout_sdk_version), client_ota_version = tostring(device.client.ota_version), client_package_name = tostring(device.client.package_name), client_package_version = tostring(device.client.package_version), mdm_connector_id = toint(iff(isnotempty(tostring(device.info.mdm_connector_id)), tostring(device.info.mdm_connector_id), iff(isnotempty(tostring(threat.device.details.mdm_connector_id)), tostring(threat.device.details.mdm_connector_id), tostring(smishing_alert.device.details.mdm_connector_id)))), mdm_connector_uuid = iff(isnotempty(tostring(threat.device.details.mdm_connector_uuid)), tostring(threat.device.details.mdm_connector_uuid), tostring(smishing_alert.device.details.mdm_connector_uuid)), mdm_external_id = iff(isnotempty(tostring(device.info.external_id)), tostring(device.info.external_id), iff(isnotempty(tostring(threat.device.details.external_id)), tostring(threat.device.details.external_id), tostring(smishing_alert.device.details.external_id))), threat_id = tostring(threat.guid), threat_type = tostring(threat.type), threat_action = tostring(threat.details.response), threat_severity = tostring(threat.severity), threat_classification = tostring(threat.assessments[0].classification), threat_classifications = tostring(threat.classifications), threat_risk = tostring(threat.assessments[0].risk), threat_status = tostring(threat.status), threat_assessments = tostring(threat.assessments), threat_description = tostring(threat.assessments[0].details.description), threat_application_name = tostring(threat.details.application_name), threat_package_name = tostring(threat.details.package_name), threat_package_sha = tostring(threat.details.package_sha), threat_file_name = tostring(threat.details.file_name), threat_file_path = tostring(threat.details.path), threat_pcp_reporting_reason = tostring(threat.details.reason), threat_pcp_device_response = tostring(threat.details.user_response), audit_type = tostring(audit.type), actor_type = tostring(actor.type), actor_guid = tostring(actor.guid), target_type = tostring(target.type), target_guid = tostring(target.guid), target_email_address = tostring(target.email_address), target_platform = tostring(target.platform), target_os_version = tostring(target.os_version), target_manufacturer = tostring(target.manufacturer), target_model = tostring(target.model), smishing_alert_id = tostring(smishing_alert.guid), smishing_alert_type = tostring(smishing_alert.detections[0].alert_type), smishing_alert_severity = iff(tostring(smishing_alert.detections[0].alert_type) in (\"FRAUD_DETECTION\", \"URL_DETECTION\"), \"HIGH\", iff(tostring(smishing_alert.detections[0].alert_type) == \"SUSPICIOUS_DETECTION\", \"MEDIUM\", iff(isnotempty(tostring(smishing_alert.guid)), \"LOW\", \"\"))), smishing_alert_description = tostring(smishing_alert.message_preview), device_permissions = device.device_permissions, device_settings = device.device_settings, device_vulns = device.device_vulns, risky_config = device.risky_config, audit_attribute_changes = audit.attribute_changes, smishing_detections = smishing_alert.detections",
+          "outputStream": "Custom-LookoutMtdV2_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

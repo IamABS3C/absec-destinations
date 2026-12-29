@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "The Microsoft Sentinel workspace, in this resource group."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspaceName'), '/Illumio_Auditable_Events_CL')]",
+      "properties": {
+        "plan": "Analytics",
+        "schema": {
+          "name": "Illumio_Auditable_Events_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "datetime"
+            },
+            {
+              "name": "href",
+              "type": "string"
+            },
+            {
+              "name": "pce_fqdn",
+              "type": "string"
+            },
+            {
+              "name": "created_by",
+              "type": "dynamic"
+            },
+            {
+              "name": "event_type",
+              "type": "string"
+            },
+            {
+              "name": "status",
+              "type": "string"
+            },
+            {
+              "name": "severity",
+              "type": "string"
+            },
+            {
+              "name": "action",
+              "type": "dynamic"
+            },
+            {
+              "name": "resource_changes",
+              "type": "dynamic"
+            },
+            {
+              "name": "notifications",
+              "type": "dynamic"
+            },
+            {
+              "name": "version",
+              "type": "int"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

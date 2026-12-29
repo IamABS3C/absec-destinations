@@ -1,0 +1,542 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: a Data Collection Rule for Google Workspace activity"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-google-workspace, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-google-workspace"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "identity",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}

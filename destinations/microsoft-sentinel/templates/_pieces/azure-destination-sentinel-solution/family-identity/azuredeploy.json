@@ -1,0 +1,1756 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Abstract Security for Microsoft Sentinel: the identity family rule"
+  },
+  "parameters": {
+    "fallbackTable": {
+      "type": "string",
+      "defaultValue": "whenNeeded",
+      "allowedValues": [
+        "whenNeeded",
+        "always",
+        "off"
+      ],
+      "metadata": {
+        "description": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped."
+      }
+    },
+    "name": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the new Data Collection Rule. Keep the default, abstract-dcr-identity, and the same name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination, which needs that ID."
+      },
+      "defaultValue": "abstract-dcr-identity"
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Sets the rule's region. It must be the region of the workspace and the Data Collection Endpoint, because Azure refuses a rule in another region. The default is the resource group's region."
+      },
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Adds tags to the rule and the tables it creates. The tags abstract-lane-family and abstract-main-rule are always added. We recommend the tags your policy requires, so that Azure Policy does not deny the deployment."
+      }
+    },
+    "mainRuleName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names your main Abstract Data Collection Rule. It is written as the abstract-main-rule tag on this rule and changes nothing on the main rule. Keep the main rule's real name, so that the tag points at the right rule. The default is abstract-dcr."
+      },
+      "defaultValue": "abstract-dcr"
+    },
+    "dataCollectionEndpointName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Data Collection Endpoint the Abstract deployment created, in this resource group. The new rule receives on it. Keep the default unless that deployment used another name, because the rule must use the endpoint Abstract posts to. The default is abstract-dce."
+      },
+      "defaultValue": "abstract-dce"
+    },
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Names the Microsoft Sentinel workspace, in this resource group, that the rule writes to. We recommend the workspace the Abstract deployment uses, so that the events land beside the others."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Takes the Object ID of the Abstract app's service principal, not its client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nowhere else, which is all the Logs Ingestion API needs. Left empty, the grant is skipped and Abstract gets HTTP 403 from this rule until you grant it. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so that the grant reaches the right identity."
+      }
+    },
+    "enableDcrErrorLogs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Sends this rule's ingestion errors to DCRLogErrors through a diagnostic setting on the rule. Keep it on, because Azure accepts events before it checks them, and the health rule Ingestion errors reads that table. You pay for the error rows alone."
+      }
+    }
+  },
+  "variables": {
+    "streamName": "Custom-AbstractEventLogs_CL",
+    "destinationName": "abstractSentinelWorkspace",
+    "monitoringMetricsPublisherRoleId": "3913510d-42f4-4e42-8a64-420c390055eb",
+    "family": "identity",
+    "streamColumns": [
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "agent",
+        "type": "dynamic"
+      },
+      {
+        "name": "aggregation_count",
+        "type": "real"
+      },
+      {
+        "name": "aggregation_end",
+        "type": "datetime"
+      },
+      {
+        "name": "aggregation_start",
+        "type": "datetime"
+      },
+      {
+        "name": "cloud",
+        "type": "dynamic"
+      },
+      {
+        "name": "container",
+        "type": "dynamic"
+      },
+      {
+        "name": "correlated_count",
+        "type": "real"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "data_stream",
+        "type": "dynamic"
+      },
+      {
+        "name": "dest_address",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "dest_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "dest_port",
+        "type": "real"
+      },
+      {
+        "name": "destination",
+        "type": "dynamic"
+      },
+      {
+        "name": "device",
+        "type": "dynamic"
+      },
+      {
+        "name": "dns",
+        "type": "dynamic"
+      },
+      {
+        "name": "email",
+        "type": "dynamic"
+      },
+      {
+        "name": "error",
+        "type": "dynamic"
+      },
+      {
+        "name": "event",
+        "type": "dynamic"
+      },
+      {
+        "name": "ext",
+        "type": "dynamic"
+      },
+      {
+        "name": "file",
+        "type": "dynamic"
+      },
+      {
+        "name": "group",
+        "type": "dynamic"
+      },
+      {
+        "name": "host",
+        "type": "dynamic"
+      },
+      {
+        "name": "host_address",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "host_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "host_name",
+        "type": "string"
+      },
+      {
+        "name": "http",
+        "type": "dynamic"
+      },
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "identity",
+        "type": "string"
+      },
+      {
+        "name": "ingested_time",
+        "type": "datetime"
+      },
+      {
+        "name": "insertion_time",
+        "type": "datetime"
+      },
+      {
+        "name": "labels",
+        "type": "string"
+      },
+      {
+        "name": "log",
+        "type": "dynamic"
+      },
+      {
+        "name": "matched_rules",
+        "type": "dynamic"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "network",
+        "type": "dynamic"
+      },
+      {
+        "name": "organization",
+        "type": "dynamic"
+      },
+      {
+        "name": "process",
+        "type": "dynamic"
+      },
+      {
+        "name": "product",
+        "type": "string"
+      },
+      {
+        "name": "registry",
+        "type": "dynamic"
+      },
+      {
+        "name": "related",
+        "type": "dynamic"
+      },
+      {
+        "name": "related_events",
+        "type": "dynamic"
+      },
+      {
+        "name": "resource",
+        "type": "dynamic"
+      },
+      {
+        "name": "risk_score",
+        "type": "real"
+      },
+      {
+        "name": "rule",
+        "type": "dynamic"
+      },
+      {
+        "name": "service",
+        "type": "dynamic"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "dynamic"
+      },
+      {
+        "name": "source_address",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv4",
+        "type": "string"
+      },
+      {
+        "name": "source_ipv6",
+        "type": "string"
+      },
+      {
+        "name": "source_port",
+        "type": "real"
+      },
+      {
+        "name": "span_id",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "type": "dynamic"
+      },
+      {
+        "name": "threat",
+        "type": "dynamic"
+      },
+      {
+        "name": "tls",
+        "type": "dynamic"
+      },
+      {
+        "name": "trace_id",
+        "type": "string"
+      },
+      {
+        "name": "transaction_id",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "dynamic"
+      },
+      {
+        "name": "user",
+        "type": "dynamic"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "user_id",
+        "type": "string"
+      },
+      {
+        "name": "user_name",
+        "type": "string"
+      },
+      {
+        "name": "vendor",
+        "type": "string"
+      },
+      {
+        "name": "vulnerability_id",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "datetime"
+      },
+      {
+        "name": "acs_type",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_id",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_name",
+        "type": "string"
+      },
+      {
+        "name": "acs_resource_type",
+        "type": "string"
+      },
+      {
+        "name": "resource_additional_data",
+        "type": "string"
+      }
+    ],
+    "flows": "[variables('flowsByMode')[parameters('fallbackTable')]]",
+    "tables": [
+      {
+        "name": "BV_ClaudeCompliance_ComplianceActivities_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "id_CF",
+            "type": "string"
+          },
+          {
+            "name": "type_CF",
+            "type": "string"
+          },
+          {
+            "name": "created_at",
+            "type": "datetime"
+          },
+          {
+            "name": "organization_id",
+            "type": "string"
+          },
+          {
+            "name": "organization_uuid",
+            "type": "string"
+          },
+          {
+            "name": "actor",
+            "type": "dynamic"
+          },
+          {
+            "name": "claude_artifact_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_chat_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_file_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_project_id",
+            "type": "string"
+          },
+          {
+            "name": "filename",
+            "type": "string"
+          },
+          {
+            "name": "request_id",
+            "type": "string"
+          },
+          {
+            "name": "request_method",
+            "type": "string"
+          },
+          {
+            "name": "status_code",
+            "type": "int"
+          },
+          {
+            "name": "url",
+            "type": "string"
+          },
+          {
+            "name": "user_id",
+            "type": "string"
+          },
+          {
+            "name": "requester_user_id",
+            "type": "string"
+          },
+          {
+            "name": "workspace_id",
+            "type": "string"
+          },
+          {
+            "name": "group_id",
+            "type": "string"
+          },
+          {
+            "name": "group_name",
+            "type": "string"
+          },
+          {
+            "name": "role",
+            "type": "string"
+          },
+          {
+            "name": "role_id",
+            "type": "string"
+          },
+          {
+            "name": "role_name",
+            "type": "string"
+          },
+          {
+            "name": "principal_type",
+            "type": "string"
+          },
+          {
+            "name": "principal_id",
+            "type": "string"
+          },
+          {
+            "name": "service_account_id",
+            "type": "string"
+          },
+          {
+            "name": "api_key_id",
+            "type": "string"
+          },
+          {
+            "name": "api_key_name",
+            "type": "string"
+          },
+          {
+            "name": "admin_api_key_id",
+            "type": "string"
+          },
+          {
+            "name": "session_id",
+            "type": "string"
+          },
+          {
+            "name": "invitee_email",
+            "type": "string"
+          },
+          {
+            "name": "invited_email",
+            "type": "string"
+          },
+          {
+            "name": "invited_role",
+            "type": "string"
+          },
+          {
+            "name": "user_email",
+            "type": "string"
+          },
+          {
+            "name": "deleted_user_email",
+            "type": "string"
+          },
+          {
+            "name": "deleted_user_id",
+            "type": "string"
+          },
+          {
+            "name": "current_role",
+            "type": "string"
+          },
+          {
+            "name": "previous_role",
+            "type": "string"
+          },
+          {
+            "name": "new_owner_id",
+            "type": "string"
+          },
+          {
+            "name": "previous_owner_id",
+            "type": "string"
+          },
+          {
+            "name": "member_ids",
+            "type": "dynamic"
+          },
+          {
+            "name": "decision",
+            "type": "string"
+          },
+          {
+            "name": "action",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "approved",
+            "type": "boolean"
+          },
+          {
+            "name": "enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "is_enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "auth_method",
+            "type": "string"
+          },
+          {
+            "name": "mfa_method",
+            "type": "string"
+          },
+          {
+            "name": "provider",
+            "type": "string"
+          },
+          {
+            "name": "grant_type",
+            "type": "string"
+          },
+          {
+            "name": "max_permission",
+            "type": "string"
+          },
+          {
+            "name": "access_level",
+            "type": "string"
+          },
+          {
+            "name": "scopes",
+            "type": "dynamic"
+          },
+          {
+            "name": "magic_link_enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "magic_link_toggled",
+            "type": "boolean"
+          },
+          {
+            "name": "idp_saml_config_updated",
+            "type": "boolean"
+          },
+          {
+            "name": "abuse_session_id",
+            "type": "string"
+          },
+          {
+            "name": "domain",
+            "type": "string"
+          },
+          {
+            "name": "signing_key_id",
+            "type": "string"
+          },
+          {
+            "name": "service_key_id",
+            "type": "string"
+          },
+          {
+            "name": "key_name",
+            "type": "string"
+          },
+          {
+            "name": "certificate_id",
+            "type": "string"
+          },
+          {
+            "name": "certificate_fingerprint",
+            "type": "string"
+          },
+          {
+            "name": "token_id",
+            "type": "string"
+          },
+          {
+            "name": "token_name",
+            "type": "string"
+          },
+          {
+            "name": "federation_issuer_id",
+            "type": "string"
+          },
+          {
+            "name": "federation_rule_id",
+            "type": "string"
+          },
+          {
+            "name": "connection_id",
+            "type": "string"
+          },
+          {
+            "name": "connection_type",
+            "type": "string"
+          },
+          {
+            "name": "mcp_server_id",
+            "type": "string"
+          },
+          {
+            "name": "mcp_server_name",
+            "type": "string"
+          },
+          {
+            "name": "integration_id",
+            "type": "string"
+          },
+          {
+            "name": "integration_type",
+            "type": "string"
+          },
+          {
+            "name": "extension_id",
+            "type": "string"
+          },
+          {
+            "name": "plugin_id",
+            "type": "string"
+          },
+          {
+            "name": "plugin_name",
+            "type": "string"
+          },
+          {
+            "name": "skill_id",
+            "type": "string"
+          },
+          {
+            "name": "skill_name",
+            "type": "string"
+          },
+          {
+            "name": "webhook_id",
+            "type": "string"
+          },
+          {
+            "name": "ghe_configuration_id",
+            "type": "string"
+          },
+          {
+            "name": "repo_name",
+            "type": "string"
+          },
+          {
+            "name": "repo_owner",
+            "type": "string"
+          },
+          {
+            "name": "repository_name",
+            "type": "string"
+          },
+          {
+            "name": "config_id",
+            "type": "string"
+          },
+          {
+            "name": "scan_id",
+            "type": "string"
+          },
+          {
+            "name": "scan_project_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_published_artifact_id",
+            "type": "string"
+          },
+          {
+            "name": "target_id",
+            "type": "string"
+          },
+          {
+            "name": "target_type",
+            "type": "string"
+          },
+          {
+            "name": "resource_id",
+            "type": "string"
+          },
+          {
+            "name": "resource_type",
+            "type": "string"
+          },
+          {
+            "name": "entity_id",
+            "type": "string"
+          },
+          {
+            "name": "entity_type",
+            "type": "string"
+          },
+          {
+            "name": "spend_limit_id",
+            "type": "string"
+          },
+          {
+            "name": "invite_id",
+            "type": "string"
+          },
+          {
+            "name": "updates",
+            "type": "dynamic"
+          },
+          {
+            "name": "updated_fields",
+            "type": "dynamic"
+          },
+          {
+            "name": "export_type",
+            "type": "string"
+          },
+          {
+            "name": "new_mode",
+            "type": "string"
+          },
+          {
+            "name": "previous_mode",
+            "type": "string"
+          },
+          {
+            "name": "share_id",
+            "type": "string"
+          },
+          {
+            "name": "algorithm",
+            "type": "string"
+          },
+          {
+            "name": "is_service_created",
+            "type": "boolean"
+          },
+          {
+            "name": "key_backing_type",
+            "type": "string"
+          },
+          {
+            "name": "key_group_identifier",
+            "type": "string"
+          },
+          {
+            "name": "new_signing_key_id",
+            "type": "string"
+          },
+          {
+            "name": "old_signing_key_id",
+            "type": "string"
+          },
+          {
+            "name": "service_name",
+            "type": "string"
+          },
+          {
+            "name": "tunnel_id",
+            "type": "string"
+          },
+          {
+            "name": "tunnel_token_id",
+            "type": "string"
+          },
+          {
+            "name": "account_id",
+            "type": "string"
+          },
+          {
+            "name": "consent_id",
+            "type": "string"
+          },
+          {
+            "name": "consent_type",
+            "type": "string"
+          },
+          {
+            "name": "limit_action",
+            "type": "string"
+          },
+          {
+            "name": "limit_usd",
+            "type": "long"
+          },
+          {
+            "name": "new_limit_usd",
+            "type": "long"
+          },
+          {
+            "name": "artifact_type",
+            "type": "string"
+          },
+          {
+            "name": "audience",
+            "type": "dynamic"
+          },
+          {
+            "name": "claude_artifact_version_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_chat_snapshot_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_project_document_id",
+            "type": "string"
+          },
+          {
+            "name": "claude_project_sync_source_id",
+            "type": "string"
+          },
+          {
+            "name": "current_value",
+            "type": "boolean"
+          },
+          {
+            "name": "design_project_id",
+            "type": "string"
+          },
+          {
+            "name": "file_id",
+            "type": "string"
+          },
+          {
+            "name": "from_date",
+            "type": "string"
+          },
+          {
+            "name": "previous_value",
+            "type": "boolean"
+          },
+          {
+            "name": "title_CF",
+            "type": "string"
+          },
+          {
+            "name": "to_date",
+            "type": "string"
+          },
+          {
+            "name": "cli_name",
+            "type": "string"
+          },
+          {
+            "name": "folder_id",
+            "type": "string"
+          },
+          {
+            "name": "github_webhook_id",
+            "type": "long"
+          },
+          {
+            "name": "installation_preference",
+            "type": "string"
+          },
+          {
+            "name": "marketplace_id",
+            "type": "string"
+          },
+          {
+            "name": "op_name",
+            "type": "string"
+          },
+          {
+            "name": "organization_name",
+            "type": "string"
+          },
+          {
+            "name": "resolved_count",
+            "type": "long"
+          },
+          {
+            "name": "tool_name",
+            "type": "string"
+          },
+          {
+            "name": "trigger_mode",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "cadence",
+            "type": "string"
+          },
+          {
+            "name": "compliance_api_enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "compliance_api_logging_enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "environment_id",
+            "type": "string"
+          },
+          {
+            "name": "new_otlp_endpoint",
+            "type": "string"
+          },
+          {
+            "name": "new_otlp_protocol",
+            "type": "string"
+          },
+          {
+            "name": "new_otlp_resource_attributes",
+            "type": "string"
+          },
+          {
+            "name": "otlp_headers_change",
+            "type": "string"
+          },
+          {
+            "name": "per_review_limit_usd",
+            "type": "string"
+          },
+          {
+            "name": "previous_enabled",
+            "type": "boolean"
+          },
+          {
+            "name": "previous_environment_id",
+            "type": "string"
+          },
+          {
+            "name": "previous_otlp_endpoint",
+            "type": "string"
+          },
+          {
+            "name": "previous_otlp_protocol",
+            "type": "string"
+          },
+          {
+            "name": "previous_otlp_resource_attributes",
+            "type": "string"
+          },
+          {
+            "name": "previous_per_review_limit_usd",
+            "type": "string"
+          },
+          {
+            "name": "scans_cancelled",
+            "type": "long"
+          }
+        ]
+      },
+      {
+        "name": "DuoAuthentication_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "TxId",
+            "type": "string"
+          },
+          {
+            "name": "EventTimestamp",
+            "type": "real"
+          },
+          {
+            "name": "IsoTimestamp",
+            "type": "datetime"
+          },
+          {
+            "name": "Result",
+            "type": "string"
+          },
+          {
+            "name": "Reason",
+            "type": "string"
+          },
+          {
+            "name": "Factor",
+            "type": "string"
+          },
+          {
+            "name": "EventType",
+            "type": "string"
+          },
+          {
+            "name": "Alias",
+            "type": "string"
+          },
+          {
+            "name": "Email",
+            "type": "string"
+          },
+          {
+            "name": "OodSoftware",
+            "type": "string"
+          },
+          {
+            "name": "TrustedEndpointStatus",
+            "type": "string"
+          },
+          {
+            "name": "UserKey",
+            "type": "string"
+          },
+          {
+            "name": "UserName",
+            "type": "string"
+          },
+          {
+            "name": "UserGroups",
+            "type": "dynamic"
+          },
+          {
+            "name": "ApplicationKey",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationName",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationDestinationName",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceName",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceKey",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AuthDeviceCountry",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceHostname",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOs",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowser",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowserVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceEpkey",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceFlashVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceJavaVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsEncryptionEnabled",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsFirewallEnabled",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIsPasswordSet",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCountry",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceSecurityAgents",
+            "type": "dynamic"
+          },
+          {
+            "name": "AdaptiveTrustAssessments",
+            "type": "dynamic"
+          },
+          {
+            "name": "TrustedSessionUuid",
+            "type": "string"
+          },
+          {
+            "name": "PassportAssessment",
+            "type": "dynamic"
+          }
+        ]
+      },
+      {
+        "name": "SailPointISC_Events_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Id",
+            "type": "string"
+          },
+          {
+            "name": "Name",
+            "type": "string"
+          },
+          {
+            "name": "Created",
+            "type": "datetime"
+          },
+          {
+            "name": "Action",
+            "type": "string"
+          },
+          {
+            "name": "EventType",
+            "type": "string"
+          },
+          {
+            "name": "TechnicalName",
+            "type": "string"
+          },
+          {
+            "name": "Operation",
+            "type": "string"
+          },
+          {
+            "name": "Status",
+            "type": "string"
+          },
+          {
+            "name": "ActorName",
+            "type": "string"
+          },
+          {
+            "name": "TargetName",
+            "type": "string"
+          },
+          {
+            "name": "Org",
+            "type": "string"
+          },
+          {
+            "name": "Pod",
+            "type": "string"
+          },
+          {
+            "name": "Stack",
+            "type": "string"
+          },
+          {
+            "name": "AttributesOperation",
+            "type": "string"
+          },
+          {
+            "name": "AttributesProcessId",
+            "type": "string"
+          },
+          {
+            "name": "AttributesDuration",
+            "type": "string"
+          },
+          {
+            "name": "AttributesIdentitiesProcessed",
+            "type": "string"
+          },
+          {
+            "name": "AttributesIdentitiesTotal",
+            "type": "string"
+          },
+          {
+            "name": "AttributesIdentitiesSelected",
+            "type": "string"
+          },
+          {
+            "name": "AttributesGroupsDeltaTokenBefore",
+            "type": "string"
+          },
+          {
+            "name": "AttributesGroupsDeltaTokenAfter",
+            "type": "string"
+          },
+          {
+            "name": "AttributesHostName",
+            "type": "string"
+          },
+          {
+            "name": "AttributesUserId",
+            "type": "string"
+          },
+          {
+            "name": "AttributesScope",
+            "type": "string"
+          },
+          {
+            "name": "AttributesSourceId",
+            "type": "string"
+          },
+          {
+            "name": "AttributesUserDeltaTokenAfter",
+            "type": "string"
+          },
+          {
+            "name": "AttributesUserDeltaTokenBefore",
+            "type": "string"
+          },
+          {
+            "name": "AttributesDirectoryRolesDeltaTokenAfter",
+            "type": "string"
+          },
+          {
+            "name": "AttributesDirectoryRolesDeltaTokenBefore",
+            "type": "string"
+          },
+          {
+            "name": "AttributesAggregationId",
+            "type": "string"
+          },
+          {
+            "name": "AttributesSourceName",
+            "type": "string"
+          },
+          {
+            "name": "AttributesCapability",
+            "type": "string"
+          },
+          {
+            "name": "Objects",
+            "type": "dynamic"
+          },
+          {
+            "name": "Details",
+            "type": "dynamic"
+          },
+          {
+            "name": "TrackingNumber",
+            "type": "string"
+          },
+          {
+            "name": "Synced",
+            "type": "datetime"
+          },
+          {
+            "name": "DocType",
+            "type": "string"
+          },
+          {
+            "name": "Index",
+            "type": "string"
+          },
+          {
+            "name": "SourceSystem",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "DuoActivity_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "EventCount",
+            "type": "int"
+          },
+          {
+            "name": "ActivityId",
+            "type": "string"
+          },
+          {
+            "name": "AccountKey",
+            "type": "string"
+          },
+          {
+            "name": "Ts",
+            "type": "datetime"
+          },
+          {
+            "name": "ActionName",
+            "type": "string"
+          },
+          {
+            "name": "ActionDetails",
+            "type": "string"
+          },
+          {
+            "name": "ActorKey",
+            "type": "string"
+          },
+          {
+            "name": "ActorName",
+            "type": "string"
+          },
+          {
+            "name": "ActorType",
+            "type": "string"
+          },
+          {
+            "name": "ActorDetails",
+            "type": "string"
+          },
+          {
+            "name": "TargetKey",
+            "type": "string"
+          },
+          {
+            "name": "TargetName",
+            "type": "string"
+          },
+          {
+            "name": "TargetType",
+            "type": "string"
+          },
+          {
+            "name": "TargetDetails",
+            "type": "string"
+          },
+          {
+            "name": "OldTarget",
+            "type": "dynamic"
+          },
+          {
+            "name": "OutcomeResult",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationKey",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationName",
+            "type": "string"
+          },
+          {
+            "name": "ApplicationType",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceIp",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowser",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceBrowserVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOs",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceOsVersion",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceEpkey",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCity",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceState",
+            "type": "string"
+          },
+          {
+            "name": "AccessDeviceCountry",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "DuoTelephony_CL",
+        "columns": [
+          {
+            "name": "TimeGenerated",
+            "type": "datetime"
+          },
+          {
+            "name": "Ts",
+            "type": "datetime"
+          },
+          {
+            "name": "Context",
+            "type": "string"
+          },
+          {
+            "name": "Credits",
+            "type": "int"
+          },
+          {
+            "name": "Phone",
+            "type": "string"
+          },
+          {
+            "name": "TelephonyId",
+            "type": "string"
+          },
+          {
+            "name": "TxId",
+            "type": "string"
+          },
+          {
+            "name": "TelephonyType",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "flowsByMode": {
+      "whenNeeded": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['created_at']), ['id'] = tostring(r['id']), ['type'] = tostring(r['type']), ['created_at'] = todatetime(r['created_at']), ['organization_id'] = tostring(r['organization_id']), ['organization_uuid'] = tostring(r['organization_uuid']), ['actor'] = r['actor'], ['claude_artifact_id'] = tostring(r['claude_artifact_id']), ['claude_chat_id'] = tostring(r['claude_chat_id']), ['claude_file_id'] = tostring(r['claude_file_id']), ['claude_project_id'] = tostring(r['claude_project_id']), ['filename'] = tostring(r['filename']), ['request_id'] = tostring(r['request_id']), ['request_method'] = tostring(r['request_method']), ['status_code'] = toint(r['status_code']), ['url'] = tostring(r['url']), ['user_id'] = tostring(r['user_id']), ['requester_user_id'] = tostring(r['requester_user_id']), ['workspace_id'] = tostring(r['workspace_id']), ['group_id'] = tostring(r['group_id']), ['group_name'] = tostring(r['group_name']), ['role'] = tostring(r['role']), ['role_id'] = tostring(r['role_id']), ['role_name'] = tostring(r['role_name']), ['principal_type'] = tostring(r['principal_type']), ['principal_id'] = tostring(r['principal_id']), ['service_account_id'] = tostring(r['service_account_id']), ['api_key_id'] = tostring(r['api_key_id']), ['api_key_name'] = tostring(r['api_key_name']), ['admin_api_key_id'] = tostring(r['admin_api_key_id']), ['session_id'] = tostring(r['session_id']), ['invitee_email'] = tostring(r['invitee_email']), ['invited_email'] = tostring(r['invited_email']), ['invited_role'] = tostring(r['invited_role']), ['user_email'] = tostring(r['user_email']), ['deleted_user_email'] = tostring(r['deleted_user_email']), ['deleted_user_id'] = tostring(r['deleted_user_id']), ['current_role'] = tostring(r['current_role']), ['previous_role'] = tostring(r['previous_role']), ['new_owner_id'] = tostring(r['new_owner_id']), ['previous_owner_id'] = tostring(r['previous_owner_id']), ['member_ids'] = r['member_ids'], ['decision'] = tostring(r['decision']), ['action'] = tostring(r['action']), ['status'] = tostring(r['status']), ['reason'] = tostring(r['reason']), ['approved'] = tobool(r['approved']), ['enabled'] = tobool(r['enabled']), ['is_enabled'] = tobool(r['is_enabled']), ['auth_method'] = tostring(r['auth_method']), ['mfa_method'] = tostring(r['mfa_method']), ['provider'] = tostring(r['provider']), ['grant_type'] = tostring(r['grant_type']), ['max_permission'] = tostring(r['max_permission']), ['access_level'] = tostring(r['access_level']), ['scopes'] = r['scopes'], ['magic_link_enabled'] = tobool(r['magic_link_enabled']), ['magic_link_toggled'] = tobool(r['magic_link_toggled']), ['idp_saml_config_updated'] = tobool(r['idp_saml_config_updated']), ['abuse_session_id'] = tostring(r['abuse_session_id']), ['domain'] = tostring(r['domain']), ['signing_key_id'] = tostring(r['signing_key_id']), ['service_key_id'] = tostring(r['service_key_id']), ['key_name'] = tostring(r['key_name']), ['certificate_id'] = tostring(r['certificate_id']), ['certificate_fingerprint'] = tostring(r['certificate_fingerprint']), ['token_id'] = tostring(r['token_id']), ['token_name'] = tostring(r['token_name']), ['federation_issuer_id'] = tostring(r['federation_issuer_id']), ['federation_rule_id'] = tostring(r['federation_rule_id']), ['connection_id'] = tostring(r['connection_id']), ['connection_type'] = tostring(r['connection_type']), ['mcp_server_id'] = tostring(r['mcp_server_id']), ['mcp_server_name'] = tostring(r['mcp_server_name']), ['integration_id'] = tostring(r['integration_id']), ['integration_type'] = tostring(r['integration_type']), ['extension_id'] = tostring(r['extension_id']), ['plugin_id'] = tostring(r['plugin_id']), ['plugin_name'] = tostring(r['plugin_name']), ['skill_id'] = tostring(r['skill_id']), ['skill_name'] = tostring(r['skill_name']), ['webhook_id'] = tostring(r['webhook_id']), ['ghe_configuration_id'] = tostring(r['ghe_configuration_id']), ['repo_name'] = tostring(r['repo_name']), ['repo_owner'] = tostring(r['repo_owner']), ['repository_name'] = tostring(r['repository_name']), ['config_id'] = tostring(r['config_id']), ['scan_id'] = tostring(r['scan_id']), ['scan_project_id'] = tostring(r['scan_project_id']), ['claude_published_artifact_id'] = tostring(r['claude_published_artifact_id']), ['target_id'] = tostring(r['target_id']), ['target_type'] = tostring(r['target_type']), ['resource_id'] = tostring(r['resource_id']), ['resource_type'] = tostring(r['resource_type']), ['entity_id'] = tostring(r['entity_id']), ['entity_type'] = tostring(r['entity_type']), ['spend_limit_id'] = tostring(r['spend_limit_id']), ['invite_id'] = tostring(r['invite_id']), ['updates'] = r['updates'], ['updated_fields'] = r['updated_fields'], ['export_type'] = tostring(r['export_type']), ['new_mode'] = tostring(r['new_mode']), ['previous_mode'] = tostring(r['previous_mode']), ['share_id'] = tostring(r['share_id']), ['algorithm'] = tostring(r['algorithm']), ['is_service_created'] = tobool(r['is_service_created']), ['key_backing_type'] = tostring(r['key_backing_type']), ['key_group_identifier'] = tostring(r['key_group_identifier']), ['new_signing_key_id'] = tostring(r['new_signing_key_id']), ['old_signing_key_id'] = tostring(r['old_signing_key_id']), ['service_name'] = tostring(r['service_name']), ['tunnel_id'] = tostring(r['tunnel_id']), ['tunnel_token_id'] = tostring(r['tunnel_token_id']), ['account_id'] = tostring(r['account_id']), ['consent_id'] = tostring(r['consent_id']), ['consent_type'] = tostring(r['consent_type']), ['limit_action'] = tostring(r['limit_action']), ['limit_usd'] = tolong(r['limit_usd']), ['new_limit_usd'] = tolong(r['new_limit_usd']), ['artifact_type'] = tostring(r['artifact_type']), ['audience'] = r['audience'], ['claude_artifact_version_id'] = tostring(r['claude_artifact_version_id']), ['claude_chat_snapshot_id'] = tostring(r['claude_chat_snapshot_id']), ['claude_project_document_id'] = tostring(r['claude_project_document_id']), ['claude_project_sync_source_id'] = tostring(r['claude_project_sync_source_id']), ['current_value'] = tobool(r['current_value']), ['design_project_id'] = tostring(r['design_project_id']), ['file_id'] = tostring(r['file_id']), ['from_date'] = tostring(r['from_date']), ['previous_value'] = tobool(r['previous_value']), ['title'] = tostring(r['title']), ['to_date'] = tostring(r['to_date']), ['cli_name'] = tostring(r['cli_name']), ['folder_id'] = tostring(r['folder_id']), ['github_webhook_id'] = tolong(r['github_webhook_id']), ['installation_preference'] = tostring(r['installation_preference']), ['marketplace_id'] = tostring(r['marketplace_id']), ['op_name'] = tostring(r['op_name']), ['organization_name'] = tostring(r['organization_name']), ['resolved_count'] = tolong(r['resolved_count']), ['tool_name'] = tostring(r['tool_name']), ['trigger_mode'] = tostring(r['trigger_mode']), ['version'] = tostring(r['version']), ['cadence'] = tostring(r['cadence']), ['compliance_api_enabled'] = tobool(r['compliance_api_enabled']), ['compliance_api_logging_enabled'] = tobool(r['compliance_api_logging_enabled']), ['environment_id'] = tostring(r['environment_id']), ['new_otlp_endpoint'] = tostring(r['new_otlp_endpoint']), ['new_otlp_protocol'] = tostring(r['new_otlp_protocol']), ['new_otlp_resource_attributes'] = tostring(r['new_otlp_resource_attributes']), ['otlp_headers_change'] = tostring(r['otlp_headers_change']), ['per_review_limit_usd'] = tostring(r['per_review_limit_usd']), ['previous_enabled'] = tobool(r['previous_enabled']), ['previous_environment_id'] = tostring(r['previous_environment_id']), ['previous_otlp_endpoint'] = tostring(r['previous_otlp_endpoint']), ['previous_otlp_protocol'] = tostring(r['previous_otlp_protocol']), ['previous_otlp_resource_attributes'] = tostring(r['previous_otlp_resource_attributes']), ['previous_per_review_limit_usd'] = tostring(r['previous_per_review_limit_usd']), ['scans_cancelled'] = tolong(r['scans_cancelled']);\nabstractSource | project-rename id_CF = ['id'], type_CF = ['type'], title_CF = ['title']",
+          "outputStream": "Custom-BV_ClaudeCompliance_ComplianceActivities_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'))\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['name'] = tostring(r['name']), ['created'] = todatetime(r['created']), ['action'] = tostring(r['action']), ['type'] = tostring(r['type']), ['technicalName'] = tostring(r['technicalName']), ['operation'] = tostring(r['operation']), ['status'] = tostring(r['status']), ['org'] = tostring(r['org']), ['pod'] = tostring(r['pod']), ['stack'] = tostring(r['stack']), ['objects'] = r['objects'], ['details'] = r['details'], ['trackingNumber'] = tostring(r['trackingNumber']), ['synced'] = todatetime(r['synced']), ['_type'] = tostring(r['_type']), ['_index'] = tostring(r['_index']), ['actor'] = r['actor'], ['target'] = r['target'], ['attributes'] = r['attributes'];\nabstractSource  | project TimeGenerated=iff(isnull(created),now(),todatetime(created)),Id=tostring(id),Name=tostring(name),Created=todatetime(created),Action=tostring(action),EventType=tostring(type),TechnicalName=tostring(technicalName),Operation=tostring(operation),Status=tostring(status),ActorName=tostring(actor.name),TargetName=tostring(target.name),Org=tostring(org),Pod=tostring(pod),Stack=tostring(stack),AttributesOperation=tostring(attributes.operation),AttributesProcessId=tostring(attributes.processId),AttributesDuration=tostring(attributes.duration),AttributesIdentitiesProcessed=tostring(attributes.identitiesProcessed),AttributesIdentitiesTotal=tostring(attributes.identitiesTotal),AttributesIdentitiesSelected=tostring(attributes.identitiesSelected),AttributesGroupsDeltaTokenBefore=tostring(attributes.groupsDeltaToken_before),AttributesGroupsDeltaTokenAfter=tostring(attributes.groupsDeltaToken_after),AttributesHostName=tostring(attributes.hostName),AttributesUserId=tostring(attributes.userId),AttributesScope=tostring(attributes.scope),AttributesSourceId=tostring(attributes.sourceId),AttributesUserDeltaTokenAfter=tostring(attributes.userDeltaToken_after),AttributesUserDeltaTokenBefore=tostring(attributes.userDeltaToken_before),AttributesDirectoryRolesDeltaTokenAfter=tostring(attributes.directoryRolesDeltaToken_after),AttributesDirectoryRolesDeltaTokenBefore=tostring(attributes.directoryRolesDeltaToken_before),AttributesAggregationId=tostring(attributes.aggregationId),AttributesSourceName=tostring(attributes.sourceName),AttributesCapability=tostring(attributes.capability),Objects=todynamic(objects),Details=todynamic(details),TrackingNumber=tostring(trackingNumber),Synced=todatetime(synced),DocType=tostring(_type),Index=tostring(_index),SourceSystem='RestAPI'",
+          "outputStream": "Custom-SailPointISC_Events_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['taskDisplayName'] = tostring(r['taskDisplayName']), ['requestTime'] = todatetime(r['requestTime']), ['userAgent'] = tostring(r['userAgent']), ['sessionId'] = tostring(r['sessionId']), ['taskId'] = tostring(r['taskId']), ['systemAccount'] = tostring(r['systemAccount']), ['deviceType'] = tostring(r['deviceType']), ['activityAction'] = tostring(r['activityAction']), ['target'] = r['target'], ['ipAddress'] = tostring(r['ipAddress']), ['apiEndpoint'] = tostring(r['apiEndpoint']);\nabstractSource\n| extend TimeGenerated= requestTime, EventStartTime= requestTime, EventEndTime= requestTime\n | project-rename EventType= activityAction,  DvcIpAddr=ipAddress, DvcDescription=deviceType, EventOriginalUid= taskId, Operation= taskDisplayName, ActorUsername= systemAccount, ActorSessionId=sessionId, HttpUserAgent= userAgent\n | extend Object= tostring(target.descriptor), TargetAppId= tostring(target.id), TargetUrl= tostring(target.href), EventCount= toint(1), EventSchema= \"AuditEvent\", EventResult= \"NA\", EventProduct=\"Workday\", EventVendor=\"Workday\", EventSchemaVersion=\"0.1\",ObjectType=\"Other\", Dvc=DvcIpAddr, AdditionalFields=pack(\"WorkdayDomain\", apiEndpoint) | extend EventType = case(EventType == \"READ\",\"Read\", EventType == \"WRITE\",\"Set\", \"Other\")\n| project-away requestTime, target, apiEndpoint, EventSchema, Dvc ",
+          "outputStream": "Microsoft-ASimAuditEventLogs"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        },
+        {
+          "transformKql": "source\n| where not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"'))\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "always": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['created_at']), ['id'] = tostring(r['id']), ['type'] = tostring(r['type']), ['created_at'] = todatetime(r['created_at']), ['organization_id'] = tostring(r['organization_id']), ['organization_uuid'] = tostring(r['organization_uuid']), ['actor'] = r['actor'], ['claude_artifact_id'] = tostring(r['claude_artifact_id']), ['claude_chat_id'] = tostring(r['claude_chat_id']), ['claude_file_id'] = tostring(r['claude_file_id']), ['claude_project_id'] = tostring(r['claude_project_id']), ['filename'] = tostring(r['filename']), ['request_id'] = tostring(r['request_id']), ['request_method'] = tostring(r['request_method']), ['status_code'] = toint(r['status_code']), ['url'] = tostring(r['url']), ['user_id'] = tostring(r['user_id']), ['requester_user_id'] = tostring(r['requester_user_id']), ['workspace_id'] = tostring(r['workspace_id']), ['group_id'] = tostring(r['group_id']), ['group_name'] = tostring(r['group_name']), ['role'] = tostring(r['role']), ['role_id'] = tostring(r['role_id']), ['role_name'] = tostring(r['role_name']), ['principal_type'] = tostring(r['principal_type']), ['principal_id'] = tostring(r['principal_id']), ['service_account_id'] = tostring(r['service_account_id']), ['api_key_id'] = tostring(r['api_key_id']), ['api_key_name'] = tostring(r['api_key_name']), ['admin_api_key_id'] = tostring(r['admin_api_key_id']), ['session_id'] = tostring(r['session_id']), ['invitee_email'] = tostring(r['invitee_email']), ['invited_email'] = tostring(r['invited_email']), ['invited_role'] = tostring(r['invited_role']), ['user_email'] = tostring(r['user_email']), ['deleted_user_email'] = tostring(r['deleted_user_email']), ['deleted_user_id'] = tostring(r['deleted_user_id']), ['current_role'] = tostring(r['current_role']), ['previous_role'] = tostring(r['previous_role']), ['new_owner_id'] = tostring(r['new_owner_id']), ['previous_owner_id'] = tostring(r['previous_owner_id']), ['member_ids'] = r['member_ids'], ['decision'] = tostring(r['decision']), ['action'] = tostring(r['action']), ['status'] = tostring(r['status']), ['reason'] = tostring(r['reason']), ['approved'] = tobool(r['approved']), ['enabled'] = tobool(r['enabled']), ['is_enabled'] = tobool(r['is_enabled']), ['auth_method'] = tostring(r['auth_method']), ['mfa_method'] = tostring(r['mfa_method']), ['provider'] = tostring(r['provider']), ['grant_type'] = tostring(r['grant_type']), ['max_permission'] = tostring(r['max_permission']), ['access_level'] = tostring(r['access_level']), ['scopes'] = r['scopes'], ['magic_link_enabled'] = tobool(r['magic_link_enabled']), ['magic_link_toggled'] = tobool(r['magic_link_toggled']), ['idp_saml_config_updated'] = tobool(r['idp_saml_config_updated']), ['abuse_session_id'] = tostring(r['abuse_session_id']), ['domain'] = tostring(r['domain']), ['signing_key_id'] = tostring(r['signing_key_id']), ['service_key_id'] = tostring(r['service_key_id']), ['key_name'] = tostring(r['key_name']), ['certificate_id'] = tostring(r['certificate_id']), ['certificate_fingerprint'] = tostring(r['certificate_fingerprint']), ['token_id'] = tostring(r['token_id']), ['token_name'] = tostring(r['token_name']), ['federation_issuer_id'] = tostring(r['federation_issuer_id']), ['federation_rule_id'] = tostring(r['federation_rule_id']), ['connection_id'] = tostring(r['connection_id']), ['connection_type'] = tostring(r['connection_type']), ['mcp_server_id'] = tostring(r['mcp_server_id']), ['mcp_server_name'] = tostring(r['mcp_server_name']), ['integration_id'] = tostring(r['integration_id']), ['integration_type'] = tostring(r['integration_type']), ['extension_id'] = tostring(r['extension_id']), ['plugin_id'] = tostring(r['plugin_id']), ['plugin_name'] = tostring(r['plugin_name']), ['skill_id'] = tostring(r['skill_id']), ['skill_name'] = tostring(r['skill_name']), ['webhook_id'] = tostring(r['webhook_id']), ['ghe_configuration_id'] = tostring(r['ghe_configuration_id']), ['repo_name'] = tostring(r['repo_name']), ['repo_owner'] = tostring(r['repo_owner']), ['repository_name'] = tostring(r['repository_name']), ['config_id'] = tostring(r['config_id']), ['scan_id'] = tostring(r['scan_id']), ['scan_project_id'] = tostring(r['scan_project_id']), ['claude_published_artifact_id'] = tostring(r['claude_published_artifact_id']), ['target_id'] = tostring(r['target_id']), ['target_type'] = tostring(r['target_type']), ['resource_id'] = tostring(r['resource_id']), ['resource_type'] = tostring(r['resource_type']), ['entity_id'] = tostring(r['entity_id']), ['entity_type'] = tostring(r['entity_type']), ['spend_limit_id'] = tostring(r['spend_limit_id']), ['invite_id'] = tostring(r['invite_id']), ['updates'] = r['updates'], ['updated_fields'] = r['updated_fields'], ['export_type'] = tostring(r['export_type']), ['new_mode'] = tostring(r['new_mode']), ['previous_mode'] = tostring(r['previous_mode']), ['share_id'] = tostring(r['share_id']), ['algorithm'] = tostring(r['algorithm']), ['is_service_created'] = tobool(r['is_service_created']), ['key_backing_type'] = tostring(r['key_backing_type']), ['key_group_identifier'] = tostring(r['key_group_identifier']), ['new_signing_key_id'] = tostring(r['new_signing_key_id']), ['old_signing_key_id'] = tostring(r['old_signing_key_id']), ['service_name'] = tostring(r['service_name']), ['tunnel_id'] = tostring(r['tunnel_id']), ['tunnel_token_id'] = tostring(r['tunnel_token_id']), ['account_id'] = tostring(r['account_id']), ['consent_id'] = tostring(r['consent_id']), ['consent_type'] = tostring(r['consent_type']), ['limit_action'] = tostring(r['limit_action']), ['limit_usd'] = tolong(r['limit_usd']), ['new_limit_usd'] = tolong(r['new_limit_usd']), ['artifact_type'] = tostring(r['artifact_type']), ['audience'] = r['audience'], ['claude_artifact_version_id'] = tostring(r['claude_artifact_version_id']), ['claude_chat_snapshot_id'] = tostring(r['claude_chat_snapshot_id']), ['claude_project_document_id'] = tostring(r['claude_project_document_id']), ['claude_project_sync_source_id'] = tostring(r['claude_project_sync_source_id']), ['current_value'] = tobool(r['current_value']), ['design_project_id'] = tostring(r['design_project_id']), ['file_id'] = tostring(r['file_id']), ['from_date'] = tostring(r['from_date']), ['previous_value'] = tobool(r['previous_value']), ['title'] = tostring(r['title']), ['to_date'] = tostring(r['to_date']), ['cli_name'] = tostring(r['cli_name']), ['folder_id'] = tostring(r['folder_id']), ['github_webhook_id'] = tolong(r['github_webhook_id']), ['installation_preference'] = tostring(r['installation_preference']), ['marketplace_id'] = tostring(r['marketplace_id']), ['op_name'] = tostring(r['op_name']), ['organization_name'] = tostring(r['organization_name']), ['resolved_count'] = tolong(r['resolved_count']), ['tool_name'] = tostring(r['tool_name']), ['trigger_mode'] = tostring(r['trigger_mode']), ['version'] = tostring(r['version']), ['cadence'] = tostring(r['cadence']), ['compliance_api_enabled'] = tobool(r['compliance_api_enabled']), ['compliance_api_logging_enabled'] = tobool(r['compliance_api_logging_enabled']), ['environment_id'] = tostring(r['environment_id']), ['new_otlp_endpoint'] = tostring(r['new_otlp_endpoint']), ['new_otlp_protocol'] = tostring(r['new_otlp_protocol']), ['new_otlp_resource_attributes'] = tostring(r['new_otlp_resource_attributes']), ['otlp_headers_change'] = tostring(r['otlp_headers_change']), ['per_review_limit_usd'] = tostring(r['per_review_limit_usd']), ['previous_enabled'] = tobool(r['previous_enabled']), ['previous_environment_id'] = tostring(r['previous_environment_id']), ['previous_otlp_endpoint'] = tostring(r['previous_otlp_endpoint']), ['previous_otlp_protocol'] = tostring(r['previous_otlp_protocol']), ['previous_otlp_resource_attributes'] = tostring(r['previous_otlp_resource_attributes']), ['previous_per_review_limit_usd'] = tostring(r['previous_per_review_limit_usd']), ['scans_cancelled'] = tolong(r['scans_cancelled']);\nabstractSource | project-rename id_CF = ['id'], type_CF = ['type'], title_CF = ['title']",
+          "outputStream": "Custom-BV_ClaudeCompliance_ComplianceActivities_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'))\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['name'] = tostring(r['name']), ['created'] = todatetime(r['created']), ['action'] = tostring(r['action']), ['type'] = tostring(r['type']), ['technicalName'] = tostring(r['technicalName']), ['operation'] = tostring(r['operation']), ['status'] = tostring(r['status']), ['org'] = tostring(r['org']), ['pod'] = tostring(r['pod']), ['stack'] = tostring(r['stack']), ['objects'] = r['objects'], ['details'] = r['details'], ['trackingNumber'] = tostring(r['trackingNumber']), ['synced'] = todatetime(r['synced']), ['_type'] = tostring(r['_type']), ['_index'] = tostring(r['_index']), ['actor'] = r['actor'], ['target'] = r['target'], ['attributes'] = r['attributes'];\nabstractSource  | project TimeGenerated=iff(isnull(created),now(),todatetime(created)),Id=tostring(id),Name=tostring(name),Created=todatetime(created),Action=tostring(action),EventType=tostring(type),TechnicalName=tostring(technicalName),Operation=tostring(operation),Status=tostring(status),ActorName=tostring(actor.name),TargetName=tostring(target.name),Org=tostring(org),Pod=tostring(pod),Stack=tostring(stack),AttributesOperation=tostring(attributes.operation),AttributesProcessId=tostring(attributes.processId),AttributesDuration=tostring(attributes.duration),AttributesIdentitiesProcessed=tostring(attributes.identitiesProcessed),AttributesIdentitiesTotal=tostring(attributes.identitiesTotal),AttributesIdentitiesSelected=tostring(attributes.identitiesSelected),AttributesGroupsDeltaTokenBefore=tostring(attributes.groupsDeltaToken_before),AttributesGroupsDeltaTokenAfter=tostring(attributes.groupsDeltaToken_after),AttributesHostName=tostring(attributes.hostName),AttributesUserId=tostring(attributes.userId),AttributesScope=tostring(attributes.scope),AttributesSourceId=tostring(attributes.sourceId),AttributesUserDeltaTokenAfter=tostring(attributes.userDeltaToken_after),AttributesUserDeltaTokenBefore=tostring(attributes.userDeltaToken_before),AttributesDirectoryRolesDeltaTokenAfter=tostring(attributes.directoryRolesDeltaToken_after),AttributesDirectoryRolesDeltaTokenBefore=tostring(attributes.directoryRolesDeltaToken_before),AttributesAggregationId=tostring(attributes.aggregationId),AttributesSourceName=tostring(attributes.sourceName),AttributesCapability=tostring(attributes.capability),Objects=todynamic(objects),Details=todynamic(details),TrackingNumber=tostring(trackingNumber),Synced=todatetime(synced),DocType=tostring(_type),Index=tostring(_index),SourceSystem='RestAPI'",
+          "outputStream": "Custom-SailPointISC_Events_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['taskDisplayName'] = tostring(r['taskDisplayName']), ['requestTime'] = todatetime(r['requestTime']), ['userAgent'] = tostring(r['userAgent']), ['sessionId'] = tostring(r['sessionId']), ['taskId'] = tostring(r['taskId']), ['systemAccount'] = tostring(r['systemAccount']), ['deviceType'] = tostring(r['deviceType']), ['activityAction'] = tostring(r['activityAction']), ['target'] = r['target'], ['ipAddress'] = tostring(r['ipAddress']), ['apiEndpoint'] = tostring(r['apiEndpoint']);\nabstractSource\n| extend TimeGenerated= requestTime, EventStartTime= requestTime, EventEndTime= requestTime\n | project-rename EventType= activityAction,  DvcIpAddr=ipAddress, DvcDescription=deviceType, EventOriginalUid= taskId, Operation= taskDisplayName, ActorUsername= systemAccount, ActorSessionId=sessionId, HttpUserAgent= userAgent\n | extend Object= tostring(target.descriptor), TargetAppId= tostring(target.id), TargetUrl= tostring(target.href), EventCount= toint(1), EventSchema= \"AuditEvent\", EventResult= \"NA\", EventProduct=\"Workday\", EventVendor=\"Workday\", EventSchemaVersion=\"0.1\",ObjectType=\"Other\", Dvc=DvcIpAddr, AdditionalFields=pack(\"WorkdayDomain\", apiEndpoint) | extend EventType = case(EventType == \"READ\",\"Read\", EventType == \"WRITE\",\"Set\", \"Other\")\n| project-away requestTime, target, apiEndpoint, EventSchema, Dvc ",
+          "outputStream": "Microsoft-ASimAuditEventLogs"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        },
+        {
+          "transformKql": "source\n| extend TimeGenerated = case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now())\n| extend acs_id = tostring(['id']), acs_type = iif(isnotempty(acs_type), acs_type, tostring(['type']))\n| project-away ['id'], ['type']\n",
+          "outputStream": "Custom-AbstractEventLogs_CL"
+        }
+      ],
+      "off": [
+        {
+          "transformKql": "let abstractSource = source\n| where tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'\n| extend r = parse_json(tostring(event.original))\n| project ['TimeGenerated'] = todatetime(r['created_at']), ['id'] = tostring(r['id']), ['type'] = tostring(r['type']), ['created_at'] = todatetime(r['created_at']), ['organization_id'] = tostring(r['organization_id']), ['organization_uuid'] = tostring(r['organization_uuid']), ['actor'] = r['actor'], ['claude_artifact_id'] = tostring(r['claude_artifact_id']), ['claude_chat_id'] = tostring(r['claude_chat_id']), ['claude_file_id'] = tostring(r['claude_file_id']), ['claude_project_id'] = tostring(r['claude_project_id']), ['filename'] = tostring(r['filename']), ['request_id'] = tostring(r['request_id']), ['request_method'] = tostring(r['request_method']), ['status_code'] = toint(r['status_code']), ['url'] = tostring(r['url']), ['user_id'] = tostring(r['user_id']), ['requester_user_id'] = tostring(r['requester_user_id']), ['workspace_id'] = tostring(r['workspace_id']), ['group_id'] = tostring(r['group_id']), ['group_name'] = tostring(r['group_name']), ['role'] = tostring(r['role']), ['role_id'] = tostring(r['role_id']), ['role_name'] = tostring(r['role_name']), ['principal_type'] = tostring(r['principal_type']), ['principal_id'] = tostring(r['principal_id']), ['service_account_id'] = tostring(r['service_account_id']), ['api_key_id'] = tostring(r['api_key_id']), ['api_key_name'] = tostring(r['api_key_name']), ['admin_api_key_id'] = tostring(r['admin_api_key_id']), ['session_id'] = tostring(r['session_id']), ['invitee_email'] = tostring(r['invitee_email']), ['invited_email'] = tostring(r['invited_email']), ['invited_role'] = tostring(r['invited_role']), ['user_email'] = tostring(r['user_email']), ['deleted_user_email'] = tostring(r['deleted_user_email']), ['deleted_user_id'] = tostring(r['deleted_user_id']), ['current_role'] = tostring(r['current_role']), ['previous_role'] = tostring(r['previous_role']), ['new_owner_id'] = tostring(r['new_owner_id']), ['previous_owner_id'] = tostring(r['previous_owner_id']), ['member_ids'] = r['member_ids'], ['decision'] = tostring(r['decision']), ['action'] = tostring(r['action']), ['status'] = tostring(r['status']), ['reason'] = tostring(r['reason']), ['approved'] = tobool(r['approved']), ['enabled'] = tobool(r['enabled']), ['is_enabled'] = tobool(r['is_enabled']), ['auth_method'] = tostring(r['auth_method']), ['mfa_method'] = tostring(r['mfa_method']), ['provider'] = tostring(r['provider']), ['grant_type'] = tostring(r['grant_type']), ['max_permission'] = tostring(r['max_permission']), ['access_level'] = tostring(r['access_level']), ['scopes'] = r['scopes'], ['magic_link_enabled'] = tobool(r['magic_link_enabled']), ['magic_link_toggled'] = tobool(r['magic_link_toggled']), ['idp_saml_config_updated'] = tobool(r['idp_saml_config_updated']), ['abuse_session_id'] = tostring(r['abuse_session_id']), ['domain'] = tostring(r['domain']), ['signing_key_id'] = tostring(r['signing_key_id']), ['service_key_id'] = tostring(r['service_key_id']), ['key_name'] = tostring(r['key_name']), ['certificate_id'] = tostring(r['certificate_id']), ['certificate_fingerprint'] = tostring(r['certificate_fingerprint']), ['token_id'] = tostring(r['token_id']), ['token_name'] = tostring(r['token_name']), ['federation_issuer_id'] = tostring(r['federation_issuer_id']), ['federation_rule_id'] = tostring(r['federation_rule_id']), ['connection_id'] = tostring(r['connection_id']), ['connection_type'] = tostring(r['connection_type']), ['mcp_server_id'] = tostring(r['mcp_server_id']), ['mcp_server_name'] = tostring(r['mcp_server_name']), ['integration_id'] = tostring(r['integration_id']), ['integration_type'] = tostring(r['integration_type']), ['extension_id'] = tostring(r['extension_id']), ['plugin_id'] = tostring(r['plugin_id']), ['plugin_name'] = tostring(r['plugin_name']), ['skill_id'] = tostring(r['skill_id']), ['skill_name'] = tostring(r['skill_name']), ['webhook_id'] = tostring(r['webhook_id']), ['ghe_configuration_id'] = tostring(r['ghe_configuration_id']), ['repo_name'] = tostring(r['repo_name']), ['repo_owner'] = tostring(r['repo_owner']), ['repository_name'] = tostring(r['repository_name']), ['config_id'] = tostring(r['config_id']), ['scan_id'] = tostring(r['scan_id']), ['scan_project_id'] = tostring(r['scan_project_id']), ['claude_published_artifact_id'] = tostring(r['claude_published_artifact_id']), ['target_id'] = tostring(r['target_id']), ['target_type'] = tostring(r['target_type']), ['resource_id'] = tostring(r['resource_id']), ['resource_type'] = tostring(r['resource_type']), ['entity_id'] = tostring(r['entity_id']), ['entity_type'] = tostring(r['entity_type']), ['spend_limit_id'] = tostring(r['spend_limit_id']), ['invite_id'] = tostring(r['invite_id']), ['updates'] = r['updates'], ['updated_fields'] = r['updated_fields'], ['export_type'] = tostring(r['export_type']), ['new_mode'] = tostring(r['new_mode']), ['previous_mode'] = tostring(r['previous_mode']), ['share_id'] = tostring(r['share_id']), ['algorithm'] = tostring(r['algorithm']), ['is_service_created'] = tobool(r['is_service_created']), ['key_backing_type'] = tostring(r['key_backing_type']), ['key_group_identifier'] = tostring(r['key_group_identifier']), ['new_signing_key_id'] = tostring(r['new_signing_key_id']), ['old_signing_key_id'] = tostring(r['old_signing_key_id']), ['service_name'] = tostring(r['service_name']), ['tunnel_id'] = tostring(r['tunnel_id']), ['tunnel_token_id'] = tostring(r['tunnel_token_id']), ['account_id'] = tostring(r['account_id']), ['consent_id'] = tostring(r['consent_id']), ['consent_type'] = tostring(r['consent_type']), ['limit_action'] = tostring(r['limit_action']), ['limit_usd'] = tolong(r['limit_usd']), ['new_limit_usd'] = tolong(r['new_limit_usd']), ['artifact_type'] = tostring(r['artifact_type']), ['audience'] = r['audience'], ['claude_artifact_version_id'] = tostring(r['claude_artifact_version_id']), ['claude_chat_snapshot_id'] = tostring(r['claude_chat_snapshot_id']), ['claude_project_document_id'] = tostring(r['claude_project_document_id']), ['claude_project_sync_source_id'] = tostring(r['claude_project_sync_source_id']), ['current_value'] = tobool(r['current_value']), ['design_project_id'] = tostring(r['design_project_id']), ['file_id'] = tostring(r['file_id']), ['from_date'] = tostring(r['from_date']), ['previous_value'] = tobool(r['previous_value']), ['title'] = tostring(r['title']), ['to_date'] = tostring(r['to_date']), ['cli_name'] = tostring(r['cli_name']), ['folder_id'] = tostring(r['folder_id']), ['github_webhook_id'] = tolong(r['github_webhook_id']), ['installation_preference'] = tostring(r['installation_preference']), ['marketplace_id'] = tostring(r['marketplace_id']), ['op_name'] = tostring(r['op_name']), ['organization_name'] = tostring(r['organization_name']), ['resolved_count'] = tolong(r['resolved_count']), ['tool_name'] = tostring(r['tool_name']), ['trigger_mode'] = tostring(r['trigger_mode']), ['version'] = tostring(r['version']), ['cadence'] = tostring(r['cadence']), ['compliance_api_enabled'] = tobool(r['compliance_api_enabled']), ['compliance_api_logging_enabled'] = tobool(r['compliance_api_logging_enabled']), ['environment_id'] = tostring(r['environment_id']), ['new_otlp_endpoint'] = tostring(r['new_otlp_endpoint']), ['new_otlp_protocol'] = tostring(r['new_otlp_protocol']), ['new_otlp_resource_attributes'] = tostring(r['new_otlp_resource_attributes']), ['otlp_headers_change'] = tostring(r['otlp_headers_change']), ['per_review_limit_usd'] = tostring(r['per_review_limit_usd']), ['previous_enabled'] = tobool(r['previous_enabled']), ['previous_environment_id'] = tostring(r['previous_environment_id']), ['previous_otlp_endpoint'] = tostring(r['previous_otlp_endpoint']), ['previous_otlp_protocol'] = tostring(r['previous_otlp_protocol']), ['previous_otlp_resource_attributes'] = tostring(r['previous_otlp_resource_attributes']), ['previous_per_review_limit_usd'] = tostring(r['previous_per_review_limit_usd']), ['scans_cancelled'] = tolong(r['scans_cancelled']);\nabstractSource | project-rename id_CF = ['id'], type_CF = ['type'], title_CF = ['title']",
+          "outputStream": "Custom-BV_ClaudeCompliance_ComplianceActivities_CL"
+        },
+        {
+          "transformKql": "source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"'))\n| extend _r = parse_json(tostring(event.original))\n| extend _v = case(isnotnull(_r['events'][0]), _r['events'][0], _r['events'])\n| extend _p = tostring(_v['parameters'])\n| project\n    TimeGenerated = case(isnotnull(todatetime(_r['id']['time'])), todatetime(_r['id']['time']), now()),\n    Kind = tostring(_r['kind']),\n    Etag = tostring(_r['etag']),\n    OwnerDomain = tostring(_r['ownerDomain']),\n    SrcIpAddr = tostring(_r['ipAddress']),\n    IdApplicationName = tostring(_r['id']['applicationName']),\n    IdCustomerId = tostring(_r['id']['customerId']),\n    IdUniqueQualifier = tostring(_r['id']['uniqueQualifier']),\n    IdTime = tostring(_r['id']['time']),\n    NetworkIpAsn = _r['networkInfo']['ipAsn'],\n    NetworkInfoRegionCode = tostring(_r['networkInfo']['regionCode']),\n    NetworkInfoSubdivisionCode = tostring(_r['networkInfo']['subdivisionCode']),\n    ActorEmail = tostring(_r['actor']['email']),\n    ActorCallerType = tostring(_r['actor']['callerType']),\n    ActorProfileId = tostring(_r['actor']['profileId']),\n    ActorKey = tostring(_r['actor']['key']),\n    ActorApplicationInfoOauthClientId = tostring(_r['actor']['applicationInfo']['oauthClientId']),\n    ActorApplicationInfoApplicationName = tostring(_r['actor']['applicationInfo']['applicationName']),\n    ActorApplicationInfoImpersonation = tobool(_r['actor']['applicationInfo']['impersonation']),\n    ResourceDetails = _r['resourceDetails'],\n    EventType = tostring(_v['type']),\n    EventName = tostring(_v['name']),\n    EventParameters = _v['parameters'],\n    AppName = extract(@'(?i)\"name\"\\s*:\\s*\"app_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApiKind = extract(@'(?i)\"name\"\\s*:\\s*\"api_kind\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationEdition = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_EDITION\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ApplicationName = extract(@'(?i)\"name\"\\s*:\\s*\"APPLICATION_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Billable = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"billable\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    CalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientId = extract(@'(?i)\"name\"\\s*:\\s*\"client_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    ClientType = extract(@'(?i)\"name\"\\s*:\\s*\"client_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DestinationFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"destination_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceId = extract(@'(?i)\"name\"\\s*:\\s*\"device_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DeviceType = extract(@'(?i)\"name\"\\s*:\\s*\"device_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocId = extract(@'(?i)\"name\"\\s*:\\s*\"doc_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocTitle = extract(@'(?i)\"name\"\\s*:\\s*\"doc_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DocType = extract(@'(?i)\"name\"\\s*:\\s*\"doc_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    GroupEmail = extract(@'(?i)\"name\"\\s*:\\s*\"group_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    IsSecondFactor = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_second_factor\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    IsSuspicious = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"is_suspicious\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    LoginChallengeMethod = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_method\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginChallengeStatus = extract(@'(?i)\"name\"\\s*:\\s*\"login_challenge_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    LoginType = extract(@'(?i)\"name\"\\s*:\\s*\"login_type\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    NewValue = extract(@'(?i)\"name\"\\s*:\\s*\"new_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldValue = extract(@'(?i)\"name\"\\s*:\\s*\"old_value\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OldVisibility = extract(@'(?i)\"name\"\\s*:\\s*\"old_visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OrganizerCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"organizer_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OriginatingAppId = extract(@'(?i)\"name\"\\s*:\\s*\"originating_app_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Owner = extract(@'(?i)\"name\"\\s*:\\s*\"owner\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerIsSharedDrive = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"owner_is_shared_drive\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    PrimaryEvent = tobool(extract(@'(?i)\"name\"\\s*:\\s*\"primary_event\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p)),\n    RoleName = extract(@'(?i)\"name\"\\s*:\\s*\"ROLE_NAME\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SerialNumber = extract(@'(?i)\"name\"\\s*:\\s*\"serial_number\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SharedDriveId = extract(@'(?i)\"name\"\\s*:\\s*\"shared_drive_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderId = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceFolderTitle = extract(@'(?i)\"name\"\\s*:\\s*\"source_folder_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetCalendarId = extract(@'(?i)\"name\"\\s*:\\s*\"target_calendar_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Timestamp = extract(@'(?i)\"name\"\\s*:\\s*\"login_timestamp\"\\s*,\\s*\"(?:value|intValue|boolValue)\"\\s*:\\s*\"?([\\w.\\-]+)', 1, _p),\n    UserEmail = extract(@'(?i)\"name\"\\s*:\\s*\"user_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    Visibility = extract(@'(?i)\"name\"\\s*:\\s*\"visibility\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    VisibilityChange = extract(@'(?i)\"name\"\\s*:\\s*\"visibility_change\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    AccountState = extract(@'(?i)\"name\"\\s*:\\s*\"account_state\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    OwnerEmail = extract(@'(?i)\"name\"\\s*:\\s*\"owner_email\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    RuleName = extract(@'(?i)\"name\"\\s*:\\s*\"rule_name\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    UserAgent = extract(@'(?i)\"name\"\\s*:\\s*\"user_agent\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventGuest = extract(@'(?i)\"name\"\\s*:\\s*\"event_guest\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventId = extract(@'(?i)\"name\"\\s*:\\s*\"event_id\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventTitle = extract(@'(?i)\"name\"\\s*:\\s*\"event_title\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    EventResponseStatus = extract(@'(?i)\"name\"\\s*:\\s*\"event_response_status\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    TargetUserName = extract(@'(?i)\"name\"\\s*:\\s*\"target_user\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    DvcModelName = extract(@'(?i)\"name\"\\s*:\\s*\"device_model\"\\s*,\\s*\"value\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"', 1, _p),\n    SourceSystem = 'Abstract'\n",
+          "outputStream": "Microsoft-GoogleWorkspaceReports"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)))\n| extend r = parse_json(tostring(event.original))\n| project ['txid'] = tostring(r['txid']), ['timestamp'] = tolong(r['timestamp']), ['isotimestamp'] = tostring(r['isotimestamp']), ['result'] = tostring(r['result']), ['reason'] = tostring(r['reason']), ['factor'] = tostring(r['factor']), ['event_type'] = tostring(r['event_type']), ['rbfs_triggered_attacks'] = r['rbfs_triggered_attacks'], ['alias'] = tostring(r['alias']), ['email'] = tostring(r['email']), ['ood_software'] = tostring(r['ood_software']), ['trusted_endpoint_status'] = tostring(r['trusted_endpoint_status']), ['trusted_session_info'] = r['trusted_session_info'], ['passport_assessment'] = r['passport_assessment'], ['adaptive_trust_assessments'] = r['adaptive_trust_assessments'], ['user'] = r['user'], ['application'] = r['application'], ['auth_device'] = r['auth_device'], ['access_device'] = r['access_device'];\nabstractSource | extend TimeGenerated = todatetime(isotimestamp) | extend userDynamic = parse_json(user) | extend appDynamic = parse_json(application) | extend authDevDynamic = parse_json(auth_device) | extend accDevDynamic = parse_json(access_device) | project TimeGenerated, TxId = txid, EventTimestamp = toreal(timestamp), IsoTimestamp = todatetime(isotimestamp), Result = result, Reason = reason, Factor = factor, EventType = event_type, Alias = alias, Email = email, OodSoftware = ood_software, TrustedEndpointStatus = trusted_endpoint_status, TrustedSessionUuid = tostring(parse_json(trusted_session_info)['trusted_session_uuid']), PassportAssessment = passport_assessment, AdaptiveTrustAssessments = adaptive_trust_assessments, UserKey = tostring(userDynamic['key']), UserName = tostring(userDynamic['name']), UserGroups = userDynamic['groups'], ApplicationKey = tostring(appDynamic['key']), ApplicationName = tostring(appDynamic['name']), ApplicationDestinationName = tostring(appDynamic['destination_app_name']), AuthDeviceName = tostring(authDevDynamic['name']), AuthDeviceKey = tostring(authDevDynamic['key']), AuthDeviceIp = tostring(authDevDynamic['ip']), AuthDeviceCity = tostring(authDevDynamic['location']['city']), AuthDeviceState = tostring(authDevDynamic['location']['state']), AuthDeviceCountry = tostring(authDevDynamic['location']['country']), AccessDeviceIp = tostring(accDevDynamic['ip']), AccessDeviceHostname = tostring(accDevDynamic['hostname']), AccessDeviceOs = tostring(accDevDynamic['os']), AccessDeviceOsVersion = tostring(accDevDynamic['os_version']), AccessDeviceBrowser = tostring(accDevDynamic['browser']), AccessDeviceBrowserVersion = tostring(accDevDynamic['browser_version']), AccessDeviceEpkey = tostring(accDevDynamic['epkey']), AccessDeviceFlashVersion = tostring(accDevDynamic['flash_version']), AccessDeviceJavaVersion = tostring(accDevDynamic['java_version']), AccessDeviceIsEncryptionEnabled = tostring(accDevDynamic['is_encryption_enabled']), AccessDeviceIsFirewallEnabled = tostring(accDevDynamic['is_firewall_enabled']), AccessDeviceIsPasswordSet = tostring(accDevDynamic['is_password_set']), AccessDeviceCity = tostring(accDevDynamic['location']['city']), AccessDeviceState = tostring(accDevDynamic['location']['state']), AccessDeviceCountry = tostring(accDevDynamic['location']['country']), AccessDeviceSecurityAgents = accDevDynamic['security_agents']",
+          "outputStream": "Custom-DuoAuthentication_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['id'] = tostring(r['id']), ['name'] = tostring(r['name']), ['created'] = todatetime(r['created']), ['action'] = tostring(r['action']), ['type'] = tostring(r['type']), ['technicalName'] = tostring(r['technicalName']), ['operation'] = tostring(r['operation']), ['status'] = tostring(r['status']), ['org'] = tostring(r['org']), ['pod'] = tostring(r['pod']), ['stack'] = tostring(r['stack']), ['objects'] = r['objects'], ['details'] = r['details'], ['trackingNumber'] = tostring(r['trackingNumber']), ['synced'] = todatetime(r['synced']), ['_type'] = tostring(r['_type']), ['_index'] = tostring(r['_index']), ['actor'] = r['actor'], ['target'] = r['target'], ['attributes'] = r['attributes'];\nabstractSource  | project TimeGenerated=iff(isnull(created),now(),todatetime(created)),Id=tostring(id),Name=tostring(name),Created=todatetime(created),Action=tostring(action),EventType=tostring(type),TechnicalName=tostring(technicalName),Operation=tostring(operation),Status=tostring(status),ActorName=tostring(actor.name),TargetName=tostring(target.name),Org=tostring(org),Pod=tostring(pod),Stack=tostring(stack),AttributesOperation=tostring(attributes.operation),AttributesProcessId=tostring(attributes.processId),AttributesDuration=tostring(attributes.duration),AttributesIdentitiesProcessed=tostring(attributes.identitiesProcessed),AttributesIdentitiesTotal=tostring(attributes.identitiesTotal),AttributesIdentitiesSelected=tostring(attributes.identitiesSelected),AttributesGroupsDeltaTokenBefore=tostring(attributes.groupsDeltaToken_before),AttributesGroupsDeltaTokenAfter=tostring(attributes.groupsDeltaToken_after),AttributesHostName=tostring(attributes.hostName),AttributesUserId=tostring(attributes.userId),AttributesScope=tostring(attributes.scope),AttributesSourceId=tostring(attributes.sourceId),AttributesUserDeltaTokenAfter=tostring(attributes.userDeltaToken_after),AttributesUserDeltaTokenBefore=tostring(attributes.userDeltaToken_before),AttributesDirectoryRolesDeltaTokenAfter=tostring(attributes.directoryRolesDeltaToken_after),AttributesDirectoryRolesDeltaTokenBefore=tostring(attributes.directoryRolesDeltaToken_before),AttributesAggregationId=tostring(attributes.aggregationId),AttributesSourceName=tostring(attributes.sourceName),AttributesCapability=tostring(attributes.capability),Objects=todynamic(objects),Details=todynamic(details),TrackingNumber=tostring(trackingNumber),Synced=todatetime(synced),DocType=tostring(_type),Index=tostring(_index),SourceSystem='RestAPI'",
+          "outputStream": "Custom-SailPointISC_Events_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['access_device'] = r['access_device'], ['action'] = r['action'], ['activity_id'] = tostring(r['activity_id']), ['actor'] = r['actor'], ['akey'] = tostring(r['akey']), ['application'] = r['application'], ['old_target'] = r['old_target'], ['outcome'] = r['outcome'], ['target'] = r['target'], ['ts'] = tostring(r['ts']);\nabstractSource | extend TimeGenerated = todatetime(ts), EventCount = toint(1) | extend actionDyn = parse_json(action) | extend actorDyn = parse_json(actor) | extend targetDyn = parse_json(target) | extend appDyn = parse_json(application) | extend accDevDyn = parse_json(access_device) | extend outcomeDyn = parse_json(outcome) | project TimeGenerated, EventCount, ActivityId = activity_id, AccountKey = akey, Ts = todatetime(ts), ActionName = tostring(actionDyn['name']), ActionDetails = tostring(actionDyn['details']), ActorKey = tostring(actorDyn['key']), ActorName = tostring(actorDyn['name']), ActorType = tostring(actorDyn['type']), ActorDetails = tostring(actorDyn['details']), TargetKey = tostring(targetDyn['key']), TargetName = tostring(targetDyn['name']), TargetType = tostring(targetDyn['type']), TargetDetails = tostring(targetDyn['details']), OldTarget = old_target, OutcomeResult = tostring(outcomeDyn['result']), ApplicationKey = tostring(appDyn['key']), ApplicationName = tostring(appDyn['name']), ApplicationType = tostring(appDyn['type']), AccessDeviceIp = tostring(accDevDyn['ip']['address']), AccessDeviceBrowser = tostring(accDevDyn['browser']), AccessDeviceBrowserVersion = tostring(accDevDyn['browser_version']), AccessDeviceOs = tostring(accDevDyn['os']), AccessDeviceOsVersion = tostring(accDevDyn['os_version']), AccessDeviceEpkey = tostring(accDevDyn['epkey']), AccessDeviceCity = tostring(accDevDyn['location']['city']), AccessDeviceState = tostring(accDevDyn['location']['state']), AccessDeviceCountry = tostring(accDevDyn['location']['country'])",
+          "outputStream": "Custom-DuoActivity_CL"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['taskDisplayName'] = tostring(r['taskDisplayName']), ['requestTime'] = todatetime(r['requestTime']), ['userAgent'] = tostring(r['userAgent']), ['sessionId'] = tostring(r['sessionId']), ['taskId'] = tostring(r['taskId']), ['systemAccount'] = tostring(r['systemAccount']), ['deviceType'] = tostring(r['deviceType']), ['activityAction'] = tostring(r['activityAction']), ['target'] = r['target'], ['ipAddress'] = tostring(r['ipAddress']), ['apiEndpoint'] = tostring(r['apiEndpoint']);\nabstractSource\n| extend TimeGenerated= requestTime, EventStartTime= requestTime, EventEndTime= requestTime\n | project-rename EventType= activityAction,  DvcIpAddr=ipAddress, DvcDescription=deviceType, EventOriginalUid= taskId, Operation= taskDisplayName, ActorUsername= systemAccount, ActorSessionId=sessionId, HttpUserAgent= userAgent\n | extend Object= tostring(target.descriptor), TargetAppId= tostring(target.id), TargetUrl= tostring(target.href), EventCount= toint(1), EventSchema= \"AuditEvent\", EventResult= \"NA\", EventProduct=\"Workday\", EventVendor=\"Workday\", EventSchemaVersion=\"0.1\",ObjectType=\"Other\", Dvc=DvcIpAddr, AdditionalFields=pack(\"WorkdayDomain\", apiEndpoint) | extend EventType = case(EventType == \"READ\",\"Read\", EventType == \"WRITE\",\"Set\", \"Other\")\n| project-away requestTime, target, apiEndpoint, EventSchema, Dvc ",
+          "outputStream": "Microsoft-ASimAuditEventLogs"
+        },
+        {
+          "transformKql": "let abstractSource = source\n| where (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"telephony_id\"') and not((tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'anthropic' and tolower(product) == 'claude compliance' and tostring(event.original) contains '\"actor\"' and tostring(event.original) contains '\"created_at\"' and tostring(event.original) contains '\"type\"' and tostring(event.original) !contains '\"_record_type\"' and tostring(event.original) !contains '\"cost_type\"' and tostring(event.original) !contains '\"token_type\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'google' and tolower(product) == 'google workspace logs' and tostring(event.original) contains '\"uniqueQualifier\"' and tostring(event.original) contains '\"applicationName\"' and tostring(event.original) contains '\"events\"' and case(isnotnull(['timestamp']), ['timestamp'], isnotnull(ingested_time), ingested_time, now()) > ago(2d)) or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and isnotempty(tostring(parse_json(tostring(event.original))['txid'])) and tostring(event.original) contains '\"factor\"' and tostring(event.original) !contains '\"telephony_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'sailpoint' and tolower(product) == 'identity security cloud' and tostring(event.original) contains '\"technicalName\"' and tostring(event.original) contains '\"created\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'cisco duo' and tolower(product) == 'cisco duo logs' and tostring(event.original) contains '\"activity_id\"') or (tolower(case(isnotempty(acs_type), acs_type, tostring(['type']))) != 'finding' and tolower(vendor) == 'workday' and tolower(product) == 'audit logs' and tostring(event.original) contains '\"taskDisplayName\"' and tostring(event.original) contains '\"requestTime\"'))\n| extend r = parse_json(tostring(event.original))\n| project ['context'] = tostring(r['context']), ['credits'] = toreal(r['credits']), ['phone'] = tostring(r['phone']), ['telephony_id'] = tostring(r['telephony_id']), ['ts'] = tostring(r['ts']), ['txid'] = tostring(r['txid']), ['type'] = tostring(r['type']);\nabstractSource | extend TimeGenerated = todatetime(ts) | project TimeGenerated, Ts = todatetime(ts), Context = tostring(context), Credits = toint(credits), Phone = tostring(phone), TelephonyId = tostring(telephony_id), TxId = tostring(txid), TelephonyType = tostring(type)",
+          "outputStream": "Custom-DuoTelephony_CL"
+        }
+      ]
+    }
+  },
+  "resources": [
+    {
+      "copy": {
+        "name": "familyTable",
+        "count": "[length(variables('tables'))]"
+      },
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2026-03-01",
+      "name": "[format('{0}/{1}', parameters('workspaceName'), variables('tables')[copyIndex()].name)]",
+      "properties": {
+        "schema": {
+          "name": "[variables('tables')[copyIndex()].name]",
+          "columns": "[variables('tables')[copyIndex()].columns]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[parameters('name')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(parameters('tags'), createObject('abstract-lane-family', variables('family'), 'abstract-main-rule', parameters('mainRuleName')))]",
+      "properties": {
+        "copy": [
+          {
+            "name": "dataFlows",
+            "count": "[length(variables('flows'))]",
+            "input": {
+              "streams": [
+                "[variables('streamName')]"
+              ],
+              "destinations": [
+                "[variables('destinationName')]"
+              ],
+              "transformKql": "[variables('flows')[copyIndex('dataFlows')].transformKql]",
+              "outputStream": "[variables('flows')[copyIndex('dataFlows')].outputStream]"
+            }
+          }
+        ],
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', parameters('dataCollectionEndpointName'))]",
+        "streamDeclarations": {
+          "[format('{0}', variables('streamName'))]": {
+            "copy": [
+              {
+                "name": "columns",
+                "count": "[length(variables('streamColumns'))]",
+                "input": {
+                  "name": "[variables('streamColumns')[copyIndex('columns')].name]",
+                  "type": "[toLower(string(variables('streamColumns')[copyIndex('columns')].type))]"
+                }
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+              "name": "[variables('destinationName')]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "familyTable"
+      ]
+    },
+    {
+      "condition": "[parameters('enableDcrErrorLogs')]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "abstract-dcr-errors",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
+        "logs": [
+          {
+            "category": "LogErrors",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    },
+    {
+      "condition": "[not(empty(parameters('principalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
+      "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), parameters('principalId'), variables('monitoringMetricsPublisherRoleId'))]",
+      "properties": {
+        "principalId": "[parameters('principalId')]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('monitoringMetricsPublisherRoleId'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "family": {
+      "type": "string",
+      "value": "[variables('family')]"
+    },
+    "dataCollectionRuleName": {
+      "type": "string",
+      "value": "[parameters('name')]"
+    },
+    "dataCollectionRuleImmutableId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', parameters('name')), '2024-03-11').immutableId]"
+    },
+    "logStreamName": {
+      "type": "string",
+      "value": "[variables('streamName')]"
+    },
+    "dataFlowCount": {
+      "type": "int",
+      "value": "[length(variables('flows'))]"
+    },
+    "outputStreams": {
+      "type": "array",
+      "value": "[map(variables('flows'), lambda('flow', lambdaVariables('flow').outputStream))]"
+    }
+  }
+}
