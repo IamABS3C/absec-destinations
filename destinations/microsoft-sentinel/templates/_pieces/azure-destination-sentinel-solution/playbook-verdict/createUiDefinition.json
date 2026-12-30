@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. To remove an item, delete it in the Azure portal."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it.\n\nA rerun updates what it added, and never deletes. To remove an item, delete it in the Azure portal."
         }
       },
       {
@@ -32,7 +32,7 @@
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel.\n\nIt must be in the resource group chosen above, because the template deploys there.\n\nThe deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -51,7 +51,7 @@
             "name": "vendorAccount",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract vendor account ID",
-            "toolTip": "Takes your Abstract vendor account ID, which selects your tenant in Abstract. Leave it empty to set it later under Logic app > Parameters. Until then the playbook's Abstract calls fail.",
+            "toolTip": "Takes your Abstract vendor account ID, which selects your tenant in Abstract.\n\nLeave it empty to set it later under Logic app > Parameters. Until then the playbook's Abstract calls fail.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -64,7 +64,7 @@
             "name": "secretUri",
             "type": "Microsoft.Common.TextBox",
             "label": "Key Vault secret URI of the Abstract API key (optional)",
-            "toolTip": "Takes the URI of the secret that holds the key, for example https://<vault>.vault.azure.net/secrets/abstract-api-key?api-version=7.4. The vault must be in this resource group. When you type no key below, the deployment reads it from this secret, which needs Azure Resource Manager for template deployment on that vault. Empty keeps the URI the installed playbook has, or, on a new install, leaves the key for later.",
+            "toolTip": "Takes the URI of the secret that holds the key, for example https://VAULT.vault.azure.net/secrets/abstract-api-key?api-version=7.4.\n\nThe vault must be in this resource group.\n\nWhen you type no key below, the deployment reads it from this secret, which needs Azure Resource Manager for template deployment on that vault.\n\nEmpty keeps the URI the installed playbook has, or, on a new install, leaves the key for later.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -79,7 +79,7 @@
             "visible": "[and(not(empty(coalesce(steps('options').secretUri, ''))), empty(coalesce(steps('options').apiKey, '')))]",
             "options": {
               "icon": "Warning",
-              "text": "With a secret URI and no key typed below, the deployment reads the key from the vault through a Key Vault reference. That needs Azure Resource Manager for template deployment on the vault, and with it on, anyone with Contributor on this resource group can deploy a template that reads the key. Type the key below instead to leave template deployment off; the key still stays in your vault, and the deployment passes it to the connection as a secure value."
+              "text": "With a secret URI and no key typed below, the deployment reads the key from the vault through a Key Vault reference.\n\nThat needs Azure Resource Manager for template deployment on the vault, and with it on, anyone with Contributor on this resource group can deploy a template that reads the key.\n\nType the key below instead to leave template deployment off; the key still stays in your vault, and the deployment passes it to the connection as a secure value."
             }
           },
           {
@@ -105,7 +105,7 @@
               "password": "Abstract API key (optional)",
               "confirmPassword": "Confirm the key"
             },
-            "toolTip": "Sets the key on the playbook's Abstract connection in the same write that creates it. Leave it empty to keep the key an existing connection has, or to set it later on the connection.",
+            "toolTip": "Sets the key on the playbook's Abstract connection in the same write that creates it.\n\nLeave it empty to keep the key an existing connection has, or to set it later on the connection.",
             "constraints": {
               "required": false
             },
@@ -126,14 +126,14 @@
             "name": "grantRoles",
             "type": "Microsoft.Common.CheckBox",
             "label": "Grant the playbook's roles",
-            "toolTip": "Grants the playbook's managed identity Microsoft Sentinel Responder on the workspace and, with a secret URI, Key Vault Secrets User on that secret. It needs Owner or User Access Administrator. Clear it when the identity already holds them, because a second assignment fails with RoleAssignmentExists.",
+            "toolTip": "Grants the playbook's managed identity Microsoft Sentinel Responder on the workspace and, with a secret URI, Key Vault Secrets User on that secret.\n\nIt needs Owner or User Access Administrator.\n\nClear it when the identity already holds them, because a second assignment fails with RoleAssignmentExists.",
             "defaultValue": true
           },
           {
             "name": "baseUrl",
             "type": "Microsoft.Common.TextBox",
             "label": "Abstract API address",
-            "toolTip": "Sets the Abstract API address the connector calls. Keep the default unless Abstract gives you another environment, so the calls reach your tenant.",
+            "toolTip": "Sets the Abstract API address the connector calls.\n\nKeep the default unless Abstract gives you another environment, so the calls reach your tenant.",
             "defaultValue": "https://api.abstractsecurity.app",
             "constraints": {
               "required": true,

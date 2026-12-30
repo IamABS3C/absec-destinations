@@ -8,7 +8,7 @@
         {
           "name": "basics",
           "label": "Basics",
-          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-management-group-policy/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract access to tagged subscriptions: app registrations by Policy**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Azure Policy cannot create Entra objects, so this policy deploys a deployment script that runs as a pre-consented managed identity and calls Microsoft Graph. Each in-scope subscription gets its own app, credential and subscription-scoped RBAC. The event-driven automation path is safer for most customers.\n\nAssigns an Azure Policy that creates one Entra app registration per subscription for Abstract's Microsoft Graph and Microsoft 365 collection.\n\n**Read this before deploying \u2014 there is a safer path.** Azure Policy cannot create Entra objects: a `DeployIfNotExists` policy deploys an ARM template, and app registrations are not ARM resources. This policy therefore deploys a **privileged container into every target subscription** which then calls Graph. It works, but it needs Owner on each subscription, costs a container run per subscription, scatters the audit trail across N deployment histories, and cannot see the Entra app it created \u2014 so it gates on an ARM proxy that can drift.\n\nThe **event-driven path** (the `azure-access-app-registration-logic-app` template) achieves the same outcome with one central identity, one run history, and no per-subscription compute. Use this policy path only when governance mandates that every control arrive through Azure Policy.",
+          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-management-group-policy/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract access to tagged subscriptions: app registrations by Policy**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nAssigns an Azure Policy that gives each subscription in a management group its own Entra app registration, client secret and Azure roles.\n\n**We recommend the Logic App template for most customers**\n\nThe `azure-access-app-registration-logic-app` template gives the same result with one central identity and one run history. Use this policy when your governance rules require Azure Policy.\n\n**What this policy does differently**\n\n- It runs a privileged container in every subscription in scope, and needs Owner on each one.\n- Each run costs a little, and its history stays in that subscription.\n- It cannot see the Entra app it created, so its compliance result can be out of date.",
           "elements": [
             {
               "name": "preferAutomation",
@@ -16,7 +16,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "RECOMMENDED ALTERNATIVE \u2014 the event-driven Logic App path is live-tested, keeps the tier-0 identity in one place, and costs nothing per subscription. Only continue here if Azure Policy is a governance requirement.",
+                "text": "We recommend the Logic App template instead. It has been tested on a live tenant, keeps the privileged identity in one place, and costs nothing per subscription.\n\nContinue here only if your governance rules require Azure Policy.",
                 "uri": "https://github.com/IamABS3C/absec-destinations/blob/main/destinations/microsoft-sentinel/guides/azure/azure-app-registrations.md"
               }
             },
@@ -26,7 +26,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "PREREQUISITE, NOT AUTOMATABLE \u2014 the managed identity below must already hold Microsoft Graph Application.ReadWrite.All + AppRoleAssignment.ReadWrite.All, consented by a Global Administrator. Nothing can automate that grant: an identity able to assign app roles can grant ITSELF anything in the directory. Run ./deploy.sh bootstrap -g <resource-group> from this template's folder once per tenant first.",
+                "text": "Before you start, the managed identity below needs two Microsoft Graph permissions, consented to by a Global Administrator:\n\u2022 Application.ReadWrite.All\n\u2022 AppRoleAssignment.ReadWrite.All\n\nDo this once per tenant, from this template's folder: ./deploy.sh bootstrap -g RESOURCE-GROUP\n\nNo template can do it for you: an identity that can assign app roles can grant itself anything in the directory.",
                 "uri": "https://learn.microsoft.com/graph/permissions-reference"
               }
             },
@@ -35,7 +35,7 @@
               "type": "Microsoft.Common.ResourceScope",
               "managementGroup": {
                 "label": "Target management group",
-                "toolTip": "The policy is assigned here. Every subscription in this group \u2014 today's and every one added later \u2014 is in scope."
+                "toolTip": "The policy is assigned here. It covers every subscription in this group, including those you add later."
               },
               "location": {
                 "label": "Assignment identity region",
@@ -48,7 +48,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "No management group to pick, or none holding the right subscriptions? This picker selects a group; it cannot create one. Create it in the portal (Management groups, then Create), or from this template's folder in Cloud Shell: ./deploy.sh access MgCreate -m <mg-id>, then ./deploy.sh access MgAddSub -m <mg-id> -s <subscription-id> for each subscription. Whoever creates a group is its Owner, which is all this deployment needs. If your tenant requires permission to create groups, that is Management Group Contributor on the root group; ./deploy.sh access Check shows which applies.",
+                "text": "No management group to pick, or none that holds the right subscriptions? This list only picks a group. Create one first:\n\u2022 In the portal: Management groups > Create\n\u2022 Or in Cloud Shell, from this template's folder: ./deploy.sh access MgCreate -m GROUP-ID\n\u2022 Then add each subscription: ./deploy.sh access MgAddSub -m GROUP-ID -s SUBSCRIPTION-ID\n\nWhoever creates a group is its Owner, which is all this deployment needs. If your tenant restricts who can create groups, you need Management Group Contributor on the root group. ./deploy.sh access Check shows which applies.",
                 "uri": "https://learn.microsoft.com/azure/governance/management-groups/create-management-group-portal"
               }
             },
@@ -57,7 +57,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Assignment name prefix",
               "defaultValue": "abs",
-              "toolTip": "Management-group policy assignment names are capped at 24 characters, so this is limited to 6.",
+              "toolTip": "Starts the name of each policy assignment.\n\nSix characters at most, because Azure limits an assignment name to 24.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-z0-9]{2,6}$",
@@ -70,7 +70,7 @@
               "type": "Microsoft.Common.OptionsGroup",
               "label": "Rollout mode",
               "defaultValue": "Report only (recommended)",
-              "toolTip": "Report-only tells you exactly which subscriptions lack an Abstract app without creating a single credential. Always start here.",
+              "toolTip": "Report-only lists the subscriptions that have no Abstract app, and creates nothing. We recommend starting there.\n\nEnforce creates the apps.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -79,7 +79,7 @@
                     "value": "audit"
                   },
                   {
-                    "label": "Enforce \u2014 create app registrations",
+                    "label": "Create the app registrations",
                     "value": "deploy"
                   }
                 ]
@@ -92,7 +92,7 @@
               "visible": "[equals(steps('basics').rolloutMode, 'deploy')]",
               "options": {
                 "icon": "Warning",
-                "text": "ENFORCE MODE \u2014 each in-scope subscription will get an Entra app registration with a client secret, created by a privileged container running in that subscription. Make sure the tag gate on the next step is set, or every subscription in the management group gets a tier-0 credential without an explicit decision."
+                "text": "Enforce mode gives each subscription in scope an Entra app registration and a client secret. A privileged container in that subscription creates them.\n\nCheck that the tag check on the App tab is on. Without it, every subscription in the management group gets a credential."
               }
             },
             {
@@ -110,14 +110,14 @@
         {
           "name": "identity",
           "label": "Identity & secrets",
-          "description": "The pre-consented identity that acts, and where its generated secrets land.",
+          "description": "The identity that creates the apps, and the vault that keeps their secrets.",
           "elements": [
             {
               "name": "managedIdentityResourceId",
               "type": "Microsoft.Common.TextBox",
               "label": "Managed identity resource ID",
               "placeholder": "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-abstract-appreg",
-              "toolTip": "The user-assigned identity created and consented by the Bootstrap step. Treat it as tier-0: restrict who can attach it by granting 'Managed Identity Operator' narrowly \u2014 that is the real control here.",
+              "toolTip": "The full resource ID of the identity from the bootstrap step.\n\nRestrict who can attach it: grant Managed Identity Operator on it to as few people as possible.",
               "constraints": {
                 "required": true,
                 "regex": "^/subscriptions/[^/]+/resource[Gg]roups/[^/]+/providers/Microsoft\\.ManagedIdentity/userAssignedIdentities/[^/]+$",
@@ -130,7 +130,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Managed identity client ID",
               "placeholder": "00000000-0000-0000-0000-000000000000",
-              "toolTip": "The same identity's client ID. The container needs it for 'az login --identity --username <clientId>' \u2014 the resource ID alone is not enough.",
+              "toolTip": "The client ID of the same identity. The container signs in with it, and the resource ID alone is not enough.",
               "constraints": {
                 "required": true,
                 "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
@@ -142,7 +142,7 @@
               "name": "centralKeyVaultName",
               "type": "Microsoft.Common.TextBox",
               "label": "Central Key Vault name",
-              "toolTip": "Every generated client secret goes here. Deliberately CENTRAL rather than one vault per subscription \u2014 scattering tier-0 secrets across the estate is worse, not better.",
+              "toolTip": "The vault that receives every client secret. One central vault keeps these secrets in one place.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-zA-Z][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]$",
@@ -177,7 +177,7 @@
         {
           "name": "app",
           "label": "App shape & scope",
-          "description": "What each created app looks like, and which subscriptions are targeted.",
+          "description": "The name and permissions of each app, and the subscriptions that get one.",
           "elements": [
             {
               "name": "tenantWideNote",
@@ -185,7 +185,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "\"Per subscription\" is narrower than it sounds. Entra app registrations and their Graph permissions are TENANT-level \u2014 a Graph application permission cannot be scoped to a subscription. What one app per subscription isolates is credentials and Azure RBAC, NOT Graph or Microsoft 365 data access. Correct this before anyone designs a compliance control on the wrong assumption."
+                "text": "One app per subscription separates two things: its credential and its Azure roles.\n\nIt does not separate Graph or Microsoft 365 data. Graph application permissions cover the whole tenant and cannot be limited to a subscription, so do not design a compliance control on that."
               }
             },
             {
@@ -193,7 +193,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "App display-name pattern",
               "defaultValue": "Abstract-{sub}",
-              "toolTip": "{sub} is replaced with the subscription ID. This is ALSO the idempotency key \u2014 an app with a matching name is reused rather than duplicated, so policy re-evaluation is safe.",
+              "toolTip": "{sub} becomes the subscription ID.\n\nAn app with this name is reused, so a policy that runs again never makes a second app.",
               "constraints": {
                 "required": true,
                 "regex": "^.*\\{sub\\}.*$",
@@ -222,93 +222,114 @@
                 "Group.Read.All",
                 "Device.Read.All"
               ],
-              "toolTip": "Every name here was verified to exist as a Graph APPLICATION permission against the live Graph service principal. 'Security.Read.All' is deliberately absent \u2014 it exists as neither an application permission nor a delegated scope, and requesting it silently produces a coverage gap.",
+              "toolTip": "The Microsoft Graph application permissions each app gets.\n\nSecurity.Read.All is not listed, because Graph has no permission with that name.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
                   {
-                    "label": "AuditLog.Read.All \u2014 Entra audit + sign-in logs",
+                    "label": "AuditLog.Read.All",
+                    "description": "Entra audit and sign-in logs",
                     "value": "AuditLog.Read.All"
                   },
                   {
-                    "label": "SecurityAlert.Read.All \u2014 alerts_v2",
+                    "label": "SecurityAlert.Read.All",
+                    "description": "Alerts from Microsoft security products",
                     "value": "SecurityAlert.Read.All"
                   },
                   {
-                    "label": "SecurityEvents.Read.All \u2014 legacy alerts, secure scores",
+                    "label": "SecurityEvents.Read.All",
+                    "description": "Legacy alerts, secure scores",
                     "value": "SecurityEvents.Read.All"
                   },
                   {
-                    "label": "SecurityIncident.Read.All \u2014 Defender XDR incidents",
+                    "label": "SecurityIncident.Read.All",
+                    "description": "Defender XDR incidents",
                     "value": "SecurityIncident.Read.All"
                   },
                   {
-                    "label": "Directory.Read.All \u2014 directory objects for enrichment",
+                    "label": "Directory.Read.All",
+                    "description": "Directory objects for enrichment",
                     "value": "Directory.Read.All"
                   },
                   {
-                    "label": "IdentityRiskEvent.Read.All \u2014 ID Protection risk detections",
+                    "label": "IdentityRiskEvent.Read.All",
+                    "description": "ID Protection risk detections",
                     "value": "IdentityRiskEvent.Read.All"
                   },
                   {
-                    "label": "IdentityRiskyUser.Read.All \u2014 risky users",
+                    "label": "IdentityRiskyUser.Read.All",
+                    "description": "Risky users",
                     "value": "IdentityRiskyUser.Read.All"
                   },
                   {
-                    "label": "IdentityRiskyServicePrincipal.Read.All \u2014 risky workload identities",
+                    "label": "IdentityRiskyServicePrincipal.Read.All",
+                    "description": "Risky workload identities",
                     "value": "IdentityRiskyServicePrincipal.Read.All"
                   },
                   {
-                    "label": "ThreatHunting.Read.All \u2014 Defender XDR advanced hunting",
+                    "label": "ThreatHunting.Read.All",
+                    "description": "Defender XDR advanced hunting",
                     "value": "ThreatHunting.Read.All"
                   },
                   {
-                    "label": "User.Read.All \u2014 identity model enrichment",
+                    "label": "User.Read.All",
+                    "description": "Identity model enrichment",
                     "value": "User.Read.All"
                   },
                   {
-                    "label": "Group.Read.All \u2014 group membership enrichment",
+                    "label": "Group.Read.All",
+                    "description": "Group membership enrichment",
                     "value": "Group.Read.All"
                   },
                   {
-                    "label": "Device.Read.All \u2014 asset model enrichment",
+                    "label": "Device.Read.All",
+                    "description": "Device details for the asset model enrichment",
                     "value": "Device.Read.All"
                   },
                   {
-                    "label": "AuditLogsQuery.Read.All \u2014 unified audit via Graph (extra)",
+                    "label": "AuditLogsQuery.Read.All",
+                    "description": "Unified audit via Graph. Not in the standard set.",
                     "value": "AuditLogsQuery.Read.All"
                   },
                   {
-                    "label": "ThreatIndicators.Read.All \u2014 Defender TI indicators (extra)",
+                    "label": "ThreatIndicators.Read.All",
+                    "description": "Defender TI indicators. Not in the standard set.",
                     "value": "ThreatIndicators.Read.All"
                   },
                   {
-                    "label": "ThreatIntelligence.Read.All \u2014 Defender TI feed (extra)",
+                    "label": "ThreatIntelligence.Read.All",
+                    "description": "Defender TI feed. Not in the standard set.",
                     "value": "ThreatIntelligence.Read.All"
                   },
                   {
-                    "label": "Policy.Read.All \u2014 Conditional Access posture (extra)",
+                    "label": "Policy.Read.All",
+                    "description": "Conditional Access posture. Not in the standard set.",
                     "value": "Policy.Read.All"
                   },
                   {
-                    "label": "IdentityRiskyAgent.Read.All \u2014 agent identity risk, 2026 (extra)",
+                    "label": "IdentityRiskyAgent.Read.All",
+                    "description": "Agent identity risk. Not in the standard set.",
                     "value": "IdentityRiskyAgent.Read.All"
                   },
                   {
-                    "label": "SecurityIdentitiesSensors.Read.All \u2014 Defender for Identity sensor health (extra)",
+                    "label": "SecurityIdentitiesSensors.Read.All",
+                    "description": "Defender for Identity sensor health. Not in the standard set.",
                     "value": "SecurityIdentitiesSensors.Read.All"
                   },
                   {
-                    "label": "RoleManagementAlert.Read.Directory \u2014 PIM alerts (extra)",
+                    "label": "RoleManagementAlert.Read.Directory",
+                    "description": "PIM alerts. Not in the standard set.",
                     "value": "RoleManagementAlert.Read.Directory"
                   },
                   {
-                    "label": "AttackSimulation.Read.All \u2014 phishing-training results (extra)",
+                    "label": "AttackSimulation.Read.All",
+                    "description": "Phishing-training results. Not in the standard set.",
                     "value": "AttackSimulation.Read.All"
                   }
                 ]
               },
-              "visible": true
+              "visible": true,
+              "multiLine": true
             },
             {
               "name": "secretMonths",
@@ -319,7 +340,7 @@
               "min": 1,
               "max": 24,
               "showStepMarkers": false,
-              "toolTip": "A secret is minted only when none exists or the existing one expires within 30 days, so policy re-evaluation never breaks a live credential.",
+              "toolTip": "How long each client secret lasts.\n\nA new secret is made when there is none, or when the current one expires within 30 days. A policy that runs again does not break a working secret.",
               "visible": true
             },
             {
@@ -332,7 +353,7 @@
                 "Reader",
                 "Azure Event Hubs Data Receiver"
               ],
-              "toolTip": "The ONLY real per-subscription boundary, since Graph permissions cannot be scoped to a subscription.",
+              "toolTip": "The Azure roles each app gets on its own subscription.\n\nThis is what limits an app to one subscription. Graph permissions cover the whole tenant.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -359,9 +380,9 @@
             {
               "name": "useTagGate",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Only target subscriptions carrying an opt-in tag (strongly recommended)",
+              "label": "Onboard only subscriptions that have a tag (recommended)",
               "defaultValue": true,
-              "toolTip": "Without a gate, EVERY subscription in the management group is targeted. The tag makes onboarding an explicit, auditable decision per subscription.",
+              "toolTip": "Targets a subscription only when it has the tag you name, so each one is a decision you can audit.\n\nWithout the tag check, every subscription in the management group is targeted.",
               "constraints": {
                 "required": false
               },
@@ -397,7 +418,7 @@
               "visible": "[not(steps('app').useTagGate)]",
               "options": {
                 "icon": "Warning",
-                "text": "NO TAG GATE \u2014 every subscription in the management group, now and in future, will receive an Entra app registration and a client secret. That is a large number of tier-0 credentials created with no per-subscription decision. Reconsider."
+                "text": "The tag check is off. Every subscription in the management group, now and later, gets an Entra app registration and a client secret.\n\nWe recommend turning it on."
               }
             },
             {
@@ -405,7 +426,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Resource group for the deploymentScript",
               "defaultValue": "rg-abstract-appreg",
-              "toolTip": "Created in each target subscription to host the script and its storage account. Nothing sensitive lands here \u2014 secrets go straight to the central vault. Microsoft.ContainerInstance and Microsoft.Storage must be registered in each target subscription.",
+              "toolTip": "Created in each target subscription for the script and its storage account. The secrets go to the central vault, not here.\n\nRegister Microsoft.ContainerInstance and Microsoft.Storage in each target subscription.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-zA-Z0-9._()-]{1,90}$",
@@ -418,7 +439,7 @@
         {
           "name": "after",
           "label": "After deployment",
-          "description": "Three things must happen after this deployment, or nothing is onboarded.",
+          "description": "Steps to finish after this deployment. Until then, no subscription is onboarded.",
           "elements": [
             {
               "name": "step1",
@@ -426,7 +447,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "STEP 1 \u2014 Grant the assignment identity Owner on the target subscriptions (it assigns RBAC there, which Contributor cannot do) and Key Vault Secrets Officer on the central vault. The Outputs tab lists the principal ID."
+                "text": "Step 1: grant the policy assignment's identity its roles. The Outputs tab lists its principal ID.\n\u2022 Owner on the target subscriptions, because it assigns roles there and Contributor cannot\n\u2022 Key Vault Secrets Officer on the central vault"
               }
             },
             {
@@ -435,7 +456,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "STEP 2 \u2014 Read Policy > Compliance while still in report-only. It names exactly which subscriptions would be onboarded. Only then re-deploy in Enforce mode."
+                "text": "Step 2: read the result while you are still in report-only.\n\nPolicy > Compliance names each subscription that would be onboarded. When the list is right, deploy again in Enforce mode."
               }
             },
             {
@@ -444,7 +465,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "STEP 3 \u2014 DeployIfNotExists fires only on subscription create or update. Existing subscriptions stay untouched until you run a remediation task: ./deploy.sh remediate -m <mg-id>. Watch the first remediated subscription closely \u2014 each one runs a privileged container.",
+                "text": "Step 3: onboard the subscriptions you already have.\n\nThe policy acts when a subscription is created or changed. For the others, run ./deploy.sh remediate -m GROUP-ID\n\nWatch the first one: each run starts a privileged container.",
                 "uri": "https://learn.microsoft.com/azure/governance/policy/how-to/remediate-resources"
               }
             },
@@ -454,7 +475,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "AUDIT \u2014 ../_modules/deploy-appreg.sh -a Status -g <resource-group> lists the identity, its consent, every Abstract app and every secret with its expiry. ./deploy.sh verify --app-id <id> re-checks one app and names any missing permission, so \"consent looks fine but Abstract gets 403\" is a one-command diagnosis."
+                "text": "Step 4: see what exists.\n\u2022 List the identity, its consent, every Abstract app and each secret's expiry: ../_modules/deploy-appreg.sh -a Status -g RESOURCE-GROUP\n\u2022 Check one app and name any missing permission: ./deploy.sh verify --app-id APP-ID\n\nUse the second command when consent looks right but Abstract gets HTTP 403."
               }
             },
             {
@@ -463,7 +484,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "KNOWN GAP \u2014 nothing here rotates secrets on a schedule; it only avoids churning them. Scheduled rotation plus an Abstract-side credential update is not built yet."
+                "text": "This template does not rotate secrets on a schedule. Before a secret expires, create a new one and enter it in Abstract."
               }
             }
           ]

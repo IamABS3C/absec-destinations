@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/azure-event-hubs/templates/azure-destination-event-hub/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract to your Event Hub: namespace and hub**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Provisions the Azure side of the Abstract Azure EventHub Destination: an Event Hubs namespace and one hub that Abstract delivers processed events into, with a Send-only SAS rule or an RBAC grant. Safe Mode keeps public access on so Abstract can always reach the hub during onboarding.\n\n### Azure EventHub \u2014 Destination Integration\nAbstract **writes to** Event Hub. This guided deployment provisions the namespace, the destination hub, and a least-privilege **Send** SAS rule (keys are never exposed in outputs), with optional Entra ID delivery and Safe Mode networking so Abstract can always reach it.\n\n\u2713 Standard tier minimum  \u2713 Least-privilege Send  \u2713 Optional Entra ID (RBAC) delivery\n\nWhen the deployment finishes, the **Outputs** tab gives you the `EventHub Name` and tells you exactly where to copy the Send connection string for the Abstract destination modal.",
+        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/azure-event-hubs/templates/azure-destination-event-hub/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract to your Event Hub: namespace and hub**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nCreates an Event Hubs namespace and one hub that Abstract sends processed events to.\n\n**What you get**\n\n- A namespace on the Standard tier or higher, with the hub Abstract writes to.\n- A key that can send and do nothing else. It never appears in the outputs.\n- If you want it, sign-in with an Entra app in place of the key.\n\nWhen the deployment finishes, open its **Outputs** tab. It shows the `EventHub Name` and where to copy the connection string for Abstract.",
         "resourceGroup": {
           "constraints": {
             "validations": []
@@ -19,7 +19,7 @@
         "name": "namespaceName",
         "type": "Microsoft.Common.TextBox",
         "label": "Event Hubs namespace name",
-        "toolTip": "Globally unique, 6-50 characters, letters/numbers/hyphens, starts with a letter. Becomes <name>.servicebus.windows.net.",
+        "toolTip": "Globally unique: 6 to 50 letters, digits and hyphens, starting with a letter.\n\nIts address is this name followed by .servicebus.windows.net.",
         "placeholder": "e.g. contoso-abstract-dest",
         "constraints": {
           "required": true,
@@ -32,20 +32,23 @@
         "type": "Microsoft.Common.DropDown",
         "label": "Pricing tier",
         "defaultValue": "Standard",
-        "toolTip": "Abstract requires Standard as the minimum tier. Premium uses Processing Units and dedicated capacity.",
+        "toolTip": "Abstract needs at least Standard.\n\nPremium has dedicated capacity, measured in processing units.",
         "constraints": {
           "required": true,
           "allowedValues": [
             {
-              "label": "Standard (Abstract minimum)",
+              "label": "Standard",
+              "description": "The lowest tier Abstract works with.",
               "value": "Standard"
             },
             {
               "label": "Premium",
+              "description": "Reserved capacity, for a large volume of events.",
               "value": "Premium"
             }
           ]
-        }
+        },
+        "multiLine": true
       },
       {
         "name": "capacity",
@@ -55,13 +58,14 @@
         "defaultValue": 1,
         "min": 1,
         "max": 40,
-        "toolTip": "~1 TU per 1 MB/s of expected delivery throughput. Premium accepts 1, 2, 4, 8 or 16 PUs only.",
+        "toolTip": "Standard: about 1 throughput unit for each 1 MB a second you expect.\n\nPremium: 1, 2, 4, 8 or 16 processing units.",
         "showStepMarkers": false
       },
       {
         "name": "autoInflate",
         "type": "Microsoft.Common.CheckBox",
-        "label": "Enable Auto-Inflate (Standard tier scales Throughput Units automatically)",
+        "label": "Turn on Auto-inflate",
+        "toolTip": "Raises the throughput units when traffic grows, up to the maximum you set. Standard tier only.",
         "defaultValue": true,
         "visible": "[equals(basics('sku'), 'Standard')]"
       },
@@ -97,7 +101,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Abstract writes processed events into this single hub. Its name goes in the 'EventHub Name' field of the Abstract destination integration. Abstract docs recommend at least 4 partitions."
+              "text": "Abstract writes its processed events to this one hub.\n\nEnter the hub's name in the EventHub Name field of the Abstract destination. We recommend at least 4 partitions."
             }
           },
           {
@@ -105,7 +109,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Event Hub name",
             "defaultValue": "abstract-destination-hub",
-            "toolTip": "Enter this value in the 'EventHub Name' field of the Abstract destination integration.",
+            "toolTip": "Enter this name in the EventHub Name field of the Abstract destination.",
             "constraints": {
               "required": true,
               "regex": "^[a-zA-Z0-9]([a-zA-Z0-9._-]{0,254}[a-zA-Z0-9])?$",
@@ -121,7 +125,7 @@
             "min": 1,
             "max": 32,
             "showStepMarkers": false,
-            "toolTip": "Abstract docs recommend at least 4. Partitions cannot be reduced after creation."
+            "toolTip": "We recommend at least 4. You cannot reduce the number later."
           },
           {
             "name": "retentionDays",
@@ -132,7 +136,7 @@
             "min": 1,
             "max": 7,
             "showStepMarkers": true,
-            "toolTip": "Size to ride out downstream consumer downtime."
+            "toolTip": "How long the hub keeps events. Choose more days than your consumer could be down."
           }
         ]
       },
@@ -145,7 +149,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "The Abstract EventHub Destination uses a Send connection string. A least-privilege Send-only SAS rule is always created (its keys are NEVER shown in deployment outputs). Optionally also grant a service principal the Azure Event Hubs Data Sender role for Entra ID based delivery."
+              "text": "Abstract sends with a connection string. The deployment always creates a SAS rule that can send and do nothing else. Its keys never appear in the deployment outputs.\n\nYou can also grant a service principal the Azure Event Hubs Data Sender role, for delivery with Entra ID."
             }
           },
           {
@@ -153,7 +157,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Send SAS rule name",
             "defaultValue": "abstract-send",
-            "toolTip": "Least-privilege Send shared access policy. Use its primary connection string in the Abstract destination modal instead of RootManageSharedAccessKey.",
+            "toolTip": "The shared access policy that can send and do nothing else.\n\nUse its primary connection string in the Abstract destination, not RootManageSharedAccessKey.",
             "constraints": {
               "required": true,
               "regex": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,49}$",
@@ -163,14 +167,15 @@
           {
             "name": "enableRbac",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Also grant a service principal the Azure Event Hubs Data Sender role (Entra ID delivery, no shared keys)",
+            "label": "Let an Entra app send, without a shared key",
+            "toolTip": "Grants a service principal the Azure Event Hubs Data Sender role.",
             "defaultValue": false
           },
           {
             "name": "principalId",
             "type": "Microsoft.Common.TextBox",
             "label": "Service principal object ID",
-            "toolTip": "Object ID of the Enterprise Application (service principal) Abstract authenticates as - NOT the Application (client) ID.",
+            "toolTip": "The object ID of the service principal Abstract signs in as.\n\nFind it under Entra ID > Enterprise applications. Do not use the application (client) ID.",
             "placeholder": "00000000-0000-0000-0000-000000000000",
             "defaultValue": "",
             "constraints": {
@@ -210,44 +215,49 @@
             "name": "profile",
             "type": "Microsoft.Common.DropDown",
             "label": "Security profile",
-            "defaultValue": "Safe Mode \u2014 public access stays on (recommended for onboarding)",
-            "toolTip": "Safe Mode guarantees Abstract can reach the namespace to deliver events. Harden later by redeploying with IP Allowlist, Private Only or Hybrid.",
+            "defaultValue": "Safe Mode (recommended)",
+            "toolTip": "Safe Mode keeps the namespace reachable by Abstract while you set up. We recommend starting there.\n\nTo restrict it later, deploy again with IP Allowlist, Private Only or Hybrid.",
             "constraints": {
               "required": true,
               "allowedValues": [
                 {
-                  "label": "Safe Mode \u2014 public access stays on (recommended for onboarding)",
+                  "label": "Safe Mode (recommended)",
+                  "description": "Public access stays on. Use it while you set up.",
                   "value": "SafeMode"
                 },
                 {
-                  "label": "IP Allowlist \u2014 public, firewall default-deny with allowed CIDRs",
+                  "label": "IP Allowlist",
+                  "description": "The firewall lets in the IP ranges you list.",
                   "value": "IpAllowlist"
                 },
                 {
-                  "label": "Private Only \u2014 no public access, Private Endpoint required",
+                  "label": "Private Only",
+                  "description": "No public access. Needs a private endpoint.",
                   "value": "PrivateOnly"
                 },
                 {
-                  "label": "Hybrid \u2014 Private Endpoint + public IP allowlist",
+                  "label": "Hybrid",
+                  "description": "A private endpoint, and the IP ranges you list.",
                   "value": "Hybrid"
                 }
               ]
-            }
+            },
+            "multiLine": true
           },
           {
             "name": "privateOnlyWarning",
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Warning",
-              "text": "Private Only blocks ALL public access. Abstract (external SaaS) must then reach the namespace over your private connectivity, or event delivery will fail. Verify this before choosing it."
+              "text": "Private Only blocks all public access.\n\nAbstract must then reach the namespace over your private network, or delivery fails. Check that connection before you choose it."
             },
             "visible": "[equals(steps('network').profile, 'PrivateOnly')]"
           },
           {
             "name": "ipCsv",
             "type": "Microsoft.Common.TextBox",
-            "label": "Allowed public IP ranges (comma-separated CIDRs)",
-            "toolTip": "Abstract egress IPs plus your admin ranges.",
+            "label": "Allowed public IP ranges",
+            "toolTip": "The addresses Abstract sends from, and the ranges your administrators use.",
             "placeholder": "203.0.113.0/24,198.51.100.7",
             "defaultValue": "",
             "constraints": {
@@ -261,7 +271,7 @@
             "name": "subnetId",
             "type": "Microsoft.Common.TextBox",
             "label": "Subnet resource ID for the Private Endpoint",
-            "toolTip": "Full ARM resource ID of an existing subnet.",
+            "toolTip": "The full resource ID of an existing subnet.",
             "defaultValue": "",
             "constraints": {
               "required": "[or(equals(steps('network').profile, 'PrivateOnly'), equals(steps('network').profile, 'Hybrid'))]",
@@ -273,7 +283,8 @@
           {
             "name": "privateDnsZoneId",
             "type": "Microsoft.Common.TextBox",
-            "label": "Private DNS zone ID \u2014 privatelink.servicebus.windows.net (optional)",
+            "label": "Private DNS zone for Event Hubs (optional)",
+            "toolTip": "The resource ID of the zone named privatelink.servicebus.windows.net.",
             "defaultValue": "",
             "constraints": {
               "required": false,
@@ -286,6 +297,7 @@
             "name": "allowAzureServices",
             "type": "Microsoft.Common.CheckBox",
             "label": "Allow trusted Microsoft services through the firewall",
+            "toolTip": "Azure Monitor needs this to send logs when the firewall denies other traffic.",
             "defaultValue": true
           }
         ]
@@ -299,21 +311,21 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Optionally stream the namespace's own diagnostic logs and metrics to Log Analytics (and/or archive them to a storage account) so you can watch the health of the delivery pipeline itself. Leave this off to skip - it can always be added later by redeploying."
+              "text": "Optional: sends the namespace's own logs and metrics to Log Analytics, a storage account, or both, so you can watch delivery.\n\nYou can turn it on later by deploying again."
             }
           },
           {
             "name": "enableDiagnostics",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Send namespace diagnostics to Log Analytics",
+            "label": "Log the health of the namespace",
             "defaultValue": false,
-            "toolTip": "Creates a diagnostic setting on the Event Hubs namespace (allLogs + AllMetrics). Diagnostics are only provisioned when a workspace or storage account is supplied below."
+            "toolTip": "Creates a diagnostic setting on the namespace, with all logs and all metrics.\n\nIt is created when you name a workspace or a storage account below."
           },
           {
             "name": "logAnalyticsWorkspaceId",
             "type": "Microsoft.Common.TextBox",
             "label": "Log Analytics workspace resource ID",
-            "toolTip": "Full ARM resource ID of the workspace: Portal > Log Analytics workspace > Settings > Properties > Resource ID. Optional - a checked box with no target simply creates nothing.",
+            "toolTip": "The full resource ID of the workspace. With no workspace and no storage account, nothing is created.\n\nFind it under Log Analytics workspaces > the workspace > Settings > Properties > Resource ID.",
             "placeholder": "/subscriptions/.../resourceGroups/.../providers/Microsoft.OperationalInsights/workspaces/...",
             "defaultValue": "",
             "constraints": {
@@ -326,8 +338,8 @@
           {
             "name": "diagnosticsStorageAccountId",
             "type": "Microsoft.Common.TextBox",
-            "label": "Diagnostics archive storage account resource ID (optional)",
-            "toolTip": "Full ARM resource ID of a storage account to archive diagnostics to. Leave blank to use Log Analytics only.",
+            "label": "Storage account for the namespace's logs (optional)",
+            "toolTip": "The full resource ID of a storage account that archives the diagnostics. Leave it empty to use Log Analytics alone.",
             "placeholder": "/subscriptions/.../resourceGroups/.../providers/Microsoft.Storage/storageAccounts/...",
             "defaultValue": "",
             "constraints": {

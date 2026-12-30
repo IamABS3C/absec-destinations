@@ -10,7 +10,7 @@
         "visible": true,
         "options": {
           "icon": "Warning",
-          "text": "Azure Event Hubs publishes NO consumer-lag metric. When the Abstract consumer stalls, incoming messages keep flowing, no error is raised, every health dashboard stays green, and message retention quietly expires the backlog \u2014 after which the data is gone permanently. These alerts infer the stall from outgoing traffic collapsing while incoming traffic continues. Without them, that failure is effectively undetectable.",
+          "text": "Azure Event Hubs has no metric for consumer lag. When the Abstract consumer stalls, messages keep arriving, no error is raised, and the hub deletes the backlog when retention runs out. That data cannot be recovered.\n\nThese alerts detect the stall another way: outgoing traffic stops while incoming traffic continues.",
           "uri": "https://learn.microsoft.com/azure/event-hubs/monitor-event-hubs-reference"
         }
       },
@@ -18,7 +18,7 @@
         "name": "namespaceName",
         "type": "Microsoft.Common.TextBox",
         "label": "Event Hubs namespace to monitor",
-        "toolTip": "Name of the EXISTING namespace. Deploy the Event Hub source template first \u2014 this one only adds alerts.",
+        "toolTip": "The name of an existing namespace.\n\nThis template adds alerts and nothing else, so deploy the Event Hub source template first.",
         "constraints": {
           "required": true,
           "validations": [
@@ -35,7 +35,7 @@
         "type": "Microsoft.Common.TextBox",
         "label": "Alert rule name prefix",
         "defaultValue": "abstract-eh",
-        "toolTip": "Prefix for every alert rule created here. Pick something recognisable so operators know not to delete them by hand.",
+        "toolTip": "Starts the name of each alert rule.\n\nChoose something your operators recognize, so nobody deletes the rules by hand.",
         "constraints": {
           "required": true,
           "validations": [
@@ -52,7 +52,7 @@
         "type": "Microsoft.Common.TextBox",
         "label": "Action Group resource ID (who gets notified)",
         "defaultValue": "",
-        "toolTip": "Full resource ID of an existing Action Group. Leave empty to create the rules without notifications \u2014 they will appear in Azure Monitor but nobody will be told when they fire.",
+        "toolTip": "The full resource ID of an existing Action Group.\n\nIf you leave it empty, the alerts show in Azure Monitor but nobody is told when they fire.",
         "constraints": {
           "required": false,
           "validations": [
@@ -70,14 +70,14 @@
         "visible": "[empty(basics('actionGroupId'))]",
         "options": {
           "icon": "Warning",
-          "text": "No Action Group supplied. The alert rules will be created and will evaluate, but NOBODY WILL BE NOTIFIED when they fire. That is rarely what you want for a data-loss alert \u2014 supply an Action Group, or plan to attach one afterwards."
+          "text": "You have not named an Action Group. The rules run, but nobody is notified when they fire.\n\nName one here, or attach one after the deployment."
         }
       },
       {
         "name": "createDisabled",
         "type": "Microsoft.Common.CheckBox",
         "label": "Create the rules disabled, for review first",
-        "toolTip": "Useful on a noisy estate: deploy, read the thresholds, then enable."
+        "toolTip": "Lets you read the thresholds before you turn the rules on."
       },
       {
         "name": "abstractSupport",
@@ -101,7 +101,7 @@
             "visible": true,
             "options": {
               "icon": "Info",
-              "text": "Defaults are deliberately conservative \u2014 they are meant to catch a real outage without paging anyone over a quiet afternoon. Tune the stall window to comfortably exceed the Abstract consumer's poll interval."
+              "text": "The defaults are set to catch an outage without alerting on a quiet afternoon.\n\nKeep the stall window longer than the Abstract consumer's poll interval."
             }
           },
           {
@@ -112,7 +112,7 @@
             "max": 360,
             "defaultValue": 30,
             "showStepMarkers": false,
-            "toolTip": "How long outgoing traffic must stay collapsed before the consumer is considered stalled. Too short and a normal quiet period pages someone; too long and you burn retention before anyone knows.",
+            "toolTip": "How long outgoing traffic must stay near zero before the consumer counts as stalled.\n\u2022 Too short: a quiet period raises an alert\n\u2022 Too long: you lose retention time before anyone knows",
             "constraints": {
               "required": true
             },
@@ -121,12 +121,12 @@
           {
             "name": "minIncomingToAlert",
             "type": "Microsoft.Common.Slider",
-            "label": "Minimum incoming messages before a flat consumer counts as stalled",
+            "label": "Incoming messages needed before a stall alert",
             "min": 1,
             "max": 10000,
             "defaultValue": 100,
             "showStepMarkers": false,
-            "toolTip": "Guards against alerting on a genuinely idle hub, where zero-in and zero-out is correct and healthy.",
+            "toolTip": "Prevents an alert on a hub that is idle, where no traffic in and none out is normal.",
             "constraints": {
               "required": true
             },
@@ -137,7 +137,7 @@
             "type": "Microsoft.Common.DropDown",
             "label": "Ingestion stopped window",
             "defaultValue": "1 hour",
-            "toolTip": "Zero incoming messages for this long means the PRODUCER side broke \u2014 a deleted diagnostic setting, a revoked Send key, or a firewall change that blocked Azure Monitor's own delivery. Azure accepts only these windows for a metric alert.",
+            "toolTip": "No incoming messages for this long means the sending side broke. Common causes:\n\u2022 A deleted diagnostic setting\n\u2022 A revoked Send key\n\u2022 A firewall change that blocks Azure Monitor\n\nAzure accepts these windows for a metric alert, and no others.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -185,7 +185,7 @@
             "max": 1000,
             "defaultValue": 10,
             "showStepMarkers": false,
-            "toolTip": "Any sustained throttling means throughput units are saturated. Note partitions cap parallelism independently and cannot be increased on Standard.",
+            "toolTip": "Throttling that continues means the namespace has run out of throughput units.\n\nPartitions limit throughput separately, and Standard cannot add them later.",
             "constraints": {
               "required": true
             },
@@ -196,7 +196,7 @@
             "type": "Microsoft.Common.DropDown",
             "label": "Severity for data-loss alerts",
             "defaultValue": "1 - Error",
-            "toolTip": "Applies to the consumer-stalled and ingestion-stopped rules. These are the two that lose data permanently, so they warrant a higher severity than the capacity alerts.",
+            "toolTip": "Used by the consumer-stalled and ingestion-stopped rules.\n\nGive them a higher severity than the capacity alerts, because they warn of data you cannot recover.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -229,7 +229,7 @@
             "type": "Microsoft.Common.DropDown",
             "label": "Severity for capacity alerts",
             "defaultValue": "2 - Warning",
-            "toolTip": "Applies to throttling, user errors and quota-exceeded. These degrade the pipeline but do not silently destroy data.",
+            "toolTip": "Used by the throttling, user error and quota rules.\n\nThese slow delivery but do not delete data.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -278,7 +278,7 @@
             "visible": true,
             "options": {
               "icon": "Warning",
-              "text": "The Auto-Inflate COST ratchet is deliberately not alerted on here. Auto-Inflate scales throughput units up and never scales them back down, so one traffic spike sets a permanent new floor on the bill \u2014 and because Capture is metered per throughput unit, it inflates that line too. There is no platform metric for the provisioned throughput-unit count; the scale events land in the AutoScaleLogs diagnostic category, which needs a diagnostic setting on the namespace itself sending to a Log Analytics workspace. This template cannot assume that exists. Until it is wired up, review provisioned throughput units by hand each month.",
+              "text": "This template does not alert on Auto-Inflate cost. Auto-Inflate adds throughput units and never removes them, so one spike raises the bill for good. Capture is billed per unit too.\n\nAzure has no metric for the number of units. The changes are in the AutoScaleLogs category, which needs a diagnostic setting that sends the namespace's logs to a Log Analytics workspace.\n\nUntil you have that, check the number of throughput units each month.",
               "uri": "https://learn.microsoft.com/azure/event-hubs/event-hubs-auto-inflate"
             }
           },
@@ -288,7 +288,7 @@
             "visible": true,
             "options": {
               "icon": "Info",
-              "text": "Why the consumer-stall rule is a log search and not a metric alert: Event Hubs metrics are sparse. When nothing is consuming, the platform may emit no outgoing datapoints at all rather than emitting zeros \u2014 so a metric alert of the form 'outgoing < threshold' has nothing to evaluate and sits in Insufficient Data forever. The KQL used here synthesises a zero row when the metric is silent, which makes 'no data' and 'zero throughput' the same alertable condition."
+              "text": "Why the consumer-stall rule is a log search and not a metric alert: when nothing reads from a hub, Azure may send no outgoing data points at all. A metric alert then has nothing to compare and never fires.\n\nThe query adds a zero when the metric is silent, so no data counts as no traffic."
             }
           }
         ]
@@ -310,7 +310,7 @@
     },
     "config": {
       "basics": {
-        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-monitoring-event-hub-health-alerts/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Azure alerts on your Event Hubs namespace**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Event Hubs publishes no consumer-lag metric, so when the Abstract consumer stalls, incoming traffic keeps arriving, nothing errors, and retention quietly expires the backlog. These alert rules watch for outgoing traffic collapsing while incoming continues, plus the producer-side and capacity failures."
+        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-monitoring-event-hub-health-alerts/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Azure alerts on your Event Hubs namespace**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nAlerts you when logs stop flowing through your Event Hubs namespace.\n\nEvent Hubs has no metric for a reader that falls behind. These rules watch for events that keep arriving while none are read, and for throttling and failed sends."
       }
     }
   }
