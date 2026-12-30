@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it. A rerun updates what it added, and never deletes. To remove an item, delete it in the Azure portal."
+          "text": "Choose the resource group that holds your Microsoft Sentinel workspace, then pick the workspace. The deployment adds to that workspace and changes nothing else in it.\n\nA rerun updates what it added, and never deletes. To remove an item, delete it in the Azure portal."
         }
       },
       {
@@ -32,7 +32,7 @@
         "name": "workspace",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Microsoft Sentinel workspace",
-        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel. It must be in the resource group chosen above, because the template deploys there. The deployment adds to the workspace and changes nothing else in it.",
+        "toolTip": "Picks the Log Analytics workspace that runs Microsoft Sentinel.\n\nIt must be in the resource group chosen above, because the template deploys there.\n\nThe deployment adds to the workspace and changes nothing else in it.",
         "resourceType": "Microsoft.OperationalInsights/workspaces",
         "options": {
           "filter": {
@@ -82,7 +82,7 @@
         "name": "dce",
         "type": "Microsoft.Common.TextBox",
         "label": "Data Collection Endpoint",
-        "toolTip": "Names the endpoint the Abstract deployment created in this resource group. The new rule receives on it. Keep abstract-dce unless that deployment used another name.",
+        "toolTip": "Names the endpoint the Abstract deployment created in this resource group. The new rule receives on it.\n\nKeep abstract-dce unless that deployment used another name.",
         "defaultValue": "abstract-dce",
         "constraints": {
           "required": true,
@@ -95,7 +95,7 @@
         "name": "ruleName",
         "type": "Microsoft.Common.TextBox",
         "label": "Name of the new rule",
-        "toolTip": "Names the Data Collection Rule this template creates. Keep the name on reruns, so the rule keeps its immutable ID. Abstract sends to it through its own Azure Sentinel Destination.",
+        "toolTip": "Names the Data Collection Rule this template creates. Keep the name on reruns, so the rule keeps its immutable ID.\n\nAbstract sends to it through its own Azure Sentinel Destination.",
         "defaultValue": "abstract-dcr-syslog-appliances",
         "constraints": {
           "required": true,
@@ -108,7 +108,7 @@
         "name": "principalId",
         "type": "Microsoft.Common.TextBox",
         "label": "Abstract app Object ID (optional)",
-        "toolTip": "Takes the Object ID of the app Abstract signs in as: Entra ID > Enterprise applications > the app > Object ID, not the client ID. The deployment grants it Monitoring Metrics Publisher on this rule and nothing else. Empty skips the grant, and Abstract gets HTTP 403 until you grant it.",
+        "toolTip": "Takes the Object ID of the app Abstract signs in as: Entra ID > Enterprise applications > the app > Object ID, not the client ID.\n\nThe deployment grants it Monitoring Metrics Publisher on this rule and nothing else.\n\nEmpty skips the grant, and Abstract gets HTTP 403 until you grant it.",
         "defaultValue": "",
         "constraints": {
           "required": false,
@@ -121,14 +121,14 @@
         "name": "errors",
         "type": "Microsoft.Common.CheckBox",
         "label": "Send this rule's ingestion errors to DCRLogErrors",
-        "toolTip": "Adds a diagnostic setting that writes the rule's refused events to DCRLogErrors. Keep it ticked, because Azure accepts events before it checks them and the health rule Ingestion errors reads that table. You pay for the error rows alone.",
+        "toolTip": "Adds a diagnostic setting that writes the rule's refused events to DCRLogErrors.\n\nKeep it ticked, because Azure accepts events before it checks them and the health rule Ingestion errors reads that table.\n\nYou pay for the error rows alone.",
         "defaultValue": true
       },
       {
         "name": "fallback",
         "type": "Microsoft.Common.DropDown",
         "label": "Fallback table (AbstractEventLogs_CL)",
-        "toolTip": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL. whenNeeded (default): the events none of its vendor tables takes. always: every event, as well as its vendor table. off: none; an event no vendor table takes is dropped.",
+        "toolTip": "Which of this rule's events also go to the fallback table, AbstractEventLogs_CL.\n\nWhen needed (the default) stores the events none of its vendor tables takes. Always stores every event there too.\n\nOff stores none, so an event no vendor table takes is dropped.",
         "defaultValue": "When no vendor table takes the event (recommended)",
         "constraints": {
           "allowedValues": [

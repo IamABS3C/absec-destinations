@@ -193,7 +193,7 @@
    {
     "value": "content",
     "label": "Content (Azure resources already in place)",
-    "text": "Installs the Abstract content into a workspace where an earlier deployment made the Azure resources (endpoint, rule, tables). That is the data connector page, the ASim_AbstractEvent parser, analytics rules (installed disabled), hunting queries, workbooks, playbooks and automation rules."
+    "text": "Installs the Abstract content into a workspace where an earlier deployment made the Azure resources (endpoint, rule, tables).<br><br>That is the data connector page, the ASim_AbstractEvent parser, analytics rules (installed disabled), hunting queries, workbooks, playbooks and automation rules."
    },
    {
     "value": "dataplane-content",
@@ -709,7 +709,7 @@
     "tables": [
      "CommonSecurityLog"
     ],
-    "gap": "Strata records that are not JSON log records, and CEF lines. No published sample tests this route: its mapping follows the Microsoft parser and the Palo Alto field names, so check a few rows once events arrive; events more than 2 days old",
+    "gap": "Strata records that are not JSON log records, and CEF lines. The mapping follows the Microsoft parser and has not run on a sample, so check a few rows; events more than 2 days old",
     "select": "(tolower(acs_type) != 'finding' and tolower(vendor) in ('paloaltonetworks', 'palo alto networks') and tolower(product) in ('strata cloud manager', 'strata') and tostring(event.original) matches regex @'\\x7B' and not(tostring(event.original) matches regex @'CEF:\\s?\\d+\\|') and true)",
     "status": "built from docs"
    },
@@ -721,7 +721,7 @@
     "tables": [
      "CommonSecurityLog"
     ],
-    "gap": "ZIA records that are not web log records (firewall, DNS, tunnel, audit). No published sample tests this route: its mapping follows the Microsoft connector file, so check a few rows once events arrive; events more than 2 days old",
+    "gap": "ZIA records that are not web log records (firewall, DNS, tunnel, audit). The mapping follows the Microsoft connector file and has not run on a sample, so check a few rows; events more than 2 days old",
     "select": "(tolower(acs_type) != 'finding' and tolower(vendor) == 'zscaler' and tolower(product) == 'zia' and tostring(event.provider) == 'zscalernss-web' and true)",
     "status": "built from docs"
    },
@@ -733,7 +733,7 @@
     "tables": [
      "WindowsEvent"
     ],
-    "gap": "events in the Windows Security channel (windows-securityevent takes them), and records with no channel or whose text does not start with the event XML (a syslog header, an XML declaration, another JSON wrapper). No published sample tests this route: its mapping follows the Microsoft table documentation, so check a few rows once events arrive; events more than 2 days old",
+    "gap": "Security channel events, and records whose text does not start with the event XML. The mapping follows the Microsoft documentation and has not run on a sample, so check a few rows; events more than 2 days old",
     "select": "(tolower(acs_type) != 'finding' and tolower(vendor) == 'microsoft' and tolower(product) == 'windows' and not(tolower(extract(@'^<Event[\\s\\S]*?<Channel>([^<]*)</Channel>', 1, iif(tostring(event.original) startswith '<', tostring(event.original), tostring(parse_json(tostring(event.original)).ResourceLogs.ScopeLogs.LogRecord.body)))) in ('', 'security')) and true)",
     "status": "built from docs"
    },
@@ -1397,7 +1397,7 @@
    {
     "value": "always",
     "label": "Always, as well as the event's own table",
-    "text": "Every event also lands in AbstractEventLogs_CL, as before this choice existed. A mapped event is billed twice."
+    "text": "Every event also lands in AbstractEventLogs_CL. A mapped event is billed twice."
    },
    {
     "value": "off",
@@ -1475,11 +1475,11 @@
   ],
   "texts": {
    "nativeVendors": "Chooses vendors whose own Sentinel table Abstract also fills, so the vendor's Microsoft solution reads Abstract data unchanged. Each table adds one dataflow, and CrowdStrike FDR adds nine. We recommend a vendor when you use its solution and no Microsoft connector collects it, so the events do not arrive twice. An event goes to one vendor table, the earliest in the order below the list. A table that already exists can lose custom columns: read the warning below.",
-   "laneFamilies": "Gives families of vendor tables a Data Collection Rule of their own on the same endpoint. It creates a rule per family, <main rule>-<family>, keeping what its vendor tables select. We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Some vendors need theirs. Each family rule needs its own Abstract destination (output laneDataCollectionRules). Left empty, every vendor stays on the main rule.",
-   "excludeAsimFromAbstractTable": "Keeps an event that a vendor table or ASim table stores out of AbstractEventLogs_CL. It works with vendor tables, ASIM, or both. The portal form now asks this as the fallback table choice. It adds a filter to the rule's transformation, so each event is stored and billed once. We recommend turning it on, because a second copy doubles the bill. Leave it off if your own report needs that copy. Your queries that read AbstractEventLogs_CL alone stop seeing those events. This solution's rules and parser read the other tables too.",
-   "fallbackTable": "Chooses which events also go to AbstractEventLogs_CL. When needed: those no other table takes. Always: every event. Off: none. It sets the filter on the rule's AbstractEventLogs_CL dataflow. The table is created either way. We recommend When needed, so each event is stored and billed once. Choose Always when your own queries read AbstractEventLogs_CL alone. Always bills mapped events twice. Off drops every event no other table takes.",
+   "laneFamilies": "Gives families of vendor tables a Data Collection Rule of their own on the same endpoint. It creates one rule per family, named after the main rule and the family. We recommend a family when the main rule nears 20 dataflows, so it stays within the Azure limit. Some vendors need theirs. Each family rule needs its own Abstract destination (output laneDataCollectionRules). Left empty, every vendor stays on the main rule.",
+   "excludeAsimFromAbstractTable": "Keeps an event that a vendor table or ASim table stores out of AbstractEventLogs_CL. The portal form asks this as the fallback table choice. It adds a filter to the rule's transformation, so each event is stored and billed once. We recommend turning it on, because a second copy doubles the bill. Leave it off if your own report needs that copy. Your queries that read AbstractEventLogs_CL alone stop seeing those events. This solution's rules and parser read the other tables too.",
+   "fallbackTable": "Chooses which events go to AbstractEventLogs_CL: the ones no other table takes, every event, or none. It sets the filter on the rule's AbstractEventLogs_CL dataflow. The table is created either way. We recommend the default, so each event is stored and billed once. Choose Always when your own queries read AbstractEventLogs_CL alone. Always bills mapped events twice. Off drops every event no other table takes.",
    "installContentHubSolutions": "Installs from Content hub each selected vendor's Microsoft solution, and the solutions whose rules read its table (listed below). It adds connector pages, rule templates, hunting queries, workbooks and parsers, but no rule, table or polling connector. We recommend it unless they are installed already, so the content is ready. A script runs with Microsoft Sentinel Contributor here, which Azure Policy can block. Output contentHubSkippedLanes names vendors with none.",
-   "principalIdManual": "Takes the Object ID of the app's service principal, not its client ID. Use it when the picker cannot find the app, or Abstract gave you an Object ID. The deployment grants this Object ID Monitoring Metrics Publisher on the rule. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so it is exact. az ad sp show --id <client-id> --query id -o tsv prints it too. A wrong ID fails the deployment or grants the role to the wrong identity."
+   "principalIdManual": "Takes the Object ID of the app's service principal, not its client ID. Use it when the picker cannot find the app, or Abstract gave you an Object ID. The deployment grants this Object ID Monitoring Metrics Publisher on the rule. We recommend copying it from Entra ID > Enterprise applications > the app > Overview, so it is exact. az ad sp show --id CLIENT_ID --query id -o tsv prints it too. A wrong ID fails the deployment or grants the role to the wrong identity."
   }
  },
  "items": [
@@ -3186,7 +3186,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-okta for Okta on the existing endpoint. It writes the matching Abstract events into OktaV2_CL, creates OktaV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-okta/azuredeploy.json",
-   "sha256": "8ee6b9f93da0d0766ea4e203e8e74c8c672dad2e8cb8c6b8fe638a508e832db4",
+   "sha256": "3b5fef54788a90c08e628513bf4af13bd6fa932ae4c25ae4a4ac60a97bbf3741",
    "deployment": "abstract-piece-vendor-okta",
    "inputs": [
     "workspaceName",
@@ -3280,7 +3280,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-csl-cef for CEF sources on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-csl-cef/azuredeploy.json",
-   "sha256": "39a98ffaa5d16333b56a9b6813eeac6c768d4cc14c7a98da43fb20aee4097ec7",
+   "sha256": "73dda14ecf59574673461ab0e5332107a580ba3e84bdeb52499150691f01c2d2",
    "deployment": "abstract-piece-vendor-csl-cef",
    "inputs": [
     "workspaceName",
@@ -3374,7 +3374,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-palo-syslog for Palo Alto PAN-OS (CSV, Strata Logging Service, Abstract fields) on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-palo-syslog/azuredeploy.json",
-   "sha256": "518ae1f25ed4f99208363d7ef8088257cd04fe990aa91cc032e546150b2cae5f",
+   "sha256": "fd37c1f31896547741ff26d50b255d65f78aa6a596409918efeaf7f4b79152d9",
    "deployment": "abstract-piece-vendor-palo-syslog",
    "inputs": [
     "workspaceName",
@@ -3468,7 +3468,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-fortigate for FortiGate traffic on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-fortigate/azuredeploy.json",
-   "sha256": "e3a44ed316fee696f58975558e227620d9cb3ae8777132c8a7fcea955e683f99",
+   "sha256": "ed1593d316ffe19dd71105f9f8e91111a8b967b6d2548503e6a1a194280e50a1",
    "deployment": "abstract-piece-vendor-fortigate",
    "inputs": [
     "workspaceName",
@@ -3562,7 +3562,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-fortigate-all for FortiGate (every event) on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-fortigate-all/azuredeploy.json",
-   "sha256": "a91de24d46e2562ecbfcd35a9689090c3563a4ed636eb39989269d49e9364d99",
+   "sha256": "cd06a13698f0ea2a28aaf384cab46f755d309af00f47618fc2822abfca6b68c3",
    "deployment": "abstract-piece-vendor-fortigate-all",
    "inputs": [
     "workspaceName",
@@ -3656,7 +3656,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-ftd for Cisco Firepower Threat Defense on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-ftd/azuredeploy.json",
-   "sha256": "e358d8d29620c01c01cc20eb9b598c41021e12e38c96513464be2a627e50a56c",
+   "sha256": "cf9a2bb279d4ced3459eed12e037c523c1a184eb99b201920ace67aafa4a741e",
    "deployment": "abstract-piece-vendor-ftd",
    "inputs": [
     "workspaceName",
@@ -3750,7 +3750,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-sonicwall for SonicWall firewall on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-sonicwall/azuredeploy.json",
-   "sha256": "a8415602ccc00c3839c4024cd3c57932fd3c52ea08f48ef253851d4b22a72a35",
+   "sha256": "99bacf4d712708341428169b0a3b25932e0a27821c78c1ac466a2e975ef7e873",
    "deployment": "abstract-piece-vendor-sonicwall",
    "inputs": [
     "workspaceName",
@@ -3844,7 +3844,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-asa for Cisco ASA (raw %ASA- line) on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-asa/azuredeploy.json",
-   "sha256": "b906a8e11aadf081378b70221bdbf44edd93b4441b206144745eb023396d2cb4",
+   "sha256": "ee160644b6a090993ef365f2d7d77007a7f0f003be4a098f41fa41ae458a722a",
    "deployment": "abstract-piece-vendor-asa",
    "inputs": [
     "workspaceName",
@@ -3938,7 +3938,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-csl-acs for Cisco ASA, FortiGate and F5 ASM on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-csl-acs/azuredeploy.json",
-   "sha256": "ba7edbd1ee9d4dd26bd42e0574232439b8a6d05dd85aa9f8b40b664875fb3037",
+   "sha256": "54368c6eb97e21e8c04782f934e461503ec8d0b75624e2c33fc52bb126a01fb6",
    "deployment": "abstract-piece-vendor-csl-acs",
    "inputs": [
     "workspaceName",
@@ -4032,7 +4032,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-syslog for Syslog (Linux, Nutanix, Infoblox) on the existing endpoint. It writes the matching Abstract events into Syslog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-syslog/azuredeploy.json",
-   "sha256": "af611a87a58d06b41089bdd4114572ba929aeea67e9d216fc3ddc030a2b50341",
+   "sha256": "0b97e7ea47624b5dea11913c35fc61d36969de2032050eb514d46738e9a4e505",
    "deployment": "abstract-piece-vendor-syslog",
    "inputs": [
     "workspaceName",
@@ -4126,7 +4126,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-cloudtrail for AWS CloudTrail on the existing endpoint. It writes the matching Abstract events into AWSCloudTrail and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-cloudtrail/azuredeploy.json",
-   "sha256": "d5ddca01f88269a3b6a87ba25cee558f8cbe34be4cb8a2a0c6ba9be801278747",
+   "sha256": "8af59e02f764368901b93183dd4afbfc63e7993809dad23c9bb901785ec193b3",
    "deployment": "abstract-piece-vendor-aws-cloudtrail",
    "inputs": [
     "workspaceName",
@@ -4220,7 +4220,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-crowdstrike-hosts for CrowdStrike Falcon hosts on the existing endpoint. It writes the matching Abstract events into CrowdStrikeHostsV2_CL, creates CrowdStrikeHostsV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-crowdstrike-hosts/azuredeploy.json",
-   "sha256": "8636a9e8213efbf8f380f45a05673fcd644ed4fde67bc83e579a6646ea97045e",
+   "sha256": "7e161ab250d8b84e369be650c42c69d830938d8addbe57bf7fc539fe4d6b3409",
    "deployment": "abstract-piece-vendor-crowdstrike-hosts",
    "inputs": [
     "workspaceName",
@@ -4314,7 +4314,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-asim-alert for ASIM Alert (Abstract findings) on the existing endpoint. It writes the matching Abstract events into ASimAlertEventLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-asim-alert/azuredeploy.json",
-   "sha256": "477b4a303c8cd7c96107e36b4ae79c7777366d4de5c8a0bd2eaba0ee15146659",
+   "sha256": "2e866ae8938a462739c2d96f52ed6a2ffddd3697149cec454636a46e3c65cf7d",
    "deployment": "abstract-piece-vendor-asim-alert",
    "inputs": [
     "workspaceName",
@@ -4408,7 +4408,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-asim-dhcp for ASIM DHCP on the existing endpoint. It writes the matching Abstract events into ASimDhcpEventLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-asim-dhcp/azuredeploy.json",
-   "sha256": "9eea926bc7159aaa8d9a09a59597f4facee63f58ac523358639fd641379d4a36",
+   "sha256": "1abffda69e3f25941ce55f92024d97794ea2008cd8b7b1aeadfc8d5399176fb6",
    "deployment": "abstract-piece-vendor-asim-dhcp",
    "inputs": [
     "workspaceName",
@@ -4502,7 +4502,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-asim-user-management for ASIM User Management on the existing endpoint. It writes the matching Abstract events into ASimUserManagementActivityLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-asim-user-management/azuredeploy.json",
-   "sha256": "6839b5206da44b6ef8447b69846c96ff4c126356996d1befe8ffb3848e4cff8f",
+   "sha256": "51fdb0f9229af464db8565f495dd64d5f05a14ae0152275bba02ffd5dfae4433",
    "deployment": "abstract-piece-vendor-asim-user-management",
    "inputs": [
     "workspaceName",
@@ -4596,7 +4596,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-windows-securityevent for Windows Security events on the existing endpoint. It writes the matching Abstract events into SecurityEvent and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them. SecurityEvent rows are billed as Analytics data and feed the Windows Security Events rules, which can raise new incidents; the Defender for Servers Plan 2 allowance of 500 MB a day per server is documented for data the Azure Monitor Agent collects, so Abstract-delivered rows should be assumed to count in full.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-windows-securityevent/azuredeploy.json",
-   "sha256": "be6f5cb5a9ef3dce9848c58eadcaadd6476a25ece908e262a5179381bc053452",
+   "sha256": "ec30a423c090d18970e428220b846b7c153f6f75681851592d952b9c558bf6f8",
    "deployment": "abstract-piece-vendor-windows-securityevent",
    "inputs": [
     "workspaceName",
@@ -4690,7 +4690,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-crowdstrike-fdr for CrowdStrike FDR (8 ASim tables) on the existing endpoint. It writes the matching Abstract events into ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-crowdstrike-fdr/azuredeploy.json",
-   "sha256": "c02432e7a9f2ae4966c714b3fda123e14f6813b879b38499d947e4fdca0950e0",
+   "sha256": "7fd76aa0ed4a98c7192a919a02107b92819ee2f565263b2b8d752b585356a978",
    "deployment": "abstract-piece-vendor-crowdstrike-fdr",
    "inputs": [
     "workspaceName",
@@ -4784,7 +4784,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-vpcflow for AWS VPC Flow Logs on the existing endpoint. It writes the matching Abstract events into AWSVPCFlow and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-vpcflow/azuredeploy.json",
-   "sha256": "07e282c6277eaa5124d3497bffbbe7fcd396bfd693f9aa11df11eea8f18fa7c8",
+   "sha256": "c93a16d63056b5466be5afcc6191874c332eeb500ee8f4b32771288d60e0adaa",
    "deployment": "abstract-piece-vendor-aws-vpcflow",
    "inputs": [
     "workspaceName",
@@ -4878,7 +4878,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zscaler-nss-web for Zscaler NSS web logs on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zscaler-nss-web/azuredeploy.json",
-   "sha256": "677be2a6462df4207ae9ba48a805373445dc7cd98a920555610416c134f9156f",
+   "sha256": "83a77b2225772e4165c644df383ffa73d4276f3f3d1b429baaac0f9e5ada93c6",
    "deployment": "abstract-piece-vendor-zscaler-nss-web",
    "inputs": [
     "workspaceName",
@@ -4972,7 +4972,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-akamai-siem for Akamai SIEM on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-akamai-siem/azuredeploy.json",
-   "sha256": "fed8152c5110f9a904b81c4a15e700fa66af4436dda5204e4cf4b213bbd7bf26",
+   "sha256": "7db69ca21fa93f7188b2e3bb9d2c6a46605cc74e38b0cdc445859271631c466d",
    "deployment": "abstract-piece-vendor-akamai-siem",
    "inputs": [
     "workspaceName",
@@ -5066,7 +5066,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aruba-clearpass for Aruba ClearPass on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aruba-clearpass/azuredeploy.json",
-   "sha256": "da4d8fdca6d50570132789296f76568af93169b04654bb6225271b11c887c68f",
+   "sha256": "8a39dd0f89bf08a98918d7702620697a13da8710ebaa3a9975cade9fd84a31f5",
    "deployment": "abstract-piece-vendor-aruba-clearpass",
    "inputs": [
     "workspaceName",
@@ -5160,7 +5160,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-netscaler for Citrix NetScaler WAF on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-netscaler/azuredeploy.json",
-   "sha256": "bec16481e979d5ee6abd0e9c358facee0181a1cd88ddaa12de5d06baf3a8a0dc",
+   "sha256": "0d83397b7bd9deff3a2216aab966289171ec9b87fe10f8294361298194ce4e3b",
    "deployment": "abstract-piece-vendor-netscaler",
    "inputs": [
     "workspaceName",
@@ -5254,7 +5254,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-cyberark-privilege-cloud for CyberArk Privilege Cloud on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-cyberark-privilege-cloud/azuredeploy.json",
-   "sha256": "c932d8debca93268141f4133bd3f5882fc0a70bfb6bd886879767c5bd8ecc9d7",
+   "sha256": "fd8b275af41b1c3be404574ef52f462760c5732981c217ede106b7adf776b930",
    "deployment": "abstract-piece-vendor-cyberark-privilege-cloud",
    "inputs": [
     "workspaceName",
@@ -5348,7 +5348,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-delinea-secret-server for Delinea Secret Server on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-delinea-secret-server/azuredeploy.json",
-   "sha256": "dc8843b47a216e8e449ef138c6b4e02b24dfb539678b89e5c6eb5cc2abe972eb",
+   "sha256": "d9a8c1adb90cd694acddbaba5cdd048d5c3ef1bdd70d3830d5d9ffd54933cbe7",
    "deployment": "abstract-piece-vendor-delinea-secret-server",
    "inputs": [
     "workspaceName",
@@ -5442,7 +5442,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-dragos for Dragos Platform on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-dragos/azuredeploy.json",
-   "sha256": "d1e772c0b857bf5ca7f4ab5c6cfeb9733c8518d054d2a0d2b05cdd6d1418b2f9",
+   "sha256": "9281db58e6dc84510636bac3f08925604e5aa8945088c63114c0fd864c8d514d",
    "deployment": "abstract-piece-vendor-dragos",
    "inputs": [
     "workspaceName",
@@ -5536,7 +5536,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-illumio for Illumio Core on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-illumio/azuredeploy.json",
-   "sha256": "2f6a209d562768bc5e483b4696a0310f173b992285ce89a5cb876246fd534ba9",
+   "sha256": "7ead70ae308abbf9b3050895ecd24a5cd97e2a37a2c2aad0648588601c14e4f5",
    "deployment": "abstract-piece-vendor-illumio",
    "inputs": [
     "workspaceName",
@@ -5630,7 +5630,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-meraki for Cisco Meraki (Abstract fields, CommonSecurityLog) on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-meraki/azuredeploy.json",
-   "sha256": "e763a7bbf90b362ec1b2a3dbf650fd3574b0eb444d4ead2e092d8ec0425bc06d",
+   "sha256": "6c4431de38783186fec6f88577f391196adecaf98efca20b0513656d094c0858",
    "deployment": "abstract-piece-vendor-meraki",
    "inputs": [
     "workspaceName",
@@ -5724,7 +5724,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-syslog-appliances for Syslog (ISC BIND, Sophos XG, Veeam) on the existing endpoint. It writes the matching Abstract events into Syslog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-syslog-appliances/azuredeploy.json",
-   "sha256": "696485252bd9af890e5dde88d9ab7767b461b555213b0519ee90bf8442292a96",
+   "sha256": "ae1c42d0ef2a8354ba68e7b4ec567428726524194292d466b466540078c87fff",
    "deployment": "abstract-piece-vendor-syslog-appliances",
    "inputs": [
     "workspaceName",
@@ -5818,7 +5818,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-cisco-umbrella for Cisco Umbrella (web, DNS, firewall) on the existing endpoint. It writes the matching Abstract events into CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, creates CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-cisco-umbrella/azuredeploy.json",
-   "sha256": "97bf156be89288712adfef1f778960cccec6460a950f8ac26e7cac366ee22fd9",
+   "sha256": "2f99c56344deec4471ea2567a0bbee44133691e18997c1320f4f640fb5f7da57",
    "deployment": "abstract-piece-vendor-cisco-umbrella",
    "inputs": [
     "workspaceName",
@@ -5912,7 +5912,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-proofpoint-tap for Proofpoint TAP (clicks and messages) on the existing endpoint. It writes the matching Abstract events into ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, creates ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-tap/azuredeploy.json",
-   "sha256": "62cb04e39f614ec0dad8c8808c5ee6bb3970cde8884e229622a0ba249add8606",
+   "sha256": "6d390c10dee08d612fd0014689aa09e7a98c1e8d099a40d43f4783550952758a",
    "deployment": "abstract-piece-vendor-proofpoint-tap",
    "inputs": [
     "workspaceName",
@@ -6006,7 +6006,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-proofpoint-pod for Proofpoint on Demand (messages, mail log) on the existing endpoint. It writes the matching Abstract events into ProofpointPODMailLog_CL, ProofpointPODMessage_CL, creates ProofpointPODMessage_CL, ProofpointPODMailLog_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-proofpoint-pod/azuredeploy.json",
-   "sha256": "663e283927a6484b737a0297b4ad7d44aba46382865850a2e4beff66113f32f7",
+   "sha256": "1932783d62c71ea2efcdc591947356b3169c2cdacd722889ce5cc41ef1697d01",
    "deployment": "abstract-piece-vendor-proofpoint-pod",
    "inputs": [
     "workspaceName",
@@ -6100,7 +6100,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-tailscale for Tailscale audit on the existing endpoint. It writes the matching Abstract events into Tailscale_Audit_CL, creates Tailscale_Audit_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-tailscale/azuredeploy.json",
-   "sha256": "39b8812f7667f34aac82b94569e77e18231c4e1b22d642ff1f98752043819080",
+   "sha256": "35206e7dc97ba5cbe89cd31fd9f717f4e563de177cfe9c940cd62179be00ec62",
    "deployment": "abstract-piece-vendor-tailscale",
    "inputs": [
     "workspaceName",
@@ -6194,7 +6194,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-meraki-asim for Cisco Meraki into ASim tables (security events, configuration changes) on the existing endpoint. It writes the matching Abstract events into ASimAuditEventLogs, ASimNetworkSessionLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-meraki-asim/azuredeploy.json",
-   "sha256": "08edaf25e3d4232b1b2422c450845a4f5d644034938cd5e2c8b4770148a3b956",
+   "sha256": "5a14210eab1daaaceaeb777ee2c4e12e36f4f6ad6747720b2ee289fdcfa19fc3",
    "deployment": "abstract-piece-vendor-meraki-asim",
    "inputs": [
     "workspaceName",
@@ -6288,7 +6288,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-jira for Atlassian Jira audit on the existing endpoint. It writes the matching Abstract events into Jira_Audit_v2_CL, creates Jira_Audit_v2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-jira/azuredeploy.json",
-   "sha256": "afda92644e1447a1d5e03c4b6a490599cf24a019efebc9bb60443bad7c84b338",
+   "sha256": "0eea40d61a81c9965dc4dbff29d26118c365a29570b02ce0e2e922bd48f4f851",
    "deployment": "abstract-piece-vendor-jira",
    "inputs": [
     "workspaceName",
@@ -6382,7 +6382,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-confluence for Atlassian Confluence audit on the existing endpoint. It writes the matching Abstract events into ConfluenceAuditLogs_CL, creates ConfluenceAuditLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-confluence/azuredeploy.json",
-   "sha256": "72ff007f29ecf7fa618f0b5fb80b45c374bcce3190cf20f655b8bfd2ae9267e0",
+   "sha256": "d06becfe37a6bdd8d04d9a66ea4e57be67dde4586f04d11e012a5cf0d5cff5c2",
    "deployment": "abstract-piece-vendor-confluence",
    "inputs": [
     "workspaceName",
@@ -6476,7 +6476,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-slack for Slack audit on the existing endpoint. It writes the matching Abstract events into SlackAuditV2_CL, creates SlackAuditV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-slack/azuredeploy.json",
-   "sha256": "e570f17e57457532db1b91c2be40f5d65cd58cb01af373c715c4dae1ee448a1e",
+   "sha256": "8ccb5a10582924a35387a0bbd2162aeb274a4c58b2d33e0f773e0d9becd3e0f6",
    "deployment": "abstract-piece-vendor-slack",
    "inputs": [
     "workspaceName",
@@ -6570,7 +6570,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-auth0 for Auth0 logs on the existing endpoint. It writes the matching Abstract events into Auth0Logs_CL, creates Auth0Logs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-auth0/azuredeploy.json",
-   "sha256": "fec4f540114aa23731eb16cb0f6c4c1bec6f1659e0522a238a20dbf3e26b266d",
+   "sha256": "db2a313b3225d2480109e290a7a06e5ea5d83ef8ed5504ac6f55f91aebb87f91",
    "deployment": "abstract-piece-vendor-auth0",
    "inputs": [
     "workspaceName",
@@ -6664,7 +6664,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-openai for OpenAI audit logs on the existing endpoint. It writes the matching Abstract events into OpenAIAuditLogs_CL, creates OpenAIAuditLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-openai/azuredeploy.json",
-   "sha256": "e4fb10921148fadf3e032c11992803486aa1feb00b198c517026e1859d161ca2",
+   "sha256": "46508b423a2ce8883c32945f24110e82243e65addb8fbfdc699b5a915d9789f1",
    "deployment": "abstract-piece-vendor-openai",
    "inputs": [
     "workspaceName",
@@ -6758,7 +6758,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-keeper-security for Keeper Security events on the existing endpoint. It writes the matching Abstract events into KeeperSecurityEventNewLogs_CL, creates KeeperSecurityEventNewLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-keeper-security/azuredeploy.json",
-   "sha256": "c408cc426437b0dc43da54d183b9246eb48954f5510c72f899fce60236301d02",
+   "sha256": "aaf03607a9d99f9c6912e39c6fffae39a2ea7af68f457fc2918368b70b255fe4",
    "deployment": "abstract-piece-vendor-keeper-security",
    "inputs": [
     "workspaceName",
@@ -6852,7 +6852,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zerofox for ZeroFox alerts on the existing endpoint. It writes the matching Abstract events into ZeroFoxAlertPoller_CL, creates ZeroFoxAlertPoller_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zerofox/azuredeploy.json",
-   "sha256": "c305122cdf432f581c2cf2780478f8374ed62f95ca7f5d437bf3dc4f43411577",
+   "sha256": "246993318673aa920bd0201edac3685e6b5baf583d889234e96b3eb4acf0663f",
    "deployment": "abstract-piece-vendor-zerofox",
    "inputs": [
     "workspaceName",
@@ -6946,7 +6946,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-palo-strata for Palo Alto Strata Logging Service (JSON) on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-palo-strata/azuredeploy.json",
-   "sha256": "f6c971509d62a06d10c0edbd5bb52b0a476631f66a60c25fa89d6da873f5d7a7",
+   "sha256": "9f527ba3670ca8710755b230eb35a826da3a75b1901c5741746ce35f30e260fc",
    "deployment": "abstract-piece-vendor-palo-strata",
    "inputs": [
     "workspaceName",
@@ -7040,7 +7040,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zscaler-zia-web for Zscaler ZIA web logs on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zscaler-zia-web/azuredeploy.json",
-   "sha256": "5f26d0363bcc6c210b07c23648cde6f8341458d54a6505f56bd1006956a361be",
+   "sha256": "441b7798dc880cdb8a1156a7c4c7cbdb8fd62b7199d08ce06e1bd0c01824acc2",
    "deployment": "abstract-piece-vendor-zscaler-zia-web",
    "inputs": [
     "workspaceName",
@@ -7134,7 +7134,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-windows-event for Windows events outside the Security channel on the existing endpoint. It writes the matching Abstract events into WindowsEvent and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-windows-event/azuredeploy.json",
-   "sha256": "9d14f1ae0a93684f0b33c9b4bd8601b8f9d59510f7a11dd6f709a36cf7f74059",
+   "sha256": "6fc00ca2d9e01f4279dcbfbaca15e6c0e38bb0abeefe3b8da79bbef16d767d15",
    "deployment": "abstract-piece-vendor-windows-event",
    "inputs": [
     "workspaceName",
@@ -7228,7 +7228,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-waf for AWS WAF on the existing endpoint. It writes the matching Abstract events into AWSWAF and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-waf/azuredeploy.json",
-   "sha256": "dffea8f7e6f79398a0296881ccf7e7faa7590db831b3908f23d49099c69ed202",
+   "sha256": "611f5b6224c32f5e317aca9afacaed3f6ac6ca6ab9df9645c5356ce6de045849",
    "deployment": "abstract-piece-vendor-aws-waf",
    "inputs": [
     "workspaceName",
@@ -7322,7 +7322,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-s3-access for Amazon S3 server access logs on the existing endpoint. It writes the matching Abstract events into AWSS3ServerAccess and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-s3-access/azuredeploy.json",
-   "sha256": "8340076a295b1ca3724d63f4d51de2faeb3f2d5fc35a9b7a3814f60159c093dc",
+   "sha256": "369cb9d5048047412f2abd1d767489ae608c24b9b9d797480ea39a90931444c1",
    "deployment": "abstract-piece-vendor-aws-s3-access",
    "inputs": [
     "workspaceName",
@@ -7416,7 +7416,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-route53-resolver for Amazon Route 53 Resolver query logs on the existing endpoint. It writes the matching Abstract events into AWSRoute53Resolver and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-route53-resolver/azuredeploy.json",
-   "sha256": "09f8bfdd028b58384d4116de0e80615601c21d20048b79650074ede1778bdc28",
+   "sha256": "64c95950235c2b7d7207427515a1fefaca951ee31e264d7e1135e41c595d7a71",
    "deployment": "abstract-piece-vendor-aws-route53-resolver",
    "inputs": [
     "workspaceName",
@@ -7510,7 +7510,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-gcp-audit for Google Cloud audit logs on the existing endpoint. It writes the matching Abstract events into GCPAuditLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-gcp-audit/azuredeploy.json",
-   "sha256": "be74e9d17c45490b3ceb8fdd7b5b0f0c13a4d8b18035ea219a89a3682b180c15",
+   "sha256": "8448fdddc94e4e679039b4a071499b840f58edd3121ead796c23fa9b91c45765",
    "deployment": "abstract-piece-vendor-gcp-audit",
    "inputs": [
     "workspaceName",
@@ -7604,7 +7604,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-guardduty for Amazon GuardDuty on the existing endpoint. It writes the matching Abstract events into AWSGuardDuty and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-guardduty/azuredeploy.json",
-   "sha256": "38defe458de03d8f6df65b2bbccbe205d4146b7dfc0771755cdd1bbe560523f3",
+   "sha256": "7db5ed872cc79e259d4167a7cce8bbc691e9a62b63b68019ae93cc4c88f3684d",
    "deployment": "abstract-piece-vendor-aws-guardduty",
    "inputs": [
     "workspaceName",
@@ -7698,7 +7698,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-alb for AWS Application Load Balancer access logs on the existing endpoint. It writes the matching Abstract events into AWSALBAccessLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-alb/azuredeploy.json",
-   "sha256": "0188fead7dd3f785ab5aba44503bd4032e945b701fee813110af389dc14cd43a",
+   "sha256": "85483c99b00b45792eab3e3573a1ec05ce8563d6679dd74ce9264f4975bee1ac",
    "deployment": "abstract-piece-vendor-aws-alb",
    "inputs": [
     "workspaceName",
@@ -7792,7 +7792,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-salesforce for Salesforce event log files on the existing endpoint. It writes the matching Abstract events into SalesforceServiceCloudV3_CL, creates SalesforceServiceCloudV3_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-salesforce/azuredeploy.json",
-   "sha256": "a3b7d70f6b556cc7e5b1742efb7f3507accd34fc35e869534cd99fb12cd039f3",
+   "sha256": "4ec695aff33b59d0dcd89a15784e20ae85815968679dd19b620b99326d7a56a9",
    "deployment": "abstract-piece-vendor-salesforce",
    "inputs": [
     "workspaceName",
@@ -7886,7 +7886,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-github for GitHub audit log on the existing endpoint. It writes the matching Abstract events into GitHubAuditLogsV3_CL, creates GitHubAuditLogsV3_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-github/azuredeploy.json",
-   "sha256": "11652fd150c556d14cc4f8594f1683f4d8e658473d6e1fee8024f2b067148c25",
+   "sha256": "1b4a0933232074ec10d99babf60dfcde6ed35d5ac6cf13d097569dbcb78aac90",
    "deployment": "abstract-piece-vendor-github",
    "inputs": [
     "workspaceName",
@@ -7980,7 +7980,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-cloudflare for Cloudflare logs on the existing endpoint. It writes the matching Abstract events into CloudflareV2_CL, creates CloudflareV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-cloudflare/azuredeploy.json",
-   "sha256": "65410552ac3149a5d66de40d8ff89c216032e052337f24041806ed5a2beb1b57",
+   "sha256": "cae911cd9749cc787ad5940a92dc1687c90670ba0e7eb4bb5bdc613fbd132f5b",
    "deployment": "abstract-piece-vendor-cloudflare",
    "inputs": [
     "workspaceName",
@@ -8074,7 +8074,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-netskope for Netskope alerts and application events on the existing endpoint. It writes the matching Abstract events into NetskopeAlerts_CL, NetskopeEventsApplication_CL, creates NetskopeAlerts_CL, NetskopeEventsApplication_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-netskope/azuredeploy.json",
-   "sha256": "78037b4825d84e32543b08f703d573bc8148a0c829bc1f951d7522548da8d1bc",
+   "sha256": "9c1982dcc602d43e1c0557c6824ff8715c2df862a359de49b64f57f0a764017f",
    "deployment": "abstract-piece-vendor-netskope",
    "inputs": [
     "workspaceName",
@@ -8168,7 +8168,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-snowflake for Snowflake queries and logins on the existing endpoint. It writes the matching Abstract events into SnowflakeLoginV3_CL, SnowflakeQueryV3_CL, creates SnowflakeQueryV3_CL, SnowflakeLoginV3_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-snowflake/azuredeploy.json",
-   "sha256": "0143311aff486470e3023ce669a68f2f487b6982bf046e5d42f0cf4ea32970fc",
+   "sha256": "fc4b0cfe0b03d23896cb700975751b13914c9e6612ccedaa46896d4497b0f610",
    "deployment": "abstract-piece-vendor-snowflake",
    "inputs": [
     "workspaceName",
@@ -8262,7 +8262,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-abnormal-security for Abnormal Security threats on the existing endpoint. It writes the matching Abstract events into ABNORMAL_SECURITY_THREAT_LOG_CL, creates ABNORMAL_SECURITY_THREAT_LOG_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-abnormal-security/azuredeploy.json",
-   "sha256": "73a1e46bd9b0791cc9f7568d7d14768396194384c8a55f48bf5707001c31a551",
+   "sha256": "35b12b4a5e0f40ee6719aba2968362fbd9c76afab9f74d9b5d4cfbab436e83df",
    "deployment": "abstract-piece-vendor-abnormal-security",
    "inputs": [
     "workspaceName",
@@ -8356,7 +8356,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-mimecast for Mimecast email, audit and DLP events on the existing endpoint. It writes the matching Abstract events into MimecastEvents_CL, creates MimecastEvents_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-mimecast/azuredeploy.json",
-   "sha256": "ca4d8e606b51b7e83a4940fb6875aa7106d32e8ee7ac2de874ff916e27e83156",
+   "sha256": "a95fc44a80f1a63aa42b042e8e06d8a6551bc87b6d905e3a0cba6cd0efa0cb4b",
    "deployment": "abstract-piece-vendor-mimecast",
    "inputs": [
     "workspaceName",
@@ -8450,7 +8450,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-box for Box enterprise events on the existing endpoint. It writes the matching Abstract events into BoxEventsV2_CL, creates BoxEventsV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-box/azuredeploy.json",
-   "sha256": "d204f6dbc0ee4724751407ef9c0557adc16dd1de278c0729169c2dc258bd31fa",
+   "sha256": "b8040cc5c25909b53ede53a00f56deb98ba48574d8d6274c707ab8e557a8d56d",
    "deployment": "abstract-piece-vendor-box",
    "inputs": [
     "workspaceName",
@@ -8544,7 +8544,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zoom for Zoom operation logs and sign-ins on the existing endpoint. It writes the matching Abstract events into ZoomV2_CL, creates ZoomV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zoom/azuredeploy.json",
-   "sha256": "9038954aff4b9288448d2fff1c8e993069b5da64e3f88dd60b8dfcd541cc3b06",
+   "sha256": "f76ad03b9c58457ba578e5b8e302b30cab625a4a9d4467a143f421dec269b313",
    "deployment": "abstract-piece-vendor-zoom",
    "inputs": [
     "workspaceName",
@@ -8638,7 +8638,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-onepassword for 1Password events on the existing endpoint. It writes the matching Abstract events into OnePasswordEventLogs_CL, creates OnePasswordEventLogs_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-onepassword/azuredeploy.json",
-   "sha256": "2275e9706a28b76eae37deb3fd589ce00b0025e9ab9cddf9080c1694c257782c",
+   "sha256": "d15877ef56f3e440f60711a5526703948344337b0d49e0b43e44f2feffe2e758",
    "deployment": "abstract-piece-vendor-onepassword",
    "inputs": [
     "workspaceName",
@@ -8732,7 +8732,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-databricks for Databricks audit logs on the existing endpoint. It writes the matching Abstract events into DatabricksAudit_CL, creates DatabricksAudit_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-databricks/azuredeploy.json",
-   "sha256": "18d6ecb3997a2867fecd34dd1cd4bdd571d8f4950c16fd4517763df59f8ccb74",
+   "sha256": "e1f3d5bac473997c96ed35bad9e0bc3ff86e273d17a5a9f1023ac93dde34cff5",
    "deployment": "abstract-piece-vendor-databricks",
    "inputs": [
     "workspaceName",
@@ -8826,7 +8826,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-sentinelone for SentinelOne threats, activities and alerts on the existing endpoint. It writes the matching Abstract events into SentinelOneActivities_CL, SentinelOneAlerts_CL, SentinelOneThreats_CL, creates SentinelOneThreats_CL, SentinelOneActivities_CL, SentinelOneAlerts_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-sentinelone/azuredeploy.json",
-   "sha256": "61f029ec88b7a4ee1ffa7acfff9e40c6f98b16408d97bfba7434ff2d72ccb3ab",
+   "sha256": "2ba200e5e7f1628ca0030b3c7b66c39ea29b59cd83e40ad85a487c1016cdc9fa",
    "deployment": "abstract-piece-vendor-sentinelone",
    "inputs": [
     "workspaceName",
@@ -8920,7 +8920,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-qualys for Qualys VM host detections on the existing endpoint. It writes the matching Abstract events into QualysHostDetectionV3_CL, creates QualysHostDetectionV3_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-qualys/azuredeploy.json",
-   "sha256": "9653d8598f8e41872ef29aaddc9f7ed84d21ac6e3beb35ac71b53e8a568a3b88",
+   "sha256": "4b6aeb308d057f5d1656f79fde7162c9246b2b649cd8aeca7459a1a35c16d25d",
    "deployment": "abstract-piece-vendor-qualys",
    "inputs": [
     "workspaceName",
@@ -9014,7 +9014,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-thinkst for Thinkst Canary incidents on the existing endpoint. It writes the matching Abstract events into ThinkstCanaryIncidents_CL, creates ThinkstCanaryIncidents_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-thinkst/azuredeploy.json",
-   "sha256": "c07b665d00afba8607b0079a406cd76d51e41e78da203347a0c9992afb3af70c",
+   "sha256": "8bbbbd425151a97020ed6b0fe7ddf00e233b8ebacb2590d41a72e1aff947cd40",
    "deployment": "abstract-piece-vendor-thinkst",
    "inputs": [
     "workspaceName",
@@ -9108,7 +9108,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-syslog-f5 for F5 BIG-IP system logs (Syslog) on the existing endpoint. It writes the matching Abstract events into Syslog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-syslog-f5/azuredeploy.json",
-   "sha256": "9189f1ca80c6b18289fe962a7bc9a092a4b4145cceb3e10bbf0fa2263fb89a38",
+   "sha256": "ac648bc4d7ac4eb419ab0a8c086eda61d8e9c3f6bc0ef06338605e4e33dabf14",
    "deployment": "abstract-piece-vendor-syslog-f5",
    "inputs": [
     "workspaceName",
@@ -9202,7 +9202,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-cisco-ios for Cisco IOS switches and routers (Syslog) on the existing endpoint. It writes the matching Abstract events into Syslog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-cisco-ios/azuredeploy.json",
-   "sha256": "346aaf2a091121094f039aa4f6352ce0a53d8a7d080dfb74d08a4af9c045d179",
+   "sha256": "9d9dd1d9487713b8f25e02b57fa28b648835109a79a9da34164e34d8ac26b920",
    "deployment": "abstract-piece-vendor-cisco-ios",
    "inputs": [
     "workspaceName",
@@ -9296,7 +9296,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zscaler-zia-firewall for Zscaler ZIA firewall logs on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zscaler-zia-firewall/azuredeploy.json",
-   "sha256": "1ac3dc4d7bf101c7364ad830b00ef977eef7959048cd21be07d42787c905b2ee",
+   "sha256": "73857c54a5f7a4a9c8ae128a6c8139c19d8401e1d2c621a5dd572c5002d2868a",
    "deployment": "abstract-piece-vendor-zscaler-zia-firewall",
    "inputs": [
     "workspaceName",
@@ -9390,7 +9390,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zscaler-zia-dns for Zscaler ZIA DNS logs on the existing endpoint. It writes the matching Abstract events into CommonSecurityLog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zscaler-zia-dns/azuredeploy.json",
-   "sha256": "789245320d07c44781093474647642cc654a3ccd9b089fa6e66a484bbff7ba9e",
+   "sha256": "19d56d72bceedd91fee407c493380b1ffc9aec5bb93218f85ae10e86b85713ae",
    "deployment": "abstract-piece-vendor-zscaler-zia-dns",
    "inputs": [
     "workspaceName",
@@ -9484,7 +9484,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-claude-compliance for Claude Compliance activities on the existing endpoint. It writes the matching Abstract events into BV_ClaudeCompliance_ComplianceActivities_CL, creates BV_ClaudeCompliance_ComplianceActivities_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-claude-compliance/azuredeploy.json",
-   "sha256": "9078638558a48d6b6f40d5078ebc3a902d8fbee959ea25fec104a2d82cf3cb77",
+   "sha256": "90677120cc9a61cee5d16f8472cc2a868026d26a8bed44cb90ccf27baf624883",
    "deployment": "abstract-piece-vendor-claude-compliance",
    "inputs": [
     "workspaceName",
@@ -9578,7 +9578,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-google-workspace for Google Workspace activity on the existing endpoint. It writes the matching Abstract events into GoogleWorkspaceReports and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-google-workspace/azuredeploy.json",
-   "sha256": "a9a0bc9d8bca3f1da5bdc0b89e2ff71d9b1377d81c0d8e4687449e047d87af27",
+   "sha256": "f82502cd55ec8919987bc4ee052134b87ab24375b496b44210bb8557c021862b",
    "deployment": "abstract-piece-vendor-google-workspace",
    "inputs": [
     "workspaceName",
@@ -9672,7 +9672,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-cisco-duo for Cisco Duo sign-ins, activity and telephony on the existing endpoint. It writes the matching Abstract events into DuoActivity_CL, DuoAuthentication_CL, DuoTelephony_CL, creates DuoAuthentication_CL, DuoActivity_CL, DuoTelephony_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-cisco-duo/azuredeploy.json",
-   "sha256": "0d211bedd597f386e102bd4a7078ae91c01170acb621f70b24bd979cf9e163e0",
+   "sha256": "170cd88ef782721023b8ceabe4864e0a17b72918d0a0ec4e66731da9f86d3a87",
    "deployment": "abstract-piece-vendor-cisco-duo",
    "inputs": [
     "workspaceName",
@@ -9766,7 +9766,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-sailpoint for SailPoint Identity Security Cloud events on the existing endpoint. It writes the matching Abstract events into SailPointISC_Events_CL, creates SailPointISC_Events_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-sailpoint/azuredeploy.json",
-   "sha256": "c6cf503d9c4d6fa98766684fa36eb539bd726647d33e976b9b9b87fbddc4e1d6",
+   "sha256": "440adbdfe09a390136616aeb277c655edd7863865dde89bfd1f69d5bc5730cae",
    "deployment": "abstract-piece-vendor-sailpoint",
    "inputs": [
     "workspaceName",
@@ -9860,7 +9860,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-workday-asim for Workday activity logs into the ASim audit table on the existing endpoint. It writes the matching Abstract events into ASimAuditEventLogs and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-workday-asim/azuredeploy.json",
-   "sha256": "57108363857013b2f35b54dc4829ebf614f08231e85843f4939a0491cb813025",
+   "sha256": "f6ffb9a9f56fb465b812144604827ba48b6a3e897c8a2faac10f1f60d5b87b86",
    "deployment": "abstract-piece-vendor-workday-asim",
    "inputs": [
     "workspaceName",
@@ -9954,7 +9954,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-tenable for Tenable vulnerabilities and assets on the existing endpoint. It writes the matching Abstract events into Tenable_VM_Asset_CL, Tenable_VM_Vuln_CL, Tenable_WAS_Asset_CL, creates Tenable_WAS_Asset_CL, Tenable_VM_Vuln_CL, Tenable_VM_Asset_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-tenable/azuredeploy.json",
-   "sha256": "1935437fe2b0b91a6ef1f6296734b55cd5e2c9b936117e79ef9efe87f1fd774e",
+   "sha256": "1b303928146681ac8d1c286d5181ac0ab587da819c0748db47bf7774c548a32f",
    "deployment": "abstract-piece-vendor-tenable",
    "inputs": [
     "workspaceName",
@@ -10048,7 +10048,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-lookout for Lookout mobile security events on the existing endpoint. It writes the matching Abstract events into LookoutMtdV2_CL, creates LookoutMtdV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-lookout/azuredeploy.json",
-   "sha256": "b21301277365b6ec4e34226a5a278d9a22f35a9a79200bd6b205c5d0317d7a5d",
+   "sha256": "26a20f946ce2266c85f3b7bedb22ca5a76c327415a4dc62a3165ef8634b6b0eb",
    "deployment": "abstract-piece-vendor-lookout",
    "inputs": [
     "workspaceName",
@@ -10142,7 +10142,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-akamai-siem-native for Akamai SIEM (separate Akamai table) on the existing endpoint. It writes the matching Abstract events into AkamaiSIEMEvent_CL, creates AkamaiSIEMEvent_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-akamai-siem-native/azuredeploy.json",
-   "sha256": "bd7319afd32f4c631a6a5b8047a9abe8b93eaded60c9e3e3c0e1e66e412c88f5",
+   "sha256": "4e4b4831263ccf4ec5d836a3f8d8df247243b76cfb1fd0ccc9aae50c6db131c1",
    "deployment": "abstract-piece-vendor-akamai-siem-native",
    "inputs": [
     "workspaceName",
@@ -10236,7 +10236,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-illumio-s3 for Illumio flows and auditable events (S3) on the existing endpoint. It writes the matching Abstract events into Illumio_Auditable_Events_CL, Illumio_Flow_Events_CL, creates Illumio_Flow_Events_CL, Illumio_Auditable_Events_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-illumio-s3/azuredeploy.json",
-   "sha256": "c423532e7c66f9b713593280c908f51a2f307c17d203296bbcd2ef25e22f6e5a",
+   "sha256": "9b90dccec23cb615cac0bda206fff460d7386a7d6a81dec1abdd4d644ea33fb3",
    "deployment": "abstract-piece-vendor-illumio-s3",
    "inputs": [
     "workspaceName",
@@ -10330,7 +10330,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-apache for Apache HTTP Server logs on the existing endpoint. It writes the matching Abstract events into ApacheHTTPServer_CL, creates ApacheHTTPServer_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-apache/azuredeploy.json",
-   "sha256": "b0643547306e4747da71f173be76c1592597ea9e1f31d6d42299e3bca96096b9",
+   "sha256": "72770183d17ebc4b54a0a54dba4249e4cf71ac3f7af393aad1ff49176d81b8cb",
    "deployment": "abstract-piece-vendor-apache",
    "inputs": [
     "workspaceName",
@@ -10424,7 +10424,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-nginx for NGINX access and error logs on the existing endpoint. It writes the matching Abstract events into NGINX_CL, creates NGINX_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-nginx/azuredeploy.json",
-   "sha256": "7e1b2c84ef346a13eb9b214692d7f777fdd42844e7aa26fc7d75c920bba67353",
+   "sha256": "325d2da76339bebc9d3b7c1048f90df48d442f83b21263b2e937706c96738bf5",
    "deployment": "abstract-piece-vendor-nginx",
    "inputs": [
     "workspaceName",
@@ -10518,7 +10518,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-squid for Squid proxy access logs on the existing endpoint. It writes the matching Abstract events into SquidProxy_CL, creates SquidProxy_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-squid/azuredeploy.json",
-   "sha256": "712811c62ba3335e01b99f19efe21affaef9690c4fd6c2d94d9e886b037bc505",
+   "sha256": "20400f92dc22087451c32ec2aca3cb360b83cf1d6948520ec4b5af71fa4ec85b",
    "deployment": "abstract-piece-vendor-squid",
    "inputs": [
     "workspaceName",
@@ -10612,7 +10612,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-postgresql for PostgreSQL server logs on the existing endpoint. It writes the matching Abstract events into PostgreSQL_CL, creates PostgreSQL_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-postgresql/azuredeploy.json",
-   "sha256": "ada4664675c3285f96bfed4189ebb98569f5b16da917d42a25e05dda4b6fbf9d",
+   "sha256": "425c7c413f74542fe5356791d54320d2556f7c9b0ccc76d7b7e3813d38e9ef18",
    "deployment": "abstract-piece-vendor-postgresql",
    "inputs": [
     "workspaceName",
@@ -10706,7 +10706,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-mongodb for MongoDB server logs on the existing endpoint. It writes the matching Abstract events into MDBALogTable_CL, creates MDBALogTable_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-mongodb/azuredeploy.json",
-   "sha256": "33934245481e72f3e18876fb8027de74593f33a49373550246bb7a94f8f8eab5",
+   "sha256": "52ac3bcb03853aa7f459ca6e1d652d5357f06d15d673244b8e5b2fb6d359e9f3",
    "deployment": "abstract-piece-vendor-mongodb",
    "inputs": [
     "workspaceName",
@@ -10800,7 +10800,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-vcenter for VMware vCenter logs on the existing endpoint. It writes the matching Abstract events into vcenter_CL, creates vcenter_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-vcenter/azuredeploy.json",
-   "sha256": "af03f935d5df77d74d4d090df42064ebac89423bef5a38f2ec4e35339ac4c03b",
+   "sha256": "3c766514a587e3c7e19b85995fc0266f307163ff17af10674528baa07e2e99b2",
    "deployment": "abstract-piece-vendor-vcenter",
    "inputs": [
     "workspaceName",
@@ -10894,7 +10894,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-watchguard for WatchGuard Firebox (Syslog) on the existing endpoint. It writes the matching Abstract events into Syslog and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-watchguard/azuredeploy.json",
-   "sha256": "66044df2ece35859af50797a02c493ec20289fa10fe68666f514442379fee6b4",
+   "sha256": "2a0f97e7bbb7c68fc3b2c95b8710d32b36da8c5d176e7806fe8bccb9e0fbce7d",
    "deployment": "abstract-piece-vendor-watchguard",
    "inputs": [
     "workspaceName",
@@ -10988,7 +10988,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-zscaler-zpa for Zscaler Private Access logs on the existing endpoint. It writes the matching Abstract events into ZPA_CL, creates ZPA_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-zscaler-zpa/azuredeploy.json",
-   "sha256": "937d3308df998b8b7fc448fd98f01e22c1bc3f62dc5a5c4935c7cf0e79ef183c",
+   "sha256": "3d2c058eb6403726de1f036c30694df87e5539750eaf0978c4eba22fc536f921",
    "deployment": "abstract-piece-vendor-zscaler-zpa",
    "inputs": [
     "workspaceName",
@@ -11082,7 +11082,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-aws-cloudfront for Amazon CloudFront access logs on the existing endpoint. It writes the matching Abstract events into AWSCloudFront_AccessLog_CL, creates AWSCloudFront_AccessLog_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-aws-cloudfront/azuredeploy.json",
-   "sha256": "919f5fdaf33f32ee1a2dbec67b44e216792db7cbc17faa2881f3430f5ce6e14d",
+   "sha256": "5982d7da534431abea9435c305a6018f385734fbd6b1e2aaf6b0160efab80020",
    "deployment": "abstract-piece-vendor-aws-cloudfront",
    "inputs": [
     "workspaceName",
@@ -11176,7 +11176,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-druva for Druva inSync events on the existing endpoint. It writes the matching Abstract events into DruvaInsyncEvents_CL, creates DruvaInsyncEvents_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-druva/azuredeploy.json",
-   "sha256": "e68001202b45cba9fc0bf92153ef1726df46a11fbf42e15677f01d8813c4aeae",
+   "sha256": "1b60efdf2895ea05228867a5c3cc33a7b679ff2422ee3c27ce05017194bd87e7",
    "deployment": "abstract-piece-vendor-druva",
    "inputs": [
     "workspaceName",
@@ -11270,7 +11270,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-armis for Armis alerts, activities and devices on the existing endpoint. It writes the matching Abstract events into Armis_Activities_CL, Armis_Alerts_CL, Armis_Devices_CL, creates Armis_Alerts_CL, Armis_Activities_CL, Armis_Devices_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-armis/azuredeploy.json",
-   "sha256": "018ddad0866e68324320e61ef92eb8e6c5cc4c760fe2aa771efcdf5000cb088a",
+   "sha256": "f3b5c7f2ee114a551c40d7496de6abf004661ca59743357ed0f9ab1bd5442fce",
    "deployment": "abstract-piece-vendor-armis",
    "inputs": [
     "workspaceName",
@@ -11364,7 +11364,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-gti-alerts for Google Threat Intelligence alerts on the existing endpoint. It writes the matching Abstract events into RelevanceSystemAlerts_CL, creates RelevanceSystemAlerts_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-gti-alerts/azuredeploy.json",
-   "sha256": "9dc31baf072c9020902bfd7fcfc27ce94bdee93a45ef6d7ce3bd9e54a967713d",
+   "sha256": "9f5eade62767cdaa1c4860468ea85392f23b932a12ee68dfbf73288fc0c03b86",
    "deployment": "abstract-piece-vendor-gti-alerts",
    "inputs": [
     "workspaceName",
@@ -11458,7 +11458,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-orca for Orca Security alerts on the existing endpoint. It writes the matching Abstract events into OrcaAlerts_CL, creates OrcaAlerts_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-orca/azuredeploy.json",
-   "sha256": "84ef60fc04dbcecb8ce7bece7b446d560fdf27463f0bd4f22e2a244a93e6991f",
+   "sha256": "547bddd30a0b2f536a313fd8ff8d2559a8711e56dab6616e3bb06fa0957d07f0",
    "deployment": "abstract-piece-vendor-orca",
    "inputs": [
     "workspaceName",
@@ -11552,7 +11552,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-pingone for PingOne audit activities on the existing endpoint. It writes the matching Abstract events into PingOne_AuditActivitiesV2_CL, creates PingOne_AuditActivitiesV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-pingone/azuredeploy.json",
-   "sha256": "5a6d9d1fa39ae351cb1224e076e676f2350fbd7a21a80e72682bb6329d49b8ca",
+   "sha256": "5b6a813fbb90d8aa0ae121b5d5b2b876f91f0b58850c7000d3851ec448965645",
    "deployment": "abstract-piece-vendor-pingone",
    "inputs": [
     "workspaceName",
@@ -11646,7 +11646,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-onelogin for OneLogin events on the existing endpoint. It writes the matching Abstract events into OneLoginEventsV2_CL, creates OneLoginEventsV2_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-onelogin/azuredeploy.json",
-   "sha256": "c1b1640eae858b658996572d38a0efbf7ad77e586f99b702aceade720fcd9e1d",
+   "sha256": "6eeafbdcb5744d3b663288e8f3bce32e2baee774531d9e668e69b411a4d96624",
    "deployment": "abstract-piece-vendor-onelogin",
    "inputs": [
     "workspaceName",
@@ -11740,7 +11740,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-lastpass for LastPass reporting events on the existing endpoint. It writes the matching Abstract events into LastPassNativePoller_CL, creates LastPassNativePoller_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-lastpass/azuredeploy.json",
-   "sha256": "c5d68225752e4ad7ae25cc5890051e71e7649b17d01a0f6f86a6ff43325033d2",
+   "sha256": "7c457e6860752dcc87a08146ce00753f8cd71d6748ede191cab71334d6791705",
    "deployment": "abstract-piece-vendor-lastpass",
    "inputs": [
     "workspaceName",
@@ -11834,7 +11834,7 @@
    "what": "Creates the Data Collection Rule abstract-dcr-beyondtrust-epm for BeyondTrust Endpoint Privilege Management on the existing endpoint. It writes the matching Abstract events into BeyondTrustPM_ActivityAudits_CL, BeyondTrustPM_ClientEvents_CL, creates BeyondTrustPM_ActivityAudits_CL, BeyondTrustPM_ClientEvents_CL if missing, and, given principalId, grants the Abstract app Monitoring Metrics Publisher on the rule. Abstract needs its own Azure Sentinel Destination for this rule. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/vendor-beyondtrust-epm/azuredeploy.json",
-   "sha256": "1154d192c2ad38d44c3f50c0253ce994dff37e1aa5d72bbb2d317b7809d7c587",
+   "sha256": "1995455a0ee57c52613a00d58b0760158d766b32aa24094abd483d28b34bfbde",
    "deployment": "abstract-piece-vendor-beyondtrust-epm",
    "inputs": [
     "workspaceName",
@@ -11928,7 +11928,7 @@
    "what": "Creates the family rule abstract-dcr-csl for every vendor of the family: CEF sources, Cisco ASA, FortiGate and F5 ASM, Zscaler NSS web logs, Akamai SIEM, Aruba ClearPass, Citrix NetScaler WAF, CyberArk Privilege Cloud, Delinea Secret Server, Dragos Platform, Illumio Core, Cisco Meraki (Abstract fields, CommonSecurityLog), Palo Alto Strata Logging Service (JSON), Zscaler ZIA web logs, Zscaler ZIA firewall logs, Zscaler ZIA DNS logs. Each goes into its own table. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-csl/azuredeploy.json",
-   "sha256": "b32649eb49d59193c6616cad39a41575f3fc0c307b6b4700a0444d97df81b8d8",
+   "sha256": "a44eeb09aa678f97259a137a0e32b77e3512b0332119c51ef540c801ffd0bba9",
    "deployment": "abstract-piece-family-csl",
    "inputs": [
     "workspaceName",
@@ -12022,7 +12022,7 @@
    "what": "Creates the family rule abstract-dcr-syslog for every vendor of the family: Syslog (Linux, Nutanix, Infoblox), Syslog (ISC BIND, Sophos XG, Veeam), F5 BIG-IP system logs (Syslog), Cisco IOS switches and routers (Syslog), Apache HTTP Server logs, NGINX access and error logs, Squid proxy access logs, PostgreSQL server logs, MongoDB server logs, VMware vCenter logs, WatchGuard Firebox (Syslog). Each goes into its own table, and creates ApacheHTTPServer_CL, NGINX_CL, SquidProxy_CL, PostgreSQL_CL, MDBALogTable_CL, vcenter_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-syslog/azuredeploy.json",
-   "sha256": "3b07e173585f04300efe24eb62700e8272aa67d33b367edde5b53a7609ea8939",
+   "sha256": "49b39174449fbf09b78ec656775a83c7e997ee90815c7b90d3bab646c1268b17",
    "deployment": "abstract-piece-family-syslog",
    "inputs": [
     "workspaceName",
@@ -12116,7 +12116,7 @@
    "what": "Creates the family rule abstract-dcr-windows for every vendor of the family: Windows Security events, Windows events outside the Security channel. Each goes into its own table. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-windows/azuredeploy.json",
-   "sha256": "60a3308ede51eb6c205d3018bb434eeaacef9e3168b2ed1f03395ad34b65b905",
+   "sha256": "bc7fe44c69406c90293ecb1cd9a1462e9a2851ef0aca16d0743d44addffa5722",
    "deployment": "abstract-piece-family-windows",
    "inputs": [
     "workspaceName",
@@ -12210,7 +12210,7 @@
    "what": "Creates the family rule abstract-dcr-cloud for every vendor of the family: AWS CloudTrail, AWS VPC Flow Logs, Atlassian Jira audit, Atlassian Confluence audit, AWS WAF, Amazon S3 server access logs, Amazon Route 53 Resolver query logs, Google Cloud audit logs, Amazon GuardDuty, AWS Application Load Balancer access logs, Zscaler Private Access logs, Amazon CloudFront access logs, Druva inSync events. Each goes into its own table, and creates Jira_Audit_v2_CL, ConfluenceAuditLogs_CL, ZPA_CL, AWSCloudFront_AccessLog_CL, DruvaInsyncEvents_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-cloud/azuredeploy.json",
-   "sha256": "95ee0494e6a6ca7ba54889d935a87abe1ad4d1cc8921c7f8a29bb3bbab0f45fb",
+   "sha256": "5047346236b3f98686b6741c9476cfe5691f78054321f1d1bcd1b5132f482237",
    "deployment": "abstract-piece-family-cloud",
    "inputs": [
     "workspaceName",
@@ -12304,7 +12304,7 @@
    "what": "Creates the family rule abstract-dcr-apps for every vendor of the family: Salesforce event log files, GitHub audit log, Cloudflare logs, Netskope alerts and application events, Snowflake queries and logins, Abnormal Security threats, Mimecast email, audit and DLP events, Box enterprise events, Zoom operation logs and sign-ins, 1Password events, Databricks audit logs. Each goes into its own table, and creates SalesforceServiceCloudV3_CL, GitHubAuditLogsV3_CL, CloudflareV2_CL, NetskopeAlerts_CL, NetskopeEventsApplication_CL, SnowflakeQueryV3_CL, SnowflakeLoginV3_CL, ABNORMAL_SECURITY_THREAT_LOG_CL, MimecastEvents_CL, BoxEventsV2_CL, ZoomV2_CL, OnePasswordEventLogs_CL, DatabricksAudit_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-apps/azuredeploy.json",
-   "sha256": "45402e44dc9c5f710d9a30bc8d9f44c7674a7445557dd67b1f1de0cec1885d47",
+   "sha256": "a827f339a04e1bfde59c4149a4207ae2be7bcea89192ddb43f53e4175dac26bc",
    "deployment": "abstract-piece-family-apps",
    "inputs": [
     "workspaceName",
@@ -12398,7 +12398,7 @@
    "what": "Creates the family rule abstract-dcr-identity for every vendor of the family: Claude Compliance activities, Google Workspace activity, Cisco Duo sign-ins, activity and telephony, SailPoint Identity Security Cloud events, Workday activity logs into the ASim audit table, PingOne audit activities, OneLogin events, LastPass reporting events, BeyondTrust Endpoint Privilege Management. Each goes into its own table, and creates BV_ClaudeCompliance_ComplianceActivities_CL, DuoAuthentication_CL, SailPointISC_Events_CL, DuoActivity_CL, DuoTelephony_CL, PingOne_AuditActivitiesV2_CL, OneLoginEventsV2_CL, LastPassNativePoller_CL, BeyondTrustPM_ActivityAudits_CL, BeyondTrustPM_ClientEvents_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-identity/azuredeploy.json",
-   "sha256": "3dd38cdf0e728c6aba7cae59d27ee668d12220ac5ed5bbe41ea1d50c9fe809f4",
+   "sha256": "47b7ec0af0997fd302679cfd642ffb1540c328547b02e46315de15a30af06b9d",
    "deployment": "abstract-piece-family-identity",
    "inputs": [
     "workspaceName",
@@ -12492,7 +12492,7 @@
    "what": "Creates the family rule abstract-dcr-security-tools for every vendor of the family: Tenable vulnerabilities and assets, Lookout mobile security events, Akamai SIEM (separate Akamai table), Illumio flows and auditable events (S3), Armis alerts, activities and devices, Google Threat Intelligence alerts, Orca Security alerts. Each goes into its own table, and creates Tenable_WAS_Asset_CL, LookoutMtdV2_CL, Tenable_VM_Vuln_CL, Tenable_VM_Asset_CL, AkamaiSIEMEvent_CL, Illumio_Flow_Events_CL, Illumio_Auditable_Events_CL, Armis_Alerts_CL, Armis_Activities_CL, Armis_Devices_CL, RelevanceSystemAlerts_CL, OrcaAlerts_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-security-tools/azuredeploy.json",
-   "sha256": "fcdeaccb216d70d3791f121d039a6173c94a64d95d039c443dcf9fc621751359",
+   "sha256": "46b855a48577eff264a985c14318089842e4f6d053bfc76a99b205e66545666d",
    "deployment": "abstract-piece-family-security-tools",
    "inputs": [
     "workspaceName",
@@ -12586,7 +12586,7 @@
    "what": "Creates the family rule abstract-dcr-endpoint for every vendor of the family: CrowdStrike Falcon hosts, CrowdStrike FDR (8 ASim tables), SentinelOne threats, activities and alerts, Qualys VM host detections, Thinkst Canary incidents. Each goes into its own table, and creates CrowdStrikeHostsV2_CL, SentinelOneThreats_CL, SentinelOneActivities_CL, SentinelOneAlerts_CL, QualysHostDetectionV3_CL, ThinkstCanaryIncidents_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-endpoint/azuredeploy.json",
-   "sha256": "c14f597633861d241e4959fdf978a766dd75d450f8054232f0b74b4a82fc9073",
+   "sha256": "6ab4907a26f01b12ca3f32c88a30ed7cc92b22b575b59c796170172cae8a367f",
    "deployment": "abstract-piece-family-endpoint",
    "inputs": [
     "workspaceName",
@@ -12680,7 +12680,7 @@
    "what": "Creates the family rule abstract-dcr-saas for every vendor of the family: Okta, Cisco Umbrella (web, DNS, firewall), Proofpoint TAP (clicks and messages), Proofpoint on Demand (messages, mail log), Tailscale audit, Cisco Meraki into ASim tables (security events, configuration changes), Slack audit, Auth0 logs, OpenAI audit logs, Keeper Security events, ZeroFox alerts. Each goes into its own table, and creates SlackAuditV2_CL, OktaV2_CL, CiscoUmbrellaWebTraffic_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaCloudFirewall_CL, ProofPointTAPClicksBlockedV2_CL, ProofPointTAPClicksPermittedV2_CL, ProofPointTAPMessagesBlockedV2_CL, ProofPointTAPMessagesDeliveredV2_CL, ProofpointPODMessage_CL, ProofpointPODMailLog_CL, Tailscale_Audit_CL, Auth0Logs_CL, OpenAIAuditLogs_CL, KeeperSecurityEventNewLogs_CL, ZeroFoxAlertPoller_CL if missing. It is the same rule the full deployment makes for this family, and needs its own Azure Sentinel Destination in Abstract. A rerun updates the rule in place and never deletes a table. To remove it, turn off its destination in Abstract, then delete the rule in the Azure portal; its tables stay until you delete them.",
    "needs": "The Abstract Azure resources in this resource group: the workspace with Microsoft Sentinel, the endpoint abstract-dce and the table AbstractEventLogs_CL. Deploy the Azure resources, or everything, once before this piece.",
    "template": "_pieces/azure-destination-sentinel-solution/family-saas/azuredeploy.json",
-   "sha256": "3cd69425193b4028c9de58d55a648b738240a7d1b81573052d8d23d1648e489e",
+   "sha256": "87d42e6742a96089606c8726d0aef0a062bd182373d423c05fd784b61288a31c",
    "deployment": "abstract-piece-family-saas",
    "inputs": [
     "workspaceName",
@@ -14975,7 +14975,7 @@
    "what": "Installs the Logic App Abstract-Enrich-Incident with its Microsoft Sentinel and Abstract connections, and the Abstract API connector it needs. When an incident starts it, it searches the Abstract API for events from the last lookbackHours (24 by default) that share one of the incident's IP addresses, accounts or hosts, and adds up to 25 of them to the incident as a comment. An incident with none of those entities is not searched, and the comment says so. It uses the Microsoft Sentinel incident trigger, and this solution installs no automation rule for it. Run it from an incident or an automation rule of your own. Its managed identity gets Microsoft Sentinel Responder on the workspace (grantPlaybookRoles). With the Key Vault secret URI of the Abstract API key (a vault in this resource group), the deployment sets the key on its Abstract connection, abstractsecurity-Abstract-Enrich-Incident, and gives the identity Key Vault Secrets User on that secret; abstractApiKey sets a key directly instead. On a rerun the portal form keeps the installed playbook's values when its boxes are empty; called directly, an empty keyVaultSecretUri replaces the one the playbook has.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group for the role grants.",
    "template": "_pieces/azure-destination-sentinel-solution/playbook-enrich/azuredeploy.json",
-   "sha256": "a128ca9885c042e3637734dd49e6e92439defb2a6a028327469c10e258b0176c",
+   "sha256": "f853b6aee35a6f83d2100dc20be46e08cfbec8481868edddd5d7ac3752b26cc4",
    "deployment": "abstract-piece-playbook-enrich",
    "inputs": [
     "workspace",
@@ -15093,7 +15093,7 @@
    "what": "Installs the Logic App Abstract-Verdict with its Microsoft Sentinel and Abstract connections, and the Abstract API connector it needs. It reads AbstractInsightId from the incident's alert custom details, requests the verdict, and adds the verdict, confidence, summary and recommended actions as a comment. At or above verdictConfidenceThreshold (80 by default) it labels the incident. It raises severity to High on a malicious verdict. With verdictCloseBenign, it closes a benign or false positive one. Below it, it labels the incident below threshold and changes nothing else. The automation rule Run ASTRO Verdict on Abstract incidents starts it on new incidents from this solution's rules. Its managed identity gets Microsoft Sentinel Responder on the workspace (grantPlaybookRoles). With the Key Vault secret URI of the Abstract API key (a vault in this resource group), the deployment sets the key on its Abstract connection, abstractsecurity-Abstract-Verdict, and gives the identity Key Vault Secrets User on that secret; abstractApiKey sets a key directly instead. On a rerun the portal form keeps the installed playbook's values when its boxes are empty; called directly, an empty keyVaultSecretUri replaces the one the playbook has.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group for the role grants.",
    "template": "_pieces/azure-destination-sentinel-solution/playbook-verdict/azuredeploy.json",
-   "sha256": "a8a974d63b16dc6000cd3d57686d398d1c66640cf54bb1fbd3c8db3554ef1834",
+   "sha256": "b1790350660afdf9f5481ff094b7b040a4ebef6b704cfb5f2a586faeb55d4739",
    "deployment": "abstract-piece-playbook-verdict",
    "inputs": [
     "workspace",
@@ -15218,7 +15218,7 @@
    "what": "Installs the Logic App Abstract-Tune-At-Source with its Microsoft Sentinel and Abstract connections, and the Abstract API connector it needs. When an incident is closed as a false positive or benign positive, it reads SrcIpAddr from the incident's alert custom details and creates a rule tuning filter in Abstract for that address, or reuses the one it made before. It comments the result and labels the incident. Attached to a rule in Abstract, the filter stops that rule alerting on the address and keeps every other alert. Other classifications do nothing. The automation rule Tune at source on closed Abstract incidents starts it, on incidents from the rules whose alerts carry SrcIpAddr (High or Critical event, Repeated auth failures followed by success). Its managed identity gets Microsoft Sentinel Responder on the workspace (grantPlaybookRoles). With the Key Vault secret URI of the Abstract API key (a vault in this resource group), the deployment sets the key on its Abstract connection, abstractsecurity-Abstract-Tune-At-Source, and gives the identity Key Vault Secrets User on that secret; abstractApiKey sets a key directly instead. On a rerun the portal form keeps the installed playbook's values when its boxes are empty; called directly, an empty keyVaultSecretUri replaces the one the playbook has.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group. Owner, or User Access Administrator, on the resource group for the role grants.",
    "template": "_pieces/azure-destination-sentinel-solution/playbook-tune/azuredeploy.json",
-   "sha256": "125892514053b62153a131937edd7572d98ad6aeb72deee798724e2da6657cf6",
+   "sha256": "1f17c4167c672c65c2446610a1266f0e1f428dca80d8d167a9c28f4bfeb11c43",
    "deployment": "abstract-piece-playbook-tune",
    "inputs": [
     "workspace",

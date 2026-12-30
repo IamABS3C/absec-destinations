@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-logic-app/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract access to new subscriptions: app registrations by Logic App**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. The recommended path for per-subscription app registrations: one Logic App in one resource group, running as one pre-consented identity, calls Microsoft Graph directly when a subscription is created or tagged. Same outcome as the policy path with one identity to audit, no per-subscription compute and a single run history.\n\n### Per-subscription app registrations, automated\nCreates one Entra app registration per subscription for Abstract's Microsoft Graph and Microsoft 365 collection \u2014 app + service principal, **admin consent granted and verified**, client secret straight to Key Vault, Azure RBAC on the target subscription.\n\n**Read this first \u2014 one manual step is unavoidable.** This workflow acts through a user-assigned managed identity that must already hold Microsoft Graph `Application.ReadWrite.All` and `AppRoleAssignment.ReadWrite.All`, consented by a **Global Administrator**. Nothing can automate that grant: an identity able to assign app roles can grant *itself* anything in the directory, so automating it would be a privilege-escalation hole. Run `./deploy.sh bootstrap` from this template's folder once per tenant, then come back here.\n\n**Understand what \"per subscription\" really means.** Entra app registrations and their Graph permissions are **tenant**-level objects \u2014 Graph permissions cannot be scoped to a subscription. What this actually isolates per subscription is **Azure RBAC**. One app per subscription gives you separate credentials, separate RBAC and independent revocation; it does *not* partition Graph data access.\n\n**Why a workflow and not Azure Policy.** Azure Policy cannot create Entra objects \u2014 a `DeployIfNotExists` policy deploys an ARM template, and app registrations are not ARM resources. The policy variant (the `azure-access-app-registration-management-group-policy` template) works around that by deploying a privileged container into every subscription. This path keeps the tier-0 identity in **one** place, gives you a single run history as the audit trail, and costs nothing per subscription. Prefer it unless governance mandates that everything arrive via Policy.\n\n**Verified against a live tenant (2026-08-03):** consent is confirmed by reading `appRoleAssignments` back from Graph, not by trusting the POST \u2014 so a shortfall returns HTTP 500 naming the exact count instead of silently leaving Abstract to hit 403s.",
+        "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-access-app-registration-logic-app/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Abstract access to new subscriptions: app registrations by Logic App**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nCreates one Entra app registration for each subscription, with admin consent, a client secret in Key Vault and Azure roles on that subscription. A Logic App does the work when a subscription is created or tagged.\n\n**Before you start**\n\n- A Global Administrator must consent to two Microsoft Graph permissions for the workflow's managed identity: `Application.ReadWrite.All` and `AppRoleAssignment.ReadWrite.All`.\n- No template can do that for you, because an identity with those permissions can grant itself anything in the directory.\n- Run `./deploy.sh bootstrap` from this template's folder once per tenant, then come back to this form.\n\n**What one app per subscription gives you**\n\n- Its own credentials and Azure roles, which you can revoke separately.\n- It does not divide Graph data. Graph permissions cover the whole tenant.",
         "resourceGroup": {
           "constraints": {
             "validations": []
@@ -22,7 +22,7 @@
         "visible": true,
         "options": {
           "icon": "Warning",
-          "text": "PREREQUISITE \u2014 the managed identity below must already have Graph Application.ReadWrite.All + AppRoleAssignment.ReadWrite.All with admin consent. Without it every run fails at the first Graph call. Create and consent it with: ./deploy.sh bootstrap -g <this-resource-group>",
+          "text": "Before you start, the managed identity below needs two Microsoft Graph permissions, with admin consent:\n\u2022 Application.ReadWrite.All\n\u2022 AppRoleAssignment.ReadWrite.All\n\nWithout them, every run fails at the first Graph call. To create the identity and consent to it, run ./deploy.sh bootstrap -g RESOURCE-GROUP",
           "uri": "https://learn.microsoft.com/graph/permissions-reference"
         }
       },
@@ -31,7 +31,7 @@
         "type": "Microsoft.Common.TextBox",
         "label": "Workflow name",
         "defaultValue": "abstract-appreg-onboarder",
-        "toolTip": "Name of the Logic App that performs the onboarding.",
+        "toolTip": "Names the Logic App that onboards your subscriptions.",
         "constraints": {
           "required": true,
           "regex": "^[a-zA-Z0-9][a-zA-Z0-9-_]{1,78}[a-zA-Z0-9]$",
@@ -42,7 +42,7 @@
         "name": "identitySelector",
         "type": "Microsoft.Solutions.ResourceSelector",
         "label": "Graph-permissioned managed identity",
-        "toolTip": "The user-assigned managed identity created and consented by the Bootstrap step. Treat it as a tier-0 credential: it can grant itself any directory permission.",
+        "toolTip": "The user-assigned managed identity you created and consented to in the bootstrap step.\n\nRestrict who can use it: it can grant itself any directory permission.",
         "resourceType": "Microsoft.ManagedIdentity/userAssignedIdentities",
         "options": {
           "filter": {
@@ -58,7 +58,7 @@
         "name": "keyVaultName",
         "type": "Microsoft.Common.TextBox",
         "label": "Central Key Vault name",
-        "toolTip": "Existing vault that receives every generated client secret. Deliberately central rather than one vault per subscription \u2014 scattering tier-0 secrets across the estate is worse, not better. Grant the identity Key Vault Secrets Officer on it.",
+        "toolTip": "The existing vault that receives every client secret the workflow creates. One central vault keeps these secrets in one place.\n\nGrant the identity Key Vault Secrets Officer on it.",
         "placeholder": "e.g. kv-abstract-secrets",
         "constraints": {
           "required": true,
@@ -72,7 +72,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "The vault must already exist and the identity needs write access to it. RBAC vault: grant Key Vault Secrets Officer. Access-policy vault: grant get/set/list on secrets. ./deploy.sh grant -g <rg> -k <vault> detects which model the vault uses and does the right one."
+          "text": "The vault must already exist, and the identity needs write access to it:\n\u2022 Vault with Azure RBAC: grant Key Vault Secrets Officer\n\u2022 Vault with access policies: grant get, set and list on secrets\n\nThis command finds which kind the vault is and grants the right one: ./deploy.sh grant -g RESOURCE-GROUP -k VAULT"
         }
       },
       {
@@ -96,7 +96,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "App display-name pattern",
             "defaultValue": "Abstract-{sub}",
-            "toolTip": "{sub} is replaced with the subscription ID. This is ALSO the idempotency key \u2014 the workflow reuses an app with a matching name rather than creating a duplicate, so re-running is safe.",
+            "toolTip": "{sub} becomes the subscription ID.\n\nThe workflow looks for an app with this name and reuses it, so running it again never makes a second app.",
             "constraints": {
               "required": true,
               "regex": "^.*\\{sub\\}.*$",
@@ -108,7 +108,7 @@
             "type": "Microsoft.Common.OptionsGroup",
             "label": "Graph permission set",
             "defaultValue": "Abstract standard (recommended)",
-            "toolTip": "All names are verified to exist as Graph APPLICATION permissions. Note that 'Security.Read.All' is deliberately absent from every set here \u2014 it does not exist as an application permission, nor as a delegated scope, and requesting it silently produces a gap.",
+            "toolTip": "The Microsoft Graph application permissions each app gets. The box below lists the set you choose.\n\nSecurity.Read.All is not in any set, because Graph has no permission with that name.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -133,7 +133,7 @@
             "visible": "[equals(steps('app').permissionSet, 'standard')]",
             "options": {
               "icon": "Info",
-              "text": "Standard (12): AuditLog.Read.All \u00b7 SecurityAlert.Read.All \u00b7 SecurityEvents.Read.All \u00b7 SecurityIncident.Read.All \u00b7 Directory.Read.All \u00b7 IdentityRiskEvent.Read.All \u00b7 IdentityRiskyUser.Read.All \u00b7 IdentityRiskyServicePrincipal.Read.All \u00b7 ThreatHunting.Read.All \u00b7 User.Read.All \u00b7 Group.Read.All \u00b7 Device.Read.All"
+              "text": "Standard, 12 permissions:\n\u2022 Logs and alerts: AuditLog.Read.All, SecurityAlert.Read.All, SecurityEvents.Read.All, SecurityIncident.Read.All, ThreatHunting.Read.All\n\u2022 Identity risk: IdentityRiskEvent.Read.All, IdentityRiskyUser.Read.All, IdentityRiskyServicePrincipal.Read.All\n\u2022 Directory: Directory.Read.All, User.Read.All, Group.Read.All, Device.Read.All"
             }
           },
           {
@@ -142,7 +142,7 @@
             "visible": "[equals(steps('app').permissionSet, 'minimal')]",
             "options": {
               "icon": "Info",
-              "text": "Minimal (4): AuditLog.Read.All \u00b7 SecurityAlert.Read.All \u00b7 SecurityIncident.Read.All \u00b7 Directory.Read.All. Enough for Entra sign-in/audit plus alerts and incidents. No advanced hunting, no identity-risk detail, no device or group enrichment."
+              "text": "Minimal, 4 permissions:\n\u2022 AuditLog.Read.All\n\u2022 SecurityAlert.Read.All\n\u2022 SecurityIncident.Read.All\n\u2022 Directory.Read.All\n\nCovers Entra sign-in and audit logs, alerts and incidents. It leaves out advanced hunting, identity risk, and device and group details."
             }
           },
           {
@@ -151,7 +151,7 @@
             "visible": "[equals(steps('app').permissionSet, 'extended')]",
             "options": {
               "icon": "Info",
-              "text": "Extended (17) = the 12 standard, plus AuditLogsQuery.Read.All (unified audit via Graph) \u00b7 ThreatIndicators.Read.All \u00b7 ThreatIntelligence.Read.All \u00b7 Policy.Read.All (Conditional Access posture) \u00b7 IdentityRiskyAgent.Read.All (agent identity risk). Several need Entra ID P2 or Defender licensing; an unlicensed permission is harmless but returns no data."
+              "text": "Extended, 17 permissions: the 12 in Standard, plus\n\u2022 AuditLogsQuery.Read.All: the unified audit log through Graph\n\u2022 ThreatIndicators.Read.All and ThreatIntelligence.Read.All: threat intelligence\n\u2022 Policy.Read.All: Conditional Access policies\n\u2022 IdentityRiskyAgent.Read.All: agent identity risk\n\nSeveral need Entra ID P2 or Defender licenses. Without the license, a permission does no harm and returns no data."
             }
           },
           {
@@ -163,7 +163,7 @@
             "min": 1,
             "max": 24,
             "showStepMarkers": false,
-            "toolTip": "The workflow rotates a secret only when none exists or the existing one expires within 30 days, so re-running never breaks a live credential."
+            "toolTip": "How long each client secret lasts.\n\nThe workflow makes a new secret when there is none, or when the current one expires within 30 days. Running it again does not break a working secret."
           },
           {
             "name": "rbacRoles",
@@ -175,7 +175,7 @@
               "Reader",
               "Azure Event Hubs Data Receiver"
             ],
-            "toolTip": "This is the ONLY real per-subscription boundary \u2014 Graph application permissions are tenant-wide and cannot be scoped to a subscription.",
+            "toolTip": "The Azure roles each app gets on its own subscription.\n\nThis is what limits an app to one subscription. Graph permissions cover the whole tenant.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -209,7 +209,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Warning",
-              "text": "Leave the event trigger OFF for the first deployment. Deploy, POST one subscription ID at the workflow, confirm the run succeeds, THEN enable it. A broken workflow wired to a live event source fails silently across the whole estate."
+              "text": "Leave the event trigger off for the first deployment, then:\n\u2022 Deploy\n\u2022 Send one subscription ID to the workflow\n\u2022 Check that the run succeeds\n\u2022 Deploy again with the trigger on\n\nA workflow that fails behind a live trigger fails for every subscription, with no message."
             }
           },
           {
@@ -217,14 +217,14 @@
             "type": "Microsoft.Common.CheckBox",
             "label": "Create the Event Grid trigger now",
             "defaultValue": false,
-            "toolTip": "When on, an Event Grid system topic is created for subscription events so new and newly-tagged subscriptions onboard themselves."
+            "toolTip": "Creates an Event Grid system topic for subscription events, so new and newly tagged subscriptions are onboarded without a manual run."
           },
           {
             "name": "managementGroupId",
             "type": "Microsoft.Common.TextBox",
             "label": "Management group to watch (optional)",
             "defaultValue": "",
-            "toolTip": "Leave empty to watch the whole tenant root. Only used when the event trigger is enabled.",
+            "toolTip": "Leave empty to watch the whole tenant.\n\nUsed only when the event trigger is on.",
             "constraints": {
               "required": false,
               "regex": "^[a-zA-Z0-9-_().]{0,90}$",
@@ -234,9 +234,9 @@
           {
             "name": "useTagGate",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Only onboard subscriptions carrying an opt-in tag (strongly recommended)",
+            "label": "Onboard only subscriptions that have a tag (recommended)",
             "defaultValue": true,
-            "toolTip": "Without a gate, EVERY subscription that raises an event gets an app registration. The tag makes onboarding an explicit decision. A tag write also raises the event, so tagging an existing subscription onboards it."
+            "toolTip": "Onboards a subscription only when it has the tag you name.\n\nWithout the tag check, every subscription that raises an event gets an app registration. Tagging a subscription that already exists onboards it."
           },
           {
             "name": "tagName",
@@ -268,7 +268,7 @@
             "visible": "[steps('trigger').useTagGate]",
             "options": {
               "icon": "Info",
-              "text": "The workflow reads tags from /providers/Microsoft.Resources/tags/default, NOT from the subscription GET \u2014 verified on a live tenant that the subscription GET omits the tags property entirely for a Reader-level caller, which made the gate skip everything. If a run reports skipped-not-tagged with an empty tagsFound, the identity cannot read tags and needs at least Reader on that subscription."
+              "text": "If a run reports skipped-not-tagged and tagsFound is empty, the identity cannot read the subscription's tags. Grant it at least Reader on that subscription.\n\nThe workflow reads tags from /providers/Microsoft.Resources/tags/default, because the subscription call leaves them out for a Reader."
             }
           },
           {
@@ -277,7 +277,7 @@
             "visible": "[not(steps('trigger').useTagGate)]",
             "options": {
               "icon": "Warning",
-              "text": "NO TAG GATE: every subscription in scope will receive an app registration with a client secret. That is a lot of tier-0 credentials created without an explicit decision per subscription. Reconsider."
+              "text": "The tag check is off. Every subscription in scope gets an app registration and a client secret.\n\nWe recommend turning it on, so each subscription is a decision someone made."
             }
           },
           {
@@ -285,7 +285,7 @@
             "type": "Microsoft.Common.TextBox",
             "label": "Failure webhook (optional)",
             "defaultValue": "",
-            "toolTip": "Teams/Slack/ASTRO incoming webhook notified when an onboarding run fails or consent verification falls short. Creates an action group.",
+            "toolTip": "An incoming webhook, such as Teams or Slack, that is told when an onboarding run fails or consent is incomplete.\n\nThe deployment creates an action group for it.",
             "constraints": {
               "required": false,
               "regex": "^$|^https://.+",
@@ -303,7 +303,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Warning",
-              "text": "STEP 1 \u2014 Grant the identity what it needs. Key Vault Secrets Officer on the vault, and Owner (or Contributor + User Access Administrator) on each target subscription, because the workflow assigns RBAC there. Run: ./deploy.sh grant -g <rg> -k <vault> -s <subscription-id>"
+              "text": "Step 1: grant the identity its Azure roles.\n\u2022 Key Vault Secrets Officer on the vault\n\u2022 Owner on each target subscription, or Contributor and User Access Administrator, because the workflow assigns roles there\n\nRun ./deploy.sh grant -g RESOURCE-GROUP -k VAULT -s SUBSCRIPTION-ID"
             }
           },
           {
@@ -311,7 +311,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "STEP 2 \u2014 Test with ONE subscription before trusting it. ./deploy.sh onboard -g <rg> -s <subscription-id>. A consent shortfall returns HTTP 500 with the exact verified/expected count and creates no secret, so nothing is left half-provisioned."
+              "text": "Step 2: test with one subscription.\n\nRun ./deploy.sh onboard -g RESOURCE-GROUP -s SUBSCRIPTION-ID\n\nIf consent is incomplete, the run returns HTTP 500 with the verified and expected counts, and creates no secret."
             }
           },
           {
@@ -319,7 +319,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "STEP 3 \u2014 Backfill and then automate. The same Onboard command onboards existing subscriptions; run it per subscription (or loop it). Once a manual run succeeds, redeploy with the event trigger enabled so future subscriptions onboard themselves."
+              "text": "Step 3: onboard the rest.\n\u2022 Subscriptions you already have: run the same onboard command for each one\n\u2022 New subscriptions: once a manual run succeeds, deploy again with the event trigger on"
             }
           },
           {
@@ -327,7 +327,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "STEP 4 \u2014 Audit what exists. ../_modules/deploy-appreg.sh -a Status -g <rg> shows the identity, its consent, every Abstract app and every secret with its expiry. ./deploy.sh verify --app-id <id> re-checks one app and names any missing permission, so \"consent looks fine but Abstract gets 403\" is diagnosable in one command."
+              "text": "Step 4: see what exists.\n\u2022 List the identity, its consent, every Abstract app and each secret's expiry: ../_modules/deploy-appreg.sh -a Status -g RESOURCE-GROUP\n\u2022 Check one app and name any missing permission: ./deploy.sh verify --app-id APP-ID\n\nUse the second command when consent looks right but Abstract gets HTTP 403."
             }
           },
           {
@@ -335,7 +335,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "icon": "Info",
-              "text": "Secrets never appear in deployment outputs, workflow outputs or run history \u2014 the Key Vault write action has secureData set on both inputs and outputs. Read them from Key Vault, and give Abstract the value from there."
+              "text": "Secrets never appear in deployment outputs, workflow outputs or run history.\n\nRead them from Key Vault, and give Abstract the value from there."
             }
           }
         ]

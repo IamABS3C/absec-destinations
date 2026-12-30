@@ -8,7 +8,7 @@
         {
           "name": "basics",
           "label": "Basics",
-          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-source-all-logs-management-group-policy/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Activity and resource logs to Abstract: management group, by Policy**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Assign once at a management group and every subscription in it, today's and every one added later, streams to the Abstract Event Hub and drifts back into compliance if a setting is removed. Covers the Activity Log, resource logs, Azure SQL auditing and Defender for Cloud export, each a separate Azure mechanism.\n\n### Azure log streams at scale \u2014 Azure Policy governance pack\nStop configuring diagnostic settings subscription by subscription. Assign this **once at a management group** and every subscription inside it \u2014 the ones you have today and every one created or moved in later \u2014 streams its logs to the Abstract Event Hub automatically, and drifts back into compliance if someone deletes a setting by hand.\n\n**Streams onboarded here**\n\n| Stream | Mechanism |\n|---|---|\n| Azure Activity Log | Custom `DeployIfNotExists` (Microsoft ships no built-in for the Event Hub destination) |\n| Resource logs \u2014 ~140 resource types | Built-in initiative, **one assignment per region** |\n| Azure SQL auditing | Built-in policy \u2014 a separate feature the resource-log initiative does not cover |\n| Defender for Cloud alerts | Built-in continuous export |\n\n\u26a0\ufe0f **The region rule.** Azure Monitor refuses a diagnostic setting whose Event Hub sits in a different region from the monitored resource. You need one Event Hubs namespace **per region** that holds regional resources, and you add one row per region on the *Resource logs* step. Activity Log is not regional \u2014 one hub serves every subscription.\n\n**Not covered here** (they are tenant-level, so no per-subscription policy can reach them): Microsoft Entra ID, Defender XDR and Microsoft 365. Entra ships as a one-command tenant template alongside this pack.\n\n\u2139\ufe0f **After deployment, two follow-up steps are required** and the Outputs tab spells them out: grant the assignment identities a **key-reader role** on the namespace (it lists the authorization rule's keys and holds no data access), then run a **remediation task** so existing resources are backfilled \u2014 `DeployIfNotExists` only fires on create/update on its own.",
+          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-source-all-logs-management-group-policy/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Activity and resource logs to Abstract: management group, by Policy**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nStreams the logs of every subscription in a management group to the Abstract Event Hub. Subscriptions you add to the group later are included, and Azure Policy finds a setting that someone removes.\n\n**What it collects**\n\n| Logs | How Azure sends them |\n|---|---|\n| Activity Log | A custom policy |\n| Resource logs | Microsoft's built-in policy set, assigned once per region |\n| Azure SQL auditing | Microsoft's built-in policy |\n| Defender for Cloud | Microsoft's built-in continuous export |\n\n**Before you start**\n\nResource logs need an Event Hubs namespace in the same region as the resource. Create one for each region you use. The Activity Log has no region, so one hub is enough.\n\n**After the deployment**\n\n1. Give the policy identities the key-reader role on each namespace.\n2. Start a remediation task, which covers the resources you already have.\n\nThe last tab has the commands.\n\nEntra ID, Defender XDR and Microsoft 365 logs belong to the tenant, so this template does not collect them.",
           "elements": [
             {
               "name": "scopeInfo",
@@ -16,7 +16,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "This is a MANAGEMENT GROUP deployment - that is what makes future subscriptions onboard themselves. You need Owner, or 'Resource Policy Contributor' + 'User Access Administrator', on the target management group. Guaranteed CLI path, from this template's folder: cp examples/default.parameters.json my.parameters.json, edit it, then ./scripts/deploy-log-streams.sh -a Deploy -m <mg-id> -p my.parameters.json",
+                "text": "This deploys to a management group, so subscriptions you add to it later are covered too. You need one of these on the group:\n\u2022 Owner\n\u2022 Resource Policy Contributor and User Access Administrator\n\nTo use the command line instead, from this template's folder:\n\u2022 cp examples/default.parameters.json my.parameters.json, then edit it\n\u2022 ./scripts/deploy-log-streams.sh -a Deploy -m GROUP-ID -p my.parameters.json",
                 "uri": "https://learn.microsoft.com/azure/azure-resource-manager/templates/deploy-to-management-group"
               }
             },
@@ -38,7 +38,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "No management group to pick, or none holding the right subscriptions? This picker selects a group; it cannot create one. Create it in the portal (Management groups, then Create), or from this template's folder in Cloud Shell: ./deploy.sh access MgCreate -m <mg-id>, then ./deploy.sh access MgAddSub -m <mg-id> -s <subscription-id> for each subscription. Whoever creates a group is its Owner, which is all this deployment needs. If your tenant requires permission to create groups, that is Management Group Contributor on the root group; ./deploy.sh access Check shows which applies.",
+                "text": "No management group to pick, or none that holds the right subscriptions? This list only picks a group. Create one first:\n\u2022 In the portal: Management groups > Create\n\u2022 Or in Cloud Shell, from this template's folder: ./deploy.sh access MgCreate -m GROUP-ID\n\u2022 Then add each subscription: ./deploy.sh access MgAddSub -m GROUP-ID -s SUBSCRIPTION-ID\n\nWhoever creates a group is its Owner, which is all this deployment needs. If your tenant restricts who can create groups, you need Management Group Contributor on the root group. ./deploy.sh access Check shows which applies.",
                 "uri": "https://learn.microsoft.com/azure/governance/management-groups/create-management-group-portal"
               }
             },
@@ -47,7 +47,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Assignment name prefix",
               "defaultValue": "abs",
-              "toolTip": "Prefixes every policy assignment created here. Keep it short \u2014 management-group policy assignment names are capped at 24 characters.",
+              "toolTip": "Starts the name of each policy assignment.\n\nKeep it short, because Azure limits an assignment name to 24 characters.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-z0-9]{2,6}$",
@@ -59,7 +59,7 @@
               "type": "Microsoft.Common.DropDown",
               "label": "Managed identity region",
               "defaultValue": "East US",
-              "toolTip": "Where the policy assignments' system-assigned managed identities live. This has nothing to do with where logs are collected \u2014 any region you operate in is fine.",
+              "toolTip": "The region for the managed identities of the policy assignments. Any region you use is fine.\n\nIt does not decide where logs are collected.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -111,7 +111,7 @@
               "type": "Microsoft.Common.OptionsGroup",
               "label": "Rollout mode",
               "defaultValue": "Report first (recommended)",
-              "toolTip": "Start in report-only to see exactly how many subscriptions and resources would be onboarded, and what it will cost, before anything is changed. Re-run with Enforce when you are happy.",
+              "toolTip": "Report-only counts the subscriptions and resources that would be onboarded, and changes nothing. We recommend starting there.\n\nWhen the numbers look right, deploy again with Enforce.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -120,7 +120,7 @@
                     "value": "audit"
                   },
                   {
-                    "label": "Enforce \u2014 deploy the settings",
+                    "label": "Deploy the settings",
                     "value": "deploy"
                   }
                 ]
@@ -132,7 +132,7 @@
               "visible": "[equals(basics('rolloutMode'), 'audit')]",
               "options": {
                 "icon": "Info",
-                "text": "Report-only: assignments are created with effect AuditIfNotExists and enforcement disabled. Nothing is deployed and no data flows. Compliance results appear under Policy > Compliance within ~30 minutes and tell you the exact resource count driving your Event Hub sizing."
+                "text": "Report-only: nothing is deployed and no data is sent.\n\nAfter about 30 minutes, Policy > Compliance shows the number of resources. Use it to size your Event Hubs."
               }
             },
             {
@@ -141,7 +141,7 @@
               "visible": "[equals(basics('rolloutMode'), 'deploy')]",
               "options": {
                 "icon": "Warning",
-                "text": "ENFORCE writes settings across the management group. From now on Azure Policy adds a diagnostic setting to every subscription (abstract-activity-logs) and to every supported resource in the regions you list (abstract-logstream) that is created or changed, sending allLogs to your Event Hubs. Each resource allows at most 5 diagnostic settings, and existing exports count; a resource needs a hub in its own region. Existing resources change only when you run the remediation (STEP 2 on the last page), which is the mass change: read the report-only counts first."
+                "text": "Enforce adds a diagnostic setting to each new or changed subscription (abstract-activity-logs), and to each supported resource in your regions (abstract-logstream). They send all logs to your Event Hubs.\n\u2022 A resource can have 5 diagnostic settings, and the ones you already have count\n\u2022 A resource needs a hub in its own region\n\nExisting resources change when you run the remediation (step 2 on the last page). That is the large change, so read the report-only counts first."
               }
             },
             {
@@ -165,7 +165,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Info",
-                "text": "The Azure Activity Log is the control-plane record for a subscription \u2014 who created, changed or deleted what, plus Security, Policy and ServiceHealth events. It is subscription-scope and NOT regional, so a single Event Hub serves every subscription in the management group no matter where its resources live."
+                "text": "The Azure Activity Log records who created, changed or deleted what in a subscription. It also has Security, Policy and Service Health events.\n\nIt has no region, so one Event Hub serves every subscription in the management group."
               }
             },
             {
@@ -173,7 +173,7 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Onboard every subscription's Activity Log",
               "defaultValue": true,
-              "toolTip": "Assigns a custom DeployIfNotExists policy. Microsoft publishes a built-in for the Log Analytics destination only; the Event Hub equivalent is defined by this template."
+              "toolTip": "Assigns a policy that sends each subscription's Activity Log to your Event Hub.\n\nThis template defines the policy, because Microsoft's built-in one sends to Log Analytics."
             },
             {
               "name": "activityLogAuthorizationRuleId",
@@ -181,7 +181,7 @@
               "label": "Event Hubs authorization rule ID (Activity Log)",
               "visible": "[steps('activity').enableActivityLog]",
               "placeholder": "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.EventHub/namespaces/<ns>/authorizationrules/abstract-diagnostics-send",
-              "toolTip": "Namespace-level rule with Send rights. This is the abstractDiagnosticsAuthRuleId output of the Abstract Event Hub source template. Send alone is sufficient because the hub already exists.",
+              "toolTip": "A rule on the namespace with the Send right. Send is enough, because the hub exists.\n\nIt is the abstractDiagnosticsAuthRuleId output of the Abstract Event Hub source template.",
               "constraints": {
                 "required": "[steps('activity').enableActivityLog]",
                 "regex": "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.EventHub/namespaces/[^/]+/[Aa]uthorization[Rr]ules/[^/]+$",
@@ -194,7 +194,7 @@
               "label": "Event Hub name (Activity Log)",
               "defaultValue": "abs-prod-activity",
               "visible": "[steps('activity').enableActivityLog]",
-              "toolTip": "The hub must already exist \u2014 Azure Policy never creates hubs, and the diagnostic setting will fail silently against a name that is not there.",
+              "toolTip": "The hub must exist, because Azure Policy does not create hubs.\n\nWith a name that does not exist, no logs arrive and no error shows.",
               "constraints": {
                 "required": "[steps('activity').enableActivityLog]",
                 "regex": "^[a-zA-Z0-9]([a-zA-Z0-9._-]{0,254}[a-zA-Z0-9])?$",
@@ -219,44 +219,53 @@
                 "ResourceHealth"
               ],
               "visible": "[steps('activity').enableActivityLog]",
-              "toolTip": "Abstract recommends all eight. Volume is modest and the pipeline filters downstream, so collecting narrowly here only creates blind spots.",
+              "toolTip": "We recommend all eight. The Activity Log is small, and Abstract filters it later.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
                   {
-                    "label": "Administrative \u2014 create/update/delete on any resource",
+                    "label": "Administrative",
+                    "description": "Create, update and delete on any resource",
                     "value": "Administrative"
                   },
                   {
-                    "label": "Security \u2014 Defender for Cloud alerts surfaced in Activity Log",
+                    "label": "Security",
+                    "description": "Defender for Cloud alerts in the Activity Log",
                     "value": "Security"
                   },
                   {
-                    "label": "ServiceHealth \u2014 Azure-side incidents affecting you",
+                    "label": "ServiceHealth",
+                    "description": "Azure incidents that affect you",
                     "value": "ServiceHealth"
                   },
                   {
-                    "label": "Alert \u2014 Azure Monitor alert activations",
+                    "label": "Alert",
+                    "description": "Azure Monitor alert activations",
                     "value": "Alert"
                   },
                   {
-                    "label": "Recommendation \u2014 Advisor recommendations",
+                    "label": "Recommendation",
+                    "description": "Advisor recommendations",
                     "value": "Recommendation"
                   },
                   {
-                    "label": "Policy \u2014 Azure Policy effect actions (audit/deny/deploy)",
+                    "label": "Policy",
+                    "description": "What Azure Policy audited, denied or deployed",
                     "value": "Policy"
                   },
                   {
-                    "label": "Autoscale \u2014 autoscale engine actions",
+                    "label": "Autoscale",
+                    "description": "Autoscale engine actions",
                     "value": "Autoscale"
                   },
                   {
-                    "label": "ResourceHealth \u2014 resource health transitions",
+                    "label": "ResourceHealth",
+                    "description": "Resource health transitions",
                     "value": "ResourceHealth"
                   }
                 ]
-              }
+              },
+              "multiLine": true
             }
           ]
         },
@@ -269,7 +278,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Warning",
-                "text": "THE REGION RULE \u2014 Azure Monitor rejects a diagnostic setting whose Event Hub is in a different region from the monitored resource ('Resources should be in the same region'). Add one row below for EVERY region that holds regional resources, each pointing at an Event Hubs namespace in that same region. One assignment is created per row.",
+                "text": "Azure Monitor refuses a diagnostic setting when the Event Hub is in a different region from the resource.\n\nAdd one row below for each region that holds resources. Each row names an Event Hubs namespace in that region, and creates one policy assignment.",
                 "uri": "https://learn.microsoft.com/azure/azure-monitor/essentials/diagnostic-settings#destinations"
               }
             },
@@ -278,7 +287,7 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Onboard resource logs across the estate",
               "defaultValue": true,
-              "toolTip": "Assigns the Microsoft built-in initiative covering ~140 resource types \u2014 Key Vault, NSG, Front Door, Firewall, AKS, Cosmos DB, SQL Database, App Service Environment, Automation, API Management and more."
+              "toolTip": "Assigns Microsoft's built-in policy set for about 140 resource types.\n\nThey include Key Vault, network security groups, Front Door, Firewall, AKS, Cosmos DB, SQL Database and API Management."
             },
             {
               "name": "categoryGroup",
@@ -286,7 +295,7 @@
               "label": "Category group",
               "defaultValue": "Everything the resource emits (allLogs)",
               "visible": "[steps('resourcelogs').enableResourceLogs]",
-              "toolTip": "allLogs is the Abstract default: collect broadly at the source and reduce in the pipeline, where filtering is cheap and reversible. Filtering at the source is neither.",
+              "toolTip": "We recommend allLogs. Collect everything here and filter in Abstract, where you can change the filter later.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -305,7 +314,7 @@
               "name": "regions",
               "type": "Microsoft.Common.EditableGrid",
               "ariaLabel": "Regions and their Event Hubs",
-              "label": "Regions \u2014 one row per region that holds resources",
+              "label": "Regions that hold resources",
               "visible": "[steps('resourcelogs').enableResourceLogs]",
               "constraints": {
                 "width": "Full",
@@ -367,7 +376,7 @@
               "label": "Diagnostic setting name",
               "defaultValue": "abstract-logstream",
               "visible": "[steps('resourcelogs').enableResourceLogs]",
-              "toolTip": "Applied to every setting the policy creates. Pick something recognisable so operators know it is managed and should not be deleted by hand. Remember the ceiling of five diagnostic settings per resource.",
+              "toolTip": "The name of every diagnostic setting the policy creates. Choose one your operators recognize, so nobody deletes it by hand.\n\nA resource can have five diagnostic settings.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,258}[a-zA-Z0-9]$",
@@ -385,15 +394,15 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Info",
-                "text": "These two streams are NOT diagnostic settings, so the resource-log initiative above does not reach them. Each has its own Microsoft built-in policy, assigned here so the whole estate is covered by one deployment."
+                "text": "These two sources do not use diagnostic settings, so the policy on the Resource logs tab does not cover them.\n\nEach has its own Microsoft built-in policy, which you can turn on here."
               }
             },
             {
               "name": "enableSqlAuditing",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Azure SQL server auditing \u2192 Event Hub",
+              "label": "Send Azure SQL server auditing",
               "defaultValue": false,
-              "toolTip": "SQL auditing is a distinct feature from diagnostic settings \u2014 it carries the statement-level data-plane record (who ran what query), which resource logs do not. One assignment per region, using the same rows you entered on the previous step."
+              "toolTip": "Records who ran which query, which the resource logs do not have.\n\nCreates one assignment for each region you entered on the Resource logs tab."
             },
             {
               "name": "sqlNote",
@@ -401,23 +410,23 @@
               "visible": "[steps('additional').enableSqlAuditing]",
               "options": {
                 "icon": "Info",
-                "text": "Uses the same per-region Event Hubs rows from the Resource logs step. The assignment identity is granted SQL Security Manager and Log Analytics Contributor automatically."
+                "text": "Uses the regions and Event Hubs from the Resource logs tab.\n\nThe policy's identity gets SQL Security Manager and Log Analytics Contributor."
               }
             },
             {
               "name": "enableDefenderExport",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Microsoft Defender for Cloud recommendations and alerts \u2192 Event Hub",
+              "label": "Send Defender for Cloud recommendations and alerts",
               "defaultValue": false,
-              "toolTip": "Defender for Cloud uses 'continuous export', another mechanism entirely. Enabling this gives Abstract the cloud-posture recommendations and workload-protection alerts to correlate against raw resource activity."
+              "toolTip": "Sends Defender for Cloud recommendations and alerts to Abstract, through Defender's continuous export."
             },
             {
               "name": "defenderEventHubAuthorizationRuleId",
               "type": "Microsoft.Common.TextBox",
-              "label": "Event Hubs authorization rule ID (Defender \u2014 HUB level, with Send)",
+              "label": "Event Hubs authorization rule ID (Defender)",
               "visible": "[steps('additional').enableDefenderExport]",
               "placeholder": "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.EventHub/namespaces/<ns>/eventhubs/<hub>/authorizationRules/<rule>",
-              "toolTip": "Watch the shape \u2014 unlike every other policy in this pack, the Defender built-in wants a rule on the HUB itself, not the namespace rule, because continuous export lists only the hub's own rules. The foundation template creates one on its mdc hub (abstract-mdc-send, Send) and outputs its id as defenderForCloudSendRuleId: az deployment group show -g <resource-group> -n azure-foundation-event-hub --query properties.outputs.defenderForCloudSendRuleId.value -o tsv",
+              "toolTip": "A rule with the Send right on the hub itself, not on the namespace. Continuous export reads the hub's own rules and no others.\n\nThe foundation template creates one, abstract-mdc-send, on its mdc hub.\n\nCopy the defenderForCloudSendRuleId output of that deployment: Resource group > Deployments > azure-foundation-event-hub > Outputs.",
               "constraints": {
                 "required": "[steps('additional').enableDefenderExport]",
                 "regex": "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.EventHub/namespaces/[^/]+/[Ee]vent[Hh]ubs/[^/]+/[Aa]uthorization[Rr]ules/[^/]+$",
@@ -427,10 +436,10 @@
             {
               "name": "defenderExportAsTrustedService",
               "type": "Microsoft.Common.CheckBox",
-              "label": "Export Defender for Cloud data as a trusted service (namespace behind a firewall)",
+              "label": "Export through a firewall, as a trusted service",
               "defaultValue": false,
               "visible": "[steps('additional').enableDefenderExport]",
-              "toolTip": "Uses built-in af9f6c70 instead of cdfcce10: Defender sends with its own identity instead of the rule's key. Give Defender's service principal (Windows Azure Security Resource Provider) Azure Event Hubs Data Sender on the hub: ./scripts/deploy-log-streams.sh -a Grant -m <mg-id> -n <namespace-id> -t <hub-id>. Turning it on later creates a second assignment (<prefix>-defender-t); delete <prefix>-defender by hand."
+              "toolTip": "For a namespace behind a firewall. Defender sends with its own identity, not with the rule's key.\n\nGrant it Azure Event Hubs Data Sender first, with the Grant command on the last page and -t HUB-ID.\n\nIf you turn this on later, it adds a second assignment that ends in -defender-t. Delete the one that ends in -defender."
             },
             {
               "name": "defenderExportResourceGroup",
@@ -438,7 +447,7 @@
               "label": "Defender export resource group name",
               "defaultValue": "rg-abstract-defender-export",
               "visible": "[steps('additional').enableDefenderExport]",
-              "toolTip": "Created in every in-scope subscription to hold the continuous-export resource.",
+              "toolTip": "Created in each subscription in scope, to hold the continuous export resource.",
               "constraints": {
                 "required": "[steps('additional').enableDefenderExport]",
                 "regex": "^[a-zA-Z0-9._()-]{1,90}$",
@@ -456,7 +465,7 @@
                 "Security alerts"
               ],
               "visible": "[steps('additional').enableDefenderExport]",
-              "toolTip": "The built-in policy's own names. Recommendations and alerts stream as they change; the secure-score, compliance and snapshot types add volume.",
+              "toolTip": "The names are the ones Microsoft's policy uses.\n\nRecommendations and alerts arrive as they change. The secure score, compliance and snapshot types add volume.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -515,7 +524,7 @@
                 "Low"
               ],
               "visible": "[steps('additional').enableDefenderExport]",
-              "toolTip": "Export everything and let the pipeline decide. Severity filtering at the source discards context you cannot get back.",
+              "toolTip": "We recommend every severity. Filter in Abstract, because you cannot get back alerts you did not export.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
@@ -540,7 +549,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "Optional, off by default. Remediation normally runs when you ask for it (./scripts/deploy-log-streams.sh -a Remediate). Turn this on to have a Logic App create a remediation task whenever one of these assignments reports a non-compliant resource: an Event Grid system topic at this management group sends Policy state events to it, and its managed identity gets Resource Policy Contributor here.",
+                "text": "Optional, and off by default. Without it, you run the remediation yourself: ./scripts/deploy-log-streams.sh -a Remediate\n\nWith it, a Logic App starts a remediation task whenever one of these assignments finds a resource that does not comply.\n\nIt uses an Event Grid system topic on this management group, and its managed identity gets Resource Policy Contributor here.",
                 "uri": "https://learn.microsoft.com/azure/governance/policy/tutorials/route-state-change-events"
               }
             },
@@ -549,7 +558,7 @@
               "type": "Microsoft.Common.CheckBox",
               "label": "Create remediation tasks automatically (Logic App)",
               "defaultValue": false,
-              "toolTip": "Adds a resource group with a Logic App and an Event Grid system topic in the subscription you pick below."
+              "toolTip": "Adds a resource group with a Logic App and an Event Grid system topic, in the subscription you name below."
             },
             {
               "name": "automationSubscriptionId",
@@ -586,7 +595,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Warning",
-                "text": "STEP 1 \u2014 Grant Event Hub access. Each policy assignment gets a system-assigned managed identity. Because the Event Hubs namespace normally lives outside the management group's assignment scope, this template cannot grant it. ./scripts/deploy-log-streams.sh -a Grant -m <mg-id> -n <namespace-resource-id> gives each identity a custom role that lists the namespace's authorization-rule keys and holds no data access (no DataActions); run it once per namespace. Add -t <hub-id> when Defender exports as a trusted service."
+                "text": "Step 1: let each policy identity use your Event Hubs. This template cannot, because the namespace is usually outside the management group.\n\nRun once for each namespace: ./scripts/deploy-log-streams.sh -a Grant -m GROUP-ID -n NAMESPACE-RESOURCE-ID\n\u2022 The role lists the namespace's authorization rule keys and has no access to data\n\u2022 Add -t HUB-ID when Defender exports as a trusted service"
               }
             },
             {
@@ -594,7 +603,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Warning",
-                "text": "STEP 2 \u2014 Backfill existing resources. DeployIfNotExists only fires when a resource is created or updated. Everything you already own stays non-compliant until you run a remediation task \u2014 one per policy in the initiative. ./scripts/deploy-log-streams.sh -a Remediate -m <mg-id> creates them, up to 50,000 resources each, and prints any task that fails to start; add -s <subscription-id> for one subscription, such as a new one or one moved into the group.",
+                "text": "Step 2: cover the resources you already have. The policy acts when a resource is created or changed, so the others need a remediation task.\n\nRun ./scripts/deploy-log-streams.sh -a Remediate -m GROUP-ID\n\u2022 It creates one task per policy, for up to 50,000 resources each, and prints any task that does not start\n\u2022 Add -s SUBSCRIPTION-ID for one subscription, such as a new one",
                 "uri": "https://learn.microsoft.com/azure/governance/policy/how-to/remediate-resources"
               }
             },
@@ -603,7 +612,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Info",
-                "text": "STEP 3 \u2014 Make FUTURE subscriptions land in scope. A management-group assignment covers subscriptions in that group, including ones added later \u2014 but new subscriptions default to the Tenant Root Group, not yours. Set the tenant's default management group for new subscriptions to the group you assigned here (Azure portal \u2192 Management groups \u2192 Tenant Root Group \u2192 Settings, or the azure-foundation-default-management-group template), otherwise new subscriptions silently miss the policy.",
+                "text": "Step 3: put new subscriptions in this management group. Azure adds them to the tenant's root group, where these policies do not reach.\n\nSet this group as the default for new subscriptions, in one of two ways:\n\u2022 Management groups > Tenant Root Group > Settings\n\u2022 The azure-foundation-default-management-group template",
                 "uri": "https://learn.microsoft.com/azure/governance/management-groups/how-to/protect-resource-hierarchy#setting---default-management-group"
               }
             },
@@ -612,7 +621,7 @@
               "type": "Microsoft.Common.InfoBox",
               "options": {
                 "icon": "Info",
-                "text": "STEP 4 \u2014 Onboard the tenant-level streams. Microsoft Entra ID, Defender XDR and Microsoft 365 are not per-subscription objects, so no Azure Policy can reach them. Entra ID is the azure-source-entra-id-logs-tenant template, one CLI deploy. See the coverage matrix in docs/azure/azure-log-streams.md for Defender XDR and M365."
+                "text": "Step 4: add the logs that belong to the tenant. Azure Policy cannot reach them:\n\u2022 Entra ID: deploy the azure-source-entra-id-logs-tenant template\n\u2022 Defender XDR and Microsoft 365: see the coverage table in docs/azure/azure-log-streams.md"
               }
             }
           ]

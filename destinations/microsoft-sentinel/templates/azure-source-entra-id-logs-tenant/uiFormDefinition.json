@@ -8,7 +8,7 @@
         {
           "name": "basics",
           "label": "Basics",
-          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-source-entra-id-logs-tenant/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Entra ID sign-in and audit logs to Abstract**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform. Entra ID activity logs are a single tenant-level diagnostic setting on the microsoft.aadiam provider, not Azure Monitor resource logs. Azure Policy cannot manage them, and a portal deployment at tenant scope is still pending proof, so for now one CLI command onboards identity telemetry for the whole organisation.\n\nStreams Microsoft Entra ID activity logs \u2014 sign-ins, directory audit, provisioning, Identity Protection risk, Microsoft Graph activity \u2014 to an Abstract Event Hub.\n\n**This is a TENANT-scope deployment.** One setting covers the entire organisation; adding a subscription later changes nothing here. That is also why **no Azure Policy can manage this**: Entra diagnostic settings are not per-subscription objects, so there is nothing for a `DeployIfNotExists` policy to evaluate. This form *is* the automation.\n\n**You need Security Administrator** on the Entra tenant (plus Attribute Log Administrator if you enable the custom-security-attribute category).",
+          "description": "<img src=\"https://raw.githubusercontent.com/IamABS3C/absec-destinations/main/destinations/microsoft-sentinel/templates/azure-source-entra-id-logs-tenant/abstract-logo-black.svg\" height=\"64\" alt=\"Abstract Security\" style=\"background:#FFFFFF;padding:10px 16px;border-radius:6px\">\n\n**Entra ID sign-in and audit logs to Abstract**\n\nAbstract Security: a security data pipeline and agentic SIEM in one platform.\n\nStreams Microsoft Entra ID logs to an Abstract Event Hub: sign-ins, directory changes, provisioning, identity risk and Microsoft Graph activity.\n\n**Good to know**\n\n- One setting covers the whole tenant. Adding a subscription later changes nothing here.\n- Azure Policy cannot manage this setting, because it does not belong to a subscription.\n\n**Before you start**\n\nYou need the Security Administrator role in Entra ID. To collect custom security attributes, you also need Attribute Log Administrator.",
           "elements": [
             {
               "name": "scopeWarning",
@@ -16,7 +16,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "Tenant-scope deployments require elevated rights and the portal may refuse if your account cannot deploy at tenant scope. The guaranteed path is the CLI, from this template's folder: ./deploy.sh <location> --parameters eventHubAuthorizationRuleId=<rule-id> --yes",
+                "text": "This deploys at tenant scope, which needs elevated rights. The portal may refuse if your account cannot deploy there.\n\nThe command line works in that case, from this template's folder:\n\n./deploy.sh LOCATION --parameters eventHubAuthorizationRuleId=RULE-ID --yes",
                 "uri": "https://learn.microsoft.com/azure/azure-resource-manager/templates/deploy-to-tenant"
               }
             },
@@ -33,7 +33,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Diagnostic setting name",
               "defaultValue": "abstract-entra-logstream",
-              "toolTip": "Entra allows multiple diagnostic settings, so this can sit alongside a setting already feeding another SIEM without displacing it.",
+              "toolTip": "Names the diagnostic setting in Entra ID.\n\nEntra allows more than one, so a setting that already sends to another SIEM stays as it is.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,258}[a-zA-Z0-9]$",
@@ -64,7 +64,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "Give identity telemetry its OWN hub. Sign-in and Graph-activity volume is high and bursty; a dedicated hub can be partitioned and scaled independently of resource logs, and a backlog on one stream then cannot delay the other."
+                "text": "Give identity logs a hub of their own.\n\nSign-in and Graph activity logs are large and come in bursts. With their own hub, you can size it separately, and a backlog there does not delay other logs."
               }
             },
             {
@@ -72,7 +72,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Event Hubs authorization rule ID",
               "placeholder": "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.EventHub/namespaces/<ns>/authorizationrules/abstract-diagnostics-send",
-              "toolTip": "Namespace-level rule with Send rights \u2014 the abstractDiagnosticsAuthRuleId output of the Event Hub source template.",
+              "toolTip": "A rule on the namespace with the Send right.\n\nIt is the abstractDiagnosticsAuthRuleId output of the Event Hub source template.",
               "constraints": {
                 "required": true,
                 "regex": "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.EventHub/namespaces/[^/]+/[Aa]uthorization[Rr]ules/[^/]+$",
@@ -85,7 +85,7 @@
               "type": "Microsoft.Common.TextBox",
               "label": "Event Hub name",
               "defaultValue": "abs-prod-entra",
-              "toolTip": "Must already exist. The source template's default hubSources list (activity/entra/defender) produces abs-prod-entra.",
+              "toolTip": "The hub must exist.\n\nThe defaults of the source template produce abs-prod-entra.",
               "constraints": {
                 "required": true,
                 "regex": "^[a-zA-Z0-9]([a-zA-Z0-9._-]{0,254}[a-zA-Z0-9])?$",
@@ -98,7 +98,7 @@
         {
           "name": "categories",
           "label": "Log categories",
-          "description": "Which Entra ID streams to collect. Selecting a category your tenant does not license is harmless \u2014 it simply produces no records.",
+          "description": "Which Entra ID logs to collect. A category your tenant has no license for sends nothing and does no harm.",
           "elements": [
             {
               "name": "entraLogCategories",
@@ -120,89 +120,109 @@
                 "RiskyServicePrincipals",
                 "ServicePrincipalRiskEvents"
               ],
-              "toolTip": "The default set is what every Abstract Entra detection is built on. MicrosoftGraphActivityLogs (every Graph API call) is off by default because it is high volume and can dominate a namespace; add it once the identity hub is sized for it.",
+              "toolTip": "The default set is what the Abstract Entra detections use.\n\nMicrosoftGraphActivityLogs records every Graph API call. It is off by default because it is large. Add it once the hub is sized for it.",
               "constraints": {
                 "required": true,
                 "allowedValues": [
                   {
-                    "label": "AuditLogs \u2014 directory changes (users, groups, apps, licences)",
+                    "label": "AuditLogs",
+                    "description": "Directory changes (users, groups, apps, licences)",
                     "value": "AuditLogs"
                   },
                   {
-                    "label": "SignInLogs \u2014 interactive user sign-ins (P1/P2)",
+                    "label": "SignInLogs",
+                    "description": "Interactive user sign-ins (P1 or P2)",
                     "value": "SignInLogs"
                   },
                   {
-                    "label": "NonInteractiveUserSignInLogs \u2014 token/client sign-ins on behalf of a user (P1/P2)",
+                    "label": "NonInteractiveUserSignInLogs",
+                    "description": "Sign-ins an app makes for a user (P1 or P2)",
                     "value": "NonInteractiveUserSignInLogs"
                   },
                   {
-                    "label": "ServicePrincipalSignInLogs \u2014 app/SP sign-ins (P1/P2)",
+                    "label": "ServicePrincipalSignInLogs",
+                    "description": "App sign-ins (P1 or P2)",
                     "value": "ServicePrincipalSignInLogs"
                   },
                   {
-                    "label": "ManagedIdentitySignInLogs \u2014 managed identity sign-ins (P1/P2)",
+                    "label": "ManagedIdentitySignInLogs",
+                    "description": "Managed identity sign-ins (P1 or P2)",
                     "value": "ManagedIdentitySignInLogs"
                   },
                   {
-                    "label": "ProvisioningLogs \u2014 only if you provision via Entra (Workday, ServiceNow\u2026)",
+                    "label": "ProvisioningLogs",
+                    "description": "When Entra provisions users to other apps, such as Workday",
                     "value": "ProvisioningLogs"
                   },
                   {
-                    "label": "ADFSSignInLogs \u2014 only if AD FS is in use",
+                    "label": "ADFSSignInLogs",
+                    "description": "Only if AD FS is in use",
                     "value": "ADFSSignInLogs"
                   },
                   {
-                    "label": "RiskyUsers \u2014 Identity Protection (P2)",
+                    "label": "RiskyUsers",
+                    "description": "Identity Protection (needs P2)",
                     "value": "RiskyUsers"
                   },
                   {
-                    "label": "UserRiskEvents \u2014 Identity Protection risk detections (P2)",
+                    "label": "UserRiskEvents",
+                    "description": "Identity Protection risk detections (needs P2)",
                     "value": "UserRiskEvents"
                   },
                   {
-                    "label": "RiskyServicePrincipals \u2014 workload identity risk (P2)",
+                    "label": "RiskyServicePrincipals",
+                    "description": "Workload identity risk (needs P2)",
                     "value": "RiskyServicePrincipals"
                   },
                   {
-                    "label": "ServicePrincipalRiskEvents \u2014 workload identity risk detections (P2)",
+                    "label": "ServicePrincipalRiskEvents",
+                    "description": "Workload identity risk detections (needs P2)",
                     "value": "ServicePrincipalRiskEvents"
                   },
                   {
-                    "label": "MicrosoftGraphActivityLogs \u2014 every Graph API call (high volume, high value)",
+                    "label": "MicrosoftGraphActivityLogs",
+                    "description": "Every Graph API call. High volume.",
                     "value": "MicrosoftGraphActivityLogs"
                   },
                   {
-                    "label": "RiskyAgents \u2014 agent identity risk (P2, 2026)",
+                    "label": "RiskyAgents",
+                    "description": "Agent identity risk (needs P2)",
                     "value": "RiskyAgents"
                   },
                   {
-                    "label": "AgentRiskEvents \u2014 agent risk detections (P2, 2026)",
+                    "label": "AgentRiskEvents",
+                    "description": "Agent risk detections (needs P2)",
                     "value": "AgentRiskEvents"
                   },
                   {
-                    "label": "NetworkAccessTrafficLogs \u2014 Global Secure Access only",
+                    "label": "NetworkAccessTrafficLogs",
+                    "description": "Global Secure Access only",
                     "value": "NetworkAccessTrafficLogs"
                   },
                   {
-                    "label": "EnrichedOffice365AuditLogs \u2014 Entra Internet Access + enriched logs enabled",
+                    "label": "EnrichedOffice365AuditLogs",
+                    "description": "Needs Entra Internet Access with enriched logs on",
                     "value": "EnrichedOffice365AuditLogs"
                   },
                   {
-                    "label": "RemoteNetworkHealthLogs \u2014 Global Secure Access only",
+                    "label": "RemoteNetworkHealthLogs",
+                    "description": "Global Secure Access only",
                     "value": "RemoteNetworkHealthLogs"
                   },
                   {
-                    "label": "MicrosoftServicePrincipalSignInLogs \u2014 preview, VERY high volume, first-party service-to-service",
+                    "label": "MicrosoftServicePrincipalSignInLogs",
+                    "description": "Sign-ins between Microsoft's own services. Preview, very high volume.",
                     "value": "MicrosoftServicePrincipalSignInLogs"
                   },
                   {
-                    "label": "B2CRequestLogs \u2014 Azure AD B2C tenants only",
+                    "label": "B2CRequestLogs",
+                    "description": "Azure AD B2C tenants only",
                     "value": "B2CRequestLogs"
                   }
                 ]
               },
-              "visible": true
+              "visible": true,
+              "multiLine": true
             },
             {
               "name": "latencyWarning",
@@ -210,7 +230,7 @@
               "visible": true,
               "options": {
                 "icon": "Warning",
-                "text": "Entra diagnostic settings can take UP TO THREE DAYS to deliver their first records \u2014 Microsoft documents this. Do not treat an empty hub on day one as a failure, and do not redeploy repeatedly chasing it."
+                "text": "Microsoft says a new Entra diagnostic setting can take up to three days to send its first records.\n\nAn empty hub on the first day is normal, so do not deploy again to fix it."
               }
             },
             {
@@ -219,7 +239,7 @@
               "visible": "[contains(steps('categories').entraLogCategories, 'MicrosoftServicePrincipalSignInLogs')]",
               "options": {
                 "icon": "Warning",
-                "text": "MicrosoftServicePrincipalSignInLogs is first-party Microsoft service-to-service authentication. It is preview, extremely high volume, and Microsoft explicitly advises against acting on it (disabling apps based on it can cause tenant lock-out). Collect it only with a specific reason."
+                "text": "MicrosoftServicePrincipalSignInLogs records Microsoft's own services signing in to each other. It is in preview and very large.\n\nMicrosoft advises against acting on it, because disabling those apps can lock you out of the tenant. Collect it only for a specific reason."
               }
             },
             {
@@ -228,7 +248,7 @@
               "visible": true,
               "options": {
                 "icon": "Info",
-                "text": "Not listed here: CustomSecurityAttributeAuditLogs. It is configured in a separate section of Entra diagnostic settings, needs the Attribute Log Administrator role, and Microsoft recommends keeping it in its own stream so attribute assignments are not revealed alongside the directory audit log."
+                "text": "CustomSecurityAttributeAuditLogs is not in this list. You set it up in a separate part of the Entra diagnostic settings, and it needs the Attribute Log Administrator role.\n\nMicrosoft recommends a separate stream for it, so the attributes are not shown beside the directory audit log."
               }
             }
           ]
