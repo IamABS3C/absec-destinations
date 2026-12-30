@@ -1546,7 +1546,7 @@
    "what": "The full template with the choices in your settings: Azure resources, content and playbooks, the same as the portal form.",
    "needs": "Contributor and User Access Administrator (or Owner) on the resource group.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "143d5a37ce43b4928f74f04640df86db47fc3ce112bb680a4ae9723aca2f493f",
+   "sha256": "8b67147df01b82af0fd10519587c7a4effe4169e2c74da5644cec47e74a9641f",
    "deployment": "azure-destination-sentinel-solution",
    "inputs": [],
    "own": [
@@ -2107,7 +2107,7 @@
    "what": "The Data Collection Endpoint, the AbstractEventLogs_CL table, the Data Collection Rule with its transformations, and the vendor, ASIM and lake routes in your settings.",
    "needs": "Contributor and User Access Administrator (or Owner) on the resource group.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "143d5a37ce43b4928f74f04640df86db47fc3ce112bb680a4ae9723aca2f493f",
+   "sha256": "8b67147df01b82af0fd10519587c7a4effe4169e2c74da5644cec47e74a9641f",
    "deployment": "abstract-sentinel-intake",
    "inputs": [],
    "own": [
@@ -2633,7 +2633,7 @@
    "what": "The data connector page, the ASim_AbstractEvent parser, analytics rules (installed off), hunting queries, the workbook and the incident-labelling automation rule.",
    "needs": "Contributor on the resource group, and the Data collection item installed.",
    "template": "azure-destination-sentinel-solution/azuredeploy.json",
-   "sha256": "143d5a37ce43b4928f74f04640df86db47fc3ce112bb680a4ae9723aca2f493f",
+   "sha256": "8b67147df01b82af0fd10519587c7a4effe4169e2c74da5644cec47e74a9641f",
    "deployment": "abstract-sentinel-content",
    "inputs": [],
    "own": [
@@ -12875,10 +12875,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - High or Critical event",
-   "what": "Identifies Abstract Security events of High or Critical severity wherever the routes stored them: AbstractEventLogs_CL, the ASim tables, and OktaV2_CL, CommonSecurityLog and Syslog when those vendor tables are enabled. It runs every hour over the last hour and raises one alert per event. AbstractInsightId is a custom detail for the Verdict playbook, and SrcIpAddr one for the Tune at source playbook. Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. We recommend it when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. Its alert volume follows how many high-severity events your sources send. Severity High. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, AbstractEventLogs_CL, CommonSecurityLog, OktaV2_CL, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract events of High or Critical severity, in the Abstract table, the ASim tables and the Okta, CommonSecurityLog and Syslog tables you send to. It runs every hour over the last hour and raises one alert per event. Alerts for the same IP and account within 5 hours join one incident. Turn it on when Abstract findings do not reach Sentinel, so that high-severity events still raise incidents. The number of alerts follows how many high-severity events your sources send. Severity High. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimWebSessionLogs, AbstractEventLogs_CL, CommonSecurityLog, OktaV2_CL, Syslog. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-high-or-critical/azuredeploy.json",
-   "sha256": "42a17c2bf3e29b6efa4c29f51a132888e4f5706c1b62ddf705660e4e81c9a856",
+   "sha256": "eaad0c149944be28147f8c5e999ceae40e2c71e117f69205ae034e2de471e8e0",
    "deployment": "abstract-piece-rule-high-or-critical",
    "inputs": [
     "workspace",
@@ -12933,10 +12933,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Repeated auth failures followed by success",
-   "what": "Identifies a likely successful brute force or password spray. It looks for 10 or more failed sign-ins from one source IP within 10 minutes, followed by a success from the same IP within the next 10 minutes. It reads authentication events in AbstractEventLogs_CL and ASimAuthenticationEventLogs, and the Cisco ISE and OpenSSH sign-ins Abstract writes to Syslog. It also reads AWS console sign-ins (ConsoleLogin) in AWSCloudTrail, SecurityEvent (4624 and 4625) and OktaV2_CL when those vendor tables are enabled. It reads the tables directly and calls no workspace function. It runs every hour over the last hour and maps to MITRE ATT&CK T1110 (Credential Access). Source IP and account are mapped as entities, and alerts for the same IP and account within 5 hours join one incident. Success and failure come from the event's outcome. Tune the EventResult terms in the query to your products, because a product that reports other words is never counted. Severity High. MITRE: CredentialAccess, T1110. Runs every 1h, reads ASimAuthenticationEventLogs, AWSCloudTrail, AbstractEventLogs_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies a likely successful brute force or password spray: 10 or more failed sign-ins from one source IP within 10 minutes, then a success from the same IP within the next 10 minutes. It reads sign-ins in the Abstract table, ASimAuthenticationEventLogs and Syslog, and in the AWS CloudTrail, Windows security and Okta tables you send to. It runs every hour over the last hour. Alerts for the same IP and account within 5 hours join one incident. Success and failure come from each event's outcome. If a product reports other words, add them to the EventResult terms in the query, or its sign-ins are not counted. Severity High. MITRE: CredentialAccess, T1110. Runs every 1h, reads ASimAuthenticationEventLogs, AWSCloudTrail, AbstractEventLogs_CL, OktaV2_CL, SecurityEvent, Syslog. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-repeated-auth-failures/azuredeploy.json",
-   "sha256": "4e345682dac16f4ee8d8978050ed8dff25ff7cb713563679db7d278d2b298460",
+   "sha256": "ec20881c8a00cd21a4452d74e81c06d890f38274b42a3ce24f42d6f2f7f64547",
    "deployment": "abstract-piece-rule-repeated-auth-failures",
    "inputs": [
     "workspace",
@@ -12991,10 +12991,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Finding",
-   "what": "Identifies Abstract Security findings that reach ASimAlertEventLogs through the asim-alert vendor table, and Abstract insights that the Abstract API connector's alert flow writes there. It runs every hour over the last hour and raises one alert per finding or insight, with its own name, description and severity. AbstractInsightId, RuleName and AttackTechniques are custom details. The ASTRO Verdict playbook reads AbstractInsightId, and asks for a verdict when it is an insight id, which the connector's alerts carry and findings do not. With both sources on, an insight and each of its findings raise separate alerts, so use one. Account, host and IP are mapped as entities, and alerts for the same account and host within 5 hours join one incident. It needs asim-alert in nativeVendors, or the Abstract API connector's alert flow, to have anything to read. We recommend it whenever findings reach Sentinel, because each Abstract finding then becomes an alert. With High or Critical event on as well, one finding can raise two incidents. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract findings and insights in ASimAlertEventLogs and raises one alert for each, with its own name, description and severity. It runs every hour over the last hour. Alerts for the same account and host within 5 hours join one incident. It needs Abstract findings sent to ASimAlertEventLogs (the ASIM Alert vendor table), or the Abstract API connector. Use one of the two: with both, an insight and its findings raise separate alerts. ASTRO Verdict gives a verdict on insights, which the API connector brings. Turn it on whenever findings reach Sentinel. With High or Critical event on as well, one finding can raise two incidents. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding/azuredeploy.json",
-   "sha256": "35d63d87008b3a1f2151a64f0d5296ee7cb059ddd2b4dc8d3fd17fca74f0d160",
+   "sha256": "573d91043037319279e8816aff96a70673e7c68578e46051879350fab9c2df5c",
    "deployment": "abstract-piece-rule-finding",
    "inputs": [
     "workspace",
@@ -13049,10 +13049,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Data stopped arriving",
-   "what": "Identifies sources (vendor and product) that sent at least 20 events to a table in the last two days and have been quiet there for 3 to 4 hours. One alert per source and table, so that each silence alerts once. It reads every table the routes write, through a function inside the query. It needs no parser. Microsoft's SentinelHealth table records connectors that poll, codeless connectors such as the Abstract API connector among them, and not the rows Abstract sends through the Data Collection Rule, so this rule watches those rows. A source that sends in bursts or pauses on purpose alerts too: raise the quiet window in the query (3 hours) if that is normal for it. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies sources that sent at least 20 events to a table in the last two days and then went quiet for 3 to 4 hours. It raises one alert per source and table, once for each silence. It watches the rows Abstract sends through the Data Collection Rule, which Microsoft's SentinelHealth table does not record. A source that sends in bursts or pauses on purpose alerts too. If that is normal for it, raise the 3-hour quiet window in the query. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-data-stopped/azuredeploy.json",
-   "sha256": "a578e14ddc7136a0fd1d07ff20e48971a1e48de706bcb77bae503355371e545e",
+   "sha256": "ce1a836765c9d36302015ab02d2c3cf0da326a12d3a7bbecbe0e2414d77b92b0",
    "deployment": "abstract-piece-rule-data-stopped",
    "inputs": [
     "workspace",
@@ -13107,10 +13107,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - New source seen",
-   "what": "Identifies sources (vendor and product) whose earliest Abstract event in 14 days arrived in the last hour. It catches a new integration, a changed route or a newly enabled product. One alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. Severity Informational. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies sources whose earliest Abstract event in 14 days arrived in the last hour: a new integration, a changed route or a newly enabled product. It raises one alert per source, with the tables its events landed in. Severity is Informational, because a new source is a change to confirm rather than a threat. On a new workspace every source is new once, so expect a burst of alerts in the hours after the install. Severity Informational. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-new-source/azuredeploy.json",
-   "sha256": "6d568f4bbf88f5cbb73e130c6cf4c9d04ff1a3161cf5122481fc794561cf629f",
+   "sha256": "6d444ccd1bf0bd2a5314d59a975b981b4f6ad53c885953e5723644fe9b62e3b2",
    "deployment": "abstract-piece-rule-new-source",
    "inputs": [
     "workspace",
@@ -13165,10 +13165,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Ingestion errors",
-   "what": "Identifies events Azure refused on the Abstract stream in the last hour because of their schema, size or transformation, read from DCRLogErrors. One alert per Data Collection Rule, stream and operation, with the error count and a sample message. The rule is mapped as an Azure resource. It needs enableDcrErrorLogs on the rule, because DCRLogErrors stays empty without that diagnostic setting. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads DCRLogErrors. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract events that Azure refused in the last hour because of their schema, size or transformation. It raises one alert per Data Collection Rule, stream and operation, with the error count and a sample message. A refused event is stored nowhere, so treat an alert as data loss until the cause is fixed. It needs Record ingestion errors in DCRLogErrors turned on in the deployment. Without it, DCRLogErrors stays empty and this rule stays silent. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads DCRLogErrors. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-ingestion-errors/azuredeploy.json",
-   "sha256": "c25dccdcb73f469413a1ff90792214d043fef428734cedb2ff3dd6187f94a406",
+   "sha256": "9314dfbec7a39eebdb3efd59284550effb7932f1874fe5963032c0a3ed6eae97",
    "deployment": "abstract-piece-rule-ingestion-errors",
    "inputs": [
     "workspace",
@@ -13223,10 +13223,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Findings from several sources on one entity",
-   "what": "Identifies an account or host that Abstract findings from two or more sources (the finding's dataset) named in the last 24 hours, when the last hour (judged by ingestion time) brought a finding from a source not seen on it before. A finding with no dataset does not count as a source, and findings from sources already counted do not alert again. It reads ASimAlertEventLogs directly, so it needs asim-alert in nativeVendors. One alert per account or host, with the sources, the new sources, rules and techniques as custom details, the findings' MITRE ATT&CK tactics and techniques, and the account or host mapped as an entity. Several products agreeing about one entity is a stronger signal than any single finding. Severity High. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies an account or host that Abstract findings from two or more sources named in the last 24 hours, when the last hour brought a finding from a source not seen on it before. Several products agreeing about one entity is a stronger signal than any single finding. It raises one alert per account or host, with the sources, rules and techniques. Findings from sources already counted do not alert again, and a finding with no dataset does not count as a source. It needs Abstract findings in ASimAlertEventLogs. Severity High. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding-multi-source/azuredeploy.json",
-   "sha256": "fa9ba142b6ae2c58eb787c5685265982a3287f5eb070b7a9da65623c1411e548",
+   "sha256": "0588898552dad6c04d0f2abc30b1e72625569cf70027231a151ce20bcc1f699c",
    "deployment": "abstract-piece-rule-finding-multi-source",
    "inputs": [
     "workspace",
@@ -13281,10 +13281,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Finding severity raised",
-   "what": "Identifies an Abstract rule whose findings on one account or host reached, in the last hour, a higher severity than any earlier finding of that rule on that entity in the last 24 hours, for example Low and then High. The earlier highest severity is the comparison, or the earliest finding's when all of them came in the last hour, so an entity already at its highest severity does not alert again. It reads ASimAlertEventLogs directly. One alert per rule and entity, with the earlier and later severity as custom details and the finding's MITRE ATT&CK tactics and techniques. A rising severity on the same entity often marks an attack moving forward. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies an Abstract rule whose findings on one account or host reached a higher severity in the last hour than in the 24 hours before, for example Low and then High. A rising severity on the same entity often marks an attack moving forward. It raises one alert per rule and entity, with the earlier and later severity. An entity already at its highest severity does not alert again. It needs Abstract findings in ASimAlertEventLogs. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding-severity-raised/azuredeploy.json",
-   "sha256": "05132c321efb9513a290304ded28be32172d5dcdff2cd247cef8d3d414d7e73f",
+   "sha256": "9d416fa69c83137f56f82f13252dbcfa264884ae21652a2408e5fab0814741fe",
    "deployment": "abstract-piece-rule-finding-severity-raised",
    "inputs": [
     "workspace",
@@ -13339,10 +13339,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Finding with no incident",
-   "what": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet: no alert carrying the finding's AbstractInsightId belongs to an incident. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Each finding is reported once, in the hour after its grace period ends, with its account, host and IP mapped as entities. An alert means the Finding rule is off, failing, or suppressed for that finding, so findings are reaching Sentinel without anyone working them. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract findings of Medium severity or higher that arrived more than 60 minutes ago and that no incident holds yet. It reports each finding once, with its account, host and IP. An alert means the Finding rule is off, failing or suppressed for that finding, so nobody is working it. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding-no-incident/azuredeploy.json",
-   "sha256": "6c3049bf021e5f8302b260ef07c7d5b9159a25ca9a8e4d738bf0af07914288a2",
+   "sha256": "9b3ca734062180494b52fe70bee8330d740949db5c2c544c4d60fd3c7e992d4e",
    "deployment": "abstract-piece-rule-finding-no-incident",
    "inputs": [
     "workspace",
@@ -13397,10 +13397,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Closed finding returned",
-   "what": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from the same rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. Findings are matched to incidents through the AbstractInsightId custom detail, and alerts that carry a SrcIpAddr custom detail are matched by address. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. An alert usually means the tuning filter was not attached to the rule in Abstract, or the activity changed and the false positive is now a real one. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies an Abstract rule that raised a new finding in the last hour on an account, host or address whose earlier finding from that rule was closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 7 days. An alert usually means the tuning filter was not attached to the rule in Abstract, or the activity changed and is now a real threat. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, SecurityAlert, SecurityIncident. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-tuned-source-returned/azuredeploy.json",
-   "sha256": "27b5bcf025fd2ab55f0a2e2533fea7dff5d1f3c61b0262f157e78395c198bdcd",
+   "sha256": "c094fc32fb199452fc2781f215abc987a8395a4a9dcd803752746e387ce223ed",
    "deployment": "abstract-piece-rule-tuned-source-returned",
    "inputs": [
     "workspace",
@@ -13455,10 +13455,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Playbook failed",
-   "what": "Identifies failed runs of the Abstract playbooks in the last hour, from Logic App run history in AzureDiagnostics; Abstract playbooks Sentinel could not start (SentinelHealth, Playbook was triggered); and failed or partly failed Abstract automation rules from SentinelHealth. Run history needs the Logic App diagnostic setting, and SentinelHealth needs the Sentinel health feature, so each part reads nothing until it is on; the Automation blind spot rule reports that. One alert per playbook or automation rule, with the failure count, a reason and the resource mapped as an Azure resource. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads AzureDiagnostics, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract playbooks and automation rules that failed, partly failed or could not start in the last hour. It raises one alert per playbook or automation rule, with the failure count and a reason. It needs the diagnostic setting on each playbook's Logic App, and Sentinel health monitoring. Until they are on it reads nothing, and the Automation blind spot rule reports that. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads AzureDiagnostics, SentinelHealth. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-playbook-failures/azuredeploy.json",
-   "sha256": "4ae4653773105b76d7239e0fab989987876d51a141b40734f88b22b307808b6f",
+   "sha256": "4b0b4b0f5d48e148adf80738b229d884b92aacc5ef74db4d7342b63241ee8f63",
    "deployment": "abstract-piece-rule-playbook-failures",
    "inputs": [
     "workspace",
@@ -13513,10 +13513,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - ASTRO verdict missing",
-   "what": "Identifies incidents that the ASTRO Verdict playbook should have labelled and did not: incidents from the rules the ASTRO Verdict automation rule runs on, whose alerts carry an Abstract insight id the playbook accepts (10 characters), with no 'Abstract verdict' label more than 60 minutes after they were created. Incidents with no insight id, or with a finding id, are left out, because the playbook comments on them and adds no label. It reads SecurityIncident and SecurityAlert. Each incident is reported once, in the hour after its grace period ends. Turn it on with the Verdict playbook and its automation rule; without them, or without an Abstract API key, every such incident is reported. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SecurityAlert, SecurityIncident. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies incidents that the ASTRO Verdict playbook should have labelled and that have no Abstract verdict label more than 60 minutes after they were created. It reports each incident once. Incidents with no Abstract insight id are left out, because the playbook comments on them and adds no label. Turn it on together with the Verdict playbook and its automation rule. Without them, or without an Abstract API key, every such incident is reported. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SecurityAlert, SecurityIncident. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-verdict-not-run/azuredeploy.json",
-   "sha256": "cd19dea1b04276725f1ce0701e5629a1895a10b0fc7a0e8581e41b9e81c820d5",
+   "sha256": "f0c0a5d5825d7a9d234effd107a7900f90b6f0cad776b4da167e22e7a6df56e6",
    "deployment": "abstract-piece-rule-verdict-not-run",
    "inputs": [
     "workspace",
@@ -13571,10 +13571,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Automation blind spot",
-   "what": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. It runs once a day. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads AzureDiagnostics, SecurityIncident, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract automation that Sentinel does not record: a playbook that was triggered but has no run history, or labelled incidents with no automation rule records. Until this is fixed, the Playbook failed rule cannot see failures and reads as all clear. It runs once a day over the last day. To fix an alert, turn on the diagnostic setting on the playbook's Logic App, or Sentinel health monitoring. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads AzureDiagnostics, SecurityIncident, SentinelHealth. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-automation-blind/azuredeploy.json",
-   "sha256": "857a38fcc57be987b82bf3be8a7ff8e8cd5f87ee45a0826708976d2e132a4c52",
+   "sha256": "9c1555f18dae13a6b8a2b82b163b35ac52a31d8b81981d70c205df4755e9e6ee",
    "deployment": "abstract-piece-rule-automation-blind",
    "inputs": [
     "workspace",
@@ -13629,10 +13629,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Abstract analytics rule failing or changed",
-   "what": "Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised maxAlerts (150 by default) alerts or more in one run, or that someone deleted, turned on or off, or whose query was changed, in the last hour. It reads SentinelHealth and SentinelAudit, which need Sentinel's health and audit monitoring. One alert per rule and problem, with who made a change, and the rule mapped as an Azure resource. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SentinelAudit, SentinelHealth. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract analytics rules that failed a run, that Sentinel turned off after repeated failures, that raised 150 alerts or more in one run, or that someone deleted, changed, or turned on or off in the last hour. It raises one alert per rule and problem, with who made the change. It needs Sentinel's health and audit monitoring. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads SentinelAudit, SentinelHealth. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-rule-health/azuredeploy.json",
-   "sha256": "5fa590eb86f5aa81124be4c81095cf59f8a1d262ce2ef7422378b21b03832659",
+   "sha256": "3815061e5535d4e45783329cd30748e836fc1cd368ba0c9799761b4215ff7316",
    "deployment": "abstract-piece-rule-rule-health",
    "inputs": [
     "workspace",
@@ -13687,10 +13687,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Table received nothing",
-   "what": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. It runs once a day. One alert per table, with the routes that write it. A route that selects nothing, a mapping that Azure refuses (see Ingestion errors), or a source that stopped can each leave a table empty. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies tables that the deployment routes Abstract events to and that received no Abstract row in the last day. It runs once a day and raises one alert per table, with the routes that write it. A route that selects nothing, a mapping Azure refuses (see Ingestion errors) or a source that stopped can each leave a table empty. Turn it on after your sources are sending. Before that, every routed table is empty, and each one raises an alert. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, AWSCloudTrail, AWSVPCFlow, AbstractEventLogs_CL, CiscoUmbrellaCloudFirewall_CL, CiscoUmbrellaDNS_CL, CiscoUmbrellaWebTraffic_CL, CommonSecurityLog, CrowdStrikeHostsV2_CL, OktaV2_CL, SecurityEvent, Syslog. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-table-received-nothing/azuredeploy.json",
-   "sha256": "109e5166acbde8c9097b8842a82f4606c3e562f0bc25ee0895897128db2b075a",
+   "sha256": "82ed7acf6bbf5789c736dc5e98f1de83f208f9731eed01d4d195af4fb6a56522",
    "deployment": "abstract-piece-rule-table-received-nothing",
    "inputs": [
     "workspace",
@@ -13745,10 +13745,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Event stored in two tables",
-   "what": "Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. It reads nothing unless the deployment stores each event once (the parser reads the ASim tables), because without that setting both copies are expected. One alert per pair of tables, with the count and an example id. Each duplicate is ingestion paid twice. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AbstractEventLogs_CL, SecurityEvent. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract events stored in two tables in the last hour. Each duplicate is ingestion paid twice. It matches events by their Abstract event id, between AbstractEventLogs_CL and the ASim tables and SecurityEvent. It raises one alert per pair of tables, with the count and an example id. It reads nothing unless the deployment stores each event once, because without that setting both copies are expected. Severity Low. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs, ASimAuditEventLogs, ASimAuthenticationEventLogs, ASimDhcpEventLogs, ASimDnsActivityLogs, ASimFileEventLogs, ASimNetworkSessionLogs, ASimProcessEventLogs, ASimRegistryEventLogs, ASimUserManagementActivityLogs, ASimWebSessionLogs, AbstractEventLogs_CL, SecurityEvent. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-stored-twice/azuredeploy.json",
-   "sha256": "cc1b573fd0adb1e87cd453ee0aa6a0db9ccb9e074d9371b544bd27279af3fed5",
+   "sha256": "f9b1e1f7bec183e257dec4a3daf0e24d6df0c5d5ed61f80fb2399822e26a97fd",
    "deployment": "abstract-piece-rule-stored-twice",
    "inputs": [
     "workspace",
@@ -13810,10 +13810,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Finding lag above threshold",
-   "what": "Identifies sources (the finding's dataset) whose Abstract findings reached the workspace late in the last hour: the 95th percentile of ingestion time minus the finding's time is above maxLagMinutes (60 by default), over at least minFindings findings. It reads ASimAlertEventLogs directly. A finding that arrives after the Finding rule's window is stored but raises no alert, so this rule points to the sources it can miss. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies sources whose Abstract findings reached the workspace late in the last hour: more than 60 minutes at the 95th percentile. A finding that arrives after the Finding rule's window is stored but raises no alert, so this rule points to the sources it can miss. It needs Abstract findings in ASimAlertEventLogs. Severity Medium. MITRE: none (an operational or pass-through rule). Runs every 1h, reads ASimAlertEventLogs. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding-lag/azuredeploy.json",
-   "sha256": "ae336ee050f8921cf78abc2657fe2f721ee2ee194aa1b4242908d1e9efad95b1",
+   "sha256": "d442eb56585dfc75edca957c577f91877683bb8e957db0d23a0931fecb54f29c",
    "deployment": "abstract-piece-rule-finding-lag",
    "inputs": [
     "workspace",
@@ -13868,10 +13868,10 @@
    "kind": "template",
    "group": "rule",
    "label": "Abstract Security - Findings with no entity",
-   "what": "Identifies Abstract rules and sources whose findings in the last day have no account, no host and no IP address, when at least minFindings findings arrived and minNoEntityPct percent (50 by default) of them have none. Such findings cannot be grouped by entity, enriched or compared by the other finding rules, so an alert points to a field the Abstract rule or the source's mapping leaves empty. It reads ASimAlertEventLogs directly and runs once a day. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs. This template installs it on or off from enableRule. Its portal form keeps a rule that is on in the workspace turned on. Called directly, a rerun sets the enabled state from enableRule, so pass true to keep it on.",
+   "what": "Identifies Abstract rules and sources where half or more of the last day's findings have no account, host or IP address. Such findings cannot be grouped, enriched or compared by the other finding rules. An alert points to a field that the Abstract rule or the source's mapping leaves empty. It runs once a day and needs Abstract findings in ASimAlertEventLogs. Severity Low. MITRE: none (an operational or pass-through rule). Runs every p1d, reads ASimAlertEventLogs. Choose in the form whether this template turns the rule on. A rule that is already on in the workspace stays on. From a command line, pass enableRule as true to keep it on.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/rule-finding-no-entity/azuredeploy.json",
-   "sha256": "9a2979ee6bd6d83736174d1e635c78db3fb6f12779e7be150868d3fb3db669e6",
+   "sha256": "9c3f14c64eabe7ad0c46d4083fe6e5f1257d3bf6fb4878d0defade02ba1225f9",
    "deployment": "abstract-piece-rule-finding-no-entity",
    "inputs": [
     "workspace",
@@ -14106,7 +14106,7 @@
    "what": "Identifies sources whose Abstract events in the last day were stored in AbstractEventLogs_CL and nowhere else, with the ASIM table their event category points to. Either no route is enabled for that schema, or the route's selection does not match these events. It reads the tables directly, so it runs without the parser. Run it after changing routes, to find sources that missed their ASIM table. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-sources-only-in-abstract-table/azuredeploy.json",
-   "sha256": "4ac2063562df5821479c4c042f1ff796318ae74bddd14d7e8c7cc129589adfe6",
+   "sha256": "167504aaabf28a1dd8b43714d1d35120f1d987cb6325eda2fe864ee37b7cb1d6",
    "deployment": "abstract-piece-hunt-sources-only-in-abstract-table",
    "inputs": [
     "workspace"
@@ -14158,7 +14158,7 @@
    "what": "Identifies the stored Abstract events behind each Abstract finding of the last 24 hours. It reads the finding's related event ids from ASimAlertEventLogs and finds those events by their Abstract event id in AbstractEventLogs_CL and the ASim tables. CommonSecurityLog and the vendors' own tables hold no Abstract event id, so an event stored there shows as not found by id. Run it from a finding to see the raw records that made it. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-finding-raw-events/azuredeploy.json",
-   "sha256": "4a3beb91f380ce8660ceb364d9dcd2bfa8fe2c3304da1909022b009671bc192b",
+   "sha256": "675b52fadee8a6403275a03dcb885e13b5ada6fec85e8a9cae10035300b2242b",
    "deployment": "abstract-piece-hunt-finding-raw-events",
    "inputs": [
     "workspace"
@@ -14210,7 +14210,7 @@
    "what": "Identifies the MITRE ATT&CK techniques of Abstract findings over the last 7 days, with the tactics, findings, rules, accounts and hosts behind each. It reads ASimAlertEventLogs directly. Use it to see which techniques your sources detect and where they cluster. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-findings-by-technique/azuredeploy.json",
-   "sha256": "ba8057415dd0fea17016753baca0a152df33118389eb50991e4cbd0d7a4ee322",
+   "sha256": "1558f4c800f0136d663f3dd2345249a62423a970b572bc1f8726f5eede2e9d4a",
    "deployment": "abstract-piece-hunt-findings-by-technique",
    "inputs": [
     "workspace"
@@ -14314,7 +14314,7 @@
    "what": "Identifies incidents closed as a false or benign positive, or tuned by the Tune at source playbook, in the last 30 days, with what they closed (the Abstract rule and entity of their findings, or the source address of their alerts) and how many findings or alerts of it arrived before and after. It reads SecurityIncident, SecurityAlert and ASimAlertEventLogs. Use it to confirm each close reached Abstract. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-tune-actions/azuredeploy.json",
-   "sha256": "9b242f9cd52a2397e45cc94af7559da7cb0bf33f317eeae1e53b862e4505ff06",
+   "sha256": "24d8f786a16cc86f3ac1cb00a2a33eacb3bed34360f5e4cc0ccaee14b07abd8d",
    "deployment": "abstract-piece-hunt-tune-actions",
    "inputs": [
     "workspace"
@@ -14366,7 +14366,7 @@
    "what": "Identifies, per table, the Abstract rows stored, the last arrival and the sources in the last 24 hours, with the ingestion errors Azure logged for each stream. It reads the tables and DCRLogErrors directly. Use it after changing routes to see where events went. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-table-health/azuredeploy.json",
-   "sha256": "b92b0d6a6dbc5b999a1dc2897785b5fe0b2170186288415c105259ea23be488c",
+   "sha256": "532c053566b30759f0f7f14979455842c8d0cf52a765db2b22aeaa551cb7418b",
    "deployment": "abstract-piece-hunt-table-health",
    "inputs": [
     "workspace"
@@ -14418,7 +14418,7 @@
    "what": "Identifies, per Abstract rule over the last 7 days, how many findings reached each step of the hand-off to the SOC: stored, raised as an alert, held by an incident, labelled with an ASTRO verdict, and closed. It reads ASimAlertEventLogs, SecurityAlert and SecurityIncident. Use it to see where findings leak. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-finding-funnel/azuredeploy.json",
-   "sha256": "a656cab4e03f6270e2b25b38e9f69138e525d6774dbaa1d99f3a4a5b6669495d",
+   "sha256": "b2cd54439d3dabc710b74f4f7fee0abfa52dc5146bedb1e19ef314335254704e",
    "deployment": "abstract-piece-hunt-finding-funnel",
    "inputs": [
     "workspace"
@@ -14522,7 +14522,7 @@
    "what": "Identifies Abstract rules and sources whose findings of the last 24 hours have related events that are not found in the workspace by their id, with the count and share missing. It reads ASimAlertEventLogs, AbstractEventLogs_CL and the ASim tables directly. A missing event was filtered out before Sentinel, or a route stored it in CommonSecurityLog or a vendor's own table, which hold no Abstract event id. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-related-not-stored/azuredeploy.json",
-   "sha256": "a5a269d5913e27f76bcf802925377782e60d7e17872c7b8a120bdc7c5dc1b399",
+   "sha256": "8faf0b46acd64bf1310fc135c306cfef3aaf343edba6ebcd4e9fae34bf371ffc",
    "deployment": "abstract-piece-hunt-related-not-stored",
    "inputs": [
     "workspace"
@@ -14574,7 +14574,7 @@
    "what": "Identifies, per Abstract source (vendor and product) and table over the last 7 days, the rows stored, the raw events they represent and their billed size from _BilledSize, with each source's share of the Abstract total. It reads the tables directly. Multiply by your price per GB for the table's plan to cost each source. Saved under Microsoft Sentinel > Hunting > Queries.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/hunt-billed-per-source/azuredeploy.json",
-   "sha256": "e55a85d9b979964fb9bb58809e3cf419c6e7d809fa0bbde7e97c9f7b26fff94b",
+   "sha256": "9061ab993b2b3304f0f8c1f7579d8916bef0dbffdd878d390c5af6da4155d60e",
    "deployment": "abstract-piece-hunt-billed-per-source",
    "inputs": [
     "workspace"
@@ -14873,7 +14873,7 @@
    "what": "Installs the codeless connector that polls the Abstract API into AbstractInsights_CL, AbstractRules_CL, AbstractVolume_CL and AbstractMttx_CL. Microsoft runs the poller, so there is nothing to host. After it installs, open Data connectors, pick Abstract Security (API connector) and add your Abstract vendor account and API key.",
    "needs": "A Log Analytics workspace with Microsoft Sentinel, in this resource group.",
    "template": "_pieces/azure-destination-sentinel-solution/api-connector/azuredeploy.json",
-   "sha256": "267d99c00709066e838aa85c3397fe1f4bf6641d96ec816d94bca16e3a3f6fd1",
+   "sha256": "0cff8f36f049e67272aab565539d14209198984667523a8f1b257503395a3c62",
    "deployment": "abstract-piece-api-connector",
    "inputs": [
     "workspace"
@@ -22325,11 +22325,11 @@
   "files": [
    {
     "path": "catalog/content/automation-blind.analyticsRule.json",
-    "sha256": "8fa0facefef7ce5b91f583880d549764023d42b7bfcb671e42a83a88b866ae28"
+    "sha256": "f3134b5f8586383c2af7229067aa610e8bd13ab031748b7ff45758dc5637d601"
    },
    {
     "path": "catalog/content/automation-blind.contentTemplate.json",
-    "sha256": "588a26954c6af3922f87194cd2376814f8e80538f714a8377e5a6fc2d98235f9"
+    "sha256": "41728624062a7493498d62b7474f71d008eeb7ec1b6012d19c799d89a95dc654"
    },
    {
     "path": "catalog/content/automation-blind.metadata.json",
@@ -22373,11 +22373,11 @@
    },
    {
     "path": "catalog/content/data-stopped.analyticsRule.json",
-    "sha256": "0deef2d132ec49aa642ba1a9765a9160b8c4bfffd8abbe5c8234e3a17e7aa45f"
+    "sha256": "3a599c9e3b95565e8749d4e3f519dee8b312ff27b25bcf518f3c38f1461351d6"
    },
    {
     "path": "catalog/content/data-stopped.contentTemplate.json",
-    "sha256": "f33036260dd7a0707647917af42c20909507daf2b2495c355b56fe857ed7419c"
+    "sha256": "e0ae54b8f017b03788a5d6ae9b8f6430ebdc5d962657c43501a4cf08e271b464"
    },
    {
     "path": "catalog/content/data-stopped.metadata.json",
@@ -22385,11 +22385,11 @@
    },
    {
     "path": "catalog/content/finding-lag.analyticsRule.json",
-    "sha256": "65c9b0d98091e1538c42ad2ecb5ae985257d3b4ae476d757c56b32d1c198b928"
+    "sha256": "2d7dda8e7a333c62010ae23ab47f813b593adfeb75dd04ed15c926fff3dcff22"
    },
    {
     "path": "catalog/content/finding-lag.contentTemplate.json",
-    "sha256": "712c29074a66bf6679da935d57cbdcbc608aa98dd74d5e41a7e5560229a09be1"
+    "sha256": "0956497bef2211646d85f315ab640de6fbd2715ebd1e5ea64d6aed46f22fa397"
    },
    {
     "path": "catalog/content/finding-lag.metadata.json",
@@ -22397,11 +22397,11 @@
    },
    {
     "path": "catalog/content/finding-multi-source.analyticsRule.json",
-    "sha256": "986612b1552b109f836686abfc582cc639efbb2084fa5d20c1e204a86ed16848"
+    "sha256": "6713b18a15a6eeac3212670f63858b90fca2dfb98b8b6fdd219bd5b6173182b1"
    },
    {
     "path": "catalog/content/finding-multi-source.contentTemplate.json",
-    "sha256": "2e0b5175532c4eb9479d594e560dcc9e1b1d63c51d72e01c12f46ae542a87e63"
+    "sha256": "7b0966bbfb4b5527ceb6d4e699291c1fed82524f4f1aeee5d827ea7b8f8cb8e9"
    },
    {
     "path": "catalog/content/finding-multi-source.metadata.json",
@@ -22409,11 +22409,11 @@
    },
    {
     "path": "catalog/content/finding-no-entity.analyticsRule.json",
-    "sha256": "ccd67ba9552a922badea0324238e98956f27f44c98e936c80417351e48c6405d"
+    "sha256": "5775fee4bd25e4165d3ec1afbdaed861bdd6e9b3615dfedb4d746ab7669793a3"
    },
    {
     "path": "catalog/content/finding-no-entity.contentTemplate.json",
-    "sha256": "6d099fd165bcf69bbcf4bfb8139775780dac689d7c96fd828ef742f43dedf6cf"
+    "sha256": "fa9d8ed469820bcb387d0d5c000c3bd6382bbae2bc9bdf40edaf2aaed8c9383c"
    },
    {
     "path": "catalog/content/finding-no-entity.metadata.json",
@@ -22421,11 +22421,11 @@
    },
    {
     "path": "catalog/content/finding-no-incident.analyticsRule.json",
-    "sha256": "2d983002b74ccbf8c0e34299f016a28753c15d5320dd5c113103d6f91d6d5ea3"
+    "sha256": "fc201bfc46e60ee724da4768a3a971f4422fdf98d33ecd0046fdd2bc9cc8277e"
    },
    {
     "path": "catalog/content/finding-no-incident.contentTemplate.json",
-    "sha256": "574d8412d85f2647fd03b8db61463062c9303f1da8abccaeb514fbc44a90c690"
+    "sha256": "cb24fefddd80345f1ccb64dc09ee5452ec1b335ec9d4aefbffaa14bb5b844d3b"
    },
    {
     "path": "catalog/content/finding-no-incident.metadata.json",
@@ -22433,11 +22433,11 @@
    },
    {
     "path": "catalog/content/finding-severity-raised.analyticsRule.json",
-    "sha256": "0e6649d9e467417f2c65dadd9003b899aa448ed5b2fc267595ec89963e4395b6"
+    "sha256": "364a3bbd602dfba6464366bc60172138e6a29209ca89ed8511a1de517309ebaa"
    },
    {
     "path": "catalog/content/finding-severity-raised.contentTemplate.json",
-    "sha256": "2b4b3f10a66a12453dd43c3ec85110cc21f2818e764ea561d3fe55f30a80e37a"
+    "sha256": "95fb8e5fe019caabbfe2f87768e10a0e41860528126e1a2d796ecbb89efe5237"
    },
    {
     "path": "catalog/content/finding-severity-raised.metadata.json",
@@ -22445,11 +22445,11 @@
    },
    {
     "path": "catalog/content/finding.analyticsRule.json",
-    "sha256": "dec84233d677868d35363fcef39519747dc1e21efa18d41499be7801f0c67ef6"
+    "sha256": "b1d8563d9465d8378c419fe9a24449c34d73e839da41952077b544820f720f3e"
    },
    {
     "path": "catalog/content/finding.contentTemplate.json",
-    "sha256": "638a8312ae21fb607918047ca06173fde3aee08fe7054d5e54846b1a14400630"
+    "sha256": "cc95d914d710fadb169b4cc723069a79aef148b0629d5463afa01d411d60b6c0"
    },
    {
     "path": "catalog/content/finding.metadata.json",
@@ -22457,11 +22457,11 @@
    },
    {
     "path": "catalog/content/high-or-critical.analyticsRule.json",
-    "sha256": "b069620918e9797a51aac08667f6b1b00113e468e085a73b0e48d2b59f4bf17a"
+    "sha256": "be85fbd41d013e320fac63c88ffab1f4d8ec54d700e303de56935fb734941ab5"
    },
    {
     "path": "catalog/content/high-or-critical.contentTemplate.json",
-    "sha256": "fde70144205ddd5482ed072a86d776145748b145bb85d6623cee1c45e8718740"
+    "sha256": "88c752c0855b59054eb35ea80c51083c6467f31c93dfe8be1e4f72593f312616"
    },
    {
     "path": "catalog/content/high-or-critical.metadata.json",
@@ -22469,11 +22469,11 @@
    },
    {
     "path": "catalog/content/hunt-billed-per-source.contentTemplate.json",
-    "sha256": "6d71e1e51b3fc45ac9c4560db47695bb213c802b5402ae02773dd3cb3b4cf7ca"
+    "sha256": "438afba11f30186ca2265d864359971b36576ff6bf06fc2c297c66afb5d5beb2"
    },
    {
     "path": "catalog/content/hunt-billed-per-source.huntingQuery.json",
-    "sha256": "f0f5734a2db66c87d3ce68edb3b750d167f23e949d1866eab56bc2a5f5c06809"
+    "sha256": "6c97aa803a5fb1bf471107d206fbbad6c891133db37554df6e071bebbfa5f23b"
    },
    {
     "path": "catalog/content/hunt-billed-per-source.metadata.json",
@@ -22481,11 +22481,11 @@
    },
    {
     "path": "catalog/content/hunt-daily-value.contentTemplate.json",
-    "sha256": "7da654d2b1c0a4d4b8b67d2ebdfa06b80cfc6ece2a617cd203447931d68be6d0"
+    "sha256": "74cbff2ccd6ea1cb7cb1f7a33258058371fa11409ed390d47dc2ad8379fcdb2c"
    },
    {
     "path": "catalog/content/hunt-daily-value.huntingQuery.json",
-    "sha256": "a6cace804fa95f4d763ac8b58fd126f646a6baa23f485e4b59e9ef761063031f"
+    "sha256": "2934d68e482cf7c201752d225a355525d19847f73c922f9226d594b235f04e99"
    },
    {
     "path": "catalog/content/hunt-daily-value.metadata.json",
@@ -22493,11 +22493,11 @@
    },
    {
     "path": "catalog/content/hunt-finding-funnel.contentTemplate.json",
-    "sha256": "2af67c6aca0f39dd5f8f723470657dc974edce6b5e6689cdc4654094c7b31ca5"
+    "sha256": "0de51409b0841754fc8dbaa24365023afd73ef07a7ee41ec907dd0a9f02703c6"
    },
    {
     "path": "catalog/content/hunt-finding-funnel.huntingQuery.json",
-    "sha256": "c17761f2677edc6ab9f98dada6b3c5dd1c2d5678225ad96becd04c6fce2e708c"
+    "sha256": "e7ebaa05f179ac00089fcd723534bddf317fad90905bc9bd8ef0f71eac06769b"
    },
    {
     "path": "catalog/content/hunt-finding-funnel.metadata.json",
@@ -22505,11 +22505,11 @@
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.contentTemplate.json",
-    "sha256": "988a3f7f047eb59312e789699a65fee2b0d4b3ba32c48c28c60729bd87da9c91"
+    "sha256": "94d3d0104b636c2bda9d34ebd2dcf0cd5de07e700309795a001830a7bc4ba11a"
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.huntingQuery.json",
-    "sha256": "17866186e96e3d3be4a0606addf62d1bc949ee0f31337cdcce8071ca50173fc7"
+    "sha256": "ea71b43d727878e2a426612ed972e52edc04d4e6147bfb251282e4790f0a3377"
    },
    {
     "path": "catalog/content/hunt-finding-raw-events.metadata.json",
@@ -22517,11 +22517,11 @@
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.contentTemplate.json",
-    "sha256": "deaaa743406dd8f53945201871c1e0e0bc1d3f6ed47bcf92bf8356c279766745"
+    "sha256": "b37f71f2ee4858e813441ffe20a28b1369df16f594b9c5f6973759fe85782302"
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.huntingQuery.json",
-    "sha256": "b4956dcf5c541296ad3ae5a0460fde7ba64bd3b1418996181ae63df5adcf6864"
+    "sha256": "a233e0d1e7a58a48aae4715fa8de767e61366803ea84d921968635418b560996"
    },
    {
     "path": "catalog/content/hunt-findings-by-technique.metadata.json",
@@ -22529,11 +22529,11 @@
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.contentTemplate.json",
-    "sha256": "c87ae75ba66e172df50b670c31d9076533896253810d543f9565c7722e57e206"
+    "sha256": "d294ca7de938df51c4b8e7dfc2f61eba464cae621dae55ebce2ec82c40dd288e"
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.huntingQuery.json",
-    "sha256": "16e9ff583ea7541ffc9568f8ad433a185131aa9272b205f25fa4b977acd66bbe"
+    "sha256": "81bfa06ed54a4a467f92a71e461c6444cb09c8eb55e7f0d9287ac0d5a44f7ace"
    },
    {
     "path": "catalog/content/hunt-high-risk-identities.metadata.json",
@@ -22541,11 +22541,11 @@
    },
    {
     "path": "catalog/content/hunt-related-not-stored.contentTemplate.json",
-    "sha256": "73ad2e1840144eb3952fbfdb7fd5c4d462b5ccc442e323643246c6d7f3aa43f0"
+    "sha256": "2589d15dd71d810cd0b04e63fc71aaca18da3467a67e73eaf85fbbb27324ebb9"
    },
    {
     "path": "catalog/content/hunt-related-not-stored.huntingQuery.json",
-    "sha256": "968d424a5557d2867a61e775730c7438aa1183f6f9493ba18e2ff9dc18f2081e"
+    "sha256": "1f9b06f4ea2040d151264a13692ccd7f779b001e1a0c1ed6b34c5a2230ccb831"
    },
    {
     "path": "catalog/content/hunt-related-not-stored.metadata.json",
@@ -22553,11 +22553,11 @@
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.contentTemplate.json",
-    "sha256": "330d5659bc6657c71c44cb1fe35bf6948352d5ba0d72a64aaedeb843f12dd09d"
+    "sha256": "61da3fd18121f0c65dd9d5ad27ddab23d73812d4198194d58f85f3d7d64fdf22"
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.huntingQuery.json",
-    "sha256": "d9e093ee9f5d9c4f5e9d516fc0fe6b40b77af3bb5a1f9463bc99322f4e406a2f"
+    "sha256": "3e2838033ee7db98e0f45dd2ae27f9500ff0f6fd1ba1e2683afb6bf88e17d29e"
    },
    {
     "path": "catalog/content/hunt-sources-only-in-abstract-table.metadata.json",
@@ -22565,11 +22565,11 @@
    },
    {
     "path": "catalog/content/hunt-table-health.contentTemplate.json",
-    "sha256": "65f8cfcbd9421d6923c8542ac97151ed91f6cade62034885630697a7d227153a"
+    "sha256": "613de83e16d8fe3a56ed28ab56aba932e79a6f9e75c9c5e1102b21a2966e95a8"
    },
    {
     "path": "catalog/content/hunt-table-health.huntingQuery.json",
-    "sha256": "f86859f1e3780fb82095fed97768fac5cc974896b3d2a09e8a3caf79760d8ae4"
+    "sha256": "903471ad347c028cb7f62207560c8d86497b066a93269cbb4bd95090784da435"
    },
    {
     "path": "catalog/content/hunt-table-health.metadata.json",
@@ -22577,11 +22577,11 @@
    },
    {
     "path": "catalog/content/hunt-tune-actions.contentTemplate.json",
-    "sha256": "d291d82d29f8cf4fef6ccb6e8dee47b018e4b17849a7bdd0e59d7092ddb571fd"
+    "sha256": "8478802153a6a176fedb893de63559cee262ca2f2e9ec9a12475033bfd0bce34"
    },
    {
     "path": "catalog/content/hunt-tune-actions.huntingQuery.json",
-    "sha256": "18731d9f4b226e13e38475f8eaab1257ef2ff71d72fa7a02d824ff4e3a037bec"
+    "sha256": "f891ba4e0adac993bb080b31d2247b682df986b69de375b1001da6a04e21e24b"
    },
    {
     "path": "catalog/content/hunt-tune-actions.metadata.json",
@@ -22613,15 +22613,15 @@
    },
    {
     "path": "catalog/content/index.json",
-    "sha256": "54f130dbd9268723ac9792ac4adf3fc06d7a5308f8922b25b6a3a07728bcfc64"
+    "sha256": "734aa8a028bd0fdc2633b2acd13b8ce31ecd07210d967b369d4eef99120b3c42"
    },
    {
     "path": "catalog/content/ingestion-errors.analyticsRule.json",
-    "sha256": "113504a794545c941800b0712e7bdbd18cc18324ffd1fee637616a81a37206ad"
+    "sha256": "73c189ab45749047868d39db49cdda67293fa1a791d35489fb8b3fc51599e670"
    },
    {
     "path": "catalog/content/ingestion-errors.contentTemplate.json",
-    "sha256": "930e8db1db64ec3b727f7bc1f0973f044885a281d588c7c2e6b7cd10f0c844f7"
+    "sha256": "38e9b5f7b644a0e5ed564400aa5bcdf5aa900a7b8248bbada3ebcb93f35feea2"
    },
    {
     "path": "catalog/content/ingestion-errors.metadata.json",
@@ -22629,11 +22629,11 @@
    },
    {
     "path": "catalog/content/new-source.analyticsRule.json",
-    "sha256": "bbce5a83ca320111042c5cb1dfbd8b192e4cf1c6e924991b5459b2f002995991"
+    "sha256": "7349691d7f4aba070f1f31f38b4b6924eb58f58b8d50f163009f59a5de217f4a"
    },
    {
     "path": "catalog/content/new-source.contentTemplate.json",
-    "sha256": "3539435a6074be0641a430db0cc7f9b24f42fe63372c5b0b22d59b05e21a85eb"
+    "sha256": "10034150ac1a6dda6fce0051b4ae6bb35fcc31dfa7c8d58f10393cb7469e9ff9"
    },
    {
     "path": "catalog/content/new-source.metadata.json",
@@ -22653,11 +22653,11 @@
    },
    {
     "path": "catalog/content/playbook-failures.analyticsRule.json",
-    "sha256": "306d9ac0f04b51068b54ca703a9455fee618b52c2092c99ababd6600f93d1864"
+    "sha256": "0a945fd77655b09687ac3f13a8f165da961a7f7d85ea4bb0a110e01455c407ad"
    },
    {
     "path": "catalog/content/playbook-failures.contentTemplate.json",
-    "sha256": "4295f9b37c2f7661272abc0f6497496a7bcd09091d09ae873ff507d6fdcb5d9f"
+    "sha256": "76ba7e51f06f496dbbe4a513d44e68dd9efcfe30ea1333942b17c4ed3b918ae2"
    },
    {
     "path": "catalog/content/playbook-failures.metadata.json",
@@ -22665,11 +22665,11 @@
    },
    {
     "path": "catalog/content/rule-health.analyticsRule.json",
-    "sha256": "63638384a80255115fefbbfc94df40fed0759325a5beabb8bcf66d568bdec905"
+    "sha256": "e8aac985ada6900de82360f12c25cf5ecacf9aa40598ad95d1dd9eb1b4c25b15"
    },
    {
     "path": "catalog/content/rule-health.contentTemplate.json",
-    "sha256": "63e1eb868cc67a7235c329ae1c94ac7c6ac3b7d0bf72bfb48fc705b5001e49b5"
+    "sha256": "63f38f803055c6193b26b6f423faab5bc4cf84e7a8fea55846a52b0dbb624552"
    },
    {
     "path": "catalog/content/rule-health.metadata.json",
@@ -22681,11 +22681,11 @@
    },
    {
     "path": "catalog/content/stored-twice.analyticsRule.json",
-    "sha256": "aa66a271ba7928a4535f79a178bd1f615fc8e663923d3882be205492932e1970"
+    "sha256": "df8b4eb4b54135ee8b20d5a32fda78ca739c0786fb2c1df2d5ea98d575a8b5e0"
    },
    {
     "path": "catalog/content/stored-twice.contentTemplate.json",
-    "sha256": "12622a8b170d2cd9e1380461b8fe1f48f21226c9ef53fe6b9ea316c21ab41fe4"
+    "sha256": "8270ea92e40452ed32a4ca70e3de1526e90183aa9234e21e6feeca619fd72c5a"
    },
    {
     "path": "catalog/content/stored-twice.metadata.json",
@@ -22693,11 +22693,11 @@
    },
    {
     "path": "catalog/content/table-received-nothing.analyticsRule.json",
-    "sha256": "35c628a0955bb88bd239152fde37cab07310beb9c986b8c326c95fc014c9bf5e"
+    "sha256": "2bacb095ea979f1fffcaa3474551da0e771669c590c45f8b54c6edd8177e38da"
    },
    {
     "path": "catalog/content/table-received-nothing.contentTemplate.json",
-    "sha256": "94ad66b99876d838d3df7a2d136ce07b8b63f6516b36e949e91b503b2f749580"
+    "sha256": "b2c13973e2ca707a1692f3924053919c2c43a22615e5d56bbbff061a74edb482"
    },
    {
     "path": "catalog/content/table-received-nothing.metadata.json",
@@ -22705,11 +22705,11 @@
    },
    {
     "path": "catalog/content/tuned-source-returned.analyticsRule.json",
-    "sha256": "754016f2758641a4e16a75904544f690ac8e51abc7ca4bf962aea3a9170e683f"
+    "sha256": "c6e816b1b404833d266610024958a93c1f533954fb436e63fd678cce290ad2f2"
    },
    {
     "path": "catalog/content/tuned-source-returned.contentTemplate.json",
-    "sha256": "3d4dfb7ef4fcc243ce56667f131a69185e43b24ee78272b53562007fad467e48"
+    "sha256": "68290e27e9c14a160b82a817441fc7fe276eca4ca01ccce3eca93d8e1998c4c6"
    },
    {
     "path": "catalog/content/tuned-source-returned.metadata.json",
@@ -22717,11 +22717,11 @@
    },
    {
     "path": "catalog/content/verdict-not-run.analyticsRule.json",
-    "sha256": "50e52d1ce2d494401945b12a2945c63554c9592bbefdfb0309810d4b7994b102"
+    "sha256": "9073c8d792d4224d2717a068b5f0830f64de68798bd05d84e615f40a752e8d68"
    },
    {
     "path": "catalog/content/verdict-not-run.contentTemplate.json",
-    "sha256": "b47680b569bb174d48c5b9463ab15c2c0022cdf7351c21ca77ff77fd79eea1a6"
+    "sha256": "a28c16c3c494954c2035c6fc339b2215210de311b0d33e3b14374dec247bda81"
    },
    {
     "path": "catalog/content/verdict-not-run.metadata.json",

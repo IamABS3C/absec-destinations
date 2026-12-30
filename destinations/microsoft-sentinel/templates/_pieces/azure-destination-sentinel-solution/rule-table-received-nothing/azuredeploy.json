@@ -188,7 +188,7 @@
         "displayName": "Abstract Security - Table received nothing",
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
-        "description": "Identifies tables (vendor and ASim tables) that the deployment routes Abstract events to and that received no Abstract row in the last day. The table list comes from the routes enabled in nativeVendors, so it follows the deployment. It runs once a day. One alert per table, with the routes that write it. A route that selects nothing, a mapping that Azure refuses (see Ingestion errors), or a source that stopped can each leave a table empty. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "description": "Identifies tables that the deployment routes Abstract events to and that received no Abstract row in the last day.\n\nIt runs once a day and raises one alert per table, with the routes that write it. A route that selects nothing, a mapping Azure refuses (see Ingestion errors) or a source that stopped can each leave a table empty.\n\nTurn it on after your sources are sending. Before that, every routed table is empty, and each one raises an alert.\n\nIt is installed off. Turn it on under Analytics in Microsoft Sentinel, or on the Content tab of the deployment form. Deploying again keeps it on or off as you left it, unless you choose the rule in the form.",
         "query": "[replace(variables('ruleTableReceivedNothing'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "queryFrequency": "P1D",
         "queryPeriod": "P1D",

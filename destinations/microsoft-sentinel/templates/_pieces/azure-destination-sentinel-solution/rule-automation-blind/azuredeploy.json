@@ -188,7 +188,7 @@
         "displayName": "Abstract Security - Automation blind spot",
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
-        "description": "Identifies Abstract automation that Sentinel does not record, over the last day: an Abstract playbook that SentinelHealth shows triggered with no run in Logic App run history (its diagnostic setting is off), and incidents with the Abstract Security label while SentinelHealth has no automation rule rows (Sentinel health monitoring is off). In either case the Playbook failed rule cannot see failures and reads as all clear. It runs once a day. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "description": "Identifies Abstract automation that Sentinel does not record: a playbook that was triggered but has no run history, or labelled incidents with no automation rule records. Until this is fixed, the Playbook failed rule cannot see failures and reads as all clear.\n\nIt runs once a day over the last day.\n\nTo fix an alert, turn on the diagnostic setting on the playbook's Logic App, or Sentinel health monitoring.\n\nIt is installed off. Turn it on under Analytics in Microsoft Sentinel, or on the Content tab of the deployment form. Deploying again keeps it on or off as you left it, unless you choose the rule in the form.",
         "query": "[replace(variables('ruleAutomationBlind'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes')))]",
         "queryFrequency": "P1D",
         "queryPeriod": "P1D",

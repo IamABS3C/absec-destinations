@@ -195,7 +195,7 @@
         "displayName": "Abstract Security - Event stored in two tables",
         "enabled": "[parameters('enableRule')]",
         "severity": "Low",
-        "description": "Identifies Abstract events stored in two tables in the last hour, matched by the Abstract event id: AbstractEventLogs_CL against the ASim tables and SecurityEvent. It reads nothing unless the deployment stores each event once (the parser reads the ASim tables), because without that setting both copies are expected. One alert per pair of tables, with the count and an example id. Each duplicate is ingestion paid twice. It is installed off. A deployment of the solution turns it on when enabledAnalyticsRules names it, and otherwise keeps the state set in Microsoft Sentinel > Analytics, so a rule turned on or off there stays that way.",
+        "description": "Identifies Abstract events stored in two tables in the last hour. Each duplicate is ingestion paid twice.\n\nIt matches events by their Abstract event id, between AbstractEventLogs_CL and the ASim tables and SecurityEvent. It raises one alert per pair of tables, with the count and an example id.\n\nIt reads nothing unless the deployment stores each event once, because without that setting both copies are expected.\n\nIt is installed off. Turn it on under Analytics in Microsoft Sentinel, or on the Content tab of the deployment form. Deploying again keeps it on or off as you left it, unless you choose the rule in the form.",
         "query": "[replace(replace(variables('ruleStoredTwice'), '__ABSTRACT_NATIVE_VENDORS__', string(variables('enabledNativeVendorsRoutes'))), '__ABSTRACT_READ_ASIM__', if(parameters('parserReadsAsim'), 'true', 'false'))]",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT1H",
